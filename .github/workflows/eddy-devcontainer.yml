@@ -223,7 +223,7 @@ jobs:
           project="${RUNNER_TEMP}/force_crystal"
           mkdir -p "${project}"
           git archive HEAD | tar -x -C "${project}"
-          cd "${project}"
+          cd "${project}" || exit 1
           INSTALL_NAME='Force Crystal' \
           INSTALL_MACHINE_NAME=force_crystal \
           INSTALL_TYPE=module \
@@ -243,7 +243,9 @@ jobs:
       # as that release lets the test run it instead.
       - name: Serve the tooling of this commit
         run: |
-          version="$(php -r '$m = json_decode(file_get_contents($argv[1]), TRUE); preg_match("/\d+(?:\.\d+)*/", $m["require-dev"]["drevops/eddy-tooling"], $v); echo $v[0];' "${PROJECT}/composer.dev.json")"
+          # The version that the constraint names, such as 1.1.0 for ~1.1.0.
+          version="$(grep -oE '"drevops/eddy-tooling": *"[^"]+"' "${PROJECT}/composer.dev.json" | grep -oE '[0-9]+(\.[0-9]+)*' | head -n 1)"
+          [ -n "${version}" ]
           mkdir -p "${RUNNER_TEMP}/composer-home"
           printf '{"repositories":[{"type":"path","url":"/opt/eddy/tooling","options":{"symlink":false,"versions":{"drevops/eddy-tooling":"%s"}}}]}\n' "${version}" > "${RUNNER_TEMP}/composer-home/config.json"
 
