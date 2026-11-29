@@ -119,11 +119,19 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # The labels of the Dockerfile replace the repository's, which describe
+      # the template rather than the image.
       - name: Extract the labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.title=Eddy dev container
+            org.opencontainers.image.description=PHP, Composer, Node.js and Chromium for building and testing a Drupal extension made with Eddy
+            org.opencontainers.image.url=https://eddy.drevops.com/development/dev-container
+            org.opencontainers.image.licenses=GPL-2.0-or-later
+            org.opencontainers.image.vendor=DrevOps
 
       # Tagged with the name a generated project starts, so the functional
       # test runs this build and pulls nothing.
@@ -303,6 +311,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      # GitHub Container Registry shows the annotations of the index, so they
+      # take the labels of the Dockerfile too.
       - name: Name the tags
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -311,6 +321,12 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           flavor: latest=false
+          annotations: |
+            org.opencontainers.image.title=Eddy dev container
+            org.opencontainers.image.description=PHP, Composer, Node.js and Chromium for building and testing a Drupal extension made with Eddy
+            org.opencontainers.image.url=https://eddy.drevops.com/development/dev-container
+            org.opencontainers.image.licenses=GPL-2.0-or-later
+            org.opencontainers.image.vendor=DrevOps
           tags: |
             type=raw,value=canary,enable={{is_default_branch}}
             type=ref,event=tag

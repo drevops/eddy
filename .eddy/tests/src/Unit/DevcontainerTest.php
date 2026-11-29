@@ -128,6 +128,40 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
+   * The workflow labels the images and their indexes as the Dockerfile does.
+   *
+   * 'docker/metadata-action' fills the labels and the annotations from the
+   * repository, which describes the template, so the workflow lists the labels
+   * of the Dockerfile in their place. The repository's source URL is the same.
+   */
+  public function testWorkflowKeepsDockerfileLabels(): void {
+    preg_match_all('/(org\.opencontainers\.image\.[a-z]+)="([^"]*)"/', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
+    $labels = array_combine($matches[1], $matches[2]);
+    $this->assertSame('https://github.com/drevops/eddy', $labels['org.opencontainers.image.source'] ?? NULL);
+    unset($labels['org.opencontainers.image.source']);
+    ksort($labels);
+
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
+
+    foreach (['eddy-devcontainer-build' => 'labels', 'eddy-devcontainer-publish' => 'annotations'] as $job => $input) {
+      $steps = array_values(array_filter((array) self::value($workflow, 'jobs', $job, 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['id'] ?? NULL) === 'meta'));
+      $this->assertCount(1, $steps, sprintf('The %s job must have 1 metadata step.', $job));
+      $lines = self::value($steps[0], 'with', $input);
+      $this->assertIsString($lines);
+
+      $listed = [];
+
+      foreach (array_filter(explode("\n", $lines)) as $line) {
+        [$key, $value] = explode('=', $line, 2) + ['', ''];
+        $listed[$key] = $value;
+      }
+
+      ksort($listed);
+      $this->assertSame($labels, $listed, sprintf('The %s of the %s job must match the labels of the Dockerfile.', $input, $job));
+    }
+  }
+
+  /**
    * Every image that a project can name gets a generated project tested in it.
    */
   public function testWorkflowTestsEveryProjectImage(): void {
