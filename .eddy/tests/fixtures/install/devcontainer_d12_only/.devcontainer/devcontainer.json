@@ -3,8 +3,9 @@
   // PHP, Composer, Node.js, Chromium and the tools that the build runs.
   // https://eddy.drevops.com/development/dev-container
   "name": "Force Crystal",
-  // The lowest PHP version that the Drupal majors of the extension support.
-  "image": "ghcr.io/drevops/eddy-devcontainer:__VERSION__",
+  // The image of the lowest PHP version that the Drupal majors of the
+  // extension support, tagged with the Eddy release the project came from.
+  "image": "ghcr.io/drevops/eddy-devcontainer-php8.5:canary",
   "features": {
     // Ahoy, the command wrapper of '.ahoy.yml'.
     "ghcr.io/devcontainers-extra/features/gh-release:__VERSION__": {
