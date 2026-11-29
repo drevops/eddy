@@ -1,6 +1,6 @@
 # Release Eddy
 
-Follow this guide to release a new version of Eddy. It's for maintainers of `drevops/eddy`, and it covers the tag push, the signing key, the docs deploy and the checks on a published installer. To change Eddy itself, follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Follow this guide to release a new version of Eddy. It's for maintainers of `drevops/eddy`, and it covers the tag push, the signing key, the docs deploy, the dev container images and the checks on a published installer. To change Eddy itself, follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 `php install.php` deletes this file from generated projects.
 
@@ -32,7 +32,7 @@ To release a version:
    git push origin 5.2.1
    ```
 
-3. On the **Actions** tab, open the `Release Eddy installer` and `Release Eddy docs` runs for the tag. Confirm that both pass. When the `release` environment has required reviewers, approve the run so its build job can read the signing key.
+3. On the **Actions** tab, open the `Release Eddy installer`, `Release Eddy docs` and `Eddy dev container` runs for the tag. Confirm that all 3 pass. When the `release` environment has required reviewers, approve the run so its build job can read the signing key.
 4. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
    - `install.php`
    - `eddy-TAG.tar.gz`
@@ -89,6 +89,17 @@ The publish job stops on a release published without its files, such as one publ
 - To deploy a docs change between releases, run the workflow on `main` from the **Actions** tab. The version you type stamps the footer, and it must be an existing tag, such as `5.2.1`. Without a version, the footer shows the `git describe` output of the branch, such as `5.2.1-3-g1a2b3c4`.
 
 The `github-pages` environment needs a deployment rule for the `main` branch and 1 of the **Tag** ref type.
+
+## Dev container images on a release
+
+A project that the release installs with a dev container names the release's image, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. `Eddy dev container`, defined in `.github/workflows/eddy-devcontainer.yml`, publishes those images on the tag:
+
+1. Lints the `Dockerfile`, then builds the image of each PHP version on an amd64 and an arm64 runner.
+2. Tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5.
+3. Checks that the tag is a version on `main`.
+4. Tags each image with the version and, unless the version has a suffix, `latest`. Then it attests each image.
+
+The workflow builds the images again from the tag, so a release image passes every test before it gets a tag. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
 
 ## Verify an installer
 

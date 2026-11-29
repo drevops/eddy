@@ -14,7 +14,17 @@ Eddy doesn't need a container: the build runs on the PHP, Composer and Node.js o
 
 The installer asks "Add a dev container", which defaults to no. With yes, the project gets `.devcontainer/devcontainer.json`. To add the file to a project you've already installed, ask the update skill to turn the dev container on (see [Updating](../updating/README.mdx)). The update skill keeps the file in every later update.
 
-The file starts the container from `ghcr.io/drevops/eddy-devcontainer`, an image that Eddy publishes for each PHP version that CI tests, for amd64 and arm64. The file names the lowest PHP version that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run. So with Drupal 10 and 11, the tag is `8.3`. The image is rebuilt every week with the latest base image and Debian packages.
+Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64, with the PHP version in its name. The file names the image of the lowest PHP version that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run. Its tag is the Eddy release that your project came from. So a Drupal 10 and 11 project installed from Eddy 5.3.0 starts `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0`.
+
+Each image has these tags:
+
+| Tag                        | Image                                                               |
+|----------------------------|---------------------------------------------------------------------|
+| A release, such as `5.3.0` | The image that Eddy built for that release                          |
+| `latest`                   | The image of the latest release that isn't a pre-release            |
+| `canary`                   | The image built from the latest commit on the `main` branch of Eddy |
+
+A project installed from a clone of Eddy names `canary`. [Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version.
 
 ## Start the container
 
@@ -49,7 +59,15 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 - `sqlite3`, the client that `drush sql:cli` runs, and `make`.
 - `cloudflared`, for the [public tunnel](tunnel.mdx).
 
-`eddy-devcontainer-check` in the container checks each of these, and that Chromium answers a WebDriver session.
+Before Eddy publishes an image, CI checks each of these with [goss](https://github.com/goss-org/goss), and that Chromium answers a WebDriver session.
+
+## Verify the image
+
+Every published image carries a build provenance record, a software bill of materials (SBOM) and a GitHub attestation. To verify the image that your project names, run this [GitHub CLI](https://cli.github.com/) command with the image and tag from `.devcontainer/devcontainer.json`:
+
+```bash
+gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 --repo drevops/eddy
+```
 
 ## Reach the site
 

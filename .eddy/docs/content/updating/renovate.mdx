@@ -13,13 +13,17 @@ Your extension gets `renovate.json` when you keep Renovate in the installer. To 
 To add Renovate to an extension that left it out in the installer:
 
 1. Copy [`renovate.json`](https://github.com/drevops/eddy/blob/main/renovate.json) from Eddy into the root of your project.
-2. If your project has no `package.json`, remove these parts of `renovate.json`:
+2. Remove the parts of `renovate.json` that update the image that Eddy builds for the dev container:
+   - `"dockerfile"` and `"custom.regex"` in `enabledManagers`
+   - The 2 `packageRules` that match them
+   - The `customManagers` block
+3. If your project has no `package.json`, remove these parts of `renovate.json`:
    - `"npm"` in `enabledManagers`
    - The 3 `packageRules` that match `npm`
    - The `lockFileMaintenance` block
-3. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers` and the `packageRules` entry that matches it.
-4. Add a `renovate.json export-ignore` line to `.gitattributes`. With that line, the release archives that Drupal.org packages leave the file out.
-5. Install the Renovate GitHub app on your repository.
+4. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers` and the 2 `packageRules` that match it.
+5. Add a `renovate.json export-ignore` line to `.gitattributes`. With that line, the release archives that Drupal.org packages leave the file out.
+6. Install the Renovate GitHub app on your repository.
 
 ## What it does
 
@@ -35,7 +39,7 @@ With this configuration, Renovate works like this:
 
 ## What it leaves to you
 
-The configuration enables only Renovate's npm, GitHub Actions and dev container managers. The GitHub Actions manager also covers the Docker images that the workflows use. The dev container manager updates the features of `.devcontainer/devcontainer.json` and the digest of its image, but never the PHP version in the image tag, which follows your Drupal majors (see [Dev container](../development/dev-container.mdx)). An extension without the dev container has no dev container manager in `renovate.json`. Update these dependencies by hand:
+The configuration enables only Renovate's npm, GitHub Actions and dev container managers. The GitHub Actions manager also covers the Docker images that the workflows use. The dev container manager updates the features of `.devcontainer/devcontainer.json`. It also moves the image tag to each later Eddy release with the same major version, pinned to a SHA digest. The PHP version is part of the image name, so it stays on the one that your Drupal majors set (see [Dev container](../development/dev-container.mdx)). An extension without the dev container has no dev container manager in `renovate.json`. Update these dependencies by hand:
 
 - The Composer packages in `composer.json`, keeping them compatible with Drupal.org packaging
 - Major versions of npm packages
