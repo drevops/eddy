@@ -179,9 +179,10 @@ jobs:
         if: matrix.project
         run: composer --working-dir=.eddy/tests install --no-interaction --no-progress
 
-      # The Dev Containers CLI builds the features on top of the image. The
-      # builder of 'setup-buildx-action' can't read the images that Docker
-      # holds, so the CLI uses Docker's own builder.
+      # The Dev Containers CLI builds an image on top of the image to match
+      # the user ID of the workspace. The builder of 'setup-buildx-action'
+      # can't read the images that Docker holds, so the CLI uses Docker's own
+      # builder.
       - name: Test a generated project in a container of the image
         if: matrix.project
         env:

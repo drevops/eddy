@@ -131,7 +131,7 @@ final class RenovateConfigTest extends UnitTestCase {
     ];
 
     yield 'dev container feature' => [
-      ['manager' => 'devcontainer', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers-extra/features/gh-release', 'updateType' => 'major'],
+      ['manager' => 'devcontainer', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
     ];
 

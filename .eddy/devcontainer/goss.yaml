@@ -10,7 +10,7 @@ command:
   # each name is looked up on its own.
   tools on PATH:
     exec: >-
-      bash -c 'for tool in chromedriver chromium cloudflared composer git make node npm npx sqlite3; do command -v "${tool}" > /dev/null || { echo "missing: ${tool}"; exit 1; }; done'
+      bash -c 'for tool in ahoy chromedriver chromium cloudflared composer git make node npm npx sqlite3; do command -v "${tool}" > /dev/null || { echo "missing: ${tool}"; exit 1; }; done'
     exit-status: 0
     stdout:
       - '!/missing/'

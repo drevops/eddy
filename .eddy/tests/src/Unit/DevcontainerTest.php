@@ -245,20 +245,23 @@ final class DevcontainerTest extends UnitTestCase {
    * @param array<int, string> $command_wrapper
    */
   #[DataProvider('dataProviderAhoy')]
-  public function testAhoy(array $command_wrapper, bool $expected): void {
+  public function testAhoy(array $command_wrapper): void {
     $this->install(['10', '11'], $command_wrapper);
 
-    $repositories = array_column((array) (self::devcontainer()['features'] ?? []), 'repo');
+    // A feature installs its tool each time a container is created, which a
+    // feature that calls the GitHub API can't do once the rate limit is hit.
+    $this->assertArrayNotHasKey('features', self::devcontainer(), 'The image must install Ahoy, so the dev container needs no feature.');
 
-    $this->assertSame($expected, in_array('ahoy-cli/ahoy', $repositories, TRUE), $expected ? 'The dev container must install Ahoy when Ahoy is the command wrapper.' : 'The dev container must not install Ahoy without the Ahoy wrapper.');
-    $this->assertSame($expected, File::exists(self::$sut . '/.ahoy.yml'));
+    $dir = self::rootDir() . '/.eddy/devcontainer';
+    $this->assertMatchesRegularExpression('#depName=ahoy-cli/ahoy .*\nRUN version=\d+\.\d+\.\d+ #', File::read($dir . '/Dockerfile'), 'The image must install a Renovate-tracked Ahoy release.');
+    $this->assertStringContainsString('for tool in ahoy ', File::read($dir . '/goss.yaml'), 'The image test must find Ahoy.');
   }
 
   public static function dataProviderAhoy(): \Iterator {
-    yield 'ahoy' => [['ahoy'], TRUE];
-    yield 'makefile' => [['makefile'], FALSE];
-    yield 'both wrappers' => [['ahoy', 'makefile'], TRUE];
-    yield 'no wrapper' => [[], FALSE];
+    yield 'ahoy' => [['ahoy']];
+    yield 'makefile' => [['makefile']];
+    yield 'both wrappers' => [['ahoy', 'makefile']];
+    yield 'no wrapper' => [[]];
   }
 
   public function testBuildOnVolume(): void {

@@ -56,7 +56,7 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 - PHP with Composer and the extensions that Drupal needs, `gd`, `pdo_sqlite` and `sodium` among them.
 - pcov for code coverage, and Xdebug installed but off. `XDEBUG=1` turns step debugging on, as it does on your machine (see [Debug your extension](debugging.mdx)).
 - Node.js 22 with npm, the version that CI runs.
-- Ahoy, when Ahoy is your command wrapper.
+- Ahoy, for a project that uses Ahoy as its command wrapper.
 - Chromium and chromedriver for [FunctionalJavascript tests](../testing/functional-javascript.mdx). Chromium runs headless, since a container has no screen, and `browser-start` finds both on `PATH`.
 - `sqlite3`, the client that `drush sql:cli` runs, and `make`.
 - `cloudflared`, for the [public tunnel](tunnel.mdx).

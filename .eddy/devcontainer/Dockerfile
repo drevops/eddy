@@ -92,6 +92,19 @@ RUN version=22.23.5 && \
     node --version && \
     npm --version
 
+# Install Ahoy, the command wrapper of a project's '.ahoy.yml'. The release
+# asset downloads with no GitHub API call, so no rate limit applies, and its
+# checksum comes from the checksums file of the release.
+# @see https://github.com/ahoy-cli/ahoy/releases
+# renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
+RUN version=3.0.2 && \
+    file="ahoy-bin-linux-$(dpkg --print-architecture)-static" && \
+    base="https://github.com/ahoy-cli/ahoy/releases/download/v${version}" && \
+    curl -fsSL -o "/tmp/${file}" "${base}/${file}" && \
+    curl -fsSL "${base}/ahoy_${version}_checksums.txt" | grep "  ${file}\$" | sed "s|  ${file}\$|  /tmp/${file}|" | sha256sum -c - && \
+    install -m 0755 "/tmp/${file}" /usr/local/bin/ahoy && \
+    rm "/tmp/${file}"
+
 # Install cloudflared, for the public tunnel that 'CLOUDFLARE_TUNNEL=1' opens,
 # from Cloudflare's signed package repository. The repository serves only the
 # latest release, so the version is not pinned. The build fails unless the key

@@ -6,17 +6,6 @@
   // The image of the lowest PHP version that the Drupal majors of the
   // extension support, tagged with the Eddy release the project came from.
   "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:canary",
-  // #;< DEV_AHOY
-  "features": {
-    // Ahoy, the command wrapper of '.ahoy.yml'.
-    "ghcr.io/devcontainers-extra/features/gh-release:1": {
-      "repo": "ahoy-cli/ahoy",
-      "binaryNames": "ahoy",
-      "version": "v3.0.2",
-      "assetRegex": "ahoy-bin-linux-(amd64|arm64)-static"
-    }
-  },
-  // #;> DEV_AHOY
   // The build, with the Rector cache in 'build/.rector', on a volume rather
   // than in the workspace: file locks work there, and it's faster than a
   // workspace that Docker Desktop shares from the host.

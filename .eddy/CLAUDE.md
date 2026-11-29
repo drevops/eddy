@@ -123,7 +123,7 @@ A replacement finds nothing once the template text drifts from the every-option 
 
 ## Dev container
 
-"Add a dev container" defaults to no. With yes, a project keeps `.devcontainer/devcontainer.json`, the `devcontainer` manager of `renovate.json`, its `.gitattributes` line and the `DEV_DEVCONTAINER` blocks. With no, `install_devcontainer()` removes all 4. It runs before `install_extension()`, since `process_internal()` deletes the marker lines of the blocks that stay. The file is JSON with comments, which the dev container spec allows, so its blocks use `// #;< TOKEN` lines, each comment on a line of its own. Ahoy comes from a feature inside a `DEV_AHOY` block.
+"Add a dev container" defaults to no. With yes, a project keeps `.devcontainer/devcontainer.json`, the `devcontainer` manager of `renovate.json`, its `.gitattributes` line and the `DEV_DEVCONTAINER` blocks. With no, `install_devcontainer()` removes all 4. It runs before `install_extension()`, since `process_internal()` deletes the marker lines of the blocks that stay. The file is JSON with comments, which the dev container spec allows, so its blocks use `// #;< TOKEN` lines, each comment on a line of its own. The image installs Ahoy, so the file has no features: a feature installs its tool each time a container is created, and the release feature calls the GitHub API, which rate-limits a shared IP.
 
 The template names `ghcr.io/drevops/eddy-devcontainer-php8.3:canary`. `install_devcontainer()` replaces it with what `devcontainer_image()` renders: the image of the lowest PHP version that the selected majors support in `drupal_version_php_versions()`, which the `test-php-min-*` jobs run, at the template version. A checkout, or a commit after a tag, has no image of its own, so it keeps `canary`. The PHP version sits in the image name, so Renovate never moves a project to another one.
 
@@ -135,7 +135,7 @@ The template names `ghcr.io/drevops/eddy-devcontainer-php8.3:canary`. `install_d
 
 - The image against `test.yml`
 - The forwarded ports against the defaults of `find_free_port()`
-- The Ahoy feature against the command wrapper, and the build volume
+- The build volume, and no features for any command wrapper
 - The workflow matrix and the `Dockerfile` stages against `drupal_version_php_versions()`
 - The Node.js major of the image against `test.yml`
 - Every `# renovate:` comment against the regex custom manager
