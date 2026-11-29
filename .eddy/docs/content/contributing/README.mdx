@@ -44,6 +44,22 @@ ahoy test    # or: make test
 
 The PHPUnit suite in `.eddy/tests/` that validates the scaffold runs separately, as [Scaffold tests](scaffold-tests.mdx) shows.
 
+## Submit a change
+
+A pull request merges after it passes the checks that the ruleset on `main` requires. To submit a change:
+
+1. Create a branch, or fork the repository when you can't push to it.
+2. Add tests with every new feature and every bug fix: PHPUnit tests in `tests/src/` for the demo extension, and scaffold tests in `.eddy/tests/` for `install.php` and the tooling.
+3. Run `ahoy lint`, `ahoy test` and the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.
+4. Open a pull request against `main`.
+
+The ruleset on `main` requires these checks:
+
+- The `lint-*` and `test-php-*` jobs of the `Test` workflow, `test.yml`
+- The `eddy-test-tooling`, `eddy-test-embed`, `eddy-test-docs` and `eddy-test-actions` jobs of the `Test Eddy` workflow, `eddy-test.yml`
+- `codecov/patch` and `codecov/project`, the Codecov coverage checks
+- `zizmor`, the workflow audit
+
 ## The maintenance reference
 
 [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) is the full maintenance reference, written for AI agents and humans alike. It also covers these topics:
