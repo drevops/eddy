@@ -69,7 +69,9 @@ final class DevcontainerProjectTest extends ToolingTestCase {
     $this->devcontainerExec(['make', 'build'], $this->longTimeout);
     $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
 
-    $this->devcontainerExec(['bash', '-c', 'curl -fsS -o /dev/null "$(vendor/bin/eddy-info site-url)"']);
+    // The front page of Drupal 12 is '/admin/welcome', which answers 403 to
+    // an anonymous request.
+    $this->devcontainerExec(['bash', '-c', 'curl -fsS -o /dev/null "$(vendor/bin/eddy-info site-url)/user/login"']);
 
     // The build volume can't be removed, so the next build empties it.
     $this->devcontainerExec(['make', 'build'], $this->longTimeout);
