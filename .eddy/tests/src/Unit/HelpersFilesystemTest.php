@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\chmod_recursive;
+use function DrevOps\Eddy\Tooling\dir_is_empty;
 use function DrevOps\Eddy\Tooling\is_link_path;
 use function DrevOps\Eddy\Tooling\remove_dir;
 use function DrevOps\Eddy\Tooling\remove_link;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\chmod_recursive')]
 #[CoversFunction('DrevOps\Eddy\Tooling\is_link_path')]
 #[CoversFunction('DrevOps\Eddy\Tooling\remove_link')]
+#[CoversFunction('DrevOps\Eddy\Tooling\dir_is_empty')]
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
 final class HelpersFilesystemTest extends UnitTestCase {
@@ -134,6 +136,32 @@ final class HelpersFilesystemTest extends UnitTestCase {
 
     $this->assertFalse(remove_dir($dir));
     $this->assertDirectoryExists($dir);
+  }
+
+  #[DataProvider('dataProviderDirIsEmpty')]
+  public function testDirIsEmpty(array $structure, bool $expected): void {
+    $dir = self::$tmp . '/empty_' . uniqid();
+    self::directoryFixtureCreate($dir, $structure);
+
+    $this->assertSame($expected, dir_is_empty($dir));
+  }
+
+  public static function dataProviderDirIsEmpty(): \Iterator {
+    yield 'empty directory' => [[], TRUE];
+    yield 'a file' => [['file.txt' => 'content'], FALSE];
+    yield 'a hidden file' => [['.env' => 'content'], FALSE];
+    yield 'an empty subdirectory' => [['subdir' => []], FALSE];
+  }
+
+  public function testDirIsEmptyMissing(): void {
+    $this->assertFalse(dir_is_empty(self::$tmp . '/nonexistent_' . uniqid()));
+  }
+
+  public function testDirIsEmptyFile(): void {
+    $file = self::$tmp . '/file_' . uniqid() . '.txt';
+    File::dump($file, 'content');
+
+    $this->assertFalse(dir_is_empty($file));
   }
 
   public static function dataProviderRemoveDir(): \Iterator {
