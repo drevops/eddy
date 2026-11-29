@@ -14,4 +14,4 @@ Include the affected file or command, the steps to reproduce and the impact. You
 
 ## Verify a release
 
-Each release carries a GPG signature of its checksums and GitHub build attestations of its files. To check the installer before you run it, follow [Verify the installer](https://eddy.drevops.com/installation#verify-the-installer).
+Every release after 5.2.0 carries a GPG signature of its checksums and GitHub build attestations of its files. To check the installer before you run it, follow [Verify the installer](https://eddy.drevops.com/installation#verify-the-installer).

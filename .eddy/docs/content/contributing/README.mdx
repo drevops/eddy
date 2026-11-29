@@ -49,14 +49,15 @@ The PHPUnit suite in `.eddy/tests/` that validates the scaffold runs separately,
 A pull request merges after it passes the checks that the ruleset on `main` requires. To submit a change:
 
 1. Create a branch, or fork the repository when you can't push to it.
-2. Add tests with every new feature and every bug fix: PHPUnit tests in `tests/src/` for the demo extension, and scaffold tests in `.eddy/tests/` for `install.php` and the tooling.
-3. Run `ahoy lint`, `ahoy test` and the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.
+2. Add tests with every new feature and every bug fix. PHPUnit tests for the demo extension go in `tests/src/`, and scaffold tests for `install.php` and the tooling go in `.eddy/tests/`. Jest tests for these docs go in `.eddy/docs/tests/unit/`.
+3. Run `ahoy lint` and `ahoy test`, or `make lint` and `make test`. Then run the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.
 4. Open a pull request against `main`.
 
 The ruleset on `main` requires these checks:
 
 - The `lint-*` and `test-php-*` jobs of the `Test` workflow, `test.yml`
 - The `eddy-test-tooling`, `eddy-test-embed`, `eddy-test-docs` and `eddy-test-actions` jobs of the `Test Eddy` workflow, `eddy-test.yml`
+- The `eddy-security` job of the `Audit Eddy` workflow, `eddy-audit.yml`
 - `codecov/patch` and `codecov/project`, the Codecov coverage checks
 - `zizmor`, the workflow audit
 
