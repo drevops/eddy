@@ -32,6 +32,10 @@ final class RenovateConfigTest extends UnitTestCase {
     yield 'automerge' => ['option' => 'automerge', 'expected' => FALSE];
   }
 
+  public function testDevcontainerManagerIsEnabled(): void {
+    $this->assertContains('devcontainer', (array) (self::config()['enabledManagers'] ?? []), 'renovate.json must update the image and the features of the dev container.');
+  }
+
   public function testMinimumReleaseAge(): void {
     $config = self::config();
 
@@ -74,6 +78,28 @@ final class RenovateConfigTest extends UnitTestCase {
     yield 'npm major update' => [
       ['manager' => 'npm', 'depType' => 'dependencies', 'depName' => 'is-positive', 'updateType' => 'major'],
       ['enabled' => FALSE],
+    ];
+
+    yield 'dev container image digest' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer', 'updateType' => 'digest'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    // The tag is the lowest PHP version that the Drupal majors of the project
+    // support, which a newer PHP version must not replace.
+    yield 'dev container image PHP version' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer', 'updateType' => 'minor'],
+      ['enabled' => FALSE],
+    ];
+
+    yield 'dev container image major' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer', 'updateType' => 'major'],
+      ['enabled' => FALSE],
+    ];
+
+    yield 'dev container feature' => [
+      ['manager' => 'devcontainer', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers-extra/features/gh-release', 'updateType' => 'major'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
     ];
 
     yield 'Node.js engine' => [

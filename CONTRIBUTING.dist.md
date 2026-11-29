@@ -16,6 +16,10 @@ This guide is for developers working on this extension. Follow it to build a loc
 <!-- #;< DEV_AHOY -->
    - [Ahoy](https://github.com/ahoy-cli/ahoy), optional, as an alternative to `make`
 <!-- #;> DEV_AHOY -->
+<!-- #;< DEV_DEVCONTAINER -->
+
+   Or skip them and open the repository in its [dev container](https://eddy.drevops.com/development/dev-container), in Codespaces, DevPod or VS Code, which has them all.
+<!-- #;> DEV_DEVCONTAINER -->
 2. Clone this repository.
 3. Build the site:
 <!-- #;< DEV_MAKEFILE -->

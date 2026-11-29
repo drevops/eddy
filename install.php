@@ -158,6 +158,12 @@ function main(array $argv): int {
       default: FALSE,
       description: 'Sample hooks that only print a marker line when each build phase runs. Keep them as a starting point for your own scripts.',
     )
+    ->confirm(
+      'devcontainer',
+      'Add a dev container',
+      default: FALSE,
+      description: 'A .devcontainer/devcontainer.json for Codespaces, DevPod and VS Code. It starts an image with PHP, Composer, Node.js and Chromium, so the build needs nothing installed on your machine.',
+    )
     ->confirm('remove_self', 'Remove this script')
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
@@ -294,8 +300,8 @@ function machine_name_error(string $machine_name): ?string {
  * @return array
  *   The settings that the steps of 'install_steps()' take: 'name',
  *   'machine_name', 'type', 'drupal_versions', 'command_wrapper',
- *   'tools_remove', 'remove_examples', 'remove_self', 'branches', 'version'
- *   and 'repository'.
+ *   'tools_remove', 'remove_examples', 'remove_devcontainer', 'remove_self',
+ *   'branches', 'version' and 'repository'.
  */
 function install_settings(array $answers, array $branches, ?string $version, ?string $repository): array {
   return [
@@ -307,6 +313,8 @@ function install_settings(array $answers, array $branches, ?string $version, ?st
     'tools_remove' => array_values(array_diff(array_keys(tool_options()), (array) $answers['tools'])),
     // The prompt asks whether to keep the example scripts.
     'remove_examples' => !$answers['examples'],
+    // The prompt asks whether to add the dev container.
+    'remove_devcontainer' => !$answers['devcontainer'],
     'remove_self' => (bool) $answers['remove_self'],
     'branches' => $branches,
     'version' => $version,
@@ -531,6 +539,8 @@ Environment variables (to pre-fill prompts):
                           functional_javascript, renovate.
   INSTALL_EXAMPLES        Keep example lifecycle scripts: true or false. They
                           are removed by default.
+  INSTALL_DEVCONTAINER    Add a dev container: true or false. It is left out
+                          by default.
   INSTALL_REMOVE_SELF     Remove this script: true or false.
   INSTALL_PROCEED         Proceed with installation: true or false.
 
@@ -594,8 +604,10 @@ function print_version(): void {
  * @param string|null $repository
  *   The GitHub repository the README badges name, as 'owner/name', or NULL to
  *   read it from the 'origin' remote.
+ * @param bool $remove_devcontainer
+ *   Whether to remove the dev container.
  */
-function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL): void {
+function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE): void {
   // Validate required values.
   if ($extension_name === '') {
     throw new \Exception('Name is required.');
@@ -638,6 +650,7 @@ function process(string $extension_name, string $extension_machine_name, string 
     'command_wrapper' => $command_wrapper,
     'tools_remove' => $tools_remove,
     'remove_examples' => $remove_examples,
+    'remove_devcontainer' => $remove_devcontainer,
     'remove_self' => $remove_self,
     'branches' => $branches,
     'version' => $version,
@@ -663,6 +676,7 @@ function install_steps(): array {
     'install_drupal_versions' => ['Targeting the Drupal versions', install_drupal_versions(...)],
     'install_command_wrapper' => ['Setting up the command wrappers', install_command_wrapper(...)],
     'install_tools' => ['Removing the unselected tools', install_tools(...)],
+    'install_devcontainer' => ['Setting up the dev container', install_devcontainer(...)],
     'install_extension' => ['Renaming the template', install_extension(...)],
     'install_workflow_branches' => ['Setting the workflow branches', install_workflow_branches(...)],
     'install_cleanup' => ['Cleaning up', install_cleanup(...)],
@@ -768,6 +782,31 @@ function install_tools(array $settings): string {
 }
 
 /**
+ * Keep the dev container, or remove it.
+ *
+ * Its '#;< DEV_DEVCONTAINER' blocks must go before 'process_internal()'
+ * removes the marker lines of the blocks that stay, so this step runs before
+ * the template is renamed.
+ *
+ * @param array $settings
+ *   The settings that 'install_settings()' builds.
+ *
+ * @return string
+ *   Whether the project has the dev container.
+ */
+function install_devcontainer(array $settings): string {
+  if (!$settings['remove_devcontainer']) {
+    return 'Added the dev container';
+  }
+
+  remove_dir('.devcontainer');
+  remove_tokens_with_content('DEV_DEVCONTAINER');
+  remove_renovate_manager('devcontainer');
+
+  return 'No dev container';
+}
+
+/**
  * Rename and rewrite the template as the extension.
  *
  * @param array $settings
@@ -860,8 +899,9 @@ function extension_types_remove(string $extension_type): array {
  *
  * The template names every supported major in the 'core_version_requirement'
  * of the extension and in the comment that opens 'phpunit.xml', and its
- * README shows a badge for every PHP version they support. Each is replaced
- * with the same text for the selected majors.
+ * README shows a badge for every PHP version they support. The dev container
+ * starts the image of the lowest of those PHP versions. Each is replaced with
+ * the same text for the selected majors.
  *
  * @param array<string> $majors
  *   The selected Drupal majors.
@@ -871,6 +911,7 @@ function process_drupal_version_text(array $majors): void {
 
   replace_string_content(core_version_requirement($supported), core_version_requirement($majors));
   replace_string_content(php_badges($supported), php_badges($majors));
+  replace_string_content(devcontainer_image($supported), devcontainer_image($majors));
 
   // A 'phpunit.d<major>.xml' replaces 'phpunit.xml' in the build of its major.
   $own_config_majors = array_filter($supported, static fn(string $major): bool => file_exists('phpunit.d' . $major . '.xml'));
@@ -1040,6 +1081,32 @@ function phpunit_config_comment(array $majors): string {
   }
 
   return '<!-- Drupal ' . join_list($majors) . ' PHPUnit configuration. -->';
+}
+
+/**
+ * Render the image that the dev container of a project starts.
+ *
+ * The image is the one for the lowest PHP version that the Drupal majors
+ * support, which the 'test-php-min-*' jobs of '.github/workflows/test.yml'
+ * run.
+ *
+ * @param array<int|string> $majors
+ *   The Drupal majors, in any order.
+ *
+ * @return string
+ *   The image, such as 'ghcr.io/drevops/eddy-devcontainer:8.3'.
+ */
+function devcontainer_image(array $majors): string {
+  $php_versions = drupal_version_php_versions();
+  $versions = [];
+
+  foreach ($majors as $major) {
+    $versions[] = $php_versions[(int) $major][0] ?? NULL;
+  }
+
+  $versions = sort_php_versions(array_values(array_filter($versions, is_string(...))));
+
+  return 'ghcr.io/drevops/eddy-devcontainer:' . ($versions[0] ?? '');
 }
 
 /**
@@ -1299,6 +1366,7 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', '.claude');
   uncomment_line('.gitattributes', '.ahoy.yml');
   uncomment_line('.gitattributes', '.cspell.json');
+  uncomment_line('.gitattributes', '.devcontainer');
   uncomment_line('.gitattributes', '.editorconfig');
   uncomment_line('.gitattributes', '.eslintignore');
   uncomment_line('.gitattributes', '.eslintrc.json');
@@ -2463,7 +2531,7 @@ function remove_npm(array $tools_remove): void {
     replace_string_content('(Composer, npm, Drush)', '(Composer, Drush)');
     @unlink('package.json');
     @unlink('package-lock.json');
-    remove_renovate_npm();
+    remove_renovate_manager('npm');
 
     return;
   }
@@ -2529,18 +2597,28 @@ function remove_npm(array $tools_remove): void {
 
 /**
  * Remove the npm configuration from 'renovate.json'.
+ */
+function remove_renovate_npm(): void {
+  remove_renovate_manager('npm');
+}
+
+/**
+ * Remove the configuration of a Renovate manager from 'renovate.json'.
  *
- * 'npm' goes from 'enabledManagers' and from the 'matchManagers' of each
- * package rule, and a rule left with no manager goes with it.
+ * The manager goes from 'enabledManagers' and from the 'matchManagers' of
+ * each package rule, and a rule left with no manager goes with it.
  *
  * The 'lockFileMaintenance' block goes once every manager left has no lock
  * file. An empty or missing 'enabledManagers' enables every manager, so the
  * block stays then.
  *
  * Each list of scalars stays on 1 line, as the template writes it, so the
- * file changes only where npm goes.
+ * file changes only where the manager goes.
+ *
+ * @param string $manager
+ *   The manager, such as 'npm'.
  */
-function remove_renovate_npm(): void {
+function remove_renovate_manager(string $manager): void {
   $file = 'renovate.json';
   $config = read_json_file($file);
 
@@ -2548,20 +2626,20 @@ function remove_renovate_npm(): void {
     return;
   }
 
-  $managers_without_lock_file = ['github-actions'];
-  $without_npm = static fn(array $managers): array => array_values(array_filter($managers, static fn(mixed $manager): bool => $manager !== 'npm'));
+  $managers_without_lock_file = ['devcontainer', 'github-actions'];
+  $without_manager = static fn(array $managers): array => array_values(array_filter($managers, static fn(mixed $item): bool => $item !== $manager));
   $updated = $config;
 
   if (is_array($updated['enabledManagers'] ?? NULL)) {
-    $updated['enabledManagers'] = $without_npm($updated['enabledManagers']);
+    $updated['enabledManagers'] = $without_manager($updated['enabledManagers']);
   }
 
   if (is_array($updated['packageRules'] ?? NULL)) {
     $rules = [];
 
     foreach ($updated['packageRules'] as $rule) {
-      if (is_array($rule) && is_array($rule['matchManagers'] ?? NULL) && in_array('npm', $rule['matchManagers'], TRUE)) {
-        $rule['matchManagers'] = $without_npm($rule['matchManagers']);
+      if (is_array($rule) && is_array($rule['matchManagers'] ?? NULL) && in_array($manager, $rule['matchManagers'], TRUE)) {
+        $rule['matchManagers'] = $without_manager($rule['matchManagers']);
 
         if ($rule['matchManagers'] === []) {
           continue;

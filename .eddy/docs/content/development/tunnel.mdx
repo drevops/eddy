@@ -8,7 +8,7 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Public tunnel
 
-A remote development environment runs the PHP webserver on the `localhost` of a remote machine, which your own browser can't reach. Codespaces, DevPod, a remote Docker host and an SSH dev box all work this way. The [tooling](tooling.mdx) can expose the webserver through a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), a public `*.trycloudflare.com` HTTPS URL that needs no account, DNS or configuration. This page covers turning the tunnel on, what it changes and opening the site on a phone.
+A remote development environment runs the PHP webserver on the `localhost` of a remote machine, which your own browser can't reach. Codespaces, DevPod, a remote Docker host and an SSH dev box all work this way. The editor of a [dev container](dev-container.mdx) forwards the port for you, so you need the tunnel there only to share the site or to open it on a phone. The [tooling](tooling.mdx) can expose the webserver through a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), a public `*.trycloudflare.com` HTTPS URL that needs no account, DNS or configuration. This page covers turning the tunnel on, what it changes and opening the site on a phone.
 
 :::warning Anyone with the URL can reach the site
 

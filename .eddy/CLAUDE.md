@@ -7,6 +7,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 ## Layout
 
 - `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`) plus the `update-assets.php` generator and a small `svg-term` Node wrapper. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
+- `.eddy/devcontainer/` - The definition of the `ghcr.io/drevops/eddy-devcontainer` image that the `.devcontainer/devcontainer.json` of a project names. See [Dev container](#dev-container).
 - `.eddy/docs/` - The Docusaurus documentation site, with its pages in `.eddy/docs/content/`. It's the home of the user-facing docs: `README.md`, `MIGRATION.md` and `CONTRIBUTING.md` only point into it. See [Documentation site](#documentation-site).
 - `.eddy/installer/` - `verify-release.php`, which the installer release workflow runs to check the signed checksums of a release. See [Installer releases](#installer-releases).
 - `.eddy/tests/` - PHPUnit suite that validates the scaffold itself: the `install.php` interactive flow, the tooling commands in `.eddy/tooling/src/` with their installer `scripts/eddy-tooling`, and the resulting project structure. Snapshots live under `.eddy/tests/fixtures/install/`.
@@ -46,6 +47,7 @@ Neither leaves a run of blank lines behind. When the lines they delete sit betwe
 | `DEV_LINT`                                          | No linter and no CSpell is selected          |
 | `DEV_NPM`                                           | No tool from `npm_specs()` is selected       |
 | `DEV_AHOY`, `DEV_MAKEFILE`                          | That command wrapper isn't selected          |
+| `DEV_DEVCONTAINER`                                  | "Add a dev container" is answered no         |
 | `DEV_COMMAND_WRAPPER`                               | No command wrapper is selected               |
 | `DEV_NO_COMMAND_WRAPPER`                            | At least 1 command wrapper is selected       |
 | `META`                                              | Always, since it wraps scaffold-only content |
@@ -67,7 +69,7 @@ Every tool configuration names only the custom directory of the extension's type
 
 JSON holds no markers, so the words a tool adds to the `words` of `.cspell.json` are listed in its `cspell_words` in `tool_specs()`. Once every other change is done, `remove_unused_cspell_words()` removes the listed words of each dropped tool that no project file uses. A word that the extension name or a kept `install.php` uses stays, and so do generic words such as `webroot`, which no tool lists.
 
-For the same reason, `remove_renovate_npm()` edits `renovate.json` as JSON once every tool in `npm_specs()` is gone. It removes `npm` from `enabledManagers` and from the `matchManagers` of each package rule, and removes a rule that matched only npm. It removes the `lockFileMaintenance` block only when every manager left is in its list of managers without a lock file, which holds `github-actions`, so a manager with a lock file, such as Composer, keeps the block. A manager without a lock file that the template turns on goes in that list. The function writes each list of scalars back on 1 line, as the template does, so the file loses only the npm lines and the update skill's 3-way merge carries nothing else into a project. Keep that layout in `renovate.json`: `InstallHelpersTest` fails when the file doesn't come back byte for byte from a read and a write.
+For the same reason, `remove_renovate_manager()` edits `renovate.json` as JSON: for `npm` once every tool in `npm_specs()` is gone, and for `devcontainer` when the project has no dev container. It removes `npm` from `enabledManagers` and from the `matchManagers` of each package rule, and removes a rule that matched only npm. It removes the `lockFileMaintenance` block only when every manager left is in its list of managers without a lock file, which holds `devcontainer` and `github-actions`, so a manager with a lock file, such as Composer, keeps the block. A manager without a lock file that the template turns on goes in that list. The function writes each list of scalars back on 1 line, as the template does, so the file loses only the npm lines and the update skill's 3-way merge carries nothing else into a project. Keep that layout in `renovate.json`: `InstallHelpersTest` fails when the file doesn't come back byte for byte from a read and a write.
 
 Blocks of different tokens can nest, because `install.php` strips 1 token at a time: a `DEV_FUNCTIONAL_JAVASCRIPT` block inside a `DEV_MAKEFILE` block goes when either token is stripped.
 
@@ -118,6 +120,18 @@ A replacement finds nothing once the template text drifts from the every-option 
 5. Document it: the feature lists in `README.md` and `.eddy/docs/content/README.mdx`, the `TOOLS` list of the home page in `.eddy/docs/src/pages/index.js` and the text of the stop in its `STATIONS` that runs the tool, such as the linters of the coding standards stop, the tools table in `.eddy/docs/content/development/coding-standards.mdx`, the Tools row in `.eddy/docs/content/installation.mdx`, and the ignore-failure table in `.eddy/docs/content/continuous-integration/configuration.mdx` when its CI step has a `CI_<TOOL>_IGNORE_FAILURE` variable. `DocumentationTest` fails until that table lists every toggle of `test.yml`.
 6. Add the tool to the Tools list in `.eddy/skills/update-consumer-eddy/SKILL.md`, followed by the file that marks it, such as `` `phpcs` (`phpcs.xml`) ``. `DocumentationTest` fails until it's there, because the update skill would otherwise remove the tool from every project it updates.
 7. Add the tool to `dataProviderProcessRemovesTools()` and `dataProviderProcessRemovesGitattributes()` in `InstallProcessTest`. In `InstallTest`, add it to `defaultAnswers()` and to every `tools` answer other than the empty one of `no_tools`, and add a `no_<tool>` dataset, then regenerate the snapshot fixtures.
+
+## Dev container
+
+"Add a dev container" defaults to no. With yes, a project keeps `.devcontainer/devcontainer.json`, the `devcontainer` manager of `renovate.json`, its `.gitattributes` line and the `DEV_DEVCONTAINER` blocks. With no, `install_devcontainer()` removes all 4. It runs before `install_extension()`, since `process_internal()` deletes the marker lines of the blocks that stay. The file is JSON with comments, which the dev container spec allows, so its blocks use `// #;< TOKEN` lines, each comment on a line of its own. Ahoy comes from a feature inside a `DEV_AHOY` block.
+
+The file starts `ghcr.io/drevops/eddy-devcontainer:<php>`, and `devcontainer_image()` renders the tag as the lowest PHP version that the selected majors support in `drupal_version_php_versions()`, which the `test-php-min-*` jobs run. `.eddy/devcontainer/` defines the image: `Dockerfile` and `install.sh` add what `mcr.microsoft.com/devcontainers/php:<php>-trixie` lacks, `check.sh` becomes `eddy-devcontainer-check` in the image, and `devcontainer.json` adds the Node.js feature and the settings that every container gets from the image's metadata. Trixie, because Drupal 12 needs SQLite 3.45 or later.
+
+`.github/workflows/eddy-devcontainer.yml` builds the image of every PHP version on amd64 and arm64 runners and runs `eddy-devcontainer-check` in each. A push to `main` and the weekly run publish the 2 architectures as `<php>-amd64` and `<php>-arm64`, then 1 manifest as `<php>`. A pull request publishes nothing. Its `eddy-test-devcontainer` job generates a module with the dev container, starts it with the Dev Containers CLI from the image it built and runs `.eddy/devcontainer/test-project.sh` inside it, with the in-tree tooling served as the release. The package `ghcr.io/drevops/eddy-devcontainer` must be public for projects to pull it.
+
+`DevcontainerTest` checks the file against the files it has to agree with: the tag against `test.yml`, the forwarded ports against the defaults of `find_free_port()`, the Ahoy feature against the command wrapper, the build volume, the workflow matrix against `drupal_version_php_versions()`, and the file against the dev container schema in `.eddy/tests/fixtures/devcontainer/`. A new PHP version that a major supports needs no change there, but the matrix of the workflow has to list it.
+
+`build/` sits on a volume in the dev container, so `eddy-assemble` empties it when it can't remove it.
 
 ## Workflow branches
 
@@ -377,6 +391,8 @@ GitHub has no API for the social preview, so upload the new PNG by hand in the r
 ## CI
 
 `.github/workflows/eddy-test.yml` runs the suite across the `p0`-`p5` groups on Ubuntu, macOS and Windows, runs `p3` and `p4` once per WebDriver backend (Selenium on Ubuntu only, chromedriver on all 3), and validates `.eddy/tests/composer.json` and the tooling package's `composer.json` (validate + normalize) plus the PHP lint step in `p0`. The `eddy-test-embed` job verifies the Prompty release named in the `@embed-start` marker of `install.php`, by attestation and by the GPG signature of its `SHA256SUMS`, then runs that release's `embed.php --check` on `install.php` and on a changed copy, which must fail. A second job (`eddy-test-docs`) builds and tests the documentation site, uploads the coverage of its components to Codecov and deploys the site to Netlify, and a third (`eddy-test-actions`) lints the workflow YAML with `yamllint` and `actionlint` and checks it for security issues with Zizmor.
+
+`.github/workflows/eddy-devcontainer.yml` builds, checks and publishes the dev container image, and tests a generated project in it (see [Dev container](#dev-container)).
 
 `.github/workflows/eddy-publish-tooling.yml` publishes `.eddy/tooling/` to the same-named branch of `drevops/eddy-tooling` on every push to `main` and to a branch whose name contains `eddy-tooling`.
 

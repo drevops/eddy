@@ -1,0 +1,260 @@
+name: Eddy dev container
+
+# Builds the image that the '.devcontainer/devcontainer.json' of a project
+# names, ghcr.io/drevops/eddy-devcontainer:<php>, from '.eddy/devcontainer/'.
+#
+# Every run builds the image of each PHP version on an amd64 and an arm64
+# runner, and checks it from inside a container. A push to 'main' and the
+# weekly run publish the images, and a pull request publishes nothing. The
+# weekly run picks up updates to the base image, the Debian packages and the
+# features.
+#
+# Every run also generates a module with the dev container, starts it from
+# the image it built and builds the site in it.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.devcontainer/**'
+      - '.eddy/devcontainer/**'
+      - '.eddy/tooling/src/**'
+      - '.github/workflows/eddy-devcontainer.yml'
+      - 'install.php'
+
+  pull_request:
+    branches:
+      - main
+      - 'feature/**'
+    paths:
+      - '.devcontainer/**'
+      - '.eddy/devcontainer/**'
+      - '.eddy/tooling/src/**'
+      - '.github/workflows/eddy-devcontainer.yml'
+      - 'install.php'
+
+  schedule:
+    - cron: '23 3 * * 1'
+
+  workflow_dispatch:
+
+concurrency:
+  group: eddy-devcontainer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/drevops/eddy-devcontainer
+  # Only this repository publishes, never a fork or a pull request.
+  PUBLISH: ${{ github.repository == 'drevops/eddy' && github.event_name != 'pull_request' }}
+
+jobs:
+  eddy-devcontainer-lint:
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read the scripts of the image.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the scripts of the image with ShellCheck
+        run: shellcheck .eddy/devcontainer/*.sh
+
+  # 1 job for each PHP version and architecture, each on a runner of that
+  # architecture: under emulation the build takes far longer.
+  eddy-devcontainer-build:
+    needs: eddy-devcontainer-lint
+
+    runs-on: ${{ matrix.runner }}
+
+    timeout-minutes: 60
+
+    permissions:
+      contents: read # Read the image definition.
+      packages: write # Push the image to GitHub Container Registry.
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        # Every PHP version that a Drupal major supports in install.php, which
+        # 'DevcontainerTest' checks.
+        php: ['8.3', '8.4', '8.5']
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # The command runs in a container started from the image just built, as
+      # its own user, so it checks what a new dev container has.
+      - name: Build and check the image
+        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+        with:
+          configFile: .eddy/devcontainer/devcontainer.json
+          imageName: ${{ env.IMAGE }}
+          imageTag: ${{ matrix.php }}-${{ matrix.arch }}
+          cacheFrom: ${{ env.IMAGE }}:${{ matrix.php }}-${{ matrix.arch }}
+          push: ${{ env.PUBLISH == 'true' && 'always' || 'never' }}
+          env: |
+            EXPECTED_PHP=${{ matrix.php }}
+          runCmd: |
+            set -e
+            # The base image sets PHP_VERSION to the full version, such as
+            # 8.3.30, so the expected version comes in a variable of its own.
+            php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === getenv("EXPECTED_PHP") ? 0 : 1);'
+            node --version | grep -q '^v22\.'
+            eddy-devcontainer-check
+
+  # 1 tag for both architectures, so each machine pulls its own.
+  eddy-devcontainer-publish:
+    needs: eddy-devcontainer-build
+
+    if: github.repository == 'drevops/eddy' && github.event_name != 'pull_request'
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # No repository access is needed beyond the default.
+      packages: write # Push the multi-architecture manifests.
+
+    strategy:
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Publish the manifest
+        env:
+          PHP: ${{ matrix.php }}
+        run: docker buildx imagetools create --tag "${IMAGE}:${PHP}" "${IMAGE}:${PHP}-amd64" "${IMAGE}:${PHP}-arm64"
+
+  # Generates a module with the dev container, starts it with the Dev
+  # Containers CLI from the image that this run builds, and builds the site
+  # inside it, as Codespaces, DevPod and VS Code would.
+  eddy-test-devcontainer:
+    needs: eddy-devcontainer-lint
+
+    runs-on: ubuntu-26.04
+
+    timeout-minutes: 90
+
+    permissions:
+      contents: read # Read the template the module is generated from.
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        include:
+          # The lowest PHP version of the selected majors names the image.
+          - drupal-version: '10,11'
+            php-version: '8.3'
+          - drupal-version: '12'
+            php-version: '8.5'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: 8.3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # The tag is the one the project names, so the CLI starts the image of
+      # this run rather than the published one.
+      - name: Build the image
+        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
+        env:
+          PHP_VERSION: ${{ matrix.php-version }}
+        with:
+          configFile: .eddy/devcontainer/devcontainer.json
+          imageName: ${{ env.IMAGE }}
+          imageTag: ${{ matrix.php-version }}
+          cacheFrom: ${{ env.IMAGE }}:${{ matrix.php-version }}-amd64
+          push: never
+
+      - name: Generate a module with the dev container
+        env:
+          DRUPAL_VERSION: ${{ matrix.drupal-version }}
+          PHP_VERSION: ${{ matrix.php-version }}
+        run: |
+          project="${RUNNER_TEMP}/force_crystal"
+          mkdir -p "${project}"
+          git archive HEAD | tar -x -C "${project}"
+          cd "${project}"
+          INSTALL_NAME='Force Crystal' \
+          INSTALL_MACHINE_NAME=force_crystal \
+          INSTALL_TYPE=module \
+          INSTALL_DRUPAL_VERSION="${DRUPAL_VERSION}" \
+          INSTALL_COMMAND_WRAPPER=ahoy,makefile \
+          INSTALL_TOOLS=phpcs,phpstan,rector,twigcs,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate \
+          INSTALL_EXAMPLES=false \
+          INSTALL_DEVCONTAINER=true \
+          INSTALL_REMOVE_SELF=true \
+          INSTALL_PROCEED=true \
+          php install.php
+          grep -F "\"image\": \"${IMAGE}:${PHP_VERSION}\"" .devcontainer/devcontainer.json
+          echo "PROJECT=${project}" >> "$GITHUB_ENV"
+
+      # The project installs the tooling from a release, as every generated
+      # project does. A Composer home that serves the tooling of this commit
+      # as that release lets the test run it instead.
+      - name: Serve the tooling of this commit
+        run: |
+          version="$(php -r '$m = json_decode(file_get_contents($argv[1]), TRUE); preg_match("/\d+(?:\.\d+)*/", $m["require-dev"]["drevops/eddy-tooling"], $v); echo $v[0];' "${PROJECT}/composer.dev.json")"
+          mkdir -p "${RUNNER_TEMP}/composer-home"
+          printf '{"repositories":[{"type":"path","url":"/opt/eddy/tooling","options":{"symlink":false,"versions":{"drevops/eddy-tooling":"%s"}}}]}\n' "${version}" > "${RUNNER_TEMP}/composer-home/config.json"
+
+      - name: Start the dev container
+        run: >-
+          npx --yes @devcontainers/cli@0.90.0 up
+          --workspace-folder "${PROJECT}"
+          --mount "type=bind,source=${GITHUB_WORKSPACE}/.eddy,target=/opt/eddy"
+          --mount "type=bind,source=${RUNNER_TEMP}/composer-home,target=/opt/composer-home"
+
+      - name: Test the project in the dev container
+        env:
+          PHP_VERSION: ${{ matrix.php-version }}
+        run: npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder "${PROJECT}" bash /opt/eddy/devcontainer/test-project.sh "${PHP_VERSION}"

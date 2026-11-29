@@ -1236,7 +1236,9 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesRenovateNpm')]
   public function testProcessRemovesRenovateNpm(array $tools_remove, bool $expect_npm): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE);
+    // The dev container keeps its manager, so the file stays as the template
+    // writes it while npm stays too.
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, remove_devcontainer: FALSE);
 
     $renovate = File::read(self::$sut . '/renovate.json');
     $config = json_decode($renovate, TRUE);
@@ -1247,7 +1249,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect_npm, str_contains($renovate, 'npm'), 'renovate.json npm presence mismatch.');
     $this->assertSame($expect_npm, array_key_exists('lockFileMaintenance', $config), 'renovate.json lock file maintenance presence mismatch.');
     $this->assertSame($expect_npm, $renovate === File::read(self::rootDir() . '/renovate.json'), 'renovate.json differs from the template only without npm.');
-    $this->assertSame($expect_npm ? ['github-actions', 'npm'] : ['github-actions'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
+    $this->assertSame($expect_npm ? ['github-actions', 'npm', 'devcontainer'] : ['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
   }
 

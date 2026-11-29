@@ -14,7 +14,7 @@
     },
     "pinDigests": true,
     "branchPrefix": "deps/",
-    "enabledManagers": ["github-actions", "npm"],
+    "enabledManagers": ["github-actions", "npm", "devcontainer"],
     "packageRules": [
         {
             "matchDepNames": ["node", "yarn"],
@@ -24,6 +24,12 @@
         {
             "matchManagers": ["npm"],
             "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
+            "matchManagers": ["devcontainer"],
+            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer"],
+            "matchUpdateTypes": ["major", "minor"],
             "enabled": false
         },
         {

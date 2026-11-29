@@ -1,0 +1,27 @@
+{
+  // The definition of ghcr.io/drevops/eddy-devcontainer, which the
+  // 'eddy-devcontainer.yml' workflow builds once for each PHP version. The
+  // features and the settings below are kept in the image's metadata, so they
+  // apply to every container that a project starts from the image.
+  "name": "Eddy",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": {
+      "PHP_VERSION": "${localEnv:PHP_VERSION:8.3}"
+    }
+  },
+  "features": {
+    // The Node.js version that the CI of a project runs.
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
+  "containerEnv": {
+    // 'start' serves on localhost, which is ::1 in this image, and a port
+    // forward connects to 127.0.0.1. With the address named, the webserver
+    // listens where the forward connects, and the links that Eddy prints still
+    // open. 0.0.0.0 would listen too, but browsers refuse links to it.
+    "WEBSERVER_HOST": "127.0.0.1"
+  },
+  "remoteUser": "vscode"
+}

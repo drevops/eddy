@@ -451,6 +451,37 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
+  #[DataProvider('dataProviderDevcontainerPageIsLinked')]
+  public function testDevcontainerPageIsLinked(string $path, string $link): void {
+    $this->assertStringContainsString('](' . $link . ')', File::read(self::docsDir() . '/' . $path), sprintf('%s does not link to the dev container page.', $path));
+  }
+
+  public static function dataProviderDevcontainerPageIsLinked(): \Iterator {
+    yield 'development section' => ['path' => 'development/README.mdx', 'link' => 'dev-container.mdx'];
+    yield 'installer question' => ['path' => 'installation.mdx', 'link' => 'development/dev-container.mdx'];
+  }
+
+  /**
+   * @param array<int, string> $needles
+   */
+  #[DataProvider('dataProviderDevcontainerPageCoversTrap')]
+  public function testDevcontainerPageCoversTrap(array $needles): void {
+    preg_match('/^## Traps\n(.*?)(?=^## |\z)/ms', File::read(self::docsDir() . '/development/dev-container.mdx'), $matches);
+    $section = $matches[1] ?? '';
+
+    $this->assertNotSame('', $section, 'The dev container page has no "Traps" section.');
+
+    foreach ($needles as $needle) {
+      $this->assertStringContainsString($needle, $section, sprintf('The "Traps" section of the dev container page does not name %s.', $needle));
+    }
+  }
+
+  public static function dataProviderDevcontainerPageCoversTrap(): \Iterator {
+    yield 'a PHP without sodium' => [['`sodium`', 'mise', '`lcobucci/jwt`']];
+    yield 'flock() on a shared workspace' => [['`flock()`', 'Rector', '`build/.rector`']];
+    yield 'git stat data on a shared workspace' => [['`core.checkStat`', '`minimal`']];
+  }
+
   public function testHomePageListsDrupalMajors(): void {
     $majors = array_map(strval(...), array_keys(drupal_version_options()));
 
