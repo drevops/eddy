@@ -67,6 +67,14 @@ const TEMPLATE_ARCHIVE_URL = '__EDDY_TEMPLATE_ARCHIVE_URL__';
  */
 const TEMPLATE_ARCHIVE_SHA256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
 
+/**
+ * The name that the dev container holds between 2 install steps.
+ *
+ * 'install_devcontainer()' writes it in place of the template name, and
+ * 'install_extension()' replaces it after the generic replacements.
+ */
+const DEVCONTAINER_NAME_TOKEN = '__EDDY_DEVCONTAINER_NAME__';
+
 // phpcs:disable
 // @embed-start class=Prompty version=1.3.2 mode=compact sha256=d1d8c33022f859cb674882d5fe42dc1b4d960fe55572fcc81e668801dbc18be4 embedder=05202fc29292501981cb1c5cbcc7d0b3f750da1a3f5cf3cebcd02dde0edf7ccd
 /**
@@ -802,7 +810,10 @@ function install_devcontainer(array $settings): string {
   if (!$settings['remove_devcontainer']) {
     $supported = array_map(strval(...), array_keys(drupal_version_options()));
     replace_string_content(devcontainer_image($supported), devcontainer_image(array_map(strval(...), $settings['drupal_versions']), $settings['version']));
-    set_devcontainer_name($settings['name']);
+    // 'install_extension()' writes the name after the bulk replacements of
+    // 'process_internal()', which would rewrite a name that holds 'Your
+    // Extension'.
+    replace_devcontainer_name('Your Extension', DEVCONTAINER_NAME_TOKEN);
 
     return 'Added the dev container';
   }
@@ -815,26 +826,26 @@ function install_devcontainer(array $settings): string {
 }
 
 /**
- * Write the extension name into the dev container as a JSON string.
+ * Replace the name in the dev container, written as a JSON string.
  *
- * The replacement of 'Your Extension' in 'process_internal()' inserts the
- * name as it is, so a quote or a backslash in the name would break the JSON.
+ * The generic replacements insert a name as it is, so a quote or a backslash
+ * in it would break the JSON.
  *
- * @param string $name
- *   The extension name.
+ * @param string $from
+ *   The name to replace.
+ * @param string $to
+ *   The name that replaces it.
  */
-function set_devcontainer_name(string $name): void {
+function replace_devcontainer_name(string $from, string $to): void {
   $file = '.devcontainer/devcontainer.json';
   $content = @file_get_contents($file);
 
   if ($content === FALSE) {
-    // @codeCoverageIgnoreStart
     return;
-    // @codeCoverageIgnoreEnd
   }
 
-  $encoded = json_encode($name, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-  file_put_contents($file, str_replace('"name": "Your Extension"', '"name": ' . $encoded, $content));
+  $encode = static fn(string $name): string => json_encode($name, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+  file_put_contents($file, str_replace('"name": ' . $encode($from), '"name": ' . $encode($to), $content));
 }
 
 /**
@@ -856,6 +867,8 @@ function install_extension(array $settings): string {
   process_extension_type_text($settings['type']);
 
   process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository());
+
+  replace_devcontainer_name(DEVCONTAINER_NAME_TOKEN, $settings['name']);
 
   return sprintf('Named the %s %s', $settings['type'], $settings['machine_name']);
 }

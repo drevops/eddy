@@ -268,12 +268,15 @@ jobs:
 
       # A release older than the newest one, such as a patch of an earlier
       # minor, leaves 'latest' on the newest release. A pre-release never
-      # matches.
+      # matches, and neither does a tag off the default branch, which never
+      # publishes.
       - name: Check whether the release is the newest
         id: newest
         if: github.ref_type == 'tag'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          newest="$(git tag --list --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+          newest="$(git tag --list --merged "origin/${DEFAULT_BRANCH}" --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
           if [ "${newest}" = "${GITHUB_REF_NAME}" ]; then latest=true; else latest=false; fi
           echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
 

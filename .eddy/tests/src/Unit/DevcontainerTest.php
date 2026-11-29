@@ -357,6 +357,7 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'plain' => ['My Extension'];
     yield 'quotes' => ['My "Quoted" Extension'];
     yield 'backslash' => ['My \\ Extension'];
+    yield 'template name and quotes' => ['Your Extension "Helper"'];
   }
 
   public static function dataProviderOptIn(): \Iterator {
