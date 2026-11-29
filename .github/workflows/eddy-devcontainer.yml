@@ -179,9 +179,13 @@ jobs:
         if: matrix.project
         run: composer --working-dir=.eddy/tests install --no-interaction --no-progress
 
+      # The Dev Containers CLI builds the features on top of the image. The
+      # builder of 'setup-buildx-action' can't read the images that Docker
+      # holds, so the CLI uses Docker's own builder.
       - name: Test a generated project in a container of the image
         if: matrix.project
         env:
+          BUILDX_BUILDER: default
           PHP: ${{ matrix.php }}
           npm_config_ignore_scripts: 'true'
         run: composer --working-dir=.eddy/tests test -- --group=devcontainer --filter="testDevcontainerProject@php${PHP}"
