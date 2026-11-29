@@ -226,12 +226,15 @@ jobs:
           path: .eddy/tests/.logs/test_results
           if-no-files-found: warn
 
+      # A pull request from a fork gets no secrets. Codecov takes its upload
+      # without a token, as the repository is public, but rate-limits it, so
+      # a failed tokenless upload doesn't fail the job.
       - name: Upload coverage report to Codecov
-        if: ${{ env.CODECOV_TOKEN != '' && matrix.group == 'p0' }}
+        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           directory: .eddy/tests/.logs
-          fail_ci_if_error: true
+          fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
           token: ${{ secrets.CODECOV_TOKEN }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -335,12 +338,14 @@ jobs:
         run: npm test
         working-directory: .eddy/docs
 
+      # A pull request from a fork uploads without a token, as the step above
+      # describes.
       - name: Upload documentation coverage report to Codecov
-        if: ${{ env.CODECOV_TOKEN != '' }}
+        if: ${{ env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           directory: .eddy/docs/.logs/coverage
-          fail_ci_if_error: true
+          fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
           token: ${{ secrets.CODECOV_TOKEN }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
