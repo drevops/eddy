@@ -697,6 +697,26 @@ function remove_dir(string $dir): bool {
 }
 
 /**
+ * Check whether a directory holds no entries.
+ *
+ * @param string $dir
+ *   The directory.
+ *
+ * @return bool
+ *   TRUE for a directory without entries, FALSE for one with entries or for a
+ *   path that is not a readable directory.
+ */
+function dir_is_empty(string $dir): bool {
+  if (!is_dir($dir)) {
+    return FALSE;
+  }
+
+  $entries = @scandir($dir);
+
+  return is_array($entries) && array_diff($entries, ['.', '..']) === [];
+}
+
+/**
  * Recursively chmod a directory.
  */
 function chmod_recursive(string $dir, int $mode): void {

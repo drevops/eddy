@@ -132,13 +132,19 @@ if (is_dir($build_dir)) {
 
   error_clear_last();
 
-  if (!remove_dir($build_dir)) {
+  if (remove_dir($build_dir)) {
+    PASS('Existing build directory removed.');
+  }
+  // A volume mounted on the directory, as in the dev container, can be emptied
+  // but not removed, so the empty directory takes the place of a new one.
+  elseif (dir_is_empty($build_dir)) {
+    PASS('Existing build directory emptied. It stays, as it cannot be removed, such as when a volume is mounted on it.');
+  }
+  else {
     // The last error names the entry that is left, such as a file that a
     // process holds open on Windows.
     FAIL('Unable to remove directory %s. %s', $build_dir, error_get_last()['message'] ?? '');
   }
-
-  PASS('Existing build directory removed.');
 }
 
 $drupal_version_major = explode('.', explode('@', $drupal_version)[0])[0];

@@ -57,7 +57,9 @@ final class AssembleTest extends UnitTestCase {
    *   has_version_specific_phpunit, has_polyfill_bootstrap,
    *   create_project_result_code, installed_packages, php_requirement,
    *   expect_php_failure, dotenv, failing_call, build_dir_remains,
-   *   webserver_port, listeners, killed, robo_dry_run. A NULL drupal_release
+   *   build_dir_emptied, webserver_port, listeners, killed, robo_dry_run.
+   *   build_dir_emptied lets an assembly with build_dir_remains go on past the
+   *   removal of the build directory. A NULL drupal_release
    *   means the release resolution fails, and a NULL php_requirement makes the
    *   core lookup fail. A NULL dotenv means there is no '.env'. failing_call
    *   names the call that fails: 'unlink' for the lock file,
@@ -105,6 +107,7 @@ final class AssembleTest extends UnitTestCase {
       'dotenv' => NULL,
       'failing_call' => NULL,
       'build_dir_remains' => FALSE,
+      'build_dir_emptied' => FALSE,
       'webserver_port' => '8000',
       'listeners' => [],
       'killed' => [],
@@ -359,7 +362,7 @@ final class AssembleTest extends UnitTestCase {
       $passthru_responses[] = ['cmd' => self::killProcessesCommand(...$config['killed'])];
     }
 
-    if ($config['build_dir_remains']) {
+    if ($config['build_dir_remains'] && !$config['build_dir_emptied']) {
       $this->mockPassthruMultiple($passthru_responses);
 
       return $config;
@@ -1097,6 +1100,32 @@ final class AssembleTest extends UnitTestCase {
     $this->assertStringContainsString('Unable to remove directory build.', $output);
     $this->assertStringNotContainsString('Existing build directory removed', $output);
     $this->assertStringNotContainsString('Creating Drupal', $output);
+  }
+
+  public function testAssembleKeepsEmptiedBuildDirectory(): void {
+    self::envSet('DRUPAL_VERSION', '11');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    // A volume mounted on 'build', as in the dev container, lets remove_dir()
+    // empty the directory but not remove it. The mocked unlink() removes no
+    // file, so the directory starts empty.
+    $project_dir = self::$tmp . '/assemble_' . uniqid();
+    File::mkdir($project_dir . '/build');
+    chdir($project_dir);
+
+    // The assembly goes on into the emptied directory, and a failing
+    // 'create-project' ends it there.
+    $this->setupAssembleMocks(['build_dir_remains' => TRUE, 'build_dir_emptied' => TRUE, 'create_project_result_code' => 1]);
+    $this->mockFunction('rmdir', fn(string $dir): bool => $dir !== 'build' && \rmdir($dir));
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-assemble', 1);
+
+    $this->assertStringContainsString('Existing build directory emptied.', $output);
+    $this->assertStringNotContainsString('Unable to remove directory build.', $output);
+    $this->assertDirectoryExists($project_dir . '/build');
+    $this->assertStringContainsString('Creating Drupal 11 project.', $output);
   }
 
   /**
