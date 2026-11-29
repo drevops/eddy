@@ -1,27 +1,25 @@
 name: Eddy dev container
 
-# Builds the image that the '.devcontainer/devcontainer.json' of a project
-# names, ghcr.io/drevops/eddy-devcontainer:<php>, from '.eddy/devcontainer/'.
+# Builds the images that the '.devcontainer/devcontainer.json' of a project
+# starts, ghcr.io/drevops/eddy-devcontainer-php<version>, from
+# '.eddy/devcontainer/'.
 #
-# Every run builds the image of each PHP version on an amd64 and an arm64
-# runner, and checks it from inside a container. A push to 'main' and the
-# weekly run publish the images, and a pull request publishes nothing. The
-# weekly run picks up updates to the base image, the Debian packages and the
-# features.
+# Every run lints the Dockerfile and builds the image of each PHP version on a
+# runner of each architecture, then tests it with goss. 2 of the amd64 legs
+# also generate a module with the dev container and build, lint and test it
+# inside a container of that image.
 #
-# Every run also generates a module with the dev container, starts it from
-# the image it built and builds the site in it.
+# A push to 'main' publishes the images as 'canary', and a version tag as the
+# version and, unless it's a pre-release, 'latest'. A pull request publishes
+# nothing.
 
 on:
   push:
     branches:
       - main
-    paths:
-      - '.devcontainer/**'
-      - '.eddy/devcontainer/**'
-      - '.eddy/tooling/src/**'
-      - '.github/workflows/eddy-devcontainer.yml'
-      - 'install.php'
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
 
   pull_request:
     branches:
@@ -30,33 +28,30 @@ on:
     paths:
       - '.devcontainer/**'
       - '.eddy/devcontainer/**'
+      - '.eddy/tests/src/Functional/DevcontainerProjectTest.php'
       - '.eddy/tooling/src/**'
       - '.github/workflows/eddy-devcontainer.yml'
       - 'install.php'
 
-  schedule:
-    - cron: '23 3 * * 1'
-
   workflow_dispatch:
+
+permissions: {}
 
 concurrency:
   group: eddy-devcontainer-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/drevops/eddy-devcontainer
-  # Only this repository publishes, never a fork or a pull request.
-  PUBLISH: ${{ github.repository == 'drevops/eddy' && github.event_name != 'pull_request' }}
+  IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
+  # Only a push to this repository publishes, never a fork or a pull request.
+  PUBLISH: ${{ github.repository == 'drevops/eddy' && github.event_name == 'push' }}
 
 jobs:
   eddy-devcontainer-lint:
     runs-on: ubuntu-26.04
 
     permissions:
-      contents: read # Read the scripts of the image.
+      contents: read # Read the Dockerfile.
 
     steps:
       - name: Checkout code
@@ -64,21 +59,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the scripts of the image with ShellCheck
-        run: shellcheck .eddy/devcontainer/*.sh
+      - name: Lint the Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: .eddy/devcontainer/Dockerfile
+        continue-on-error: ${{ vars.CI_LINT_IGNORE_FAILURE == '1' }}
 
-  # 1 job for each PHP version and architecture, each on a runner of that
+  # 1 leg for each PHP version and architecture, each on a runner of that
   # architecture: under emulation the build takes far longer.
   eddy-devcontainer-build:
     needs: eddy-devcontainer-lint
 
     runs-on: ${{ matrix.runner }}
 
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     permissions:
-      contents: read # Read the image definition.
-      packages: write # Push the image to GitHub Container Registry.
+      contents: read # Read the image definition and the template.
+      packages: write # Push the image by digest.
 
     strategy:
       fail-fast: false
@@ -93,12 +91,100 @@ jobs:
             runner: ubuntu-26.04
           - arch: arm64
             runner: ubuntu-24.04-arm
+          # The image of the lowest PHP version of each set of majors.
+          - php: '8.3'
+            arch: amd64
+            project: true
+          - php: '8.5'
+            arch: amd64
+            project: true
+
+    env:
+      # renovate: datasource=github-releases depName=goss-org/goss
+      GOSS_VERSION: v0.4.10
+      # renovate: datasource=npm depName=@devcontainers/cli
+      DEVCONTAINERS_CLI_VERSION: 0.90.0
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - name: Set the image name
+        env:
+          PHP: ${{ matrix.php }}
+        run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Extract the labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+
+      # Tagged with the name a generated project starts, so the functional
+      # test runs this build and pulls nothing.
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .eddy/devcontainer
+          build-args: PHP_VERSION=${{ matrix.php }}
+          labels: ${{ steps.meta.outputs.labels }}
+          load: true
+          tags: ${{ env.IMAGE }}:canary
+          cache-from: type=gha,scope=php${{ matrix.php }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=php${{ matrix.php }}-${{ matrix.arch }}
+
+      - name: Show the image size
+        run: docker image ls "${IMAGE}"
+
+      - name: Install goss
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          dir="${RUNNER_TEMP}/goss"
+          mkdir -p "${dir}"
+          cd "${dir}" || exit 1
+          base="https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}"
+          archive="goss_${GOSS_VERSION#v}_linux_$([ "${ARCH}" = amd64 ] && echo x86_64 || echo arm64).tar.gz"
+          curl -fsSLO "${base}/${archive}"
+          curl -fsSLO "${base}/goss_${GOSS_VERSION#v}_SHA256SUMS"
+          grep " ${archive}\$" "goss_${GOSS_VERSION#v}_SHA256SUMS" | sha256sum -c -
+          tar -xzf "${archive}" goss
+          curl -fsSLO "${base}/dgoss"
+          curl -fsSLO "${base}/dgoss.sha256"
+          sha256sum -c dgoss.sha256
+          chmod +x goss dgoss
+          echo "${dir}" >> "${GITHUB_PATH}"
+          echo "GOSS_PATH=${dir}/goss" >> "${GITHUB_ENV}"
+
+      - name: Test the image with goss
+        env:
+          GOSS_FILES_PATH: .eddy/devcontainer
+          GOSS_FILES_STRATEGY: cp
+          PHP: ${{ matrix.php }}
+        run: dgoss run -e "EXPECTED_PHP=${PHP}" "${IMAGE}:canary" sleep infinity
+
+      - name: Setup PHP
+        if: matrix.project
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: 8.3
+          coverage: none
+
+      - name: Install the test dependencies
+        if: matrix.project
+        run: composer --working-dir=.eddy/tests install --no-interaction --no-progress
+
+      - name: Test a generated project in a container of the image
+        if: matrix.project
+        env:
+          PHP: ${{ matrix.php }}
+          npm_config_ignore_scripts: 'true'
+        run: composer --working-dir=.eddy/tests test -- --group=devcontainer --filter="testDevcontainerProject@php${PHP}"
 
       - name: Log in to GitHub Container Registry
         if: env.PUBLISH == 'true'
@@ -108,45 +194,89 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      # The command runs in a container started from the image just built, as
-      # its own user, so it checks what a new dev container has.
-      - name: Build and check the image
-        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
-        env:
-          PHP_VERSION: ${{ matrix.php }}
+      # Every layer comes from the build above, so this step only exports and
+      # pushes, with the provenance and the SBOM of the image.
+      - name: Push the image by digest
+        if: env.PUBLISH == 'true'
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          configFile: .eddy/devcontainer/devcontainer.json
-          imageName: ${{ env.IMAGE }}
-          imageTag: ${{ matrix.php }}-${{ matrix.arch }}
-          cacheFrom: ${{ env.IMAGE }}:${{ matrix.php }}-${{ matrix.arch }}
-          push: ${{ env.PUBLISH == 'true' && 'always' || 'never' }}
-          env: |
-            EXPECTED_PHP=${{ matrix.php }}
-          runCmd: |
-            set -e
-            # The base image sets PHP_VERSION to the full version, such as
-            # 8.3.30, so the expected version comes in a variable of its own.
-            php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === getenv("EXPECTED_PHP") ? 0 : 1);'
-            node --version | grep -q '^v22\.'
-            eddy-devcontainer-check
+          context: .eddy/devcontainer
+          build-args: PHP_VERSION=${{ matrix.php }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=php${{ matrix.php }}-${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
 
-  # 1 tag for both architectures, so each machine pulls its own.
+      - name: Save the digest
+        if: env.PUBLISH == 'true'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+
+      - name: Upload the digest
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digest-php${{ matrix.php }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Joins the 2 architectures of each PHP version under the tags of the run.
+  # It builds nothing, so only images that passed every test get a tag.
   eddy-devcontainer-publish:
     needs: eddy-devcontainer-build
 
-    if: github.repository == 'drevops/eddy' && github.event_name != 'pull_request'
+    if: github.repository == 'drevops/eddy' && github.event_name == 'push'
 
     runs-on: ubuntu-26.04
 
     permissions:
-      contents: read # No repository access is needed beyond the default.
-      packages: write # Push the multi-architecture manifests.
+      contents: read # Read the history to check the release tag.
+      packages: write # Push the multi-architecture manifest.
+      id-token: write # Sign the image attestation.
+      attestations: write # Record the image attestation.
 
     strategy:
       matrix:
         php: ['8.3', '8.4', '8.5']
 
     steps:
+      - name: Checkout code
+        if: github.ref_type == 'tag'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The release tag becomes the image tag.
+      - name: Check the release tag
+        if: github.ref_type == 'tag'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '${GITHUB_REF_NAME}' is not a version."; exit 1; }
+          git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${GITHUB_REF_NAME}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
+
+      - name: Set the image name
+        env:
+          PHP: ${{ matrix.php }}
+        run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
+
+      - name: Download the digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: digest-php${{ matrix.php }}-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -154,109 +284,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Publish the manifest
+      - name: Name the tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         env:
-          PHP: ${{ matrix.php }}
-        run: docker buildx imagetools create --tag "${IMAGE}:${PHP}" "${IMAGE}:${PHP}-amd64" "${IMAGE}:${PHP}-arm64"
-
-  # Generates a module with the dev container, starts it with the Dev
-  # Containers CLI from the image that this run builds, and builds the site
-  # inside it, as Codespaces, DevPod and VS Code would.
-  eddy-test-devcontainer:
-    needs: eddy-devcontainer-lint
-
-    runs-on: ubuntu-26.04
-
-    timeout-minutes: 90
-
-    permissions:
-      contents: read # Read the template the module is generated from.
-
-    strategy:
-      fail-fast: false
-
-      matrix:
-        include:
-          # The lowest PHP version of the selected majors names the image.
-          - drupal-version: '10,11'
-            php-version: '8.3'
-          - drupal-version: '12'
-            php-version: '8.5'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
-          persist-credentials: false
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=canary,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: 8.3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-
-      # The tag is the one the project names, so the CLI starts the image of
-      # this run rather than the published one.
-      - name: Build the image
-        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
-        env:
-          PHP_VERSION: ${{ matrix.php-version }}
-        with:
-          configFile: .eddy/devcontainer/devcontainer.json
-          imageName: ${{ env.IMAGE }}
-          imageTag: ${{ matrix.php-version }}
-          cacheFrom: ${{ env.IMAGE }}:${{ matrix.php-version }}-amd64
-          push: never
-
-      - name: Generate a module with the dev container
-        env:
-          DRUPAL_VERSION: ${{ matrix.drupal-version }}
-          PHP_VERSION: ${{ matrix.php-version }}
+      - name: Join the architectures under the tags
+        working-directory: ${{ runner.temp }}/digests
         run: |
-          project="${RUNNER_TEMP}/force_crystal"
-          mkdir -p "${project}"
-          git archive HEAD | tar -x -C "${project}"
-          cd "${project}" || exit 1
-          INSTALL_NAME='Force Crystal' \
-          INSTALL_MACHINE_NAME=force_crystal \
-          INSTALL_TYPE=module \
-          INSTALL_DRUPAL_VERSION="${DRUPAL_VERSION}" \
-          INSTALL_COMMAND_WRAPPER=ahoy,makefile \
-          INSTALL_TOOLS=phpcs,phpstan,rector,twigcs,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate \
-          INSTALL_EXAMPLES=false \
-          INSTALL_DEVCONTAINER=true \
-          INSTALL_REMOVE_SELF=true \
-          INSTALL_PROCEED=true \
-          php install.php
-          grep -F "\"image\": \"${IMAGE}:${PHP_VERSION}\"" .devcontainer/devcontainer.json
-          echo "PROJECT=${project}" >> "$GITHUB_ENV"
+          tags=()
+          while IFS= read -r tag; do tags+=(--tag "${tag}"); done < <(jq -r '.tags[]' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          annotations=()
+          while IFS= read -r annotation; do annotations+=(--annotation "${annotation}"); done < <(jq -r '.annotations[]' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          sources=()
+          for digest in *; do sources+=("${IMAGE}@sha256:${digest}"); done
+          docker buildx imagetools create "${tags[@]}" "${annotations[@]}" "${sources[@]}"
 
-      # The project installs the tooling from a release, as every generated
-      # project does. A Composer home that serves the tooling of this commit
-      # as that release lets the test run it instead.
-      - name: Serve the tooling of this commit
-        run: |
-          # The version that the constraint names, such as 1.1.0 for ~1.1.0.
-          version="$(grep -oE '"drevops/eddy-tooling": *"[^"]+"' "${PROJECT}/composer.dev.json" | grep -oE '[0-9]+(\.[0-9]+)*' | head -n 1)"
-          [ -n "${version}" ]
-          mkdir -p "${RUNNER_TEMP}/composer-home"
-          printf '{"repositories":[{"type":"path","url":"/opt/eddy/tooling","options":{"symlink":false,"versions":{"drevops/eddy-tooling":"%s"}}}]}\n' "${version}" > "${RUNNER_TEMP}/composer-home/config.json"
-
-      - name: Start the dev container
-        run: >-
-          npx --yes @devcontainers/cli@0.90.0 up
-          --workspace-folder "${PROJECT}"
-          --mount "type=bind,source=${GITHUB_WORKSPACE}/.eddy,target=/opt/eddy"
-          --mount "type=bind,source=${RUNNER_TEMP}/composer-home,target=/opt/composer-home"
-
-      - name: Test the project in the dev container
+      - name: Read the manifest digest
+        id: manifest
         env:
-          PHP_VERSION: ${{ matrix.php-version }}
-        run: npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder "${PROJECT}" bash /opt/eddy/devcontainer/test-project.sh "${PHP_VERSION}"
+          TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: echo "digest=$(docker buildx imagetools inspect "${TAG}" --format '{{json .Manifest.Digest}}' | jq -r .)" >> "${GITHUB_OUTPUT}"
+
+      - name: Attest the image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.manifest.outputs.digest }}
+          push-to-registry: true

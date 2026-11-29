@@ -1,0 +1,123 @@
+# Tests the dev container image with goss. The 'eddy-devcontainer.yml' workflow
+# runs it in a container of each image it builds:
+#
+#   dgoss run -e EXPECTED_PHP=8.3 ghcr.io/drevops/eddy-devcontainer-php8.3:canary sleep infinity
+#
+# @see https://github.com/goss-org/goss/blob/master/docs/gossfile.md
+
+command:
+  # 'command -v' fails when any of the names is missing.
+  tools on PATH:
+    exec: bash -c 'command -v chromedriver chromium cloudflared composer git make node npm npx sqlite3'
+    exit-status: 0
+    timeout: 10000
+
+  php version:
+    exec: >-
+      php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, "\n";'
+    exit-status: 0
+    stdout:
+      - '/^{{ .Env.EXPECTED_PHP }}$/'
+    timeout: 10000
+
+  php extensions:
+    exec: php -m
+    exit-status: 0
+    stdout:
+      - /^gd$/
+      - /^pcov$/
+      - /^pdo_sqlite$/
+      - /^sodium$/
+      - /^xdebug$/
+    timeout: 10000
+
+  # Drupal 12 needs SQLite 3.45 or later, and PHP uses the system library.
+  php sqlite version:
+    exec: >-
+      php -r 'exit(version_compare(SQLite3::version()["versionString"], "3.45", ">=") ? 0 : 1);'
+    exit-status: 0
+    timeout: 10000
+
+  # With the mode off, a PHP run prints no warning about a missing debugger.
+  xdebug off:
+    exec: php -r '' 2>&1
+    exit-status: 0
+    stdout:
+      - '!/./'
+    timeout: 10000
+
+  # The flag that 'XDEBUG=1' passes turns step debugging on.
+  xdebug debug flag:
+    exec: >-
+      php -d xdebug.mode=debug -d xdebug.start_with_request=no -r 'echo implode(",", xdebug_info("mode")), "\n";'
+    exit-status: 0
+    stdout:
+      - /^debug$/
+    timeout: 10000
+
+  # 'composer require' fails on a package that needs 'ext-sodium' when PHP
+  # has no sodium extension.
+  composer sodium package:
+    exec: >-
+      composer --working-dir="$(mktemp -d)" require --dry-run --no-interaction lcobucci/jwt
+    exit-status: 0
+    timeout: 120000
+
+  node version:
+    exec: node --version
+    exit-status: 0
+    stdout:
+      - /^v22\./
+    timeout: 10000
+
+  git checkStat:
+    exec: git config --system core.checkStat
+    exit-status: 0
+    stdout:
+      - /^minimal$/
+    timeout: 10000
+
+  webserver host:
+    exec: printenv WEBSERVER_HOST
+    exit-status: 0
+    stdout:
+      - /^127\.0\.0\.1$/
+    timeout: 10000
+
+  # chromedriver starts Chromium as Eddy's 'browser-start' and Drupal's
+  # WebDriver tests do, and Chromium reads a page with no display.
+  chromium webdriver session:
+    exec: |
+      bash -euo pipefail -c '
+      chromedriver --port=9515 > /dev/null 2>&1 &
+      trap "kill $! 2> /dev/null || true" EXIT
+      for _ in $(seq 1 50); do curl -fs http://127.0.0.1:9515/status > /dev/null && break; sleep 0.2; done
+      session="$(curl -fsS -H "Content-Type: application/json" -d "{\"capabilities\":{\"alwaysMatch\":{\"browserName\":\"chrome\",\"goog:chromeOptions\":{\"args\":[\"--no-sandbox\"]}}}}" http://127.0.0.1:9515/session | jq -r .value.sessionId)"
+      curl -fsS -H "Content-Type: application/json" -d "{\"url\":\"data:text/html,<title>ok</title>\"}" "http://127.0.0.1:9515/session/${session}/url" > /dev/null
+      curl -fsS "http://127.0.0.1:9515/session/${session}/title" | jq -r .value
+      curl -fsS -X DELETE "http://127.0.0.1:9515/session/${session}" > /dev/null
+      '
+    exit-status: 0
+    stdout:
+      - /^ok$/
+    timeout: 60000
+
+file:
+  /usr/lib/chromium/chromium:
+    exists: true
+    mode: '0755'
+    contents:
+      - --headless=new
+
+package:
+  sqlite3:
+    installed: true
+
+  chromium:
+    installed: true
+
+  chromium-driver:
+    installed: true
+
+  cloudflared:
+    installed: true
