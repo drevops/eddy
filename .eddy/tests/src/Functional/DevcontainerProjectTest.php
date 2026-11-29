@@ -1,0 +1,196 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tests\Functional;
+
+use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\ComposerHomeTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Process\Process;
+
+/**
+ * Tests a generated project inside its dev container.
+ *
+ * The test generates a module with the dev container and starts it with the
+ * Dev Containers CLI, as Codespaces, DevPod and VS Code would. The image that
+ * the project names must already be in the local Docker, as the
+ * 'eddy-devcontainer.yml' workflow builds it, so nothing is pulled.
+ *
+ * Each dataset is named after the PHP version of its image, so a workflow leg
+ * runs the dataset of its image with a filter such as
+ * 'testDevcontainerProject@php8.3'.
+ */
+#[Group('devcontainer')]
+#[Group('posix')]
+final class DevcontainerProjectTest extends ToolingTestCase {
+
+  use ComposerHomeTrait;
+
+  protected int $longTimeout = 1800;
+
+  protected int $defaultIdleTimeout = 900;
+
+  #[DataProvider('dataProviderDevcontainerProject')]
+  public function testDevcontainerProject(string $drupal_version, string $php_version): void {
+    $this->processRun('php', [self::$sut . '/install.php'], [], [
+      'INSTALL_NAME' => 'Force Crystal',
+      'INSTALL_MACHINE_NAME' => 'force_crystal',
+      'INSTALL_TYPE' => 'module',
+      'INSTALL_DRUPAL_VERSION' => $drupal_version,
+      'INSTALL_COMMAND_WRAPPER' => 'ahoy,makefile',
+      'INSTALL_TOOLS' => 'phpcs,phpstan,rector,twigcs,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
+      'INSTALL_EXAMPLES' => 'false',
+      'INSTALL_DEVCONTAINER' => 'true',
+      'INSTALL_REMOVE_SELF' => 'true',
+      'INSTALL_PROCEED' => 'true',
+    ], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+
+    // A checkout has no template version, so the project names 'canary'.
+    $this->assertFileContainsString(self::$sut . '/.devcontainer/devcontainer.json', '"image": "ghcr.io/drevops/eddy-devcontainer-php' . $php_version . ':canary"');
+
+    $this->composerHomeServeTooling();
+
+    $this->devcontainerUp();
+
+    $this->devcontainerExec(['php', '-r', 'echo "PHP " . PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;']);
+    $this->assertProcessAnyOutputContains('PHP ' . $php_version);
+
+    $this->devcontainerExec(['ahoy', '--version']);
+
+    // The 'postCreateCommand' hands the build volume to the container user
+    // and installs the tooling.
+    $this->devcontainerExec(['mountpoint', '-q', 'build']);
+    $this->devcontainerExec(['test', '-O', 'build']);
+    $this->devcontainerExec(['test', '-x', 'vendor/bin/eddy-assemble']);
+
+    $this->devcontainerExec(['make', 'build'], $this->longTimeout);
+    $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
+
+    $this->devcontainerExec(['bash', '-c', 'curl -fsS -o /dev/null "$(vendor/bin/eddy-info site-url)"']);
+
+    // The build volume can't be removed, so the next build empties it.
+    $this->devcontainerExec(['make', 'build'], $this->longTimeout);
+    $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
+    $this->devcontainerExec(['mountpoint', '-q', 'build']);
+
+    $this->devcontainerExec(['make', 'lint'], $this->longTimeout);
+
+    $this->devcontainerExec(['make', 'test'], $this->longTimeout);
+    $this->assertProcessAnyOutputContains('OK (');
+  }
+
+  public static function dataProviderDevcontainerProject(): \Iterator {
+    yield 'php8.3' => ['10,11', '8.3'];
+    yield 'php8.5' => ['12', '8.5'];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    $container = self::container();
+
+    if ($container !== '') {
+      $volumes = self::docker(['inspect', '--format', '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}', $container]);
+      self::docker(['rm', '--force', $container]);
+
+      foreach (array_filter(explode(' ', $volumes)) as $volume) {
+        self::docker(['volume', 'rm', '--force', $volume]);
+      }
+    }
+
+    parent::tearDown();
+  }
+
+  /**
+   * Write a Composer home that serves the in-tree tooling as the release.
+   *
+   * The container mounts the tooling and the Composer home at their host
+   * paths, which the Composer home names.
+   */
+  protected function composerHomeServeTooling(): void {
+    $manifest = json_decode(File::read(self::$sut . '/composer.dev.json'), TRUE);
+    $this->assertIsArray($manifest);
+    $require_dev = $manifest['require-dev'] ?? NULL;
+    $this->assertIsArray($require_dev);
+    $constraint = $require_dev['drevops/eddy-tooling'] ?? NULL;
+    $this->assertIsString($constraint);
+
+    if (preg_match('/\d+(?:\.\d+)*/', $constraint, $matches) !== 1) {
+      $this->fail(sprintf('The tooling constraint "%s" names no version.', $constraint));
+    }
+
+    self::composerHomeWrite($matches[0], FALSE);
+  }
+
+  /**
+   * Start the dev container of the project.
+   *
+   * Its 'postCreateCommand' installs the tooling with the Composer home of
+   * 'composerHomeServeTooling()', so it installs the tooling of this commit.
+   */
+  protected function devcontainerUp(): void {
+    $mounts = [];
+
+    foreach ([self::toolingDir(), self::composerHomeDir()] as $dir) {
+      $mounts[] = '--mount';
+      $mounts[] = sprintf('type=bind,source=%s,target=%s', $dir, $dir);
+    }
+
+    $this->processRun('npx', ['--yes', self::cli(), 'up', '--workspace-folder', self::$sut, '--remote-env', 'COMPOSER_HOME=' . self::composerHomeDir(), ...$mounts], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling.');
+  }
+
+  /**
+   * Run a command in the dev container of the project.
+   *
+   * @param array<int, string> $command
+   *   The command and its arguments.
+   * @param int|null $timeout
+   *   The timeout in seconds, or NULL for the default.
+   */
+  protected function devcontainerExec(array $command, ?int $timeout = NULL): void {
+    $this->processRun('npx', ['--yes', self::cli(), 'exec', '--workspace-folder', self::$sut, ...$command], [], [], $timeout ?? $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+  }
+
+  /**
+   * Name the Dev Containers CLI package at the version the workflow pins.
+   */
+  protected static function cli(): string {
+    $version = self::envGet('DEVCONTAINERS_CLI_VERSION');
+
+    return '@devcontainers/cli' . (is_string($version) && $version !== '' ? '@' . $version : '');
+  }
+
+  /**
+   * Find the container that the Dev Containers CLI started for the project.
+   *
+   * @return string
+   *   The container ID, or an empty string when there is none.
+   */
+  protected static function container(): string {
+    return trim(self::docker(['ps', '--all', '--quiet', '--filter', 'label=devcontainer.local_folder=' . self::$sut]));
+  }
+
+  /**
+   * Run a Docker command.
+   *
+   * @param array<int, string> $arguments
+   *   The arguments.
+   *
+   * @return string
+   *   The output.
+   */
+  protected static function docker(array $arguments): string {
+    $process = new Process(['docker', ...$arguments]);
+    $process->run();
+
+    return $process->getOutput();
+  }
+
+}
