@@ -64,7 +64,8 @@ use function remove_extension_types;
 use function remove_file;
 use function remove_lines;
 use function remove_npm;
-use function remove_renovate_npm;
+use function remove_renovate_eddy_managers;
+use function remove_renovate_manager;
 use function remove_special_comments;
 use function remove_string_content;
 use function remove_tokens_with_content;
@@ -1549,15 +1550,15 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'no dependencies left' => [['name' => 'test', 'scripts' => ['test' => 'jest'], 'devDependencies' => ['eslint' => '^8']], ['eslint'], ['name' => 'test', 'scripts' => ['test' => 'jest']]];
   }
 
-  #[DataProvider('dataProviderRemoveRenovateNpm')]
-  public function testRemoveRenovateNpm(?string $content, ?string $expected): void {
+  #[DataProvider('dataProviderRemoveRenovateManager')]
+  public function testRemoveRenovateManager(string $manager, ?string $content, ?string $expected): void {
     chdir(self::$sut);
 
     if ($content !== NULL) {
       File::dump('renovate.json', $content);
     }
 
-    remove_renovate_npm();
+    remove_renovate_manager($manager);
 
     if ($expected === NULL) {
       $this->assertFileDoesNotExist('renovate.json');
@@ -1568,43 +1569,88 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->assertSame($expected, File::read('renovate.json'));
   }
 
-  public static function dataProviderRemoveRenovateNpm(): \Iterator {
+  public static function dataProviderRemoveRenovateManager(): \Iterator {
     $no_npm = '{"extends": ["config:recommended"], "enabledManagers": ["github-actions"], "packageRules": [{"matchManagers": ["github-actions"], "enabled": false}]}';
 
-    yield 'missing file' => [NULL, NULL];
-    yield 'no npm configuration' => [$no_npm, $no_npm];
+    yield 'missing file' => ['npm', NULL, NULL];
+    yield 'no npm configuration' => ['npm', $no_npm, $no_npm];
 
     yield 'npm manager, rules and lock file maintenance' => [
+      'npm',
       '{"extends": ["config:recommended"], "lockFileMaintenance": {"enabled": true}, "enabledManagers": ["github-actions", "npm"], "packageRules": [{"matchDepNames": ["node", "yarn"], "matchManagers": ["npm"], "enabled": false}, {"matchPackageNames": ["*"], "groupSlug": "all"}]}',
       "{\n    \"extends\": [\"config:recommended\"],\n    \"enabledManagers\": [\"github-actions\"],\n    \"packageRules\": [\n        {\n            \"matchPackageNames\": [\"*\"],\n            \"groupSlug\": \"all\"\n        }\n    ]\n}\n",
     ];
 
     yield 'rule for npm and another manager' => [
+      'npm',
       '{"enabledManagers": ["github-actions", "npm"], "packageRules": [{"matchManagers": ["npm", "github-actions"], "matchUpdateTypes": ["major"], "enabled": false}]}',
       "{\n    \"enabledManagers\": [\"github-actions\"],\n    \"packageRules\": [\n        {\n            \"matchManagers\": [\"github-actions\"],\n            \"matchUpdateTypes\": [\"major\"],\n            \"enabled\": false\n        }\n    ]\n}\n",
     ];
 
     yield 'rules that name no npm' => [
+      'npm',
       '{"enabledManagers": ["npm", "github-actions"], "packageRules": [{"matchManagers": [], "enabled": false}, {"matchDepNames": ["node"], "enabled": false}]}',
       "{\n    \"enabledManagers\": [\"github-actions\"],\n    \"packageRules\": [\n        {\n            \"matchManagers\": [],\n            \"enabled\": false\n        },\n        {\n            \"matchDepNames\": [\"node\"],\n            \"enabled\": false\n        }\n    ]\n}\n",
     ];
 
     yield 'manager with a lock file left' => [
+      'npm',
       '{"lockFileMaintenance": {"enabled": true}, "enabledManagers": ["composer", "npm", "github-actions"]}',
       "{\n    \"lockFileMaintenance\": {\n        \"enabled\": true\n    },\n    \"enabledManagers\": [\"composer\", \"github-actions\"]\n}\n",
     ];
 
     yield 'every manager enabled' => [
+      'npm',
       '{"lockFileMaintenance": {"enabled": true}, "packageRules": [{"matchManagers": ["npm"], "enabled": false}]}',
       "{\n    \"lockFileMaintenance\": {\n        \"enabled\": true\n    },\n    \"packageRules\": []\n}\n",
     ];
+
+    yield 'managers without a lock file left' => [
+      'npm',
+      '{"lockFileMaintenance": {"enabled": true}, "enabledManagers": ["github-actions", "npm", "devcontainer", "dockerfile", "custom.regex"]}',
+      "{\n    \"enabledManagers\": [\"github-actions\", \"devcontainer\", \"dockerfile\", \"custom.regex\"]\n}\n",
+    ];
+
+    yield 'custom manager and its entries' => [
+      'custom.regex',
+      '{"enabledManagers": ["npm", "custom.regex"], "packageRules": [{"matchManagers": ["custom.regex"], "enabled": false}], "customManagers": [{"customType": "regex", "matchStrings": ["x"]}]}',
+      "{\n    \"enabledManagers\": [\"npm\"],\n    \"packageRules\": []\n}\n",
+    ];
+
+    yield 'custom manager of another type' => [
+      'custom.regex',
+      '{"enabledManagers": ["custom.regex", "custom.jsonata"], "customManagers": [{"customType": "regex", "matchStrings": ["x"]}, {"customType": "jsonata", "fileFormat": "json"}]}',
+      "{\n    \"enabledManagers\": [\"custom.jsonata\"],\n    \"customManagers\": [\n        {\n            \"customType\": \"jsonata\",\n            \"fileFormat\": \"json\"\n        }\n    ]\n}\n",
+    ];
+  }
+
+  /**
+   * A generated project keeps no manager for the template's own image.
+   */
+  public function testRemoveRenovateEddyManagers(): void {
+    chdir(self::$sut);
+    File::copy(self::rootDir() . '/renovate.json', self::$sut . '/renovate.json');
+
+    remove_renovate_eddy_managers();
+
+    $config = read_json_file('renovate.json');
+    $this->assertIsArray($config);
+    $this->assertSame(['github-actions', 'npm', 'devcontainer'], $config['enabledManagers'] ?? NULL);
+    $this->assertArrayNotHasKey('customManagers', $config);
+    $this->assertArrayHasKey('lockFileMaintenance', $config, 'npm keeps its lock file maintenance.');
+
+    foreach ((array) ($config['packageRules'] ?? []) as $rule) {
+      $this->assertIsArray($rule);
+      $this->assertNotContains('dockerfile', (array) ($rule['matchManagers'] ?? []), 'A package rule still names a manager of the template image.');
+      $this->assertNotContains('custom.regex', (array) ($rule['matchManagers'] ?? []), 'A package rule still names a manager of the template image.');
+    }
   }
 
   /**
    * The template's 'renovate.json' survives a read and an inline-list write.
    *
-   * 'remove_renovate_npm()' writes the file this way, so any other layout of
-   * the template would reformat the whole file in a project without npm.
+   * 'remove_renovate_manager()' writes the file this way, so any other layout
+   * of the template would reformat the whole file in a project without npm.
    */
   public function testRenovateJsonKeepsLayout(): void {
     $template = self::rootDir() . '/renovate.json';

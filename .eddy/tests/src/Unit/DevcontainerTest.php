@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
+use function devcontainer_image;
 use function drupal_version_php_versions;
 use function process;
 use function sort_php_versions;
@@ -21,10 +22,10 @@ use function sort_php_versions;
  *
  * The '.devcontainer/devcontainer.json' of a project names the image of a PHP
  * version, forwards the ports that 'start' picks from, installs the tooling and
- * keeps the build on a volume. The image comes from '.eddy/devcontainer/',
- * which the 'eddy-devcontainer.yml' workflow builds for each PHP version. Each
- * of these files stays valid when another changes, so the test reads them
- * together.
+ * keeps the build on a volume. The image comes from the Dockerfile in
+ * '.eddy/devcontainer/', which the 'eddy-devcontainer.yml' workflow builds for
+ * each PHP version and tests with its 'goss.yaml'. Each of these files stays
+ * valid when another changes, so the test reads them together.
  *
  * The file is validated against the dev container schema from the
  * 'devcontainers/spec' repository, at commit
@@ -36,7 +37,7 @@ use function sort_php_versions;
 #[Group('p0')]
 final class DevcontainerTest extends UnitTestCase {
 
-  protected const string IMAGE = 'ghcr.io/drevops/eddy-devcontainer';
+  protected const string IMAGE_PREFIX = 'ghcr.io/drevops/eddy-devcontainer-php';
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
@@ -83,7 +84,8 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertNotSame([], $versions, 'test.yml has no test-php-min-* job.');
     $lowest = sort_php_versions(array_unique($versions))[0];
 
-    $this->assertSame(self::IMAGE . ':' . $lowest, self::devcontainer()['image'] ?? NULL, 'The dev container must start the image of the PHP version that the test-php-min-* jobs run.');
+    // A checkout has no template version, so its project names 'canary'.
+    $this->assertSame(self::IMAGE_PREFIX . $lowest . ':canary', self::devcontainer()['image'] ?? NULL, 'The dev container must start the image of the PHP version that the test-php-min-* jobs run.');
   }
 
   public static function dataProviderPhpVersion(): \Iterator {
@@ -95,10 +97,26 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'd10, d11, d12' => [['10', '11', '12']];
   }
 
+  /**
+   * @param array<int, string> $majors
+   */
+  #[DataProvider('dataProviderImageName')]
+  public function testImageName(array $majors, ?string $version, string $expected): void {
+    $this->assertSame($expected, devcontainer_image($majors, $version));
+  }
+
+  public static function dataProviderImageName(): \Iterator {
+    yield 'no version' => [['10', '11'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.3:canary'];
+    yield 'release' => [['10', '11'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'pre-release' => [['12'], '5.3.0-rc.1', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0-rc.1'];
+    yield 'commit after a release' => [['12'], '5.3.0-3-g1a2b3c4', 'ghcr.io/drevops/eddy-devcontainer-php8.5:canary'];
+    yield 'majors in any order' => [['12', '10'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+  }
+
   public function testWorkflowBuildsEveryPhpVersion(): void {
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
 
-    $this->assertSame(self::IMAGE, self::value($workflow, 'env', 'IMAGE'), 'The workflow must publish the image that the dev container names.');
+    $this->assertSame(self::IMAGE_PREFIX, self::value($workflow, 'env', 'IMAGE_PREFIX'), 'The workflow must publish the images that the dev container names.');
 
     $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
 
@@ -107,6 +125,88 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-devcontainer-build', 'strategy', 'matrix', 'arch'));
+  }
+
+  /**
+   * Every image that a project can name gets a generated project tested in it.
+   */
+  public function testWorkflowTestsEveryProjectImage(): void {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
+    $include = self::value($workflow, 'jobs', 'eddy-devcontainer-build', 'strategy', 'matrix', 'include');
+    $this->assertIsArray($include);
+
+    $tested = [];
+
+    foreach ($include as $leg) {
+      if (self::value($leg, 'project') === TRUE) {
+        $this->assertSame('amd64', self::value($leg, 'arch'), 'The project test runs on an amd64 leg.');
+        $php = self::value($leg, 'php');
+        $this->assertIsString($php);
+        $tested[] = $php;
+      }
+    }
+
+    $named = [];
+
+    foreach (array_keys(drupal_version_php_versions()) as $major) {
+      preg_match('/-php([\d.]+):/', devcontainer_image([(string) $major]), $matches);
+      $named[] = $matches[1] ?? '';
+    }
+
+    $this->assertSame(sort_php_versions(array_values(array_unique($named))), sort_php_versions($tested), 'Each image that a project can name needs a leg that tests a project in it.');
+  }
+
+  public function testDockerfileHasStageOfEveryPhpVersion(): void {
+    $dockerfile = File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile');
+    $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
+
+    foreach ($php_versions as $php_version) {
+      $this->assertMatchesRegularExpression('#^FROM mcr\.microsoft\.com/devcontainers/php:' . preg_quote($php_version, '#') . '-trixie@sha256:[0-9a-f]{64} AS php' . preg_quote($php_version, '#') . '$#m', $dockerfile, sprintf('The Dockerfile must have a digest-pinned stage for PHP %s.', $php_version));
+    }
+
+    $this->assertStringContainsString("\nFROM php\${PHP_VERSION}\n", $dockerfile, 'The image must build from the stage of its PHP version.');
+  }
+
+  /**
+   * Renovate finds every version that a '# renovate:' comment marks.
+   *
+   * @param string $file
+   *   The file, relative to the repository root.
+   */
+  #[DataProvider('dataProviderRenovateTracksEveryVersion')]
+  public function testRenovateTracksEveryVersion(string $file): void {
+    $renovate = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
+    $this->assertIsArray($renovate);
+    $managers = array_values(array_filter((array) ($renovate['customManagers'] ?? []), static fn(mixed $manager): bool => is_array($manager) && ($manager['customType'] ?? NULL) === 'regex'));
+    $this->assertCount(1, $managers, 'renovate.json must hold 1 regex custom manager.');
+    $manager = $managers[0];
+
+    $file_patterns = array_filter((array) ($manager['managerFilePatterns'] ?? []), static fn(mixed $pattern): bool => is_string($pattern) && preg_match('#' . str_replace('#', '\#', trim($pattern, '/')) . '#', $file) === 1);
+    $this->assertNotSame([], $file_patterns, sprintf('The regex custom manager must read %s.', $file));
+
+    $content = File::read(self::rootDir() . '/' . $file);
+    $comments = preg_match_all('/^\s*# renovate: /m', $content);
+    $this->assertIsInt($comments);
+    $this->assertGreaterThan(0, $comments);
+
+    $values = [];
+
+    foreach ((array) ($manager['matchStrings'] ?? []) as $match_string) {
+      $this->assertIsString($match_string);
+      preg_match_all('~' . str_replace('~', '\~', $match_string) . '~', $content, $matches);
+      $values = array_merge($values, $matches['currentValue']);
+    }
+
+    $this->assertCount($comments, $values, sprintf('Every "# renovate:" comment in %s must mark a version that the custom manager finds.', $file));
+
+    foreach ($values as $value) {
+      $this->assertMatchesRegularExpression('/^v?\d+(\.\d+)*$/', $value, 'The custom manager must read a version.');
+    }
+  }
+
+  public static function dataProviderRenovateTracksEveryVersion(): \Iterator {
+    yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile'];
+    yield 'workflow' => ['.github/workflows/eddy-devcontainer.yml'];
   }
 
   public function testPortsCoverFreePortRange(): void {
@@ -167,24 +267,26 @@ final class DevcontainerTest extends UnitTestCase {
 
   public function testImage(): void {
     $dir = self::rootDir() . '/.eddy/devcontainer';
-    $check = File::read($dir . '/check.sh');
-    $install = File::read($dir . '/install.sh');
+    $dockerfile = File::read($dir . '/Dockerfile');
+    $goss = Yaml::parse(File::read($dir . '/goss.yaml'));
 
-    preg_match('/^for extension in (.+); do$/m', $check, $matches);
-    $extensions = explode(' ', $matches[1] ?? '');
+    $extensions = (array) self::value($goss, 'command', 'php extensions', 'stdout');
 
     foreach (['sodium', 'pcov', 'xdebug'] as $extension) {
-      $this->assertContains($extension, $extensions, sprintf('The image check must find the %s extension.', $extension));
+      $this->assertContains('/^' . $extension . '$/', $extensions, sprintf('The image test must find the %s extension.', $extension));
     }
 
-    $this->assertStringContainsString("xdebug.mode=off\\n' > /usr/local/etc/php/conf.d/", $install, 'The image must turn Xdebug off in an ini file.');
-    $this->assertStringNotContainsString('XDEBUG_MODE=', $install, 'XDEBUG_MODE would override the flag that XDEBUG=1 passes.');
-    $this->assertStringContainsString('tools+=(node npm)', $check, 'The image check must find Node.js and npm.');
+    $this->assertStringContainsString("printf 'xdebug.mode=off\\n' > \"\${PHP_INI_DIR}/conf.d/", $dockerfile, 'The image must turn Xdebug off in an ini file.');
+    $this->assertStringNotContainsString('XDEBUG_MODE=', $dockerfile, 'XDEBUG_MODE would override the flag that XDEBUG=1 passes.');
+    $this->assertStringContainsString("\nENV WEBSERVER_HOST=127.0.0.1\n", $dockerfile, 'start must listen where a port forward connects.');
+    $this->assertSame(['/^127\.0\.0\.1$/'], self::value($goss, 'command', 'webserver host', 'stdout'));
 
-    $definition = self::jsonc(File::read($dir . '/devcontainer.json'));
-    $this->assertArrayHasKey('ghcr.io/devcontainers/features/node:1', (array) ($definition['features'] ?? []), 'The image must have Node.js.');
-    $this->assertSame('127.0.0.1', self::value($definition, 'containerEnv', 'WEBSERVER_HOST'), 'start must listen where a port forward connects.');
-    $this->assertSame('vscode', $definition['remoteUser'] ?? NULL, 'The postCreateCommand hands the build volume to the vscode user.');
+    // The image runs the Node.js major of the CI of a project.
+    $ci_major = preg_match('/^\s+node-version: (\d+)$/m', File::read(self::rootDir() . '/.github/workflows/test.yml'), $ci) === 1 ? $ci[1] : NULL;
+    $image_major = preg_match('/depName=node versioning=node\nRUN version=(\d+)\./', $dockerfile, $image) === 1 ? $image[1] : NULL;
+    $this->assertIsString($ci_major, 'test.yml names no Node.js version.');
+    $this->assertSame($ci_major, $image_major, 'The image must install the Node.js major that the CI of a project runs.');
+    $this->assertSame(['/^v' . $ci_major . '\./'], self::value($goss, 'command', 'node version', 'stdout'));
   }
 
   /**
@@ -211,7 +313,6 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'project, ahoy' => ['', ['ahoy']];
     yield 'project, makefile' => ['', ['makefile']];
     yield 'template' => ['.devcontainer/devcontainer.json', []];
-    yield 'image' => ['.eddy/devcontainer/devcontainer.json', []];
   }
 
   #[DataProvider('dataProviderOptIn')]
@@ -223,6 +324,9 @@ final class DevcontainerTest extends UnitTestCase {
 
     $this->assertSame(!$remove, File::exists(self::$sut . '/.devcontainer/devcontainer.json'));
     $this->assertSame(!$remove, in_array('devcontainer', (array) $renovate['enabledManagers'], TRUE), 'Renovate updates the image and the features of a dev container only.');
+    $this->assertNotContains('dockerfile', (array) $renovate['enabledManagers'], 'A project has no managers for the image of the template.');
+    $this->assertNotContains('custom.regex', (array) $renovate['enabledManagers'], 'A project has no managers for the image of the template.');
+    $this->assertArrayNotHasKey('customManagers', $renovate);
     $this->assertSame(!$remove, str_contains(File::read(self::$sut . '/.gitattributes'), "\n.devcontainer      export-ignore\n"), 'Drupal.org packages leave the dev container out.');
     $this->assertSame(!$remove, str_contains(File::read(self::$sut . '/CONTRIBUTING.md'), '[dev container]'));
 

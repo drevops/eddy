@@ -788,6 +788,10 @@ function install_tools(array $settings): string {
  * removes the marker lines of the blocks that stay, so this step runs before
  * the template is renamed.
  *
+ * The template names the image of every supported major at the 'canary' tag,
+ * which 'devcontainer_image()' renders for the selected majors and the
+ * template version.
+ *
  * @param array $settings
  *   The settings that 'install_settings()' builds.
  *
@@ -796,6 +800,9 @@ function install_tools(array $settings): string {
  */
 function install_devcontainer(array $settings): string {
   if (!$settings['remove_devcontainer']) {
+    $supported = array_map(strval(...), array_keys(drupal_version_options()));
+    replace_string_content(devcontainer_image($supported), devcontainer_image(array_map(strval(...), $settings['drupal_versions']), $settings['version']));
+
     return 'Added the dev container';
   }
 
@@ -899,9 +906,8 @@ function extension_types_remove(string $extension_type): array {
  *
  * The template names every supported major in the 'core_version_requirement'
  * of the extension and in the comment that opens 'phpunit.xml', and its
- * README shows a badge for every PHP version they support. The dev container
- * starts the image of the lowest of those PHP versions. Each is replaced with
- * the same text for the selected majors.
+ * README shows a badge for every PHP version they support. Each is replaced
+ * with the same text for the selected majors.
  *
  * @param array<string> $majors
  *   The selected Drupal majors.
@@ -911,7 +917,6 @@ function process_drupal_version_text(array $majors): void {
 
   replace_string_content(core_version_requirement($supported), core_version_requirement($majors));
   replace_string_content(php_badges($supported), php_badges($majors));
-  replace_string_content(devcontainer_image($supported), devcontainer_image($majors));
 
   // A 'phpunit.d<major>.xml' replaces 'phpunit.xml' in the build of its major.
   $own_config_majors = array_filter($supported, static fn(string $major): bool => file_exists('phpunit.d' . $major . '.xml'));
@@ -1086,17 +1091,23 @@ function phpunit_config_comment(array $majors): string {
 /**
  * Render the image that the dev container of a project starts.
  *
- * The image is the one for the lowest PHP version that the Drupal majors
- * support, which the 'test-php-min-*' jobs of '.github/workflows/test.yml'
- * run.
+ * The name holds the lowest PHP version that the Drupal majors support, which
+ * the 'test-php-min-*' jobs of '.github/workflows/test.yml' run, so Renovate
+ * never moves a project to another PHP version.
+ *
+ * The tag is the template version, whose release publishes the image. A
+ * version that 'git describe' gives for a commit after a tag has no image,
+ * so it gets 'canary', as no version does.
  *
  * @param array<int|string> $majors
  *   The Drupal majors, in any order.
+ * @param string|null $version
+ *   The template version, such as '5.3.0', or NULL for none.
  *
  * @return string
- *   The image, such as 'ghcr.io/drevops/eddy-devcontainer:8.3'.
+ *   The image, such as 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'.
  */
-function devcontainer_image(array $majors): string {
+function devcontainer_image(array $majors, ?string $version = NULL): string {
   $php_versions = drupal_version_php_versions();
   $versions = [];
 
@@ -1105,8 +1116,9 @@ function devcontainer_image(array $majors): string {
   }
 
   $versions = sort_php_versions(array_values(array_filter($versions, is_string(...))));
+  $tag = $version === NULL || preg_match('/-\d+-g[0-9a-f]+$/', $version) === 1 ? 'canary' : $version;
 
-  return 'ghcr.io/drevops/eddy-devcontainer:' . ($versions[0] ?? '');
+  return 'ghcr.io/drevops/eddy-devcontainer-php' . ($versions[0] ?? '') . ':' . $tag;
 }
 
 /**
@@ -1428,6 +1440,19 @@ function process_internal(string $extension_name, string $extension_machine_name
 
   remove_cspell_eddy_paths();
   normalize_cspell_words();
+  remove_renovate_eddy_managers();
+}
+
+/**
+ * Remove the Renovate managers that update only the template's own files.
+ *
+ * The 'dockerfile' manager and the regex custom manager update the image of
+ * the dev container in '.eddy/devcontainer/' and its workflow, which a
+ * generated project doesn't have.
+ */
+function remove_renovate_eddy_managers(): void {
+  remove_renovate_manager('dockerfile');
+  remove_renovate_manager('custom.regex');
 }
 
 /**
@@ -2596,17 +2621,12 @@ function remove_npm(array $tools_remove): void {
 }
 
 /**
- * Remove the npm configuration from 'renovate.json'.
- */
-function remove_renovate_npm(): void {
-  remove_renovate_manager('npm');
-}
-
-/**
  * Remove the configuration of a Renovate manager from 'renovate.json'.
  *
  * The manager goes from 'enabledManagers' and from the 'matchManagers' of
- * each package rule, and a rule left with no manager goes with it.
+ * each package rule, and a rule left with no manager goes with it. A custom
+ * manager, such as 'custom.regex', also takes the 'customManagers' entries
+ * of its type, and the key goes once it's empty.
  *
  * The 'lockFileMaintenance' block goes once every manager left has no lock
  * file. An empty or missing 'enabledManagers' enables every manager, so the
@@ -2626,12 +2646,21 @@ function remove_renovate_manager(string $manager): void {
     return;
   }
 
-  $managers_without_lock_file = ['devcontainer', 'github-actions'];
+  $managers_without_lock_file = ['custom.regex', 'devcontainer', 'dockerfile', 'github-actions'];
   $without_manager = static fn(array $managers): array => array_values(array_filter($managers, static fn(mixed $item): bool => $item !== $manager));
   $updated = $config;
 
   if (is_array($updated['enabledManagers'] ?? NULL)) {
     $updated['enabledManagers'] = $without_manager($updated['enabledManagers']);
+  }
+
+  if (str_starts_with($manager, 'custom.') && is_array($updated['customManagers'] ?? NULL)) {
+    $type = substr($manager, strlen('custom.'));
+    $updated['customManagers'] = array_values(array_filter($updated['customManagers'], static fn(mixed $custom): bool => !is_array($custom) || ($custom['customType'] ?? NULL) !== $type));
+
+    if ($updated['customManagers'] === []) {
+      unset($updated['customManagers']);
+    }
   }
 
   if (is_array($updated['packageRules'] ?? NULL)) {

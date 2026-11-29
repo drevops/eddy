@@ -3,8 +3,9 @@
   // PHP, Composer, Node.js, Chromium and the tools that the build runs.
   // https://eddy.drevops.com/development/dev-container
   "name": "Your Extension",
-  // The lowest PHP version that the Drupal majors of the extension support.
-  "image": "ghcr.io/drevops/eddy-devcontainer:8.3",
+  // The image of the lowest PHP version that the Drupal majors of the
+  // extension support, tagged with the Eddy release the project came from.
+  "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:canary",
   // #;< DEV_AHOY
   "features": {
     // Ahoy, the command wrapper of '.ahoy.yml'.

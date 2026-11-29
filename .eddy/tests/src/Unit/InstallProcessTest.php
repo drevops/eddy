@@ -1236,8 +1236,8 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesRenovateNpm')]
   public function testProcessRemovesRenovateNpm(array $tools_remove, bool $expect_npm): void {
-    // The dev container keeps its manager, so the file stays as the template
-    // writes it while npm stays too.
+    // The dev container keeps its manager, so only the npm configuration and
+    // the image managers can go.
     process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, remove_devcontainer: FALSE);
 
     $renovate = File::read(self::$sut . '/renovate.json');
@@ -1248,7 +1248,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     $this->assertSame($expect_npm, str_contains($renovate, 'npm'), 'renovate.json npm presence mismatch.');
     $this->assertSame($expect_npm, array_key_exists('lockFileMaintenance', $config), 'renovate.json lock file maintenance presence mismatch.');
-    $this->assertSame($expect_npm, $renovate === File::read(self::rootDir() . '/renovate.json'), 'renovate.json differs from the template only without npm.');
+    $this->assertSame($expect_npm, $config === self::renovateWithoutEddyManagers(), 'renovate.json differs from the template without its image managers only without npm.');
     $this->assertSame($expect_npm ? ['github-actions', 'npm', 'devcontainer'] : ['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
   }
@@ -1262,6 +1262,30 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'all npm tools but Jest' => [['eslint', 'stylelint', 'cspell'], TRUE];
     yield 'no npm tool' => [['phpcs', 'phpstan'], TRUE];
     yield 'no tool' => [[], TRUE];
+  }
+
+  /**
+   * Read the template's 'renovate.json' without the managers of its image.
+   *
+   * The 'dockerfile' and 'custom.regex' managers update only the template's
+   * own image, so every project loses them, their package rules and the
+   * custom managers.
+   *
+   * @return array<mixed>
+   *   The configuration.
+   */
+  protected static function renovateWithoutEddyManagers(): array {
+    $config = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
+    self::assertIsArray($config);
+    $eddy = ['dockerfile', 'custom.regex'];
+
+    $other = static fn(mixed $manager): bool => !in_array($manager, $eddy, TRUE);
+
+    $config['enabledManagers'] = array_values(array_filter((array) $config['enabledManagers'], $other));
+    $config['packageRules'] = array_values(array_filter((array) $config['packageRules'], static fn(mixed $rule): bool => !is_array($rule) || array_filter((array) ($rule['matchManagers'] ?? ['*']), $other) !== []));
+    unset($config['customManagers']);
+
+    return $config;
   }
 
   /**
