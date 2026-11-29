@@ -1,14 +1,12 @@
-/* The home page sets its headings in Fraunces and its text in Figtree, and
-   takes its colors from the water tokens of 'src/css/custom.css'. */
+/* The home page takes its fonts and its colors from the tokens of
+   'src/css/custom.css'. */
 .home {
   --gutter: clamp(18px, 4vw, 40px);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --serif: 'Fraunces Variable', Georgia, serif;
 
   overflow-x: clip;
   background: linear-gradient(180deg, var(--eddy-foam), var(--eddy-shallow) 30%, var(--eddy-mid) 70%);
   color: var(--eddy-water-ink);
-  font-family: 'Figtree Variable', var(--ifm-font-family-base);
   font-size: 1.0625rem;
   line-height: 1.6;
 }
@@ -19,7 +17,7 @@
 .pebble b,
 .layerTitle,
 .finaleTitle {
-  font-family: var(--serif);
+  font-family: var(--eddy-serif);
   font-variation-settings: 'SOFT' 100;
 }
 
@@ -93,15 +91,6 @@
   animation-delay: 1.2s;
 }
 
-.eyebrow {
-  margin: 0 0 0.9rem;
-  color: var(--eddy-water-muted);
-  font-size: 0.9rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-wrap: balance;
-}
-
 .title {
   max-width: 15ch;
   margin: 0;
@@ -119,7 +108,7 @@
 }
 
 .lead {
-  max-width: 40ch;
+  max-width: 46ch;
   margin: 1.6rem auto 2.1rem;
   color: var(--eddy-water-muted);
   font-size: clamp(1.1rem, 1.6vw, 1.3rem);
@@ -705,6 +694,14 @@
   from {
     opacity: 0.9;
     transform: scale(0);
+  }
+}
+
+/* Printing scrolls nothing into view, so a printed page shows every block. */
+@media print {
+  .home [data-reveal=''][data-revealed='false'],
+  .home [data-reveal='children'][data-revealed='false'] > * {
+    opacity: 1;
   }
 }
 

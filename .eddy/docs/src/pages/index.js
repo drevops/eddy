@@ -4,9 +4,6 @@ import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
 import useBrokenLinks from '@docusaurus/useBrokenLinks';
-import '@fontsource-variable/fraunces/full.css';
-import '@fontsource-variable/fraunces/full-italic.css';
-import '@fontsource-variable/figtree/wght.css';
 import CopyCommand from '@site/src/components/CopyCommand';
 import PausableImage from '@site/src/components/PausableImage';
 import { prefersReducedMotion } from '@site/src/animation';
@@ -218,11 +215,10 @@ const Home = () => {
       <main ref={root} className={styles.home}>
         <header className={styles.hero}>
           <Drop />
-          <p className={styles.eyebrow}>Template for contributed Drupal modules and themes</p>
           <h1 className={styles.title}>
             From one drop to <em>Drupal.org.</em>
           </h1>
-          <p className={styles.lead}>You write the code. Eddy carries it the rest of the way: CI on GitHub Actions, a local Drupal site, coding standards and mirroring to Drupal.org.</p>
+          <p className={styles.lead}>A template for contributed Drupal modules and themes. You write the code, and Eddy carries it the rest of the way: CI on GitHub Actions, a local Drupal site, coding standards and mirroring to Drupal.org.</p>
           <CopyCommand command={INSTALL_COMMAND} name="install command" className={styles.command} />
           <div className={styles.ctas}>
             <Link className={styles.round} to="/installation">
