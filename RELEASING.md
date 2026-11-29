@@ -206,7 +206,7 @@ The release flow relies on these settings of `drevops/eddy`:
 | Private vulnerability reporting | On                                                             |
 | Dependabot alerts               | On                                                             |
 | Default workflow token          | Read-only                                                      |
-| `main` ruleset                  | Required checks, with no deletion and no force push            |
+| `main` ruleset                  | Pull requests and required checks, with no deletion and no force push |
 | `tags` ruleset                  | Only the maintain and admin roles create, move or delete a tag |
 
 Scaffold's `install.sh github` command applies the security settings and both rulesets. It reads a token with **Administration: write** from `SCAFFOLD_GITHUB_TOKEN`. Its labels and general settings are Scaffold's, so leave them out. Preview the changes with `--dry-run`:

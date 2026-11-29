@@ -320,6 +320,13 @@ jobs:
         run: npm ci --ignore-scripts
         working-directory: .eddy/docs
 
+      # A new upstream advisory warns here without blocking unrelated pull
+      # requests.
+      - name: Audit documentation dependencies
+        run: npm audit --omit=dev
+        working-directory: .eddy/docs
+        continue-on-error: true
+
       - name: Build documentation site
         run: npm run build
         working-directory: .eddy/docs

@@ -18,7 +18,7 @@ on:
 permissions: {}
 
 jobs:
-  eddy-audit-scorecard:
+  eddy-audit:
     # Most Scorecard checks rate repository settings and history, which a pull
     # request does not change.
     if: github.repository == 'drevops/eddy' && github.event_name != 'pull_request'
@@ -46,13 +46,13 @@ jobs:
           file_mode: git
           publish_results: true
 
-      - name: Upload the Scorecard results to code scanning
+      - name: Upload the audit results to code scanning
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           sarif_file: results.sarif
           category: scorecard
 
-  eddy-audit-code:
+  eddy-security:
     if: github.event_name != 'branch_protection_rule'
 
     runs-on: ubuntu-26.04
