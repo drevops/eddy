@@ -266,6 +266,17 @@ jobs:
           [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '${GITHUB_REF_NAME}' is not a version."; exit 1; }
           git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${GITHUB_REF_NAME}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
 
+      # A release older than the newest one, such as a patch of an earlier
+      # minor, leaves 'latest' on the newest release. A pre-release never
+      # matches.
+      - name: Check whether the release is the newest
+        id: newest
+        if: github.ref_type == 'tag'
+        run: |
+          newest="$(git tag --list --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+          if [ "${newest}" = "${GITHUB_REF_NAME}" ]; then latest=true; else latest=false; fi
+          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
+
       - name: Set the image name
         env:
           PHP: ${{ matrix.php }}
@@ -299,7 +310,7 @@ jobs:
           tags: |
             type=raw,value=canary,enable={{is_default_branch}}
             type=ref,event=tag
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+            type=raw,value=latest,enable=${{ steps.newest.outputs.latest == 'true' }}
 
       - name: Join the architectures under the tags
         working-directory: ${{ runner.temp }}/digests

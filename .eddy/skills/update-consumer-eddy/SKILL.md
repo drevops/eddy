@@ -121,7 +121,7 @@ Take the release with the highest version from that list. It is usually the topm
 
 Do not ask the user to confirm the version. If the user named a version when invoking the skill, use that version verbatim and skip the lookup, whether or not it is a pre-release.
 
-Compare the version with the installed version from Step 1, or with its tag when it comes from a branch download. When the project is already on that release or a newer one - such as a pre-release it moved to on purpose - tell the user there is nothing newer to update to and stop: a merge from a newer base would apply the difference backwards. The exception is a user who asked to add or drop a Drupal major: take the installed version as the release instead, so the update changes the majors and nothing else.
+Compare the version with the installed version from Step 1, or with its tag when it comes from a branch download. When the project is already on that release or a newer one - such as a pre-release it moved to on purpose - tell the user there is nothing newer to update to and stop: a merge from a newer base would apply the difference backwards. The exception is a user who asked to add or drop a Drupal major, or to add the dev container: take the installed version as the release instead, so the update changes only what the user asked for.
 
 ## Step 3: Create the feature branch
 
@@ -155,7 +155,7 @@ mkdir -p .artifacts/tmp/eddy-update/base .artifacts/tmp/eddy-update/new
 gh release download <version> --repo drevops/eddy --archive tar.gz --output .artifacts/tmp/eddy-update/new.tar.gz
 ```
 
-Step 2 takes a version from a branch download as the release only when the user asks to add or drop a Drupal major. That version has no release, so download the archive of its commit instead, with `<commit>` the hash after the `g` (see Step 1):
+Step 2 takes a version from a branch download as the release only when the user asks to add or drop a Drupal major, or to add the dev container. That version has no release, so download the archive of its commit instead, with `<commit>` the hash after the `g` (see Step 1):
 
 ```bash
 curl -fsSL -o .artifacts/tmp/eddy-update/new.tar.gz https://github.com/drevops/eddy/archive/<commit>.tar.gz

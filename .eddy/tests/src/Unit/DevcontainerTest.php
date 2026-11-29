@@ -212,15 +212,21 @@ final class DevcontainerTest extends UnitTestCase {
   public function testPortsCoverFreePortRange(): void {
     $this->install(['10', '11'], ['ahoy']);
 
-    $defaults = [];
+    // 'start' passes its own scan start, and the scan runs for as many ports
+    // as 'find_free_port()' tries by default.
+    $start = preg_match("/resolve_port_value\\('WEBSERVER_PORT', '\\d+', \\\$auto_discover, (\\d+),/", File::read(self::toolingDir() . '/src/helpers.php'), $matches) === 1 ? (int) $matches[1] : NULL;
+    $this->assertIsInt($start, 'The tooling resolves the webserver port with no scan start.');
+
+    $max_attempts = NULL;
 
     foreach ((new \ReflectionFunction('DrevOps\Eddy\Tooling\find_free_port'))->getParameters() as $parameter) {
-      $defaults[$parameter->getName()] = $parameter->getDefaultValue();
+      if ($parameter->getName() === 'max_attempts') {
+        $max_attempts = $parameter->getDefaultValue();
+      }
     }
 
-    $this->assertIsInt($defaults['start'] ?? NULL);
-    $this->assertIsInt($defaults['max_attempts'] ?? NULL);
-    $range = sprintf('%d-%d', $defaults['start'], $defaults['start'] + $defaults['max_attempts'] - 1);
+    $this->assertIsInt($max_attempts);
+    $range = sprintf('%d-%d', $start, $start + $max_attempts - 1);
 
     $this->assertSame([$range], array_keys((array) (self::devcontainer()['portsAttributes'] ?? [])), 'The dev container must forward every port that start picks from.');
   }
@@ -302,7 +308,9 @@ final class DevcontainerTest extends UnitTestCase {
       $file = self::rootDir() . '/' . $file;
     }
 
-    $data = json_decode((string) json_encode(self::jsonc(File::read($file))));
+    // Decoded to objects, so an empty object stays an object for the schema.
+    $data = json_decode(self::jsoncStrip(File::read($file)));
+    $this->assertIsObject($data, 'The dev container configuration does not parse: ' . json_last_error_msg());
     $result = (new Validator())->validate($data, File::read(self::fixturesDir() . '/devcontainer/devContainer.base.schema.json'));
     $error = $result->error();
 
@@ -336,6 +344,19 @@ final class DevcontainerTest extends UnitTestCase {
       $this->assertStringNotContainsString("\n\n", $content, 'The dev container holds a blank line.');
       $this->assertStringContainsString('"name": "My Extension"', $content, 'The dev container is named after the extension.');
     }
+  }
+
+  #[DataProvider('dataProviderName')]
+  public function testName(string $name): void {
+    process($name, 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
+
+    $this->assertSame($name, self::devcontainer()['name'] ?? NULL, 'The dev container names the extension.');
+  }
+
+  public static function dataProviderName(): \Iterator {
+    yield 'plain' => ['My Extension'];
+    yield 'quotes' => ['My "Quoted" Extension'];
+    yield 'backslash' => ['My \\ Extension'];
   }
 
   public static function dataProviderOptIn(): \Iterator {
@@ -395,14 +416,25 @@ final class DevcontainerTest extends UnitTestCase {
    *   The configuration.
    */
   protected static function jsonc(string $content): array {
-    $json = (string) preg_replace('#^\s*//.*\n#m', '', $content);
-    $decoded = json_decode($json, TRUE);
+    $decoded = json_decode(self::jsoncStrip($content), TRUE);
 
     if (!is_array($decoded)) {
       self::fail('The dev container configuration does not parse: ' . json_last_error_msg());
     }
 
     return $decoded;
+  }
+
+  /**
+   * Remove the comments of a 'devcontainer.json'.
+   *
+   * Each comment of the file fills a line of its own.
+   *
+   * @return string
+   *   The JSON.
+   */
+  protected static function jsoncStrip(string $content): string {
+    return (string) preg_replace('#^\s*//.*\n#m', '', $content);
   }
 
 }

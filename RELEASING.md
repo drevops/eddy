@@ -97,7 +97,7 @@ A project that the release installs with a dev container names the release's ima
 1. Lints the `Dockerfile`, then builds the image of each PHP version on an amd64 and an arm64 runner.
 2. Tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5.
 3. Checks that the tag is a version on `main`.
-4. Tags each image with the version and, unless the version has a suffix, `latest`. Then it attests each image.
+4. Tags each image with the version, and with `latest` when the version is the newest release without a suffix. Then it attests each image.
 
 The workflow builds the images again from the tag, so a release image passes every test before it gets a tag. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
 

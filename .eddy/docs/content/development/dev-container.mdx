@@ -30,12 +30,12 @@ A project installed from a clone of Eddy names `canary`. [Renovate](../updating/
 
 Run each of these from the root of your project. The tool builds nothing: it pulls the image and starts a container from it.
 
-| Tool               | Start                                                      | Get a shell                                                 | Remove                                    |
-|--------------------|------------------------------------------------------------|-------------------------------------------------------------|-------------------------------------------|
-| DevPod             | `devpod up . --ide none`                                   | `devpod ssh <name>`                                         | `devpod delete <name>`                    |
-| Dev Containers CLI | `npx @devcontainers/cli up --workspace-folder .`           | `npx @devcontainers/cli exec --workspace-folder . bash`     | `docker rm -f` the container it names     |
-| VS Code            | The **Dev Containers: Reopen in Container** command        | Its terminal                                                | The **Reopen Folder Locally** command     |
-| Codespaces         | `gh codespace create -R <owner>/<repository> -b <branch>`  | `gh codespace ssh`                                          | `gh codespace delete`                     |
+| Tool               | Start                                                      | Get a shell                                                 | Remove                                      |
+|--------------------|------------------------------------------------------------|-------------------------------------------------------------|---------------------------------------------|
+| DevPod             | `devpod up . --ide none`                                   | `devpod ssh <name>`                                         | `devpod delete <name>`                      |
+| Dev Containers CLI | `npx @devcontainers/cli up --workspace-folder .`           | `npx @devcontainers/cli exec --workspace-folder . bash`     | `docker rm -f` the container it names       |
+| VS Code            | The **Dev Containers: Reopen in Container** command        | Its terminal                                                | **Remove Container** in the Remote Explorer |
+| Codespaces         | `gh codespace create -R <owner>/<repository> -b <branch>`  | `gh codespace ssh`                                          | `gh codespace delete`                       |
 
 Once the container starts, it runs `scripts/eddy-tooling`, so the [tooling commands](tooling.mdx) are ready. Then build the site as you would on your machine:
 
@@ -71,7 +71,7 @@ gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 --rep
 
 ## Reach the site
 
-`start` picks a free port from 8000 to 8099 (see [Webserver](webserver.mdx)), so the file forwards that whole range, and your editor offers to open each port once `start` listens on it. The image sets `WEBSERVER_HOST=127.0.0.1`: `localhost` is `::1` in the container, and a forwarded port connects to `127.0.0.1`. The login links that `provision` and `login` print then open in your own browser.
+`start` picks a free port from 8000 to 8099 (see [Webserver](webserver.mdx)), so the file forwards that whole range. VS Code and Codespaces offer to open each port when `start` listens on it. The Dev Containers CLI forwards no ports, so with the CLI, set `CLOUDFLARE_TUNNEL=1` to reach the site (see [Public tunnel](tunnel.mdx)). The image sets `WEBSERVER_HOST=127.0.0.1`: `localhost` is `::1` in the container, and a forwarded port connects to `127.0.0.1`. The login links that `provision` and `login` print then open in your own browser.
 
 ## The build directory
 

@@ -802,6 +802,7 @@ function install_devcontainer(array $settings): string {
   if (!$settings['remove_devcontainer']) {
     $supported = array_map(strval(...), array_keys(drupal_version_options()));
     replace_string_content(devcontainer_image($supported), devcontainer_image(array_map(strval(...), $settings['drupal_versions']), $settings['version']));
+    set_devcontainer_name($settings['name']);
 
     return 'Added the dev container';
   }
@@ -811,6 +812,29 @@ function install_devcontainer(array $settings): string {
   remove_renovate_manager('devcontainer');
 
   return 'No dev container';
+}
+
+/**
+ * Write the extension name into the dev container as a JSON string.
+ *
+ * The replacement of 'Your Extension' in 'process_internal()' inserts the
+ * name as it is, so a quote or a backslash in the name would break the JSON.
+ *
+ * @param string $name
+ *   The extension name.
+ */
+function set_devcontainer_name(string $name): void {
+  $file = '.devcontainer/devcontainer.json';
+  $content = @file_get_contents($file);
+
+  if ($content === FALSE) {
+    // @codeCoverageIgnoreStart
+    return;
+    // @codeCoverageIgnoreEnd
+  }
+
+  $encoded = json_encode($name, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+  file_put_contents($file, str_replace('"name": "Your Extension"', '"name": ' . $encoded, $content));
 }
 
 /**

@@ -6,10 +6,14 @@
 # @see https://github.com/goss-org/goss/blob/master/docs/gossfile.md
 
 command:
-  # 'command -v' fails when any of the names is missing.
+  # 'command -v' with several names succeeds when any 1 of them resolves, so
+  # each name is looked up on its own.
   tools on PATH:
-    exec: bash -c 'command -v chromedriver chromium cloudflared composer git make node npm npx sqlite3'
+    exec: >-
+      bash -c 'for tool in chromedriver chromium cloudflared composer git make node npm npx sqlite3; do command -v "${tool}" > /dev/null || { echo "missing: ${tool}"; exit 1; }; done'
     exit-status: 0
+    stdout:
+      - '!/missing/'
     timeout: 10000
 
   php version:
