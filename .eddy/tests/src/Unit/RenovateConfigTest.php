@@ -32,6 +32,10 @@ final class RenovateConfigTest extends UnitTestCase {
     yield 'automerge' => ['option' => 'automerge', 'expected' => FALSE];
   }
 
+  public function testDevcontainerManagerIsEnabled(): void {
+    $this->assertContains('devcontainer', (array) (self::config()['enabledManagers'] ?? []), 'renovate.json must update the image and the features of the dev container.');
+  }
+
   public function testMinimumReleaseAge(): void {
     $config = self::config();
 
@@ -76,6 +80,61 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => FALSE],
     ];
 
+    yield 'dev container image digest' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'digest', 'currentValue' => '5.3.0'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    // The tag is the Eddy release that the project came from, so a later
+    // release of the same major updates it.
+    yield 'dev container image Eddy release' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.5', 'updateType' => 'minor', 'currentValue' => '5.3.0'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    yield 'dev container image Eddy major' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'major', 'currentValue' => '5.3.0'],
+      ['enabled' => FALSE],
+    ];
+
+    // The template names 'canary', which moves on every push to 'main'.
+    yield 'dev container canary image digest' => [
+      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'digest', 'currentValue' => 'canary'],
+      ['enabled' => FALSE],
+    ];
+
+    // The stage of each PHP version stays on that version.
+    yield 'dev container base image digest' => [
+      ['manager' => 'dockerfile', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'digest', 'currentValue' => '8.3-trixie'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    yield 'dev container base image PHP version' => [
+      ['manager' => 'dockerfile', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'minor', 'currentValue' => '8.3-trixie'],
+      ['enabled' => FALSE],
+    ];
+
+    yield 'dev container Node.js release' => [
+      ['manager' => 'custom.regex', 'depType' => '', 'depName' => 'node', 'updateType' => 'minor', 'currentValue' => '22.23.5'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    // The image runs the Node.js major of the CI of a project.
+    yield 'dev container Node.js major' => [
+      ['manager' => 'custom.regex', 'depType' => '', 'depName' => 'node', 'updateType' => 'major', 'currentValue' => '22.23.5'],
+      ['enabled' => FALSE],
+    ];
+
+    yield 'dev container tool release' => [
+      ['manager' => 'custom.regex', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'major', 'currentValue' => '1.0.12'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    yield 'dev container feature' => [
+      ['manager' => 'devcontainer', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
     yield 'Node.js engine' => [
       ['manager' => 'npm', 'depType' => 'engines', 'depName' => 'node', 'updateType' => 'minor'],
       ['enabled' => FALSE],
@@ -101,10 +160,12 @@ final class RenovateConfigTest extends UnitTestCase {
    *
    * Every rule whose matchers all match is merged in order, so a later rule
    * wins. Only the matchers the template uses are supported, so a new one
-   * fails the test until it is added here.
+   * fails the test until it is added here. A value matches as a glob, as
+   * Renovate matches the names and the current value.
    *
    * @param array<string, string> $update
-   *   The 'manager', 'depType', 'depName' and 'updateType' of the update.
+   *   The 'manager', 'depType', 'depName' and 'updateType' of the update, and
+   *   its 'currentValue' when a rule matches on it.
    *
    * @return array<string, mixed>
    *   The resolved 'enabled', 'automerge' and 'groupSlug' options.
@@ -112,7 +173,7 @@ final class RenovateConfigTest extends UnitTestCase {
   protected static function resolve(array $update): array {
     $config = self::config();
     $resolved = ['enabled' => TRUE, 'automerge' => $config['automerge'] ?? FALSE, 'groupSlug' => NULL];
-    $matchers = ['matchManagers' => 'manager', 'matchDepTypes' => 'depType', 'matchDepNames' => 'depName', 'matchPackageNames' => 'depName', 'matchUpdateTypes' => 'updateType'];
+    $matchers = ['matchManagers' => 'manager', 'matchDepTypes' => 'depType', 'matchDepNames' => 'depName', 'matchPackageNames' => 'depName', 'matchUpdateTypes' => 'updateType', 'matchCurrentValue' => 'currentValue'];
 
     foreach (self::packageRules() as $rule) {
       foreach (array_filter(array_keys($rule), static fn(int|string $key): bool => str_starts_with((string) $key, 'match')) as $key) {
@@ -120,9 +181,10 @@ final class RenovateConfigTest extends UnitTestCase {
           self::fail(sprintf('RenovateConfigTest does not support the "%s" matcher.', $key));
         }
 
-        $values = (array) $rule[$key];
+        $value = $update[$matchers[$key]] ?? '';
+        $patterns = array_filter((array) $rule[$key], is_string(...));
 
-        if (!in_array('*', $values, TRUE) && !in_array($update[$matchers[$key]], $values, TRUE)) {
+        if (array_filter($patterns, static fn(string $pattern): bool => preg_match('/^' . str_replace('\*', '.*', preg_quote($pattern, '/')) . '$/', $value) === 1) === []) {
           continue 2;
         }
       }

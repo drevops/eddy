@@ -183,6 +183,10 @@ press "\r"
 expect "Keep example lifecycle scripts"
 press "\r"
 
+# Confirm: Add a dev container - accept the default "No".
+expect "Add a dev container"
+press "\r"
+
 expect "Remove this script"
 press "y"
 press "\r"

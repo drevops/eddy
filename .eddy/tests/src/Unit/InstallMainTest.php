@@ -97,6 +97,18 @@ final class InstallMainTest extends UnitTestCase {
       [],
       ['Acme Widgets (acme_widgets) is ready.'],
     ];
+    yield 'dev container' => [
+      ['devcontainer' => 'true'],
+      ['.devcontainer/devcontainer.json'],
+      [],
+      ['Added the dev container'],
+    ];
+    yield 'no dev container' => [
+      [],
+      [],
+      ['.devcontainer'],
+      ['No dev container'],
+    ];
   }
 
   public function testMainReadsBranchesAndRepository(): void {
@@ -154,6 +166,7 @@ final class InstallMainTest extends UnitTestCase {
       'command_wrapper' => 'ahoy',
       'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
       'examples' => 'false',
+      'devcontainer' => 'false',
       'remove_self' => 'false',
       'proceed' => 'true',
     ];

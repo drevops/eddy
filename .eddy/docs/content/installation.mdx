@@ -71,6 +71,7 @@ The installer asks the following questions:
 | Command wrapper                | Ahoy, Makefile, both or neither. Without a wrapper, you run the [tooling commands](development/tooling.mdx) yourself.                                                  | Neither                        |
 | Tools                          | The tools to keep: PHPCS, PHPStan, Rector, Twig CS Fixer, SDC Devel, ESLint, Stylelint, CSpell, Jest, PHPUnit, FunctionalJavascript tests and Renovate.                | All 12 for a theme. For a module, all but SDC Devel |
 | Keep example lifecycle scripts | 4 example [lifecycle scripts](development/lifecycle-scripts.mdx), 1 per phase, that print a marker line when their phase runs.                                        | No                             |
+| Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
 | Remove this script             | Whether `install.php` deletes itself when it's done.                                                                                                                  | Yes                            |
 | Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation and leaves the files as they are.                                      | Yes                            |
 

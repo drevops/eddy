@@ -26,6 +26,7 @@
         "drupal/coder": "^9.0.1",
         "ergebnis/composer-normalize": "^2.59.0",
         "laravel/serializable-closure": "^2.2.0",
+        "opis/json-schema": "^2.6.2",
         "php-mock/php-mock-phpunit": "^2.16",
         "phpstan/phpstan": "^2.3.7",
         "phpunit/phpunit": "^12.5.45",

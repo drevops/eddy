@@ -10,6 +10,9 @@
 #;< DEV_CSPELL
 # .cspell.json       export-ignore
 #;> DEV_CSPELL
+#;< DEV_DEVCONTAINER
+# .devcontainer      export-ignore
+#;> DEV_DEVCONTAINER
 # .editorconfig      export-ignore
 #;< DEV_ESLINT
 # .eslintignore      export-ignore

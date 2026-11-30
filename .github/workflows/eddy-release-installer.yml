@@ -93,6 +93,7 @@ jobs:
           INSTALL_COMMAND_WRAPPER: makefile
           INSTALL_TOOLS: phpcs,phpunit
           INSTALL_EXAMPLES: 'false'
+          INSTALL_DEVCONTAINER: 'false'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
         run: |
@@ -381,6 +382,7 @@ jobs:
           INSTALL_COMMAND_WRAPPER: makefile
           INSTALL_TOOLS: phpcs,phpunit
           INSTALL_EXAMPLES: 'false'
+          INSTALL_DEVCONTAINER: 'false'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
         run: |

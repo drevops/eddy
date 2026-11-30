@@ -1,0 +1,25 @@
+{
+  // A dev container for Codespaces, DevPod and VS Code. Eddy's image holds
+  // PHP, Composer, Node.js, Chromium and the tools that the build runs.
+  // https://eddy.drevops.com/development/dev-container
+  "name": "Your Extension",
+  // The image of the lowest PHP version that the Drupal majors of the
+  // extension support, tagged with the Eddy release the project came from.
+  "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:canary",
+  // The build, with the Rector cache in 'build/.rector', on a volume rather
+  // than in the workspace: file locks work there, and it's faster than a
+  // workspace that Docker Desktop shares from the host.
+  "mounts": [
+    "source=eddy-build-${devcontainerId},target=${containerWorkspaceFolder}/build,type=volume"
+  ],
+  // Docker creates the volume as root, so its owner changes before the
+  // tooling commands install.
+  "postCreateCommand": "sudo chown vscode:vscode build && scripts/eddy-tooling",
+  // 'start' serves on the first free port from 8000 to 8099.
+  "portsAttributes": {
+    "8000-8099": {
+      "label": "Drupal",
+      "onAutoForward": "notify"
+    }
+  }
+}

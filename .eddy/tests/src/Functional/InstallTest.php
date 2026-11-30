@@ -153,6 +153,19 @@ final class InstallTest extends FunctionalTestCase {
       ],
     ];
 
+    yield 'devcontainer' => [
+      [
+        'devcontainer' => 'true',
+      ],
+    ];
+
+    yield 'devcontainer_d12_only' => [
+      [
+        'devcontainer' => 'true',
+        'drupal_version' => '12',
+      ],
+    ];
+
     yield 'branches' => [
       [
         'branches' => '2.x,3.x',
@@ -465,6 +478,7 @@ final class InstallTest extends FunctionalTestCase {
       'command_wrapper' => 'ahoy',
       'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
       'examples' => 'false',
+      'devcontainer' => 'false',
       'remove_self' => 'true',
       'proceed' => 'true',
     ];

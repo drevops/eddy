@@ -14,7 +14,7 @@
     },
     "pinDigests": true,
     "branchPrefix": "deps/",
-    "enabledManagers": ["github-actions", "npm"],
+    "enabledManagers": ["github-actions", "npm", "devcontainer", "dockerfile", "custom.regex"],
     "packageRules": [
         {
             "matchDepNames": ["node", "yarn"],
@@ -23,6 +23,30 @@
         },
         {
             "matchManagers": ["npm"],
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
+            "matchManagers": ["devcontainer"],
+            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
+            "matchManagers": ["devcontainer"],
+            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
+            "matchCurrentValue": "canary",
+            "enabled": false
+        },
+        {
+            "matchManagers": ["dockerfile"],
+            "matchPackageNames": ["mcr.microsoft.com/devcontainers/php"],
+            "matchUpdateTypes": ["major", "minor"],
+            "enabled": false
+        },
+        {
+            "matchManagers": ["custom.regex"],
+            "matchDepNames": ["node"],
             "matchUpdateTypes": ["major"],
             "enabled": false
         },
@@ -37,6 +61,13 @@
             "groupName": "runtime dependencies",
             "groupSlug": "runtime",
             "automerge": false
+        }
+    ],
+    "customManagers": [
+        {
+            "customType": "regex",
+            "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/", "/^\\.github/workflows/eddy-devcontainer\\.yml$/"],
+            "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:.*\\n)*?.*?(?:ENV|ARG|RUN)\\s+.*?version=(?<currentValue>[^\\s&]+)", "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z_]+_VERSION:\\s*(?<currentValue>\\S+)"]
         }
     ]
 }

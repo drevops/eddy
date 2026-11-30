@@ -1,0 +1,140 @@
+# The image that the '.devcontainer/devcontainer.json' of a project starts, as
+# ghcr.io/drevops/eddy-devcontainer-php<version>. PHP_VERSION selects the stage
+# of the base image, so 1 definition builds the image of every PHP version.
+#
+# Each step removes what it downloads and the package lists in its own layer.
+ARG PHP_VERSION=8.3
+
+# Trixie, as Drupal 12 needs SQLite 3.45 or later and bookworm has 3.40.
+FROM mcr.microsoft.com/devcontainers/php:8.3-trixie@sha256:95d4b39308890ead34bc9dc834c675708fc54f9177328771c6bead4833bc4b17 AS php8.3
+FROM mcr.microsoft.com/devcontainers/php:8.4-trixie@sha256:539c5fbf9815b6d365c191051ced1cd3e549b87c05ef3c0ea375c16813f70445 AS php8.4
+FROM mcr.microsoft.com/devcontainers/php:8.5-trixie@sha256:d97527358866dc51c034031fb257bbfb1a3a8b86047c498ad72118a2b2c30177 AS php8.5
+
+# hadolint ignore=DL3006
+FROM php${PHP_VERSION}
+
+LABEL org.opencontainers.image.title="Eddy dev container" \
+      org.opencontainers.image.description="PHP, Composer, Node.js and Chromium for building and testing a Drupal extension made with Eddy" \
+      org.opencontainers.image.source="https://github.com/drevops/eddy" \
+      org.opencontainers.image.url="https://eddy.drevops.com/development/dev-container" \
+      org.opencontainers.image.licenses="GPL-2.0-or-later" \
+      org.opencontainers.image.vendor="DrevOps"
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# Leave out the documentation of the packages installed from here on, apart
+# from their copyright files, and Chromium's Vulkan validation layer, which
+# only debugging uses. dpkg applies the rules to package upgrades too.
+RUN printf '%s\n' \
+      'path-exclude=/usr/share/doc/*' \
+      'path-include=/usr/share/doc/*/copyright' \
+      'path-exclude=/usr/share/man/*' \
+      'path-exclude=/usr/share/info/*' \
+      'path-exclude=/usr/lib/chromium/libVkLayer_khronos_validation.so' \
+      > /etc/dpkg/dpkg.cfg.d/eddy-slim
+
+# Install the system packages. sqlite3 is the client that 'drush sql:cli'
+# runs. Eddy's 'browser-start' finds chromium and chromedriver on PATH, and
+# Google Chrome has no Linux arm64 build.
+#
+# chromedriver starts /usr/lib/chromium/chromium directly, without Debian's
+# wrapper and its flags, and a container has no display. A shim that adds
+# '--headless=new' replaces the binary, and dpkg-divert keeps the shim through
+# package upgrades.
+# hadolint ignore=DL3008
+RUN apt-get update -qq && \
+    apt-get install -y --no-install-recommends chromium chromium-driver sqlite3 && \
+    dpkg-divert --quiet --local --rename --divert /usr/lib/chromium/chromium.real --add /usr/lib/chromium/chromium && \
+    printf '#!/bin/sh\nexec /usr/lib/chromium/chromium.real --headless=new "$@"\n' > /usr/lib/chromium/chromium && \
+    chmod 0755 /usr/lib/chromium/chromium && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install the gd extension, which Drupal core requires and the base image
+# leaves out, and pcov, which collects the code coverage of 'test'. The build
+# headers are purged once the extensions are built, and only the libraries
+# that the extensions link to stay installed.
+# @see https://github.com/krakjoe/pcov/tags
+# renovate: datasource=github-tags depName=krakjoe/pcov extractVersion=^v(?<version>.*)$
+# hadolint ignore=DL3008
+RUN version=1.0.12 && \
+    saved="$(apt-mark showmanual)" && \
+    apt-get update -qq && \
+    apt-get install -y --no-install-recommends libfreetype-dev libjpeg62-turbo-dev libpng-dev libwebp-dev && \
+    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
+    docker-php-ext-install -j"$(nproc)" gd && \
+    pecl install "pcov-${version}" && \
+    docker-php-ext-enable pcov && \
+    apt-mark auto '.*' > /dev/null && \
+    printf '%s\n' "${saved}" | xargs -r apt-mark manual > /dev/null && \
+    find "$(php -r 'echo ini_get("extension_dir");')" -name '*.so' -exec ldd {} + \
+      | awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
+      | sort -u | xargs -r dpkg-query --search | cut -d: -f1 | sort -u | xargs -r apt-mark manual > /dev/null && \
+    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/pear ~/.pearrc
+
+# Install Node.js, the major version that the CI of a project runs. The C
+# headers stay out: node-gyp downloads the headers of the running version.
+# @see https://nodejs.org/download/release/
+# renovate: datasource=node depName=node versioning=node
+RUN version=22.23.5 && \
+    arch="$(dpkg --print-architecture)" && \
+    if [ "${arch}" = "amd64" ]; then arch="x64"; fi && \
+    dir="node-v${version}-linux-${arch}" && \
+    file="${dir}.tar.xz" && \
+    curl -fsSL -o "/tmp/${file}" "https://nodejs.org/dist/v${version}/${file}" && \
+    curl -fsSL "https://nodejs.org/dist/v${version}/SHASUMS256.txt" | grep " ${file}\$" | sed "s| ${file}\$| /tmp/${file}|" | sha256sum -c - && \
+    tar -xJ -C /usr/local --strip-components=1 --no-same-owner --anchored --no-wildcards-match-slash \
+      --exclude="${dir}/*.md" --exclude="${dir}/LICENSE" --exclude="${dir}/include" --exclude="${dir}/share/doc" --exclude="${dir}/share/man" \
+      -f "/tmp/${file}" && \
+    rm "/tmp/${file}" && \
+    node --version && \
+    npm --version
+
+# Install Ahoy, the command wrapper of a project's '.ahoy.yml'. The release
+# asset downloads with no GitHub API call, so no rate limit applies, and its
+# checksum comes from the checksums file of the release.
+# @see https://github.com/ahoy-cli/ahoy/releases
+# renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
+RUN version=3.0.2 && \
+    file="ahoy-bin-linux-$(dpkg --print-architecture)-static" && \
+    base="https://github.com/ahoy-cli/ahoy/releases/download/v${version}" && \
+    curl -fsSL -o "/tmp/${file}" "${base}/${file}" && \
+    curl -fsSL "${base}/ahoy_${version}_checksums.txt" | grep "  ${file}\$" | sed "s|  ${file}\$|  /tmp/${file}|" | sha256sum -c - && \
+    install -m 0755 "/tmp/${file}" /usr/local/bin/ahoy && \
+    rm "/tmp/${file}"
+
+# Install cloudflared, for the public tunnel that 'CLOUDFLARE_TUNNEL=1' opens,
+# from Cloudflare's signed package repository. The repository serves only the
+# latest release, so the version is not pinned. The build fails unless the key
+# has the fingerprint that Cloudflare publishes.
+# @see https://pkg.cloudflare.com/index.html
+# hadolint ignore=DL3008
+RUN fingerprint=CC94B39C77AE7342A68B89628A682D308D4E5E73 && \
+    keyring=/usr/share/keyrings/cloudflare-public-v2.gpg && \
+    curl -fsSL -o "${keyring}" https://pkg.cloudflare.com/cloudflare-public-v2.gpg && \
+    gpg --show-keys --with-colons "${keyring}" | grep -qx "fpr:::::::::${fingerprint}:" && \
+    printf 'deb [signed-by=%s] https://pkg.cloudflare.com/cloudflared any main\n' "${keyring}" > /etc/apt/sources.list.d/cloudflared.list && \
+    apt-get update -qq && \
+    apt-get install -y --no-install-recommends cloudflared && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* && \
+    cloudflared --version
+
+# Turn Xdebug off. The base image starts it on every PHP run, and each run
+# warns that no debugger is listening. 'XDEBUG=1' starts the webserver with
+# '-d xdebug.mode=debug', which the XDEBUG_MODE environment variable would
+# override, so the mode is set in an ini file.
+#
+# A workspace that Docker Desktop shares from the host doesn't keep the file
+# stat data that git compares, so a rebase can stop on "local changes" in a
+# clean tree.
+RUN printf 'xdebug.mode=off\n' > "${PHP_INI_DIR}/conf.d/zz-xdebug-off.ini" && \
+    git config --system core.checkStat minimal
+
+# 'start' serves on localhost, which is ::1 in this image, and a port forward
+# connects to 127.0.0.1. With the address named, the webserver listens where
+# the forward connects, and the links that Eddy prints still open. Browsers
+# refuse links to 0.0.0.0.
+ENV WEBSERVER_HOST=127.0.0.1

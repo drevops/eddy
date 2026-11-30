@@ -7,6 +7,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 ## Layout
 
 - `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`) plus the `update-assets.php` generator and a small `svg-term` Node wrapper. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
+- `.eddy/devcontainer/` - The `Dockerfile` of the `ghcr.io/drevops/eddy-devcontainer-php<version>` images that the `.devcontainer/devcontainer.json` of a project names, and the `goss.yaml` that tests them. See [Dev container](#dev-container).
 - `.eddy/docs/` - The Docusaurus documentation site, with its pages in `.eddy/docs/content/`. It's the home of the user-facing docs: `README.md`, `MIGRATION.md` and `CONTRIBUTING.md` only point into it. See [Documentation site](#documentation-site).
 - `.eddy/installer/` - `verify-release.php`, which the installer release workflow runs to check the signed checksums of a release. See [Installer releases](#installer-releases).
 - `.eddy/tests/` - PHPUnit suite that validates the scaffold itself: the `install.php` interactive flow, the tooling commands in `.eddy/tooling/src/` with their installer `scripts/eddy-tooling`, and the resulting project structure. Snapshots live under `.eddy/tests/fixtures/install/`.
@@ -46,6 +47,7 @@ Neither leaves a run of blank lines behind. When the lines they delete sit betwe
 | `DEV_LINT`                                          | No linter and no CSpell is selected          |
 | `DEV_NPM`                                           | No tool from `npm_specs()` is selected       |
 | `DEV_AHOY`, `DEV_MAKEFILE`                          | That command wrapper isn't selected          |
+| `DEV_DEVCONTAINER`                                  | "Add a dev container" is answered no         |
 | `DEV_COMMAND_WRAPPER`                               | No command wrapper is selected               |
 | `DEV_NO_COMMAND_WRAPPER`                            | At least 1 command wrapper is selected       |
 | `META`                                              | Always, since it wraps scaffold-only content |
@@ -67,7 +69,7 @@ Every tool configuration names only the custom directory of the extension's type
 
 JSON holds no markers, so the words a tool adds to the `words` of `.cspell.json` are listed in its `cspell_words` in `tool_specs()`. Once every other change is done, `remove_unused_cspell_words()` removes the listed words of each dropped tool that no project file uses. A word that the extension name or a kept `install.php` uses stays, and so do generic words such as `webroot`, which no tool lists.
 
-For the same reason, `remove_renovate_npm()` edits `renovate.json` as JSON once every tool in `npm_specs()` is gone. It removes `npm` from `enabledManagers` and from the `matchManagers` of each package rule, and removes a rule that matched only npm. It removes the `lockFileMaintenance` block only when every manager left is in its list of managers without a lock file, which holds `github-actions`, so a manager with a lock file, such as Composer, keeps the block. A manager without a lock file that the template turns on goes in that list. The function writes each list of scalars back on 1 line, as the template does, so the file loses only the npm lines and the update skill's 3-way merge carries nothing else into a project. Keep that layout in `renovate.json`: `InstallHelpersTest` fails when the file doesn't come back byte for byte from a read and a write.
+For the same reason, `remove_renovate_manager()` edits `renovate.json` as JSON: for `npm` once every tool in `npm_specs()` is gone, for `devcontainer` when the project has no dev container, and for `dockerfile` and `custom.regex` in every project, through `remove_renovate_eddy_managers()`. It removes the manager from `enabledManagers` and from the `matchManagers` of each package rule, and removes a rule that matched only that manager. A `custom.<type>` manager also takes the `customManagers` entries of that type. It removes the `lockFileMaintenance` block only when every manager left is in its list of managers without a lock file, which holds `custom.regex`, `devcontainer`, `dockerfile` and `github-actions`, so a manager with a lock file, such as Composer, keeps the block. A manager without a lock file that the template turns on goes in that list. The function writes each list of scalars back on 1 line, as the template does, so the file loses only the npm lines and the update skill's 3-way merge carries nothing else into a project. Keep that layout in `renovate.json`: `InstallHelpersTest` fails when the file doesn't come back byte for byte from a read and a write.
 
 Blocks of different tokens can nest, because `install.php` strips 1 token at a time: a `DEV_FUNCTIONAL_JAVASCRIPT` block inside a `DEV_MAKEFILE` block goes when either token is stripped.
 
@@ -118,6 +120,30 @@ A replacement finds nothing once the template text drifts from the every-option 
 5. Document it: the feature lists in `README.md` and `.eddy/docs/content/README.mdx`, the `TOOLS` list of the home page in `.eddy/docs/src/pages/index.js` and the text of the stop in its `STATIONS` that runs the tool, such as the linters of the coding standards stop, the tools table in `.eddy/docs/content/development/coding-standards.mdx`, the Tools row in `.eddy/docs/content/installation.mdx`, and the ignore-failure table in `.eddy/docs/content/continuous-integration/configuration.mdx` when its CI step has a `CI_<TOOL>_IGNORE_FAILURE` variable. `DocumentationTest` fails until that table lists every toggle of `test.yml`.
 6. Add the tool to the Tools list in `.eddy/skills/update-consumer-eddy/SKILL.md`, followed by the file that marks it, such as `` `phpcs` (`phpcs.xml`) ``. `DocumentationTest` fails until it's there, because the update skill would otherwise remove the tool from every project it updates.
 7. Add the tool to `dataProviderProcessRemovesTools()` and `dataProviderProcessRemovesGitattributes()` in `InstallProcessTest`. In `InstallTest`, add it to `defaultAnswers()` and to every `tools` answer other than the empty one of `no_tools`, and add a `no_<tool>` dataset, then regenerate the snapshot fixtures.
+
+## Dev container
+
+"Add a dev container" defaults to no. With yes, a project keeps `.devcontainer/devcontainer.json`, the `devcontainer` manager of `renovate.json`, its `.gitattributes` line and the `DEV_DEVCONTAINER` blocks. With no, `install_devcontainer()` removes all 4. It runs before `install_extension()`, since `process_internal()` deletes the marker lines of the blocks that stay. The file is JSON with comments, which the dev container spec allows, so its blocks use `// #;< TOKEN` lines, each comment on a line of its own. The image installs Ahoy, so the file has no features: a feature installs its tool each time a container is created, and the release feature calls the GitHub API, which rate-limits a shared IP.
+
+The template names `ghcr.io/drevops/eddy-devcontainer-php8.3:canary`. `install_devcontainer()` replaces it with what `devcontainer_image()` renders: the image of the lowest PHP version that the selected majors support in `drupal_version_php_versions()`, which the `test-php-min-*` jobs run, at the template version. A checkout, or a commit after a tag, has no image of its own, so it keeps `canary`. The PHP version sits in the image name, so Renovate never moves a project to another one.
+
+`.eddy/devcontainer/Dockerfile` builds every image from 1 definition. It holds 1 digest-pinned `FROM mcr.microsoft.com/devcontainers/php:<php>-trixie` stage for each PHP version, and the `PHP_VERSION` build argument picks the stage. Trixie, because Drupal 12 needs SQLite 3.45 or later. Each versioned step has a `# renovate:` comment, which the regex custom manager of `renovate.json` reads, and the `dockerfile` manager updates the stage digests. Each step removes what it downloads in its own layer. `cloudflared` comes from Cloudflare's signed apt repository, which serves only its latest release, so it has no pinned version. `goss.yaml` tests a container of the image: the PHP version, the extensions, Xdebug turned off, Node.js, the tools on `PATH` and a headless Chromium WebDriver session.
+
+`.github/workflows/eddy-devcontainer.yml` lints the `Dockerfile` with Hadolint, then builds the image of every PHP version on an amd64 and an arm64 runner and tests it with `dgoss`. On the amd64 legs of PHP 8.3 and 8.5, `DevcontainerProjectTest` generates a module with the dev container. It starts the module with the Dev Containers CLI from the image of the leg, then builds, lints and tests it inside. A push to `main` or a version tag pushes each leg by digest. Then `eddy-devcontainer-publish` joins the 2 architectures under the tags of the run and attests the manifest. A push to `main` tags `canary`. A version tag tags the version, plus `latest` when the version is the newest release without a suffix. A pull request publishes nothing. The packages `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public for projects to pull them.
+
+`DevcontainerTest` checks each file against the files it has to agree with:
+
+- The image against `test.yml`
+- The forwarded ports against the defaults of `find_free_port()`
+- The build volume, and no features for any command wrapper
+- The workflow matrix and the `Dockerfile` stages against `drupal_version_php_versions()`
+- The Node.js major of the image against `test.yml`
+- Every `# renovate:` comment against the regex custom manager
+- The file against the dev container schema in `.eddy/tests/fixtures/devcontainer/`
+
+A new PHP version that a major supports needs a stage in the `Dockerfile` and an entry in the matrix of the workflow.
+
+`build/` sits on a volume in the dev container, so `eddy-assemble` empties it when it can't remove it.
 
 ## Workflow branches
 
@@ -216,6 +242,7 @@ PHPUnit tests are tagged with `#[Group('p0'..'p5')]` so CI can shard them across
 - `p3` - `AhoyTest` (Ahoy command wrapper), plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets without a wrapper.
 - `p4` - `MakeTest` (Makefile command wrapper), plus `GeneratedProjectTest`, which generates a theme and a module with `install.php`, each bundling an extension of the other type, then builds, provisions, lints and tests them through `make`.
 - `p5` - `XdebugTest` (XDebug step-debugging toggle). This is the only group whose CI runner installs the xdebug PHP extension via `coverage: xdebug` instead of pcov - the test exercises the real extension end to end.
+- `devcontainer` - `DevcontainerProjectTest`, which needs Docker, the Dev Containers CLI through `npx` and the dev container image already in the local Docker. `eddy-devcontainer.yml` runs it, not `eddy-test.yml`. Each dataset is named after the PHP version of its image, so `--filter testDevcontainerProject@php8.3` runs 1 of them.
 
 Only `p0` collects coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing, so their reports would hold only the static analysis of files they never load. That analysis counts lines such as the shebang and top-level `const` declarations, which pcov never reports, so Codecov would show them as missed.
 
@@ -377,6 +404,8 @@ GitHub has no API for the social preview, so upload the new PNG by hand in the r
 ## CI
 
 `.github/workflows/eddy-test.yml` runs the suite across the `p0`-`p5` groups on Ubuntu, macOS and Windows, runs `p3` and `p4` once per WebDriver backend (Selenium on Ubuntu only, chromedriver on all 3), and validates `.eddy/tests/composer.json` and the tooling package's `composer.json` (validate + normalize) plus the PHP lint step in `p0`. The `eddy-test-embed` job verifies the Prompty release named in the `@embed-start` marker of `install.php`, by attestation and by the GPG signature of its `SHA256SUMS`, then runs that release's `embed.php --check` on `install.php` and on a changed copy, which must fail. A second job (`eddy-test-docs`) builds and tests the documentation site, uploads the coverage of its components to Codecov and deploys the site to Netlify, and a third (`eddy-test-actions`) lints the workflow YAML with `yamllint` and `actionlint` and checks it for security issues with Zizmor.
+
+`.github/workflows/eddy-devcontainer.yml` lints, builds, tests and publishes the dev container images, and tests a generated project in them (see [Dev container](#dev-container)).
 
 `.github/workflows/eddy-publish-tooling.yml` publishes `.eddy/tooling/` to the same-named branch of `drevops/eddy-tooling` on every push to `main` and to a branch whose name contains `eddy-tooling`.
 
