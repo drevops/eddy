@@ -319,6 +319,17 @@ final class InstallTest extends FunctionalTestCase {
       [...$template, 'install.php'],
     ];
 
+    yield 'checksum files' => [
+      'install.php',
+      static function (string $dir): void {
+        File::dump($dir . '/SHA256SUMS', 'Checksums.');
+        File::dump($dir . '/SHA256SUMS.asc', 'Signature.');
+      },
+      [],
+      $installed,
+      [...$template, 'install.php', 'SHA256SUMS', 'SHA256SUMS.asc'],
+    ];
+
     yield 'installer under another name' => ['installer.php', $none, [], $installed, [...$template, 'install.php', 'installer.php']];
 
     yield 'kept installer' => ['install.php', $none, ['remove_self' => 'false'], [...$installed, 'install.php'], $template];
@@ -366,7 +377,7 @@ final class InstallTest extends FunctionalTestCase {
       },
       [],
       FALSE,
-      ['The current directory holds no copy of the template.'],
+      ['The current directory holds no copy of the template and is not empty: README.md.'],
       ['install.php', 'README.md'],
     ];
 

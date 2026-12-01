@@ -137,6 +137,8 @@ The signing key is `Eddy Release Signing`, published on [keys.openpgp.org](https
 
 Confirm that `gpg --verify` reports a good signature from the key with this fingerprint. A good signature from any other key in your keyring proves nothing about Eddy. `gpg` also warns that the key isn't certified with a trusted signature, which is normal for a newly imported key. The last command prints `install.php: OK`.
 
+Leave `SHA256SUMS` and `SHA256SUMS.asc` in the directory. The installer ignores both files when it checks that the directory is empty, and deletes them after the installation succeeds.
+
 `/install` serves the latest release, which is never a pre-release. To install or verify a pre-release or an earlier release, such as `5.1.0`, download its files from `https://github.com/drevops/eddy/releases/download/5.1.0/`, with its version in place of `5.1.0`.
 
 The attestation check trusts the `drevops/eddy` repository, so anyone who controls the repository or the maintainer's account can rebuild the attestation. The GPG check fetches the key from keys.openpgp.org by its fingerprint, so a change to the repository can't replace the key. Record the fingerprint on your first download and compare it on every later one.

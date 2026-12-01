@@ -17,6 +17,7 @@ use function committed_workflow_branches;
 use function convert_string;
 use function core_version_requirement;
 use function cspell_text_words;
+use function directory_entries;
 use function download_template;
 use function drupal_version_build_default;
 use function drupal_version_default;
@@ -33,7 +34,6 @@ use function inline_json_lists;
 use function install_drupal_versions;
 use function install_from_archive;
 use function is_binary_file;
-use function is_empty_directory;
 use function is_gitignored;
 use function is_template_path;
 use function join_list;
@@ -210,14 +210,30 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->assertSame(['--first'], self::stubInstallerRun(self::$sut)['args']);
   }
 
-  public function testMainWithoutTemplate(): void {
-    File::dump(self::$sut . '/README.md', 'A project.');
+  /**
+   * @param array<int, string> $entries
+   */
+  #[DataProvider('dataProviderMainWithoutTemplate')]
+  public function testMainWithoutTemplate(array $entries, string $expected): void {
+    foreach ($entries as $entry) {
+      File::dump(self::$sut . '/' . $entry, '');
+    }
+
     chdir(self::$sut);
 
     $this->expectException(\Exception::class);
-    $this->expectExceptionMessage('The current directory holds no copy of the template. Run the installer in a copy of the template, or in an empty directory to download the template there.');
+    $this->expectExceptionMessage(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer in a copy of the template, or in an empty directory to download the template there.', $expected));
 
     main(['install.php']);
+  }
+
+  public static function dataProviderMainWithoutTemplate(): \Iterator {
+    yield '1 entry' => [['README.md'], 'README.md'];
+    yield '1 entry beside the checksum files' => [['README.md', 'SHA256SUMS', 'SHA256SUMS.asc', '.git/HEAD'], 'README.md'];
+    yield '2 entries' => [['README.md', 'src/Example.php'], 'README.md and src'];
+    yield '5 entries' => [['a', 'b', 'c', 'd', 'e'], 'a, b, c, d and e'];
+    yield '6 entries' => [['a', 'b', 'c', 'd', 'e', 'f'], 'a, b, c, d, e and 1 more'];
+    yield '8 entries' => [['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 'a, b, c, d, e and 3 more'];
   }
 
   /**
@@ -1056,24 +1072,30 @@ final class InstallHelpersTest extends UnitTestCase {
 
   /**
    * @param array<int, string> $entries
+   * @param array<int, string> $expected
    */
-  #[DataProvider('dataProviderIsEmptyDirectory')]
-  public function testIsEmptyDirectory(array $entries, string $installer, bool $expected): void {
+  #[DataProvider('dataProviderDirectoryEntries')]
+  public function testDirectoryEntries(array $entries, string $installer, array $expected): void {
     foreach ($entries as $entry) {
       str_ends_with($entry, '/') ? File::mkdir(self::$sut . '/' . $entry) : File::dump(self::$sut . '/' . $entry, '');
     }
 
-    $this->assertSame($expected, is_empty_directory(self::$sut, self::$sut . '/' . $installer));
+    $this->assertSame($expected, directory_entries(self::$sut, self::$sut . '/' . $installer));
   }
 
-  public static function dataProviderIsEmptyDirectory(): \Iterator {
-    yield 'empty' => [[], 'install.php', TRUE];
-    yield 'installer' => [['install.php'], 'install.php', TRUE];
-    yield 'installer under another name' => [['installer.php'], 'installer.php', TRUE];
-    yield 'hidden entries' => [['install.php', '.git/', '.DS_Store', '.idea/'], 'install.php', TRUE];
-    yield 'file' => [['install.php', 'README.md'], 'install.php', FALSE];
-    yield 'directory' => [['install.php', 'src/'], 'install.php', FALSE];
-    yield 'installer elsewhere' => [['install.php'], 'elsewhere/install.php', FALSE];
+  public static function dataProviderDirectoryEntries(): \Iterator {
+    yield 'empty' => [[], 'install.php', []];
+    yield 'installer' => [['install.php'], 'install.php', []];
+    yield 'installer under another name' => [['installer.php'], 'installer.php', []];
+    yield 'hidden entries' => [['install.php', '.git/', '.DS_Store', '.idea/'], 'install.php', []];
+    yield 'checksum files' => [['install.php', 'SHA256SUMS', 'SHA256SUMS.asc'], 'install.php', []];
+    yield 'checksum files without the installer' => [['SHA256SUMS', 'SHA256SUMS.asc'], 'install.php', []];
+    yield 'checksum directory' => [['install.php', 'SHA256SUMS/'], 'install.php', ['SHA256SUMS']];
+    yield 'checksum file under another name' => [['install.php', 'SHA256SUMS.txt'], 'install.php', ['SHA256SUMS.txt']];
+    yield 'file' => [['install.php', 'README.md'], 'install.php', ['README.md']];
+    yield 'directory' => [['install.php', 'src/'], 'install.php', ['src']];
+    yield 'entries in order' => [['install.php', 'src/', 'README.md', 'SHA256SUMS', 'composer.json'], 'install.php', ['README.md', 'composer.json', 'src']];
+    yield 'installer elsewhere' => [['install.php'], 'elsewhere/install.php', ['install.php']];
   }
 
   public function testDownloadTemplate(): void {
@@ -1278,10 +1300,40 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testInstallFromArchiveFailure(): void {
     self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['install.php' => self::stubInstaller(3)]));
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+    File::dump(self::$sut . '/SHA256SUMS', 'Checksums.');
+    File::dump(self::$sut . '/SHA256SUMS.asc', 'Signature.');
 
     $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, self::$sut . '/installer.php', [])));
 
     $this->assertFileExists(self::$sut . '/installer.php');
+    $this->assertFileExists(self::$sut . '/SHA256SUMS', 'A failed installation keeps the checksum files.');
+    $this->assertFileExists(self::$sut . '/SHA256SUMS.asc', 'A failed installation keeps the checksum files.');
+  }
+
+  /**
+   * @param array<int, string> $checksum_files
+   */
+  #[DataProvider('dataProviderInstallFromArchiveRemovesChecksumFiles')]
+  public function testInstallFromArchiveRemovesChecksumFiles(array $checksum_files): void {
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['install.php' => self::stubInstaller()]));
+    File::dump(self::$sut . '/install.php', '<?php // Downloaded installer.');
+
+    foreach ($checksum_files as $file) {
+      File::dump(self::$sut . '/' . $file, 'Checksums.');
+    }
+
+    $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/install.php', [])));
+
+    $this->assertFileDoesNotExist(self::$sut . '/SHA256SUMS');
+    $this->assertFileDoesNotExist(self::$sut . '/SHA256SUMS.asc');
+    $this->assertFileExists(self::$sut . '/install.php');
+  }
+
+  public static function dataProviderInstallFromArchiveRemovesChecksumFiles(): \Iterator {
+    yield 'both' => [['SHA256SUMS', 'SHA256SUMS.asc']];
+    yield 'checksums only' => [['SHA256SUMS']];
+    yield 'signature only' => [['SHA256SUMS.asc']];
+    yield 'none' => [[]];
   }
 
   /**
