@@ -68,6 +68,14 @@ const TEMPLATE_ARCHIVE_URL = '__EDDY_TEMPLATE_ARCHIVE_URL__';
 const TEMPLATE_ARCHIVE_SHA256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
 
 /**
+ * The checksum files that a release publishes to verify the installer.
+ *
+ * The GPG verification downloads them next to the installer, so they do not
+ * count against an empty directory.
+ */
+const RELEASE_CHECKSUM_FILES = ['SHA256SUMS', 'SHA256SUMS.asc'];
+
+/**
  * The name that the dev container holds between 2 install steps.
  *
  * 'install_devcontainer()' writes it in place of the template name, and
@@ -126,14 +134,23 @@ function main(array $argv): int {
 
   $dir = (string) getcwd();
 
-  if (is_empty_directory($dir, __FILE__)) {
+  $entries = directory_entries($dir, __FILE__);
+
+  if ($entries === []) {
     return install_from_archive($dir, __FILE__, array_slice($argv, 1));
   }
 
   // The prompts rewrite the template in place, so a directory without it gets
   // nothing but the placeholder logo.
   if (!is_file('your_extension.info.yml')) {
-    throw new \Exception('The current directory holds no copy of the template. Run the installer in a copy of the template, or in an empty directory to download the template there.');
+    // A large directory, such as a home directory, would flood the message.
+    $listed = array_slice($entries, 0, 5);
+
+    if (count($entries) > 5) {
+      $listed[] = sprintf('%d more', count($entries) - 5);
+    }
+
+    throw new \Exception(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer in a copy of the template, or in an empty directory to download the template there.', join_list($listed)));
   }
 
   $branches = parse_branch_list((string) getenv('INSTALL_BRANCHES'));
@@ -2334,28 +2351,37 @@ function template_archive_sha256(string $sha256, string $source): string {
 }
 
 /**
- * Check whether a directory is empty, apart from the installer.
+ * List the entries of a directory that make it non-empty for the installer.
  *
- * Hidden entries, such as '.git', do not count: git, the operating system and
- * editors add them to a new directory.
+ * The installer, the files in 'RELEASE_CHECKSUM_FILES' and hidden entries,
+ * such as '.git', do not count: git, the operating system and editors add
+ * hidden entries to a new directory.
  *
  * @param string $dir
  *   The directory.
  * @param string $installer
  *   The path of the installer.
  *
- * @return bool
- *   TRUE when the directory holds nothing but the installer and hidden
- *   entries, FALSE otherwise.
+ * @return array<int, string>
+ *   The names of the entries, sorted, or an empty array when the directory
+ *   counts as empty.
  */
-function is_empty_directory(string $dir, string $installer): bool {
+function directory_entries(string $dir, string $installer): array {
+  $entries = [];
+
   foreach (scandir($dir) ?: [] as $entry) {
-    if (!str_starts_with($entry, '.') && realpath($dir . DIRECTORY_SEPARATOR . $entry) !== realpath($installer)) {
-      return FALSE;
+    $path = $dir . DIRECTORY_SEPARATOR . $entry;
+
+    if (str_starts_with($entry, '.') || (in_array($entry, RELEASE_CHECKSUM_FILES, TRUE) && is_file($path))) {
+      continue;
+    }
+
+    if (realpath($path) !== realpath($installer)) {
+      $entries[] = $entry;
     }
   }
 
-  return TRUE;
+  return $entries;
 }
 
 /**
@@ -2408,6 +2434,14 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 
   if ($exit_code !== 0) {
     return $exit_code;
+  }
+
+  // The checksums describe the release installer, which the template's copy
+  // replaced, so they match no file in the directory any more.
+  foreach (RELEASE_CHECKSUM_FILES as $file) {
+    if (is_file($dir . DIRECTORY_SEPARATOR . $file)) {
+      unlink($dir . DIRECTORY_SEPARATOR . $file);
+    }
   }
 
   // The template replaced a copy saved as 'install.php', so only a copy saved
