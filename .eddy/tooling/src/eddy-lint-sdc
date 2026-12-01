@@ -9,6 +9,7 @@
  * - Fails when a finding is at or above SDC_DEVEL_FAIL_LEVEL, 'warning' by
  *   default, or has a severity it does not know.
  * - Does nothing for an extension without a 'components' directory.
+ * - Fails before Drush runs when the build has no link to that directory.
  */
 
 declare(strict_types=1);
@@ -30,7 +31,9 @@ $log_file = LOGS_DIR . '/sdc-devel.log';
 
 // -----------------------------------------------------------------------------
 
-$extension_name = extension_info()['name'];
+$extension_info = extension_info();
+$extension_name = $extension_info['name'];
+$type_dir = $extension_info['type'] === 'theme' ? 'themes' : 'modules';
 
 TASK('Validating Single Directory Components of %s.', $extension_name);
 
@@ -49,6 +52,12 @@ if (!isset(locked_packages('build/composer.lock', 'version')['drupal/sdc_devel']
   FAIL('The build does not install drupal/sdc_devel. Add it to "require-dev" in composer.dev.json, then run assemble again.');
 }
 
+// Assemble links each top-level entry that the project has when it runs, so a
+// 'components' directory added later has no link in the build.
+if (!is_dir(sprintf('build/web/%s/custom/%s/components', $type_dir, $extension_name))) {
+  FAIL('The build has no link to the components directory, which assemble creates for the top-level files and directories that the project has when it runs. Run assemble, start and provision, then run this command again.');
+}
+
 mkdir_or_fail(LOGS_DIR);
 
 // Drush logs to stderr and prints the report to stdout, so each goes to a file
@@ -65,11 +74,11 @@ if ($exit_code !== 0) {
 }
 
 // The report is empty both when every component is valid and when Drupal
-// finds none. Drupal finds none while the extension is not enabled, or before
-// assemble links a new 'components' directory into the build.
+// finds none, which it does while the extension is not enabled or the cached
+// component definitions predate the components.
 if (str_contains($log, 'No components found')) {
   echo $log;
-  FAIL('sdc_devel found no components of %s. Run assemble, start and provision, then run this command again.', $extension_name);
+  FAIL('sdc_devel found no components of %s. Run provision, which enables the extension and rebuilds the caches, then run this command again.', $extension_name);
 }
 
 $findings = sdc_devel_findings(file_read($report_file));

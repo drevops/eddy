@@ -125,7 +125,7 @@ final class LintSdcTest extends UnitTestCase {
 
   #[DataProvider('dataProviderLintSdcFailsWithoutPackage')]
   public function testLintSdcFailsWithoutPackage(string $lock): void {
-    $this->createProject(lock: $lock);
+    $this->createProject(lock: $lock, link_dir: $lock === '' ? '' : 'themes');
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
@@ -181,7 +181,41 @@ final class LintSdcTest extends UnitTestCase {
 
     $output = $this->runCommand('eddy-lint-sdc', 1);
 
-    $this->assertStringContainsString($log . '[FAIL] sdc_devel found no components of my_theme. Run assemble, start and provision, then run this command again.', $output);
+    $this->assertStringContainsString($log . '[FAIL] sdc_devel found no components of my_theme. Run provision, which enables the extension and rebuilds the caches, then run this command again.', $output);
+  }
+
+  #[DataProvider('dataProviderLintSdcFailsWithoutComponentsLink')]
+  public function testLintSdcFailsWithoutComponentsLink(string $type, string $link_dir, bool $link_components, bool $expected_fail): void {
+    $this->createProject(type: $type, link_dir: $link_dir, link_components: $link_components);
+
+    if ($expected_fail) {
+      $this->mockPassthruNever();
+      $this->mockQuit(1);
+    }
+    else {
+      $this->mockPassthruMultiple(self::drushResponses());
+    }
+
+    $output = $this->runCommand('eddy-lint-sdc', $expected_fail ? 1 : NULL);
+
+    $message = '[FAIL] The build has no link to the components directory, which assemble creates for the top-level files and directories that the project has when it runs. Run assemble, start and provision, then run this command again.';
+
+    if ($expected_fail) {
+      $this->assertSame('[TASK] Validating Single Directory Components of my_theme.' . "\n" . $message . "\n", $output);
+    }
+    else {
+      $this->assertStringNotContainsString($message, $output);
+      $this->assertStringEndsWith('[ OK ] Findings at or above "warning": 0 of 0.' . "\n", $output);
+    }
+  }
+
+  public static function dataProviderLintSdcFailsWithoutComponentsLink(): \Iterator {
+    yield 'theme linked' => ['theme', 'themes', TRUE, FALSE];
+    yield 'module linked' => ['module', 'modules', TRUE, FALSE];
+    yield 'theme without the extension directory' => ['theme', '', FALSE, TRUE];
+    yield 'theme without the components link' => ['theme', 'themes', FALSE, TRUE];
+    yield 'theme linked as a module' => ['theme', 'modules', TRUE, TRUE];
+    yield 'module linked as a theme' => ['module', 'themes', TRUE, TRUE];
   }
 
   #[DataProvider('dataProviderLintSdcFailsOnUnreadableReport')]
@@ -217,13 +251,29 @@ final class LintSdcTest extends UnitTestCase {
    *   NULL for none.
    * @param string $log
    *   The log that the mocked Drush leaves in '.logs/sdc-devel.log'.
+   * @param string $type
+   *   The extension type that the '.info.yml' file declares.
+   * @param string $link_dir
+   *   The directory of the build, 'themes' or 'modules', that holds the
+   *   extension's directory, or an empty string for no extension directory.
+   * @param bool $link_components
+   *   Whether the extension's directory in the build links 'components'.
    */
-  protected function createProject(bool $components = TRUE, string $lock = self::LOCK_WITH_SDC_DEVEL, string $dotenv = '', ?string $report = '[]', string $log = self::LOG_FOUND): void {
+  protected function createProject(bool $components = TRUE, string $lock = self::LOCK_WITH_SDC_DEVEL, string $dotenv = '', ?string $report = '[]', string $log = self::LOG_FOUND, string $type = 'theme', string $link_dir = 'themes', bool $link_components = TRUE): void {
     $dir = self::$tmp . '/lint_sdc_' . uniqid();
-    File::dump($dir . '/' . self::EXTENSION . '.info.yml', "name: My Theme\ntype: theme\n");
+    File::dump($dir . '/' . self::EXTENSION . '.info.yml', sprintf("name: My Theme\ntype: %s\n", $type));
 
     if ($components) {
       File::dump($dir . '/components/card/card.component.yml', "name: Card\n");
+    }
+
+    if ($link_dir !== '') {
+      $extension_dir = sprintf('%s/build/web/%s/custom/%s', $dir, $link_dir, self::EXTENSION);
+      File::mkdir($extension_dir);
+
+      if ($components && $link_components) {
+        symlink($dir . '/components', $extension_dir . '/components');
+      }
     }
 
     if ($lock !== '') {

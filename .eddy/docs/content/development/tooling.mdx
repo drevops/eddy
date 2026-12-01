@@ -101,7 +101,7 @@ Apart from `webdriver-host`, a value that can't be resolved, such as the Drupal 
 
 `vendor/bin/eddy-lint-sdc` validates the components in your extension's `components` directory with the `sdc-devel:validate` Drush command of [`drupal/sdc_devel`](https://www.drupal.org/project/sdc_devel). That Drush command exits with code `0` whatever it finds, so `eddy-lint-sdc` reads its report and sets the exit code itself.
 
-It needs `drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, which the installer adds when you keep SDC Devel, and a provisioned site. A `components` directory you add later also needs `assemble`, which links it into the build. The `lint-sdc` command of `make` and Ahoy runs it.
+It needs `drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, which the installer adds when you keep SDC Devel, and a provisioned site. A `components` directory you add later has no link in the build until you run `build` again. The `lint-sdc` command of `make` and Ahoy runs it.
 
 The command works as follows:
 
@@ -109,7 +109,8 @@ The command works as follows:
 - It fails when a finding is at or above `SDC_DEVEL_FAIL_LEVEL`, which defaults to `warning`. So Emergency, Alert, Critical, Error and Warning findings fail, and Notice, Info and Debug findings only print. A severity it doesn't recognize also fails.
 - It fails with a hint to run `provision` when the `sdc_devel` module isn't enabled. `provision` enables the module whenever the build installs it.
 - It exits with code `0` without running Drush when your extension has no `components` directory.
-- It fails when Drupal finds no components of your extension, which happens while the extension isn't enabled.
+- It fails without running Drush when the build has no symlink to your `components` directory, and asks you to run `assemble`, `start` and `provision`.
+- It fails with a hint to run `provision` when Drupal finds no components of your extension. That happens while the extension isn't enabled, or before a cache rebuild picks up new components.
 
 It saves the report to `.logs/sdc-devel.json` and the Drush log to `.logs/sdc-devel.log`.
 

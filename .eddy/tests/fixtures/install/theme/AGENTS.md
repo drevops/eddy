@@ -49,6 +49,6 @@
  - The `build/` directory contains the assembled Drupal site
 -- Extension files are symlinked from root into `build/web/modules/custom/`
 +- Extension files are symlinked from root into `build/web/themes/custom/`
+ - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `/tmp/site_force_crystal.sqlite`
  - The PHP and JavaScript quality tools run from within the `build/` directory
- - CSpell runs from the project root
