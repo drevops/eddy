@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { builtPages, COLOR_MODES, open, scan } from './helpers';
 
-// Without motion, the home page shows every block at once and plays no
-// entrance, so the scan sees each page whole and settled.
+// With reduced motion, the home page shows every block at once and runs no
+// entrance animation, so the scan checks each page in its final state.
 test.use({ reducedMotion: 'reduce' });
 
 for (const colorMode of COLOR_MODES) {

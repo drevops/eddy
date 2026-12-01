@@ -504,8 +504,8 @@ final class InstallTest extends FunctionalTestCase {
     File::getReplacer()
       ->addVersionReplacements()
       ->addExclusions(['127.0.0.1'])
-      // Increase max replacements to handle large files with many version
-      // strings (GHA workflows, lock files, etc). The value is empirical.
+      // Workflows, lock files and other large files hold more version strings
+      // than the default limit replaces. The value is empirical.
       ->setMaxReplacements(5)
       ->replaceInDir($dir);
   }

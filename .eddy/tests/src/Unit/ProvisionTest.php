@@ -448,7 +448,7 @@ final class ProvisionTest extends UnitTestCase {
       if ($file === 'composer.json') {
         return json_encode(['suggest' => []], JSON_THROW_ON_ERROR);
       }
-      // A refused connection.
+      // An HTTP read fails as a refused connection does.
       if (str_starts_with($file, 'http://')) {
         $requested_urls[] = $file;
 
