@@ -10,8 +10,8 @@ name: Eddy dev container
 # inside a container of that image.
 #
 # A push to 'main' publishes the images as 'canary', and a version tag as the
-# version and, unless it's a pre-release, 'latest'. A pull request publishes
-# nothing.
+# version, plus 'latest' when the version is the newest release without a
+# suffix. A pull request publishes nothing.
 
 on:
   push:

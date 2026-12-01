@@ -132,7 +132,7 @@ function verify_release(string $dir, string $public_key, string $fingerprint): v
 }
 
 /**
- * Check whether the status output of 'gpg --verify' holds a valid signature.
+ * Check whether the status output of 'gpgv' holds a valid signature.
  *
  * A 'VALIDSIG' line names the key that made the signature, then the primary
  * key of that key last, so a signature by a subkey passes too.
@@ -143,7 +143,7 @@ function verify_release(string $dir, string $public_key, string $fingerprint): v
  * verify.
  *
  * @param string $status
- *   The output of 'gpg --status-fd 1 --verify'.
+ *   The output of 'gpgv --status-fd 1'.
  * @param string $fingerprint
  *   The fingerprint of the primary key.
  *
