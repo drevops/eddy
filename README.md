@@ -15,6 +15,8 @@
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/drevops/eddy)
 ![LICENSE](https://img.shields.io/github/license/drevops/eddy)
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/drevops/eddy/badge)](https://scorecard.dev/viewer/?uri=github.com/drevops/eddy)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17350/badge)](https://www.bestpractices.dev/projects/17350)
 
 ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)
