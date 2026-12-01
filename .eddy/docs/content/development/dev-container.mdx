@@ -70,7 +70,7 @@ To add a PHP extension, run `sudo docker-php-ext-install` with its name. An exte
 
 ## Verify the image
 
-Every published image carries a build provenance record, a software bill of materials (SBOM) and a GitHub attestation. To verify the image that your project names, run this [GitHub CLI](https://cli.github.com/) command with the image and tag from `.devcontainer/devcontainer.json`:
+GitHub stores a signed build attestation for every published image. To verify the image that your project names, run this [GitHub CLI](https://cli.github.com/) command with the image and tag from `.devcontainer/devcontainer.json`:
 
 ```bash
 gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 --repo drevops/eddy
