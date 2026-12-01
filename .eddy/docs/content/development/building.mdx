@@ -85,7 +85,7 @@ To reinstall the website on the codebase you already have, run `provision` on it
     - `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` and `.stylelintrc.js`, for the JavaScript and CSS linters
     - `phpunit.xml`, or `phpunit.d10.xml` in its place in a Drupal 10 build
     - `jest.config.js`, `package.json` and `package-lock.json`, for Jest and npm
-14. Creates your extension's directory in the site: `build/web/modules/custom/<your_extension>` for a module or `build/web/themes/custom/<your_extension>` for a theme. The directory holds a symlink to every top-level file and directory of your project, apart from `build`, `vendor` and the names that start with a dot.
+14. Creates your extension's directory in the site: `build/web/modules/custom/<your_extension>` for a module or `build/web/themes/custom/<your_extension>` for a theme. The directory holds a symlink to every top-level file and directory of your project, apart from `build`, `vendor` and the names that start with a dot. A file you add inside a linked directory, such as `css`, reaches the site straight away. A top-level file or directory you add later, such as a theme's first `components` or `templates` directory, has no symlink until you run `assemble` and `provision` again.
 15. Runs `npm ci` and `npm run build` in `build` when your project has a `package-lock.json` and no `.skip_npm_build` file (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
 16. Runs your `scripts/assemble-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
 
