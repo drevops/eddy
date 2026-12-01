@@ -66,7 +66,7 @@ Before Eddy publishes an image, CI checks each of these with [goss](https://gith
 
 The image sets `LC_ALL=C.UTF-8`, so a locale that your tool passes in from your machine, such as `en_AU.UTF-8`, prints no warning.
 
-To add a PHP extension, run `sudo docker-php-ext-install` with its name. An extension that links to a system library needs that library's `-dev` package from `sudo apt-get install` first. The extension lasts until the container is removed, so add both commands to the `postCreateCommand` of your project to keep it.
+To add a PHP extension, run `sudo docker-php-ext-install` with its name. An extension that links to a system library needs that library's `-dev` package first. The image holds no package lists, so run `sudo apt-get update` before `sudo apt-get install`. The extension lasts until the container is removed, so add both commands to the `postCreateCommand` of your project to keep it.
 
 ## Verify the image
 
