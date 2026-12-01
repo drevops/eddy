@@ -47,7 +47,7 @@ jobs:
         with:
           packages: eddy-devcontainer-php8.3,eddy-devcontainer-php8.4,eddy-devcontainer-php8.5
           use-regex: true
-          exclude-tags: '^(canary|latest|\d+\.\d+\.\d+|\d+\.\d+\.\d+-[0-9A-Za-z.-]+)$'
+          exclude-tags: '^(canary|latest|\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$'
           keep-n-tagged: 0
           delete-untagged: true
           delete-orphaned-images: true

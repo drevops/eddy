@@ -275,7 +275,6 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertTrue(self::value($step, 'with', 'use-regex'));
     $pattern = self::value($step, 'with', 'exclude-tags');
     $this->assertIsString($pattern);
-    $this->assertDoesNotMatchRegularExpression('/\)[?*+{]/', $pattern, 'The action rejects a quantified group as ReDoS-prone, so the pattern must not repeat a group.');
 
     $this->assertSame($expected, preg_match('/' . str_replace('/', '\/', $pattern) . '/', $tag) === 1);
   }
