@@ -219,7 +219,8 @@ jobs:
           password: ${{ github.token }}
 
       # Every layer comes from the build above, so this step only exports and
-      # pushes, with the provenance and the SBOM of the image.
+      # pushes. Buildx adds a provenance manifest to a pushed image unless
+      # 'provenance' is false, and it shows as an extra version in the package.
       - name: Push the image by digest
         if: env.PUBLISH == 'true'
         id: push
@@ -230,8 +231,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=php${{ matrix.php }}-${{ matrix.arch }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          provenance: mode=max
-          sbom: true
+          provenance: false
+          sbom: false
 
       - name: Save the digest
         if: env.PUBLISH == 'true'
