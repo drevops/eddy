@@ -172,6 +172,7 @@ final class ProvisionTest extends UnitTestCase {
     ], self::statusLines($output), 'Every step must report its outcome before the next one starts.');
     $this->assertStringContainsString('PROVISION COMPLETE', $output);
     $this->assertStringContainsString('http://' . $expected_host . ':' . $expected_port, $output);
+    $this->assertStringNotContainsString('does not answer', $output);
     $this->assertStringNotContainsString('tunnel settings', $output);
 
     $browser_output_link = $cwd . '/build/web/sites/simpletest/browser_output';
@@ -427,6 +428,90 @@ final class ProvisionTest extends UnitTestCase {
     $output = $this->runCommand('eddy-provision');
 
     $this->assertStringContainsString('One-time login link: ' . $site_url . '/user/reset/1/abc/login', $output);
+  }
+
+  #[DataProvider('dataProviderProvisionWithoutWebserver')]
+  public function testProvisionWithoutWebserver(string $dotenv, string $site_url): void {
+    $extension_name = 'test_extension';
+    $requested_urls = [];
+
+    $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
+    $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
+
+    $this->mockFunction('file_get_contents', function (string $file) use (&$requested_urls, $dotenv): string|false {
+      if (str_ends_with($file, '.info.yml')) {
+        return "name: Test\ntype: module\n";
+      }
+      if ($file === '.env') {
+        return $dotenv;
+      }
+      if ($file === 'composer.json') {
+        return json_encode(['suggest' => []], JSON_THROW_ON_ERROR);
+      }
+      // A refused connection.
+      if (str_starts_with($file, 'http://')) {
+        $requested_urls[] = $file;
+
+        return FALSE;
+      }
+
+      return '';
+    });
+
+    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => $dotenv !== '']);
+
+    $prefix = self::drushPrefix(self::PROJECT_ROOT);
+    $this->mockPassthruMultiple(self::drushCommands($prefix, site_db_file($extension_name), $site_url));
+
+    $output = $this->runCommand('eddy-provision');
+
+    $this->assertSame(['http://localhost:8000'], $requested_urls, 'The server is requested once, on the local address.');
+    $this->assertContains('[ OK ] Skipped pre-warming caches: the development server does not answer on http://localhost:8000.', self::statusLines($output));
+    $this->assertNotContains('[ OK ] Caches pre-warmed.', self::statusLines($output));
+    $this->assertStringContainsString('PROVISION COMPLETE', $output);
+    $this->assertStringContainsString('Site URL:            ' . $site_url . "\n", $output);
+    $this->assertStringContainsString('One-time login link: ' . $site_url . '/user/reset/1/abc/login' . "\n", $output);
+    $this->assertStringContainsString('[INFO] The development server does not answer on http://localhost:8000. Run start before you open the links above.', $output);
+  }
+
+  public static function dataProviderProvisionWithoutWebserver(): \Iterator {
+    yield 'local site' => ['', 'http://localhost:8000'];
+    yield 'site behind a tunnel' => ["TUNNEL_URL=https://abc.trycloudflare.com\n", 'https://abc.trycloudflare.com'];
+  }
+
+  public function testProvisionCountsAnyResponseAsAnswering(): void {
+    $extension_name = 'test_extension';
+    $contexts = [];
+
+    $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
+    $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
+
+    $this->mockFunction('file_get_contents', function (string $file, bool $use_include_path = FALSE, mixed $context = NULL) use (&$contexts): string {
+      if (str_ends_with($file, '.info.yml')) {
+        return "name: Test\ntype: module\n";
+      }
+      if ($file === 'composer.json') {
+        return json_encode(['suggest' => []], JSON_THROW_ON_ERROR);
+      }
+      if (str_starts_with($file, 'http://')) {
+        $contexts[] = is_resource($context) ? stream_context_get_options($context) : [];
+
+        return 'Internal Server Error';
+      }
+
+      return '';
+    });
+
+    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
+
+    $prefix = self::drushPrefix(self::PROJECT_ROOT);
+    $this->mockPassthruMultiple(self::drushCommands($prefix, site_db_file($extension_name), 'http://localhost:8000'));
+
+    $output = $this->runCommand('eddy-provision');
+
+    $this->assertSame([['http' => ['ignore_errors' => TRUE]]], $contexts, 'An error status is a response, so the request reads it rather than failing.');
+    $this->assertContains('[ OK ] Caches pre-warmed.', self::statusLines($output));
+    $this->assertStringNotContainsString('does not answer', $output);
   }
 
   public static function dataProviderProvisionLoginLinkOptions(): \Iterator {
