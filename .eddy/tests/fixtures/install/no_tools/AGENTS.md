@@ -132,7 +132,7 @@
  - **GitHub Actions**: `.github/workflows/test.yml` and deployment
 @@ -129,8 +115,6 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
- - `assemble` links each top-level file and directory of the project on its own, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble` and `provision` run again
+ - `assemble` links each top-level file and directory of the project on its own, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again
  - SQLite database created in `/tmp/site_force_crystal.sqlite`
 -- The PHP and JavaScript quality tools run from within the `build/` directory
 -- CSpell runs from the project root
