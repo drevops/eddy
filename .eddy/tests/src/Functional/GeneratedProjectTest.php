@@ -47,6 +47,8 @@ final class GeneratedProjectTest extends ToolingTestCase {
     $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
+    // Drupal 11 installs PHPUnit 11, which uses php-file-iterator 5.
+    $this->assertProcessAnyOutputContains('Applied hidden-parent-symlink-4-5.patch to phpunit/php-file-iterator');
 
     $extension_dir = self::$sut . '/build/web/' . ($type === 'theme' ? 'themes' : 'modules') . '/custom/force_crystal';
     $other_custom_dir = self::$sut . '/build/web/' . ($type === 'theme' ? 'modules' : 'themes') . '/custom';
