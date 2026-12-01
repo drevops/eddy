@@ -287,7 +287,14 @@ if (isset($extension_json['suggest']) && is_array($extension_json['suggest'])) {
       continue;
     }
 
-    passthru_or_fail(sprintf('composer --working-dir=build require %s', escapeshellarg((string) $suggest)));
+    if (is_platform_package((string) $suggest)) {
+      NOTE('Skipping %s (a platform package, which Composer cannot install).', $suggest);
+      continue;
+    }
+
+    // Composer prompts when a constraint is ambiguous, and its output is
+    // hidden unless DEBUG is set, so a prompt would stop the build silently.
+    passthru_or_fail(sprintf('composer --working-dir=build require --no-interaction %s', escapeshellarg((string) $suggest)));
   }
 }
 

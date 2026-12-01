@@ -392,7 +392,11 @@ final class AssembleTest extends UnitTestCase {
         continue;
       }
 
-      $passthru_responses[] = ['cmd' => sprintf('composer --working-dir=build require %s', escapeshellarg((string) $suggest))];
+      if (str_starts_with((string) $suggest, 'ext-') || $suggest === 'php') {
+        continue;
+      }
+
+      $passthru_responses[] = ['cmd' => sprintf('composer --working-dir=build require --no-interaction %s', escapeshellarg((string) $suggest))];
     }
 
     if ($config['robo_dry_run'] !== NULL) {
@@ -520,6 +524,9 @@ final class AssembleTest extends UnitTestCase {
       if (isset($extension_require[$suggest]) || isset($extension_require_dev[$suggest])) {
         $this->assertStringContainsString(sprintf('Skipping %s (already in require or require-dev)', $suggest), $output);
       }
+      elseif (str_starts_with((string) $suggest, 'ext-') || $suggest === 'php') {
+        $this->assertStringContainsString(sprintf('Skipping %s (a platform package, which Composer cannot install)', $suggest), $output);
+      }
     }
     $this->assertStringContainsString('Suggested dependencies installed', $output);
   }
@@ -572,6 +579,19 @@ final class AssembleTest extends UnitTestCase {
         'extension_type' => 'module',
         'github_token' => '',
         'suggestions' => ['drupal/token' => 'Token support', 'drupal/pathauto' => 'Pathauto'],
+        'has_build_dir' => FALSE,
+        'has_patches' => FALSE,
+        'has_package_lock' => FALSE,
+        'has_skip_npm_build' => FALSE,
+        'tool_files' => ['phpcs.xml', 'phpunit.xml'],
+      ],
+    ];
+    yield 'suggested platform packages are skipped' => [
+      'env' => [],
+      'config' => [
+        'extension_type' => 'module',
+        'github_token' => '',
+        'suggestions' => ['ext-zip' => 'Unpacks archives', 'drupal/token' => 'Token support', 'php' => 'PHP 8.3 or later'],
         'has_build_dir' => FALSE,
         'has_patches' => FALSE,
         'has_package_lock' => FALSE,

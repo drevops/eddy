@@ -2340,6 +2340,24 @@ function dev_branch_packages(string $lock_file): array {
 }
 
 /**
+ * Check whether a package name is a platform package.
+ *
+ * Composer reads a platform package, such as 'php' or 'ext-zip', from the
+ * running PHP and the system, so 'composer require' can't install one. The
+ * pattern is the one of Composer's 'PlatformRepository'.
+ *
+ * @param string $name
+ *   The package name.
+ *
+ * @return bool
+ *   TRUE for 'php' and its variants, 'hhvm', an 'ext-*' or 'lib-*' package,
+ *   and 'composer' with its API packages.
+ */
+function is_platform_package(string $name): bool {
+  return preg_match('/^(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib)-[a-z0-9](?:[_.-]?[a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)$/i', $name) === 1;
+}
+
+/**
  * List the patches in a directory, keyed by the package they apply to.
  *
  * @param string $patches_dir
