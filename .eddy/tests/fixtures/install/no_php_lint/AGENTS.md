@@ -20,9 +20,9 @@
  - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
  - **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
  - **Stylelint**: CSS linting (config at `.stylelintrc.js`)
-@@ -128,7 +120,7 @@
- - The `build/` directory contains the assembled Drupal site
+@@ -129,7 +121,7 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
+ - `assemble` links each top-level file and directory of the project on its own, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble` and `provision` run again
  - SQLite database created in `/tmp/site_force_crystal.sqlite`
 -- The PHP and JavaScript quality tools run from within the `build/` directory
 +- The JavaScript quality tools run from within the `build/` directory

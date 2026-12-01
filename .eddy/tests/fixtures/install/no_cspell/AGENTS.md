@@ -14,8 +14,8 @@
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
  - **PHPStan**: Static analysis with Drupal extensions
  - **Rector**: Automated refactoring and deprecation fixes
-@@ -129,7 +127,6 @@
- - Extension files are symlinked from root into `build/web/modules/custom/`
+@@ -130,7 +128,6 @@
+ - `assemble` links each top-level file and directory of the project on its own, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble` and `provision` run again
  - SQLite database created in `/tmp/site_force_crystal.sqlite`
  - The PHP and JavaScript quality tools run from within the `build/` directory
 -- CSpell runs from the project root
