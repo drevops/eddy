@@ -7,22 +7,16 @@
      "packageRules": [
          {
              "matchDepNames": ["node", "yarn"],
-@@ -24,6 +24,18 @@
+@@ -23,6 +23,12 @@
+         },
          {
              "matchManagers": ["npm"],
-             "matchUpdateTypes": ["major"],
-+            "enabled": false
-+        },
-+        {
-+            "matchManagers": ["devcontainer"],
-+            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
 +            "matchUpdateTypes": ["major"],
 +            "enabled": false
 +        },
 +        {
 +            "matchManagers": ["devcontainer"],
 +            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
-+            "matchCurrentValue": "canary",
+             "matchUpdateTypes": ["major"],
              "enabled": false
          },
-         {
