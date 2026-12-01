@@ -241,7 +241,7 @@ PHPUnit tests are tagged with `#[Group('p0'..'p5')]` so CI can shard them across
 - `p1` - `InstallTest` (snapshot comparison of `install.php` output, and the download into an empty directory).
 - `p2` - `AssembleTest` (Drupal codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer).
 - `p3` - `AhoyTest` (Ahoy command wrapper), plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets without a wrapper.
-- `p4` - `MakeTest` (Makefile command wrapper), plus `GeneratedProjectTest`, which generates a theme and a module with `install.php`, each bundling an extension of the other type, then builds, provisions, lints and tests them through `make`.
+- `p4` - `MakeTest` (Makefile command wrapper), plus `GeneratedProjectTest`, which generates a theme and a module with `install.php`, each bundling an extension of the other type, then builds, provisions, lints and tests them through `make`, and `HiddenProjectPathTest`, which runs the unit tests with coverage in a project below a hidden directory.
 - `p5` - `XdebugTest` (XDebug step-debugging toggle). This is the only group whose CI runner installs the xdebug PHP extension via `coverage: xdebug` instead of pcov - the test exercises the real extension end to end.
 - `devcontainer` - `DevcontainerProjectTest`, which needs Docker, the Dev Containers CLI through `npx` and the dev container image already in the local Docker. `eddy-devcontainer.yml` runs it, not `eddy-test.yml`. Each dataset is named after the PHP version of its image, so `--filter testDevcontainerProject@php8.3` runs 1 of them.
 
