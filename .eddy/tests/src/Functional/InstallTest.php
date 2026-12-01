@@ -504,8 +504,9 @@ final class InstallTest extends FunctionalTestCase {
     File::getReplacer()
       ->addVersionReplacements()
       ->addExclusions(['127.0.0.1'])
-      // Workflows, lock files and other large files hold more version strings
-      // than the default limit replaces. The value is empirical.
+      // The limit counts the patterns that match a file, and workflows and
+      // lock files match more patterns than the default 4. The value is
+      // empirical.
       ->setMaxReplacements(5)
       ->replaceInDir($dir);
   }

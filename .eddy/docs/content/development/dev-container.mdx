@@ -28,7 +28,7 @@ A project installed from a clone of Eddy names the release that the clone names.
 
 ## Start the container
 
-Run each of these from the root of your project. The tool pulls the image and starts a container from it. The Dev Containers CLI also builds a layer on top of the image that gives the container's user your user ID.
+Run each of these from the root of your project. The tool pulls the image and starts a container from it. On a Linux host, the Dev Containers CLI also builds a layer on top of the image that gives the container's user your user ID.
 
 | Tool               | Start                                                      | Get a shell                                                 | Remove                                      |
 |--------------------|------------------------------------------------------------|-------------------------------------------------------------|---------------------------------------------|
@@ -39,7 +39,7 @@ Run each of these from the root of your project. The tool pulls the image and st
 
 Codespaces builds the container from the branch on GitHub, so commit and push `.devcontainer/devcontainer.json` to that branch first.
 
-After the tool creates the container, the container runs `scripts/eddy-tooling`, so the [tooling commands](tooling.mdx) are ready. Then build the site as you would on your machine:
+After the tool creates the container, the container runs `scripts/eddy-tooling` to install the [tooling commands](tooling.mdx). VS Code can open the container before that command finishes. Wait for it to finish, then build the site as you would on your machine:
 
 <CommandTabs
   make={`make build`}
