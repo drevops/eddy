@@ -1,0 +1,220 @@
+---
+name: prepare-eddy-release
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release, and sets the dev container image tag in `.devcontainer/devcontainer.json` to the version being released. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+user-invocable: true
+---
+
+# Prepare Eddy Release
+
+Prepare `main` of `drevops/eddy` for a release: the pull request this skill opens holds every change the release needs before its tag is pushed. [`RELEASING.md`](../../../RELEASING.md) covers what comes after it merges: the tag, the workflows it starts and the checks on the published installer.
+
+The skill changes 3 things, each in a commit of its own:
+
+| Change | Files |
+|---|---|
+| The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `composer.dev.json`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
+| The other dependencies of the shipped root manifests | `composer.dev.json`, `package.json`, `package-lock.json` |
+| The dev container image tag, set to the version being released | `.devcontainer/devcontainer.json` |
+
+It doesn't touch Eddy's own manifests in `.eddy/tests`, `.eddy/docs` and `.eddy/assets`, which Renovate keeps up to date.
+
+Run it from a clone of `drevops/eddy` with `git`, `composer`, `npm`, `curl`, `jq` and an authenticated GitHub CLI (`gh`).
+
+## Step 1: Pick the version
+
+Use the version the maintainer named. Otherwise read the tag of Release Drafter's draft, which is its guess from the merged pull request labels:
+
+```bash
+gh release list --repo drevops/eddy --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'
+```
+
+**Confirm the version with the maintainer before changing anything.** A version is 3 numbers with an optional suffix, such as `5.4.0` or `5.4.0-rc.1`, with no `v`. It must be higher than the latest tag:
+
+```bash
+git describe --tags --abbrev=0 origin/main
+```
+
+Call the confirmed version `VERSION` in the following steps.
+
+## Step 2: Create the branch
+
+Start from an up-to-date `main` with a clean tree:
+
+```bash
+git fetch origin
+```
+
+Name the branch after the version with hyphens, such as `feature/release-5-4-0` for `5.4.0`:
+
+```bash
+git switch -c feature/release-5-4-0 origin/main
+```
+
+## Step 3: Raise the tooling constraint
+
+Generated projects install the tooling from the releases that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows. A checkout keeps the release it installed until the constraint changes, so raising it to the latest release makes every updated project reinstall the tooling.
+
+1. Read the latest release of the tooling:
+
+   ```bash
+   gh release view --repo drevops/eddy-tooling --json tagName --jq '.tagName'
+   ```
+
+   Call it `TOOLING_VERSION`. When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
+
+2. Find the Eddy commit the release came from. The mirror commit body holds a `Source: drevops/eddy@<SHA>` line:
+
+   ```bash
+   gh api repos/drevops/eddy-tooling/commits/TOOLING_VERSION --jq '.commit.message'
+   ```
+
+3. List the tooling changes on `main` that the release doesn't hold:
+
+   ```bash
+   git log --oneline SOURCE_SHA..origin/main -- .eddy/tooling/
+   ```
+
+   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, with notes from `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`, then run this step again. Go on without them only when the maintainer says so.
+
+4. Set the constraint to `~TOOLING_VERSION`, such as `~1.2.1`, in `composer.dev.json`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
+
+5. Run the constraint tests:
+
+   ```bash
+   composer --working-dir=.eddy/tests test -- --filter='ToolingConstraintTest|DocumentationTest'
+   ```
+
+6. Commit the change on its own, with a message such as `Raised the 'drevops/eddy-tooling' constraint to '~1.2.1'.`.
+
+## Step 4: Update the root dependencies
+
+Follow 3 rules for every dependency, the same policy that `renovate.json` sets for projects:
+
+- Take only a release that is at least 7 days old.
+- Never cross a major version on your own. List each new major for the maintainer, who decides whether it goes in this release.
+- Keep every alternative of an `||` constraint. Each alternative serves a Drupal major that CI tests, so dropping one breaks that major's builds.
+
+### Composer
+
+`composer.dev.json` holds the development packages that `eddy-assemble` adds to the build of every Drupal major. Its constraints are floors that every major's build must meet, so update them with care:
+
+1. For each package in `require-dev`, apart from `drevops/eddy-tooling`, read its releases from Packagist:
+
+   ```bash
+   curl -fsSL https://packagist.org/packages/VENDOR/PACKAGE.json
+   ```
+
+   `package.versions` maps each version to its `time` and its `require`. The `repo.packagist.org/p2/` files leave out the keys that match the previous release, so read this endpoint instead. Keep the stable releases that are at least 7 days old and whose `require.php`, when set, accepts PHP 8.3, the lowest PHP version that CI runs.
+
+2. Decide each constraint from the newest release that's left:
+   - A constraint with 1 alternative, such as `^3.14.0`, takes the newest release in its major as its new floor, such as `^3.15.2`. For a `0.x` package, the minor is the major.
+   - A constraint with several alternatives, such as `^8 || ^9`, keeps its floors.
+   - A constraint with a stability flag, such as `^1@beta`, stays as it is.
+   - A newest release outside every alternative is a new major. List it with its release date for the maintainer.
+
+3. Edit the constraints in `composer.dev.json`, keeping its formatting.
+
+4. Commit the change on its own, with a message that names the packages, such as `Updated 'vincentlanglet/twig-cs-fixer' and 'drevops/phpcs-standard' in 'composer.dev.json'.`.
+
+### npm
+
+The root `package.json` holds the linters and the test runner that projects with ESLint, Stylelint, CSpell or Jest get. Update it in a scratch directory: with a `node_modules/` in the root, npm rebuilds a lock file from its hidden lock and keeps old versions.
+
+1. Copy both files into an empty scratch directory:
+
+   ```bash
+   mkdir -p .artifacts/tmp/prepare-release-npm
+   ```
+
+   ```bash
+   cp package.json package-lock.json .artifacts/tmp/prepare-release-npm/
+   ```
+
+2. Install the locked packages there, so `npm outdated` can compare them:
+
+   ```bash
+   npm --prefix .artifacts/tmp/prepare-release-npm ci --ignore-scripts --no-audit --no-fund
+   ```
+
+3. Work out the date 7 days before today, such as `2026-11-24`, and call it `BEFORE`. List the outdated packages as of that date:
+
+   ```bash
+   npm --prefix .artifacts/tmp/prepare-release-npm outdated --json --before=BEFORE
+   ```
+
+   `npm outdated` exits with 1 when it lists anything, which isn't an error here. In its output, `wanted` is the newest release in the range and `latest` the newest release of all.
+
+4. For each package whose `wanted` is above the floor of its range, raise the range to `^WANTED`. List every package whose `latest` is a new major for the maintainer. Leave `engines` as it is. Install the raised ranges in 1 call:
+
+   ```bash
+   npm --prefix .artifacts/tmp/prepare-release-npm install --ignore-scripts --before=BEFORE PACKAGE@^WANTED PACKAGE@^WANTED
+   ```
+
+5. Refresh the transitive dependencies in the lock file:
+
+   ```bash
+   npm --prefix .artifacts/tmp/prepare-release-npm update --ignore-scripts --before=BEFORE
+   ```
+
+6. Copy both files back to the root, then check that the root installs from the new lock file:
+
+   ```bash
+   cp .artifacts/tmp/prepare-release-npm/package.json .artifacts/tmp/prepare-release-npm/package-lock.json .
+   ```
+
+   ```bash
+   npm ci --ignore-scripts
+   ```
+
+7. Commit the change on its own, with a message such as `Updated the npm dependencies in 'package.json'.`.
+
+## Step 5: Set the dev container image tag
+
+The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image at the tag of a release, never `canary`. `install.php` renders the image of each project's PHP version from it, and the release's `Eddy dev container` run publishes the image under that tag. A checkout of `main` after the release then names an image that exists.
+
+1. Set the tag of the `image` line to `VERSION`, and drop any `@sha256:` digest after it:
+
+   ```json
+   "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION",
+   ```
+
+2. Run the dev container tests:
+
+   ```bash
+   composer --working-dir=.eddy/tests test -- --filter=DevcontainerTest
+   ```
+
+3. Commit the change on its own, with a message such as `Set the dev container image tag to '5.4.0'.`.
+
+## Step 6: Regenerate the snapshots
+
+The 3 changes reach every generated project, so the snapshot fixtures change too. Follow "Regenerating snapshot fixtures" in `.eddy/CLAUDE.md`: with the changes committed, run `composer update-snapshots` from inside `.eddy/tests`. Then check that the fixture commit touches only the files the 3 changes explain:
+
+```bash
+git show --stat HEAD
+```
+
+Run the unit tests and the scaffold lint:
+
+```bash
+composer --working-dir=.eddy/tests test -- --group=p0
+```
+
+```bash
+composer --working-dir=.eddy/tests lint
+```
+
+## Step 7: Open the pull request
+
+Open the pull request with the `/open-pr` skill. Its description lists:
+
+- The tooling release the constraint now names, and any tooling change on `main` left out of it.
+- Each dependency update, with the old and the new constraint.
+- Each new major left out, for the maintainer to decide.
+- The dev container image tag.
+
+CI builds every Drupal major with the new dependencies, and the `Eddy dev container` workflow builds the images under the new tag. After the pull request merges, release the version as `RELEASING.md` describes.
+
+## Command rules - CRITICAL
+
+Every Bash tool call must contain exactly 1 simple command. No `&&`, `||`, `;`, `|`, command substitution `$(...)`, here-strings or heredocs. When you need several commands, make several separate Bash calls.

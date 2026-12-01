@@ -10,6 +10,7 @@ Make sure you have the following:
 
 - The maintain or admin role on `drevops/eddy`. The `tags` ruleset in [Repository settings](#repository-settings) lets only those roles push a tag.
 - A `main` with every change of the release merged and every required check passing.
+- The pull request from the `prepare-eddy-release` skill, merged. It raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the dev container image tag in `.devcontainer/devcontainer.json` to the version. To run it, ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version.
 - The signing key in `release`, the GitHub Actions environment that holds the signing secrets, as [Store the signing key](#store-the-signing-key) describes.
 
 ## Release a version
