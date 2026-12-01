@@ -51,7 +51,7 @@ The merge skips your extension's own code, the paths that step 4 of [Update by h
 
 The skill decides these from what it finds:
 
-- **Which release.** Without a tag, the skill reads the 10 most recently published releases on GitHub. It skips drafts and the releases marked as pre-releases, then updates to the highest version left. To update to a particular release, name its tag: `/update-consumer-eddy <tag>`. When your project is already on that release or a newer one, the skill stops, unless you add or drop a Drupal major.
+- **Which release.** Without a tag, the skill reads the 10 most recently published releases on GitHub. It skips drafts and the releases marked as pre-releases, then updates to the highest version left. To update to a particular release, name its tag: `/update-consumer-eddy <tag>`. When your project is already on that release or a newer one, the skill stops, unless you add or drop a Drupal major or add the [dev container](../development/dev-container.mdx).
 - **Which release you're on.** The skill reads it from `extra.eddy.version` in `composer.dev.json`, or from your last scaffold update commit. The installer records that value when you install from a GitHub archive, and every update records it again. An extension created from a branch download records the commit it came from, such as `5.0.0-3-g1a2b3c4`. The skill then renders that commit in place of a release. Without a recorded release, or with one older than 4.14.0, you decide on every difference between your files and the new release.
 - **Adding or dropping a Drupal major.** Ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill changes the major's CI jobs and badges. For a new major, it also makes the code changes the major needs, each in a commit of its own. It does this even when there's no newer release to update to.
 - **Permissions.** On its first run, the skill might add a few command permissions to `.claude/settings.local.json` and ask you to restart Claude Code. Run it again after the restart.
@@ -66,6 +66,7 @@ To update without Claude Code:
    - The command wrappers in which of `.ahoy.yml` and `Makefile` it has
    - The Drupal majors in the `drupal-version` values of `.github/workflows/test.yml`
    - The tools in their configuration files, such as `phpcs.xml` for PHPCS and `renovate.json` for Renovate
+   - The dev container in whether it has `.devcontainer/devcontainer.json`
 3. Create a new branch in your extension's repository.
 4. Copy the new files into your extension's directory, apart from your extension's own code: `src`, `tests`, `config`, `css`, `js`, `composer.json`, `logo.png`, the files named after your machine name and `scripts/*-example.sh`. The new files hold the example extension under your machine name, so copying those would overwrite your code.
 5. Remove the template files that the new release dropped:

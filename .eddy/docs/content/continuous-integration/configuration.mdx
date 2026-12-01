@@ -18,6 +18,7 @@ env:
   CI_RUNNER_TOTAL: ${{ strategy.job-total }}
   CI_IS_JEST_RUNNER: true
   CI_IS_PHPUNIT_RUNNER: true
+  CI_IS_SDC_RUNNER: true
 ```
 
 The `test` job runs 3 tools: Jest, PHPUnit and SDC Devel. Each tool has a `CI_IS_<TOOL>_RUNNER` flag, and its steps run only on a runner where the flag is `true`. Every flag is `true`, so every tool runs on every runner and tests every PHP and Drupal pair. The linters run in the `lint` jobs, which have no flags.

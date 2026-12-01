@@ -28,7 +28,7 @@ A project installed from a clone of Eddy names the release that the clone names.
 
 ## Start the container
 
-Run each of these from the root of your project. The tool builds nothing: it pulls the image and starts a container from it.
+Run each of these from the root of your project. The tool pulls the image and starts a container from it. The Dev Containers CLI also builds a layer on top of the image that gives the container's user your user ID.
 
 | Tool               | Start                                                      | Get a shell                                                 | Remove                                      |
 |--------------------|------------------------------------------------------------|-------------------------------------------------------------|---------------------------------------------|
@@ -39,7 +39,7 @@ Run each of these from the root of your project. The tool builds nothing: it pul
 
 Codespaces builds the container from the branch on GitHub, so commit and push `.devcontainer/devcontainer.json` to that branch first.
 
-Once the container starts, it runs `scripts/eddy-tooling`, so the [tooling commands](tooling.mdx) are ready. Then build the site as you would on your machine:
+After the tool creates the container, the container runs `scripts/eddy-tooling`, so the [tooling commands](tooling.mdx) are ready. Then build the site as you would on your machine:
 
 <CommandTabs
   make={`make build`}
@@ -96,4 +96,4 @@ A container avoids 3 traps that a development environment of your own can fall i
 
 A GitHub runner bind-mounts a normal Linux directory, where locks and stat data both work, so CI can't reproduce the last 2 traps.
 
-{/* cspell:ignore devpod goss lcobucci */}
+{/* cspell:ignore devpod lcobucci */}

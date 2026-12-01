@@ -23,7 +23,7 @@ The installer sets the branch filters of `test.yml` and `draft-release-notes.yml
 
 ## What each job runs
 
-A `lint` job assembles the codebase and runs every [linter](../development/coding-standards.mdx) you kept. A `test` job assembles the codebase, starts the webserver, provisions the site and runs the [tests](../testing/README.mdx). Then it uploads the browser output and the coverage reports as workflow artifacts.
+A `lint` job assembles the codebase and runs every [linter](../development/coding-standards.mdx) you kept. A `test` job assembles the codebase, starts the webserver and provisions the site. With SDC Devel, it then validates your [Single Directory Components](../development/coding-standards.mdx#single-directory-components). Last, it runs the [tests](../testing/README.mdx) and uploads the browser output and the coverage reports as workflow artifacts.
 
 Builds resolve without a lock file, so each job caches Composer downloads under a key that changes every month. The cache stays warm, and each month's cache also stores the newer releases.
 

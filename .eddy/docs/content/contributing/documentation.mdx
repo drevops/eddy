@@ -113,7 +113,7 @@ The `Test Eddy` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `
 1. Installs the dependencies
 2. Builds the site
 3. Runs `npm test`
-4. Uploads the coverage of `src/` to [Codecov](https://codecov.io), when the `CODECOV_TOKEN` repository secret is set
+4. Uploads the coverage of `src/` to [Codecov](https://codecov.io), when the `CODECOV_TOKEN` repository secret is set or the pull request comes from a fork
 5. Runs `npm run test:accessibility`
 
 The job fails on any of these:
@@ -121,7 +121,7 @@ The job fails on any of these:
 - A broken link, anchor, Markdown link or image
 - A route that 2 pages share
 - A failing unit test or an unknown word
-- A failed upload to Codecov
+- A failed upload to Codecov, while `CODECOV_TOKEN` is set
 - An accessibility violation
 
 A failed check skips the Netlify deployment of the [development site and the previews](#the-development-site-and-previews).
