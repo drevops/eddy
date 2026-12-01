@@ -249,6 +249,49 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertSame(sort_php_versions(array_values(array_unique($named))), sort_php_versions($tested), 'Each image that a project can name needs a leg that tests a project in it.');
   }
 
+  /**
+   * The cleanup runs after each publish, on every package that it publishes.
+   */
+  public function testCleanupCoversEveryPackage(): void {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
+
+    $this->assertSame('./.github/workflows/eddy-devcontainer-cleanup.yml', self::value($workflow, 'jobs', 'eddy-devcontainer-cleanup', 'uses'));
+    $this->assertSame('eddy-devcontainer-publish', self::value($workflow, 'jobs', 'eddy-devcontainer-cleanup', 'needs'));
+
+    $php_versions = self::value($workflow, 'jobs', 'eddy-devcontainer-publish', 'strategy', 'matrix', 'php');
+    $this->assertIsArray($php_versions);
+    $this->assertContainsOnlyString($php_versions);
+    $packages = array_map(static fn(string $php_version): string => basename(self::IMAGE_PREFIX) . $php_version, $php_versions);
+
+    $this->assertSame(implode(',', $packages), self::value(self::cleanupStep(), 'with', 'packages'), 'The cleanup must cover every package that the workflow publishes.');
+  }
+
+  /**
+   * The cleanup keeps the tags that the publish job sets, and only those.
+   */
+  #[DataProvider('dataProviderCleanupKeepsPublishedTags')]
+  public function testCleanupKeepsPublishedTags(string $tag, bool $expected): void {
+    $step = self::cleanupStep();
+    $this->assertTrue(self::value($step, 'with', 'use-regex'));
+    $pattern = self::value($step, 'with', 'exclude-tags');
+    $this->assertIsString($pattern);
+
+    $this->assertSame($expected, preg_match('/' . str_replace('/', '\/', $pattern) . '/', $tag) === 1);
+  }
+
+  public static function dataProviderCleanupKeepsPublishedTags(): \Iterator {
+    yield 'canary' => ['canary', TRUE];
+    yield 'latest' => ['latest', TRUE];
+    yield 'release' => ['5.3.0', TRUE];
+    yield 'pre-release' => ['5.4.0-rc.1', TRUE];
+    yield 'attestation' => ['sha256-' . str_repeat('a', 64), FALSE];
+    yield 'pull request' => ['pr-12', FALSE];
+    yield 'branch' => ['main', FALSE];
+    yield 'prefixed version' => ['v5.3.0', FALSE];
+    yield 'partial version' => ['5.3', FALSE];
+    yield 'suffixed canary' => ['canary-old', FALSE];
+  }
+
   public function testDockerfileHasStageOfEveryPhpVersion(): void {
     $dockerfile = File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile');
     $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
@@ -500,6 +543,23 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     return $matches['tag'];
+  }
+
+  /**
+   * Read the cleanup step of the dev container cleanup workflow.
+   *
+   * @return array<mixed>
+   *   The step.
+   */
+  protected static function cleanupStep(): array {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer-cleanup.yml'));
+    $steps = array_values(array_filter((array) self::value($workflow, 'jobs', 'eddy-devcontainer-cleanup', 'steps'), static fn(mixed $step): bool => is_array($step) && is_string($step['uses'] ?? NULL) && str_starts_with($step['uses'], 'dataaxiom/ghcr-cleanup-action@')));
+
+    if (count($steps) !== 1) {
+      self::fail('The cleanup workflow must have 1 cleanup step.');
+    }
+
+    return $steps[0];
   }
 
   /**

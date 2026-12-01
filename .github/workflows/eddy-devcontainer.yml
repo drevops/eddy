@@ -11,7 +11,8 @@ name: Eddy dev container
 #
 # A push to 'main' publishes the images as 'canary', and a version tag as the
 # version and, unless it's a pre-release, 'latest'. A pull request publishes
-# nothing.
+# nothing. After a publish, 'eddy-devcontainer-cleanup.yml' deletes every
+# image that isn't 'canary', 'latest' or a version.
 
 on:
   push:
@@ -366,3 +367,13 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.manifest.outputs.digest }}
           push-to-registry: true
+
+  # A publish leaves the previous 'canary' and the per-architecture indexes
+  # untagged.
+  eddy-devcontainer-cleanup:
+    needs: eddy-devcontainer-publish
+
+    permissions:
+      packages: write # Delete the package versions.
+
+    uses: ./.github/workflows/eddy-devcontainer-cleanup.yml

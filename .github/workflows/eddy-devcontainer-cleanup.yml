@@ -1,0 +1,56 @@
+name: Eddy dev container cleanup
+
+# Deletes every version of the ghcr.io/drevops/eddy-devcontainer-php<version>
+# packages apart from the images tagged 'canary', 'latest' or a version, and
+# their platform manifests and attestations.
+#
+# 'eddy-devcontainer.yml' calls it after each publish, which leaves the
+# previous 'canary' and the per-architecture indexes untagged. A pull request
+# that changes this file runs it as a dry run.
+
+on:
+  workflow_call:
+
+  schedule:
+    - cron: '43 4 * * 1'
+
+  pull_request:
+    branches:
+      - main
+      - 'feature/**'
+    paths:
+      - '.github/workflows/eddy-devcontainer-cleanup.yml'
+
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  eddy-devcontainer-cleanup:
+    if: github.repository == 'drevops/eddy'
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      packages: write # Delete the package versions.
+
+    # The action isn't safe to run twice at once on the same package.
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('eddy-devcontainer-cleanup-{0}', github.ref) || 'eddy-devcontainer-cleanup' }}
+      cancel-in-progress: false
+
+    steps:
+      # 'older-than' spares the digests that a concurrent run has pushed but
+      # not yet tagged: a build leg times out after 90 minutes.
+      - name: Delete the images that are not canary, latest or a version
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          packages: eddy-devcontainer-php8.3,eddy-devcontainer-php8.4,eddy-devcontainer-php8.5
+          use-regex: true
+          exclude-tags: '^(canary|latest|\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$'
+          keep-n-tagged: 0
+          delete-untagged: true
+          delete-orphaned-images: true
+          older-than: 2 hours
+          validate: true
+          dry-run: ${{ github.event_name == 'pull_request' }}
