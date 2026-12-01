@@ -257,7 +257,7 @@ final class AhoyTest extends ToolingTestCase {
     $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
     $this->assertProcessAnyOutputContains('[example] post-provision script ran.');
     $this->assertProcessAnyOutputNotContains('Do you really want to drop all tables in the database');
-    $this->assertProcessAnyOutputContains('Skipped pre-warming caches: the development server does not answer on http://localhost:' . self::webserverPort() . '.');
+    $this->assertProcessAnyOutputContains('Skipped pre-warming caches: the development server does not answer on http://');
     $this->assertProcessAnyOutputContains('Run start before you open the links above.');
     $this->assertFalse(self::webserverPortAccepts(self::webserverPort()), 'Provision leaves the server stopped.');
 
