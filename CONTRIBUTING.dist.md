@@ -202,7 +202,7 @@ To pick a new port, delete the `WEBSERVER_PORT` line from `.env` and run the sta
 
 The assemble, start and stop commands stop only the webserver that serves the `build/web` directory of this project. Another process on the port keeps running, such as the server of another project that recorded the same port. In that case, the start command fails and names the process. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
 
-The site's database is the SQLite file `/tmp/site_[EXTENSION_NAME].sqlite`. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
+The site's database is the SQLite file `/tmp/site_[EXTENSION_NAME].sqlite`, or `build/site_[EXTENSION_NAME].sqlite` on Windows. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ### Step-debugging with XDebug
 

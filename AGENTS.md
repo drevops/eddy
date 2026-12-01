@@ -352,7 +352,7 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 - The `build/` directory contains the assembled Drupal site
 - Extension files are symlinked from root into `build/web/modules/custom/` (module) or `build/web/themes/custom/` (theme)
 - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
-- SQLite database created in `/tmp/site_[EXTENSION_NAME].sqlite`
+- SQLite database created in `/tmp/site_[EXTENSION_NAME].sqlite`, or in `build/site_[EXTENSION_NAME].sqlite` on Windows
 - The PHP and JavaScript quality tools run from within the `build/` directory
 <!-- #;< DEV_CSPELL -->
 - CSpell runs from the project root
