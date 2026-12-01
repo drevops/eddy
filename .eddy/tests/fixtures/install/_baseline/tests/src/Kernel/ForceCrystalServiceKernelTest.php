@@ -27,7 +27,7 @@ class ForceCrystalServiceKernelTest extends KernelTestBase {
    *
    * @var \Drupal\force_crystal\ForceCrystalService
    */
-  protected $yourExtensionService;
+  protected $forceCrystalService;
 
   /**
    * {@inheritdoc}
@@ -41,14 +41,14 @@ class ForceCrystalServiceKernelTest extends KernelTestBase {
       ->set('text', '<p>This is <strong>bold</strong> text.</p>')
       ->save();
 
-    $this->yourExtensionService = $this->container->get('force_crystal.service');
+    $this->forceCrystalService = $this->container->get('force_crystal.service');
   }
 
   /**
    * Tests the getText method of ForceCrystalService.
    */
   public function testGetText(): void {
-    $text = $this->yourExtensionService->getText();
+    $text = $this->forceCrystalService->getText();
 
     // Assert that the text is sanitized and contains no HTML tags.
     $this->assertEquals('This is bold text.', $text);

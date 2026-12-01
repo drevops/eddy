@@ -34,7 +34,7 @@ class ForceCrystalSmokeFunctionalJavascriptTest extends ForceCrystalFunctionalJa
     $this->createAutoScreenshot();
 
     // Verify the extension's library is attached.
-    $this->assertJsCondition('typeof Drupal !== "undefined" && typeof Drupal.behaviors.yourExtension !== "undefined"');
+    $this->assertJsCondition('typeof Drupal !== "undefined" && typeof Drupal.behaviors.forceCrystal !== "undefined"');
   }
 
 }

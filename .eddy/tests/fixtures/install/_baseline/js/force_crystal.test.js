@@ -3,7 +3,7 @@
  * Tests for Force Crystal behaviors.
  */
 
-describe('Drupal.behaviors.yourExtension', () => {
+describe('Drupal.behaviors.forceCrystal', () => {
   beforeEach(() => {
     global.Drupal = { behaviors: {} };
 
@@ -21,7 +21,7 @@ describe('Drupal.behaviors.yourExtension', () => {
   describe('formatLoadTime', () => {
     it('should format a date into a load time string', () => {
       const date = new Date('2025-01-15T10:30:00');
-      const result = Drupal.behaviors.yourExtension.formatLoadTime(date);
+      const result = Drupal.behaviors.forceCrystal.formatLoadTime(date);
       expect(result).toMatch(/^Page loaded: /);
       expect(result).toContain('2025');
     });
@@ -33,12 +33,12 @@ describe('Drupal.behaviors.yourExtension', () => {
       jest.spyOn(global, 'Date').mockImplementation(() => mockDate);
 
       document.body.innerHTML = '<div data-force_crystal-time></div>';
-      Drupal.behaviors.yourExtension.attach(document);
+      Drupal.behaviors.forceCrystal.attach(document);
 
       const el = document.querySelector('[data-force_crystal-time]');
       expect(el.classList.contains('force_crystal-processed')).toBe(true);
       expect(el.textContent).toBe(
-        Drupal.behaviors.yourExtension.formatLoadTime(mockDate),
+        Drupal.behaviors.forceCrystal.formatLoadTime(mockDate),
       );
 
       jest.restoreAllMocks();
@@ -47,7 +47,7 @@ describe('Drupal.behaviors.yourExtension', () => {
     it('should not re-process already processed elements', () => {
       document.body.innerHTML =
         '<div data-force_crystal-time class="force_crystal-processed">original</div>';
-      Drupal.behaviors.yourExtension.attach(document);
+      Drupal.behaviors.forceCrystal.attach(document);
 
       const el = document.querySelector('[data-force_crystal-time]');
       expect(el.textContent).toBe('original');

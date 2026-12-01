@@ -7,7 +7,7 @@
  * @param {Object} Drupal  The Drupal object.
  */
 ((Drupal) => {
-  Drupal.behaviors.yourExtension = {
+  Drupal.behaviors.forceCrystal = {
     formatLoadTime(date) {
       return `Page loaded: ${date.toLocaleString()}`;
     },
