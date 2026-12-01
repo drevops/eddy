@@ -160,7 +160,7 @@ ahoy lint-fix
 
 ### Validating Single Directory Components
 
-[SDC Devel](https://www.drupal.org/project/sdc_devel) validates the `*.component.yml` definitions and Twig templates in `components/`. It runs on the provisioned site, so `lint` leaves it out. After you add a `components` directory, assemble and provision the site again, so the build links the directory and Drupal finds the components.
+[SDC Devel](https://www.drupal.org/project/sdc_devel) validates the `*.component.yml` definitions and Twig templates in `components/`. It runs on the provisioned site, so `lint` leaves it out. After you add a `components` directory, assemble, start and provision the site again, so the build links the directory and Drupal finds the components. Assembling stops the PHP server, and starting it brings the site back.
 
 To validate the components:
 
