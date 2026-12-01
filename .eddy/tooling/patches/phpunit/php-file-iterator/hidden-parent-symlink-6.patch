@@ -1,0 +1,37 @@
+Check the path of a file below the base path, as iterated, for hidden
+directories instead of its resolved path. A file reached through a symlink
+that resolves outside the base path keeps its whole absolute path in the
+check, so a hidden directory above the project, such as '~/.local', filters
+out every file. Eddy symlinks the extension into the build, so PHPUnit then
+reports "Configured filter does not match any files" and 'failOnWarning'
+fails the run.
+
+Issue: none upstream yet. php-file-iterator #1 and #46 fixed the same symptom
+for files below the base path only.
+
+Applies to 6.0.1 and later 6.x releases (PHPUnit 12).
+
+diff --git a/src/Iterator.php b/src/Iterator.php
+--- a/src/Iterator.php
++++ b/src/Iterator.php
+@@ -65,15 +65,16 @@
+             // @codeCoverageIgnoreEnd
+         }
+ 
+-        return $this->acceptPath($realPath) &&
++        return $this->acceptPath($realPath, $current->getPathname()) &&
+                $this->acceptPrefix($filename) &&
+                $this->acceptSuffix($filename);
+     }
+
+-    private function acceptPath(string $path): bool
++    private function acceptPath(string $path, string $pathname): bool
+     {
+-        // Filter files in hidden directories by checking path that is relative to the base path.
+-        if (preg_match('=/\.[^/]*/=', str_replace((string) $this->basePath, '', $path)) === 1) {
++        // Filter files in hidden directories by checking the path below the base
++        // path as iterated, since a symlink can resolve outside the base path.
++        if (preg_match('=/\.[^/]*/=', str_replace((string) $this->basePath, '', $pathname)) === 1) {
+             return false;
+         }
+ 
