@@ -138,16 +138,23 @@
     </coverage>
     <source>
         <include>
+            <!-- The extension's directory in the build holds symlinks to the
+              project. PHPUnit skips a file whose real path holds a hidden
+              directory outside the listed directory, so each entry names a
+              symlink, which resolves inside the project. -->
             <!-- #;< EXTENSION_MODULE -->
-            <directory>web/modules/custom</directory>
+            <directory>web/modules/custom/*/*</directory>
             <!-- A module holds its hooks in its '.module' and '.install' files. -->
-            <directory suffix=".module">web/modules/custom</directory>
-            <directory suffix=".install">web/modules/custom</directory>
+            <directory suffix=".module">web/modules/custom/*/*</directory>
+            <directory suffix=".install">web/modules/custom/*/*</directory>
+            <file>web/modules/custom/your_extension/your_extension.module</file>
+            <file>web/modules/custom/your_extension/your_extension.install</file>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
-            <directory>web/themes/custom</directory>
+            <directory>web/themes/custom/*/*</directory>
             <!-- A theme holds its PHP in its '.theme' file. -->
-            <directory suffix=".theme">web/themes/custom</directory>
+            <directory suffix=".theme">web/themes/custom/*/*</directory>
+            <file>web/themes/custom/your_extension/your_extension.theme</file>
             <!-- #;> EXTENSION_THEME -->
         </include>
 

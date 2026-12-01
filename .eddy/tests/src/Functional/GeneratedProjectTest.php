@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * Each project bundles extensions of the other type: 1 that ships with it and
  * 1 that only its tests use. The layout follows the bundled extensions guide.
+ * Each project sits below a hidden directory.
  */
 #[Group('p4')]
 final class GeneratedProjectTest extends ToolingTestCase {
@@ -81,6 +82,17 @@ final class GeneratedProjectTest extends ToolingTestCase {
     // The 15 tests are the 4 Unit, the 8 Kernel, the Functional and the
     // FunctionalJavascript tests, and the Kernel test of the bundled themes.
     yield 'module bundling themes' => ['module', 'themes', 'theme', 'force_crystal_admin', 15];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function sutPrepare(): void {
+    // A hidden directory in the project path, such as '~/.local/src', changes
+    // which files PHPUnit counts toward coverage.
+    self::$sut = self::locationsMkdir(self::$workspace . '/.hidden/sut');
+
+    parent::sutPrepare();
   }
 
   /**
