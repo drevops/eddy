@@ -35,7 +35,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-provision`     | Install Drupal on the assembled site and enable the extension.                                                          |
 | `eddy-login`         | Print a one-time login link without opening it in a browser, and draw it as a QR code when `LOGIN_QRCODE` is set.       |
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
-| `eddy-deploy`        | Mirror the extension to a remote git repository (e.g. drupal.org). Used in CI.                                          |
+| `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
 | `eddy-browser-stop`  | Stop the WebDriver backend.                                                                                             |
 | `eddy-info`          | Print a summary of the environment, or a single field such as `site-url`, for the wrappers to consume.                  |
@@ -46,6 +46,8 @@ The installer runs Composer only when the constraint, the patches for the packag
 Before it touches `build/`, `eddy-assemble` reads the PHP requirement of the Drupal core release it resolved and stops when the PHP running it doesn't meet it, or when the `config.platform.php` that the extension's `composer.dev.json` or `composer.json` sets doesn't. It then sets `config.platform.php` in `build/composer.json` to that setting, or to the running PHP when the extension sets none, so a `platform` setting in the global Composer configuration doesn't change what gets installed. With `GITHUB_TOKEN` set, it passes the token to the Composer commands it runs through `COMPOSER_AUTH`, unless that variable is already set, and leaves the global Composer configuration alone.
 
 Once those checks pass, and still before it touches `build/`, `eddy-assemble` stops the project's webserver when it's running, the way `eddy-stop` does: it runs the `stop-*.sh` [custom scripts](#custom-scripts), stops the tunnel, then stops the server. A failed check leaves the server running.
+
+After it installs the dependencies, `eddy-assemble` fixes defects in some dependency releases with the patches in this package's `patches/` directory. It dry-runs each patch first and skips one that doesn't apply, such as a patch for a release that already has the fix.
 
 `eddy-start`, `eddy-stop` and `eddy-assemble` only stop a webserver that serves the project's own `build/web`, so they leave another project's server running when 2 projects record the same port. `eddy-start` fails and names the process that holds the port instead of stopping it. Once it has launched the server, it waits up to `WEBSERVER_WAIT_TIMEOUT` seconds, a whole number of 1 or more that defaults to 5, for the server to accept connections.
 

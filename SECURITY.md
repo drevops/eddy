@@ -6,7 +6,7 @@ Security fixes are released for the latest published version on the `main` branc
 
 ## Reporting a vulnerability
 
-Please report security vulnerabilities privately - do not open a public issue, pull request, or discussion for a suspected vulnerability.
+Report security vulnerabilities privately. Don't open a public issue, pull request or discussion for a suspected vulnerability.
 
 Use GitHub's private vulnerability reporting from the repository's **Security** tab (**Report a vulnerability**), or email the maintainer at <alex@drevops.com>.
 
