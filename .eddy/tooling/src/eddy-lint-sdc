@@ -69,7 +69,7 @@ if ($exit_code !== 0) {
 // assemble links a new 'components' directory into the build.
 if (str_contains($log, 'No components found')) {
   echo $log;
-  FAIL('sdc_devel found no components of %s. Run assemble and provision, then run this command again.', $extension_name);
+  FAIL('sdc_devel found no components of %s. Run assemble, start and provision, then run this command again.', $extension_name);
 }
 
 $findings = sdc_devel_findings(file_read($report_file));
