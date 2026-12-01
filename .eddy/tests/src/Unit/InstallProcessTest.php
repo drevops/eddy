@@ -1604,6 +1604,47 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
+   * The camelCase identifiers follow the machine name.
+   *
+   * @param array<string, string> $expected
+   */
+  #[DataProvider('dataProviderProcessRendersCamelCaseName')]
+  public function testProcessRendersCamelCaseName(string $type, string $machine_name, array $expected): void {
+    // The copy of 'install.php' holds the placeholder.
+    File::remove(self::$sut . '/install.php');
+
+    process('My Extension', $machine_name, $type, ['10', '11'], ['ahoy'], [], FALSE, FALSE);
+
+    foreach (get_files() as $file) {
+      $path = substr($file, strlen(File::cwd()) + 1);
+      $this->assertStringNotContainsString('yourExtension', File::read($file), $path . ' holds the camelCase placeholder.');
+    }
+
+    foreach ($expected as $path => $needle) {
+      $this->assertStringContainsString($needle, File::read(self::$sut . '/' . $path), $path . ' names the extension in camelCase.');
+    }
+  }
+
+  public static function dataProviderProcessRendersCamelCaseName(): \Iterator {
+    yield 'module' => ['module', 'my_extension', [
+      'js/my_extension.js' => 'Drupal.behaviors.myExtension = {',
+      'js/my_extension.test.js' => 'Drupal.behaviors.myExtension',
+      'tests/src/FunctionalJavascript/MyExtensionSmokeFunctionalJavascriptTest.php' => 'typeof Drupal.behaviors.myExtension !== "undefined"',
+      'src/Form/MyExtensionForm.php' => 'protected MyExtensionService $myExtensionService,',
+      'tests/src/Kernel/MyExtensionServiceKernelTest.php' => '$this->myExtensionService->getText()',
+    ]];
+    yield 'theme' => ['theme', 'my_theme', [
+      'js/my_theme.js' => 'Drupal.behaviors.myTheme = {',
+      'js/my_theme.test.js' => 'Drupal.behaviors.myTheme',
+      'tests/src/FunctionalJavascript/MyThemeSmokeFunctionalJavascriptTest.php' => 'typeof Drupal.behaviors.myTheme !== "undefined"',
+    ]];
+    yield 'module, 3 words and a digit' => ['module', 'my_big_module2', [
+      'js/my_big_module2.js' => 'Drupal.behaviors.myBigModule2 = {',
+      'src/Form/MyBigModule2Form.php' => 'protected MyBigModule2Service $myBigModule2Service,',
+    ]];
+  }
+
+  /**
    * A project names only the custom directory of its own extension type.
    *
    * @param array<string> $tools_remove

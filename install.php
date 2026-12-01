@@ -1391,6 +1391,7 @@ function process_internal(string $extension_name, string $extension_machine_name
   replace_string_content('your_extension', $extension_machine_name);
   replace_string_content('your-extension', $extension_machine_name);
   replace_string_content('YourExtension', $extension_machine_name_class);
+  replace_string_content('yourExtension', lcfirst($extension_machine_name_class));
   replace_string_content('Provides your_extension functionality.', 'Provides ' . $extension_machine_name . ' functionality.');
   replace_string_content('drupal-module', 'drupal-' . $extension_type);
   replace_string_content('Drupal module scaffold FE example used for template testing.', 'Provides ' . $extension_machine_name . ' functionality.');

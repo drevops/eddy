@@ -88,6 +88,11 @@ final class InstallTest extends FunctionalTestCase {
       $this->assertProcessOutputContains('Eddy - project installation.');
     }
 
+    // A kept installer holds the placeholders it replaces.
+    foreach (File::scandir(self::$sut, [self::$sut . '/install.php']) as $file) {
+      $this->assertStringNotContainsString('yourExtension', File::read($file), substr($file, strlen(self::$sut) + 1) . ' holds the camelCase placeholder.');
+    }
+
     $baseline = File::dir($fixtures . '/../' . self::BASELINE_DIR);
     self::replaceVersions(self::$sut);
 
