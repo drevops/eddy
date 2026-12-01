@@ -1,4 +1,4 @@
-@@ -124,7 +124,6 @@
+@@ -130,7 +130,6 @@
              <directory>web/modules/custom/*/tests</directory>
              <directory suffix=".module">web/modules/custom/*/tests</directory>
              <directory suffix=".install">web/modules/custom/*/tests</directory>
