@@ -33,12 +33,6 @@
             "enabled": false
         },
         {
-            "matchManagers": ["devcontainer"],
-            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
-            "matchCurrentValue": "canary",
-            "enabled": false
-        },
-        {
             "matchManagers": ["dockerfile"],
             "matchPackageNames": ["mcr.microsoft.com/devcontainers/php"],
             "matchUpdateTypes": ["major", "minor"],

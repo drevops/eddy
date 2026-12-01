@@ -48,8 +48,9 @@ final class DevcontainerProjectTest extends ToolingTestCase {
     ], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
 
-    // A checkout has no template version, so the project names 'canary'.
-    $this->assertFileContainsString(self::$sut . '/.devcontainer/devcontainer.json', '"image": "ghcr.io/drevops/eddy-devcontainer-php' . $php_version . ':canary"');
+    // A checkout has no template version, so the project names the release
+    // that the template names.
+    $this->assertMatchesRegularExpression('#"image": "ghcr\.io/drevops/eddy-devcontainer-php' . preg_quote($php_version, '#') . ':\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?"#', File::read(self::$sut . '/.devcontainer/devcontainer.json'));
 
     $this->composerHomeServeTooling();
 

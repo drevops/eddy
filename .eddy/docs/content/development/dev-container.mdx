@@ -24,7 +24,7 @@ Each image has these tags:
 | `latest`                   | The image of the latest release that isn't a pre-release            |
 | `canary`                   | The image built from the latest commit on the `main` branch of Eddy |
 
-A project installed from a clone of Eddy names `canary`. [Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version.
+A project installed from a clone of Eddy names the release that the clone names. To try the next release before it ships, put `canary` in `.devcontainer/devcontainer.json` by hand. [Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version.
 
 ## Start the container
 
@@ -53,7 +53,8 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 
 ## What the container has
 
-- PHP with Composer and the extensions that Drupal needs, `gd`, `pdo_sqlite` and `sodium` among them.
+- PHP with Composer and the extensions that Drupal needs, `gd`, `pdo_sqlite` and `sodium` among them. It also has `zip`, which Composer unpacks packages with.
+- No PHP memory limit, as in CI, so PHPStan's workers have the memory they need.
 - pcov for code coverage, and Xdebug installed but off. `XDEBUG=1` turns step debugging on, as it does on your machine (see [Debug your extension](debugging.mdx)).
 - Node.js 22 with npm, the version that CI runs.
 - Ahoy, for a project that uses Ahoy as its command wrapper.
@@ -62,6 +63,10 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 - `cloudflared`, for the [public tunnel](tunnel.mdx).
 
 Before Eddy publishes an image, CI checks each of these with [goss](https://github.com/goss-org/goss), and that Chromium answers a WebDriver session.
+
+The image sets `LC_ALL=C.UTF-8`, so a locale that your tool passes in from your machine, such as `en_AU.UTF-8`, prints no warning.
+
+To add a PHP extension, run `sudo docker-php-ext-install` with its name. An extension that links to a system library needs that library's `-dev` package first. The image holds no package lists, so run `sudo apt-get update` before `sudo apt-get install`. The extension lasts until the container is removed, so add both commands to the `postCreateCommand` of your project to keep it.
 
 ## Verify the image
 

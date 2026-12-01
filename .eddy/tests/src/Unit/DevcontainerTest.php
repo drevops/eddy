@@ -13,8 +13,10 @@ use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
 use function devcontainer_image;
+use function devcontainer_tag;
 use function drupal_version_php_versions;
 use function process;
+use function replace_devcontainer_image;
 use function sort_php_versions;
 
 /**
@@ -84,8 +86,55 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertNotSame([], $versions, 'test.yml has no test-php-min-* job.');
     $lowest = sort_php_versions(array_unique($versions))[0];
 
-    // A checkout has no template version, so its project names 'canary'.
-    $this->assertSame(self::IMAGE_PREFIX . $lowest . ':canary', self::devcontainer()['image'] ?? NULL, 'The dev container must start the image of the PHP version that the test-php-min-* jobs run.');
+    // A checkout has no template version, so its project names the release
+    // that the template names.
+    $this->assertSame(self::IMAGE_PREFIX . $lowest . ':' . self::templateTag(), self::devcontainer()['image'] ?? NULL, 'The dev container must start the image of the PHP version that the test-php-min-* jobs run.');
+  }
+
+  /**
+   * The template names an image that a release published.
+   *
+   * 'canary' moves on every push to 'main', so a project that names it gets
+   * a different image each time its container is created. Renovate may pin a
+   * digest after the tag, which 'replace_devcontainer_image()' drops.
+   */
+  public function testTemplateNamesRelease(): void {
+    $image = self::jsonc(File::read(self::rootDir() . '/.devcontainer/devcontainer.json'))['image'] ?? NULL;
+    $this->assertIsString($image);
+
+    $this->assertMatchesRegularExpression('#^' . preg_quote(self::IMAGE_PREFIX, '#') . '8\.3:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(@sha256:[0-9a-f]{64})?$#', $image, 'The template must name the image of a release.');
+    $this->assertMatchesRegularExpression(DEVCONTAINER_IMAGE_PATTERN, $image);
+  }
+
+  /**
+   * @param array<int, string> $majors
+   */
+  #[DataProvider('dataProviderReplaceImage')]
+  public function testReplaceImage(string $template, array $majors, ?string $version, string $expected): void {
+    File::dump(self::$sut . '/.devcontainer/devcontainer.json', '{' . "\n" . '  "image": "' . $template . '"' . "\n" . '}' . "\n");
+
+    replace_devcontainer_image($majors, $version);
+
+    $this->assertSame($expected, self::devcontainer()['image'] ?? NULL);
+  }
+
+  public static function dataProviderReplaceImage(): \Iterator {
+    $digest = '@sha256:' . str_repeat('a1', 32);
+
+    yield 'checkout' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['10', '11'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'checkout, Drupal 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['12'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
+    yield 'release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['11', '12'], '5.4.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0'];
+    yield 'commit after a release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0', ['12'], '5.3.0-3-g1a2b3c4', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.4.0'];
+    yield 'pinned digest' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['12'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
+    yield 'pinned digest, release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['10'], '5.4.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0'];
+  }
+
+  public function testReplaceImageWithoutDevcontainer(): void {
+    File::remove(self::$sut . '/.devcontainer/devcontainer.json');
+
+    replace_devcontainer_image(['10'], NULL);
+
+    $this->assertFileDoesNotExist(self::$sut . '/.devcontainer/devcontainer.json');
   }
 
   public static function dataProviderPhpVersion(): \Iterator {
@@ -101,16 +150,26 @@ final class DevcontainerTest extends UnitTestCase {
    * @param array<int, string> $majors
    */
   #[DataProvider('dataProviderImageName')]
-  public function testImageName(array $majors, ?string $version, string $expected): void {
-    $this->assertSame($expected, devcontainer_image($majors, $version));
+  public function testImageName(array $majors, string $tag, string $expected): void {
+    $this->assertSame($expected, devcontainer_image($majors, $tag));
   }
 
   public static function dataProviderImageName(): \Iterator {
-    yield 'no version' => [['10', '11'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.3:canary'];
-    yield 'release' => [['10', '11'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
-    yield 'pre-release' => [['12'], '5.3.0-rc.1', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0-rc.1'];
-    yield 'commit after a release' => [['12'], '5.3.0-3-g1a2b3c4', 'ghcr.io/drevops/eddy-devcontainer-php8.5:canary'];
+    yield 'Drupal 10 and 11' => [['10', '11'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'Drupal 12' => [['12'], '5.3.0-rc.1', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0-rc.1'];
     yield 'majors in any order' => [['12', '10'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+  }
+
+  #[DataProvider('dataProviderTag')]
+  public function testTag(?string $version, string $expected): void {
+    $this->assertSame($expected, devcontainer_tag($version, '5.3.0'));
+  }
+
+  public static function dataProviderTag(): \Iterator {
+    yield 'no version' => [NULL, '5.3.0'];
+    yield 'release' => ['5.4.0', '5.4.0'];
+    yield 'pre-release' => ['5.4.0-rc.1', '5.4.0-rc.1'];
+    yield 'commit after a release' => ['5.3.0-3-g1a2b3c4', '5.3.0'];
   }
 
   public function testWorkflowBuildsEveryPhpVersion(): void {
@@ -183,7 +242,7 @@ final class DevcontainerTest extends UnitTestCase {
     $named = [];
 
     foreach (array_keys(drupal_version_php_versions()) as $major) {
-      preg_match('/-php([\d.]+):/', devcontainer_image([(string) $major]), $matches);
+      preg_match('/-php([\d.]+):/', devcontainer_image([(string) $major], self::templateTag()), $matches);
       $named[] = $matches[1] ?? '';
     }
 
@@ -315,14 +374,19 @@ final class DevcontainerTest extends UnitTestCase {
 
     $extensions = (array) self::value($goss, 'command', 'php extensions', 'stdout');
 
-    foreach (['sodium', 'pcov', 'xdebug'] as $extension) {
+    foreach (['sodium', 'pcov', 'xdebug', 'zip'] as $extension) {
       $this->assertContains('/^' . $extension . '$/', $extensions, sprintf('The image test must find the %s extension.', $extension));
     }
 
-    $this->assertStringContainsString("printf 'xdebug.mode=off\\n' > \"\${PHP_INI_DIR}/conf.d/", $dockerfile, 'The image must turn Xdebug off in an ini file.');
+    $this->assertStringContainsString("printf 'xdebug.mode=off\\nmemory_limit=-1\\n' > \"\${PHP_INI_DIR}/conf.d/", $dockerfile, 'The image must turn Xdebug off and lift the memory limit, as CI does, in an ini file.');
+    $this->assertSame(['/^-1$/'], self::value($goss, 'command', 'php memory limit', 'stdout'));
     $this->assertStringNotContainsString('XDEBUG_MODE=', $dockerfile, 'XDEBUG_MODE would override the flag that XDEBUG=1 passes.');
     $this->assertStringContainsString("\nENV WEBSERVER_HOST=127.0.0.1\n", $dockerfile, 'start must listen where a port forward connects.');
     $this->assertSame(['/^127\.0\.0\.1$/'], self::value($goss, 'command', 'webserver host', 'stdout'));
+    $this->assertStringContainsString('Defaults env_keep += "PHP_INI_DIR"', $dockerfile, 'sudo must keep PHP_INI_DIR, which docker-php-ext-install needs.');
+    $this->assertNotNull(self::value($goss, 'command', 'sudo keeps PHP_INI_DIR'));
+    $this->assertStringContainsString("\nENV LC_ALL=C.UTF-8\n", $dockerfile, 'A host locale that the image lacks must print no warning.');
+    $this->assertNotNull(self::value($goss, 'command', 'locale'));
 
     // The image runs the Node.js major of the CI of a project.
     $ci_major = preg_match('/^\s+node-version: (\d+)$/m', File::read(self::rootDir() . '/.github/workflows/test.yml'), $ci) === 1 ? $ci[1] : NULL;
@@ -422,6 +486,20 @@ final class DevcontainerTest extends UnitTestCase {
    */
   protected static function devcontainer(): array {
     return self::jsonc(File::read(self::$sut . '/.devcontainer/devcontainer.json'));
+  }
+
+  /**
+   * Read the image tag that the template names.
+   *
+   * @return string
+   *   The tag, such as '5.3.0'.
+   */
+  protected static function templateTag(): string {
+    if (preg_match(DEVCONTAINER_IMAGE_PATTERN, File::read(self::rootDir() . '/.devcontainer/devcontainer.json'), $matches) !== 1) {
+      self::fail('The template names no dev container image.');
+    }
+
+    return $matches['tag'];
   }
 
   /**
