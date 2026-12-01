@@ -51,7 +51,8 @@ RUN apt-get update -qq && \
     rm -rf /var/lib/apt/lists/*
 
 # Install the gd extension, which Drupal core requires and the base image
-# leaves out, and pcov, which collects the code coverage of 'test'. The build
+# leaves out, zip, which Composer unpacks dist archives with and extensions
+# may require, and pcov, which collects the code coverage of 'test'. The build
 # headers are purged once the extensions are built, and only the libraries
 # that the extensions link to stay installed.
 # @see https://github.com/krakjoe/pcov/tags
@@ -60,9 +61,9 @@ RUN apt-get update -qq && \
 RUN version=1.0.12 && \
     saved="$(apt-mark showmanual)" && \
     apt-get update -qq && \
-    apt-get install -y --no-install-recommends libfreetype-dev libjpeg62-turbo-dev libpng-dev libwebp-dev && \
+    apt-get install -y --no-install-recommends libfreetype-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev && \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
-    docker-php-ext-install -j"$(nproc)" gd && \
+    docker-php-ext-install -j"$(nproc)" gd zip && \
     pecl install "pcov-${version}" && \
     docker-php-ext-enable pcov && \
     apt-mark auto '.*' > /dev/null && \
@@ -127,14 +128,27 @@ RUN fingerprint=CC94B39C77AE7342A68B89628A682D308D4E5E73 && \
 # '-d xdebug.mode=debug', which the XDEBUG_MODE environment variable would
 # override, so the mode is set in an ini file.
 #
+# The image has no php.ini, so PHP's default memory limit of 128M applies,
+# which PHPStan's workers exceed. CI runs with no limit.
+#
 # A workspace that Docker Desktop shares from the host doesn't keep the file
 # stat data that git compares, so a rebase can stop on "local changes" in a
 # clean tree.
-RUN printf 'xdebug.mode=off\n' > "${PHP_INI_DIR}/conf.d/zz-xdebug-off.ini" && \
-    git config --system core.checkStat minimal
+#
+# sudo resets the environment, and 'docker-php-ext-install' needs PHP_INI_DIR.
+RUN printf 'xdebug.mode=off\nmemory_limit=-1\n' > "${PHP_INI_DIR}/conf.d/zz-eddy.ini" && \
+    git config --system core.checkStat minimal && \
+    printf 'Defaults env_keep += "PHP_INI_DIR"\n' > /etc/sudoers.d/eddy-php-ini-dir && \
+    chmod 0440 /etc/sudoers.d/eddy-php-ini-dir && \
+    visudo -cq
 
 # 'start' serves on localhost, which is ::1 in this image, and a port forward
 # connects to 127.0.0.1. With the address named, the webserver listens where
 # the forward connects, and the links that Eddy prints still open. Browsers
 # refuse links to 0.0.0.0.
 ENV WEBSERVER_HOST=127.0.0.1
+
+# Tools pass the host's locale into the container, which has only C.UTF-8,
+# so every shell, perl and apt run warns that it can't set the locale.
+# LC_ALL takes precedence over LANG and each LC_* variable.
+ENV LC_ALL=C.UTF-8

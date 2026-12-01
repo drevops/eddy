@@ -97,12 +97,6 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => FALSE],
     ];
 
-    // The template names 'canary', which moves on every push to 'main'.
-    yield 'dev container canary image digest' => [
-      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'digest', 'currentValue' => 'canary'],
-      ['enabled' => FALSE],
-    ];
-
     // The stage of each PHP version stays on that version.
     yield 'dev container base image digest' => [
       ['manager' => 'dockerfile', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'digest', 'currentValue' => '8.3-trixie'],

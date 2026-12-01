@@ -1,7 +1,7 @@
 # Tests the dev container image with goss. The 'eddy-devcontainer.yml' workflow
 # runs it in a container of each image it builds:
 #
-#   dgoss run -e EXPECTED_PHP=8.3 ghcr.io/drevops/eddy-devcontainer-php8.3:canary sleep infinity
+#   dgoss run -e EXPECTED_PHP=8.3 ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 sleep infinity
 #
 # @see https://github.com/goss-org/goss/blob/master/docs/gossfile.md
 
@@ -33,6 +33,35 @@ command:
       - /^pdo_sqlite$/
       - /^sodium$/
       - /^xdebug$/
+      - /^zip$/
+    timeout: 10000
+
+  # PHPStan's workers exceed PHP's default limit of 128M.
+  php memory limit:
+    exec: php -r 'echo ini_get("memory_limit"), "\n";'
+    exit-status: 0
+    stdout:
+      - /^-1$/
+    timeout: 10000
+
+  # 'sudo docker-php-ext-install' finds the ini directory.
+  sudo keeps PHP_INI_DIR:
+    exec: >-
+      sudo printenv PHP_INI_DIR
+    exit-status: 0
+    stdout:
+      - /^\/usr\/local\/etc\/php$/
+    timeout: 10000
+
+  # A host locale that the image lacks, such as en_AU.UTF-8, prints no
+  # warning, as LC_ALL takes precedence.
+  locale:
+    exec: >-
+      env LANG=en_AU.UTF-8 LC_CTYPE=en_AU.UTF-8 bash -c 'perl -e 1; printenv LC_ALL' 2>&1
+    exit-status: 0
+    stdout:
+      - /^C\.UTF-8$/
+      - '!/warning/'
     timeout: 10000
 
   # Drupal 12 needs SQLite 3.45 or later, and PHP uses the system library.

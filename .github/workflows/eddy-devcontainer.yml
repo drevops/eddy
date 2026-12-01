@@ -116,6 +116,14 @@ jobs:
           PHP: ${{ matrix.php }}
         run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
 
+      # A project generated from a checkout names the release that the
+      # template names.
+      - name: Read the image tag of the template
+        run: |
+          tag="$(grep -oE 'eddy-devcontainer-php[0-9.]+:[^"@]+' .devcontainer/devcontainer.json | cut -d: -f2)"
+          [ -n "${tag}" ] || { echo "::error::.devcontainer/devcontainer.json names no image tag."; exit 1; }
+          echo "TEMPLATE_TAG=${tag}" >> "${GITHUB_ENV}"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -142,7 +150,7 @@ jobs:
           build-args: PHP_VERSION=${{ matrix.php }}
           labels: ${{ steps.meta.outputs.labels }}
           load: true
-          tags: ${{ env.IMAGE }}:canary
+          tags: ${{ env.IMAGE }}:${{ env.TEMPLATE_TAG }}
           cache-from: type=gha,scope=php${{ matrix.php }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=php${{ matrix.php }}-${{ matrix.arch }}
 
@@ -174,7 +182,7 @@ jobs:
           GOSS_FILES_PATH: .eddy/devcontainer
           GOSS_FILES_STRATEGY: cp
           PHP: ${{ matrix.php }}
-        run: dgoss run -e "EXPECTED_PHP=${PHP}" "${IMAGE}:canary" sleep infinity
+        run: dgoss run -e "EXPECTED_PHP=${PHP}" "${IMAGE}:${TEMPLATE_TAG}" sleep infinity
 
       - name: Setup PHP
         if: matrix.project
