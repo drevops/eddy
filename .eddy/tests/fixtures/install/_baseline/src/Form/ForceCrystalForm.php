@@ -25,7 +25,7 @@ class ForceCrystalForm extends ConfigFormBase {
     /**
      * The Force Crystal service.
      */
-    protected ForceCrystalService $yourExtensionService,
+    protected ForceCrystalService $forceCrystalService,
   ) {
     parent::__construct($config_factory, $typedConfigManager);
   }
