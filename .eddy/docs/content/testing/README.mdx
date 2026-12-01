@@ -111,7 +111,7 @@ PHPUnit collects code coverage with [pcov](https://github.com/krakjoe/pcov), and
 
 CI uploads the reports as a workflow artifact, and to [Codecov](https://codecov.io) when the `CODECOV_TOKEN` repository secret is set. The installer removes both upload steps with PHPUnit, so a project that keeps Jest but drops PHPUnit uploads no coverage.
 
-The PHPUnit coverage counts the `.php` files in your extension's directories, such as `src`, plus a module's `.module` and `.install` files or a theme's `.theme` file. It leaves out the `tests` directory and `node_modules`. To count another file in the root of your extension, such as `my_module.post_update.php`, add a `<file>` line for it to the coverage source of `phpunit.xml`. When you target Drupal 10, add it to `phpunit.d10.xml` too.
+The PHPUnit coverage counts your extension's `.php` files, plus a module's `.module` and `.install` files or a theme's `.theme` file. It leaves out the `tests` directory, `rector.php` and `node_modules`.
 
 Functional and FunctionalJavascript tests reach your code through page requests, which run in the webserver's process. The coverage comes only from the PHPUnit process, so those requests add none. Code that runs while a test installs the site, such as `hook_install()`, still counts. To count the rest, the example Kernel tests build and submit the settings form and call the hooks themselves. The Functional test runs the same code through the browser and adds no coverage.
 

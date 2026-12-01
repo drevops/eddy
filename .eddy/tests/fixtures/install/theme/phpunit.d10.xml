@@ -20,20 +20,17 @@
          </testsuite>
      </testsuites>
  
-@@ -102,19 +102,16 @@
-               project. PHPUnit skips a file whose real path holds a hidden
-               directory outside the listed directory, so each entry names a
-               symlink, which resolves inside the project. -->
--            <directory>web/modules/custom/*/*</directory>
+@@ -98,17 +98,15 @@
+               ignoreDeprecatedCodeUnits="true"
+               disableCodeCoverageIgnore="false">
+         <include>
+-            <directory>web/modules/custom</directory>
 -            <!-- A module holds its hooks in its '.module' and '.install' files. -->
--            <directory suffix=".module">web/modules/custom/*/*</directory>
--            <directory suffix=".install">web/modules/custom/*/*</directory>
--            <file>web/modules/custom/force_crystal/force_crystal.module</file>
--            <file>web/modules/custom/force_crystal/force_crystal.install</file>
-+            <directory>web/themes/custom/*/*</directory>
+-            <directory suffix=".module">web/modules/custom</directory>
+-            <directory suffix=".install">web/modules/custom</directory>
++            <directory>web/themes/custom</directory>
 +            <!-- A theme holds its PHP in its '.theme' file. -->
-+            <directory suffix=".theme">web/themes/custom/*/*</directory>
-+            <file>web/themes/custom/force_crystal/force_crystal.theme</file>
++            <directory suffix=".theme">web/themes/custom</directory>
          </include>
  
          <exclude>
