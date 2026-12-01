@@ -19,8 +19,6 @@ use function process;
 use function replace_devcontainer_image;
 use function sort_php_versions;
 
-use const DEVCONTAINER_IMAGE_PATTERN;
-
 /**
  * Tests the dev container against the files that it has to agree with.
  *
