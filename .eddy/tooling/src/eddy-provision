@@ -7,7 +7,8 @@
  *
  * - Installs Drupal using SQLite database.
  * - Enables the extension and its suggested modules and themes.
- * - Serves site and generates one-time login link.
+ * - Prints the site URL and a one-time login link, and notes when the
+ *   development server does not answer on it.
  */
 
 declare(strict_types=1);
@@ -109,8 +110,17 @@ if (isset(locked_packages('build/composer.lock', 'type')['drupal/sdc_devel'])) {
 }
 
 TASK('Pre-warming caches.');
-@file_get_contents(sprintf('http://%s:%s', client_host($webserver_host), $webserver_port));
-PASS('Caches pre-warmed.');
+$local_url = sprintf('http://%s:%s', client_host($webserver_host), $webserver_port);
+// An error status is still an answer from the server, so only a failed
+// connection reads as a server that is not running.
+$webserver_answers = @file_get_contents($local_url, FALSE, stream_context_create(['http' => ['ignore_errors' => TRUE]])) !== FALSE;
+
+if ($webserver_answers) {
+  PASS('Caches pre-warmed.');
+}
+else {
+  PASS('Skipped pre-warming caches: the development server does not answer on %s.', $local_url);
+}
 
 TASK('Linking browser test output into %s.', LOGS_DIR . '/browser_output');
 link_browser_output($root . '/build/web', $root . '/' . LOGS_DIR);
@@ -134,6 +144,11 @@ echo "\n";
 echo 'Site URL:            ' . $site_url . "\n";
 echo 'One-time login link: ' . $login_link . "\n";
 echo "\n";
+
+if (!$webserver_answers) {
+  INFO('The development server does not answer on %s. Run start before you open the links above.', $local_url);
+  echo "\n";
+}
 
 if (is_file('.ahoy.yml')) {
   echo 'Run `ahoy` to see available commands.' . "\n";

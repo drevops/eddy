@@ -77,7 +77,7 @@ CSpell checks prose, code and inline code in Markdown, and skips fenced code blo
 
 ## Single Directory Components
 
-`lint-sdc` validates the `*.component.yml` definitions and Twig templates in your `components` directory with [SDC Devel](https://www.drupal.org/project/sdc_devel). It needs the provisioned site, so `lint` leaves it out. After you add a `components` directory, run `assemble` and `provision` again, so the build links the directory and Drupal finds the components.
+`lint-sdc` validates the `*.component.yml` definitions and Twig templates in your `components` directory with [SDC Devel](https://www.drupal.org/project/sdc_devel). It needs the provisioned site, so `lint` leaves it out. After you add a `components` directory, run `assemble`, `start` and `provision` again, so the build links the directory and Drupal finds the components. `assemble` stops the PHP server, and `start` brings the site back.
 
 To validate the components, run the following command:
 

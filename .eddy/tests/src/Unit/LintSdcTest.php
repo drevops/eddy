@@ -181,7 +181,7 @@ final class LintSdcTest extends UnitTestCase {
 
     $output = $this->runCommand('eddy-lint-sdc', 1);
 
-    $this->assertStringContainsString($log . '[FAIL] sdc_devel found no components of my_theme. Run assemble and provision, then run this command again.', $output);
+    $this->assertStringContainsString($log . '[FAIL] sdc_devel found no components of my_theme. Run assemble, start and provision, then run this command again.', $output);
   }
 
   #[DataProvider('dataProviderLintSdcFailsOnUnreadableReport')]

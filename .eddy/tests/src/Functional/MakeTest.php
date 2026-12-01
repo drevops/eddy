@@ -244,13 +244,25 @@ final class MakeTest extends ToolingTestCase {
     $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
     $this->assertProcessAnyOutputContains('[example] post-provision script ran.');
     $this->assertProcessAnyOutputNotContains('Do you really want to drop all tables in the database');
+    $this->assertProcessAnyOutputContains('Caches pre-warmed.');
+    $this->assertProcessAnyOutputNotContains('does not answer');
 
-    // Provision is idempotent.
+    // Provision is idempotent, and with the server stopped it points to
+    // 'start' instead of leaving a login link that refuses connections.
+    $this->processRun('make', ['stop'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+
     $this->processRun('make', ['provision'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
     $this->assertProcessAnyOutputContains('[example] post-provision script ran.');
     $this->assertProcessAnyOutputNotContains('Do you really want to drop all tables in the database');
+    $this->assertProcessAnyOutputContains('Skipped pre-warming caches: the development server does not answer on http://');
+    $this->assertProcessAnyOutputContains('Run start before you open the links above.');
+    $this->assertFalse(self::webserverPortAccepts(self::webserverPort()), 'Provision leaves the server stopped.');
+
+    $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
 
     $this->processRun('make', ['drush', 'status'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
