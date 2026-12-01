@@ -95,13 +95,14 @@ final class DevcontainerTest extends UnitTestCase {
    * The template names an image that a release published.
    *
    * 'canary' moves on every push to 'main', so a project that names it gets
-   * a different image each time its container is created.
+   * a different image each time its container is created. Renovate may pin a
+   * digest after the tag, which 'replace_devcontainer_image()' drops.
    */
   public function testTemplateNamesRelease(): void {
     $image = self::jsonc(File::read(self::rootDir() . '/.devcontainer/devcontainer.json'))['image'] ?? NULL;
     $this->assertIsString($image);
 
-    $this->assertMatchesRegularExpression('#^' . preg_quote(self::IMAGE_PREFIX, '#') . '8\.3:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$#', $image, 'The template must name the image of a release, with no digest.');
+    $this->assertMatchesRegularExpression('#^' . preg_quote(self::IMAGE_PREFIX, '#') . '8\.3:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(@sha256:[0-9a-f]{64})?$#', $image, 'The template must name the image of a release.');
     $this->assertMatchesRegularExpression(DEVCONTAINER_IMAGE_PATTERN, $image);
   }
 

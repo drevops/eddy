@@ -28,11 +28,17 @@ Use the version the maintainer named. Otherwise read the tag of Release Drafter'
 gh release list --repo drevops/eddy --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'
 ```
 
-**Confirm the version with the maintainer before changing anything.** A version is 3 numbers with an optional suffix, such as `5.4.0` or `5.4.0-rc.1`, with no `v`. It must be higher than the latest tag:
+**Confirm the version with the maintainer before changing anything.** A version is 3 numbers with an optional suffix, such as `5.4.0` or `5.4.0-rc.1`, with no `v`. It must be higher than the highest release tag. Fetch the tags, then list the release tags with the highest first:
 
 ```bash
-git describe --tags --abbrev=0 origin/main
+git fetch --tags origin
 ```
+
+```bash
+git tag --list --sort=-version:refname '[0-9]*.[0-9]*.[0-9]*'
+```
+
+The first line is the highest release. The pattern leaves out the Drupal.org tags of the old module, such as `8.x-2.7`.
 
 Call the confirmed version `VERSION` in the following steps.
 
@@ -105,6 +111,14 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
    ```
 
    `package.versions` maps each version to its `time` and its `require`. The `repo.packagist.org/p2/` files leave out the keys that match the previous release, so read this endpoint instead. Keep the stable releases that are at least 7 days old and whose `require.php`, when set, accepts PHP 8.3, the lowest PHP version that CI runs.
+
+   Packagist answers 404 for a Drupal project that only Drupal.org hosts, such as `drupal/sdc_devel`. Read that project's release history from Drupal.org instead, with the project name after `drupal/`:
+
+   ```bash
+   curl -fsSL https://updates.drupal.org/release-history/PROJECT/current
+   ```
+
+   Each `<release>` holds a `<version>`, a `<date>` as a Unix timestamp and a `<core_compatibility>`. Leave out the `-dev` releases. Keep the releases that are at least 7 days old and whose `<core_compatibility>` accepts every Drupal major that CI tests.
 
 2. Decide each constraint from the newest release that's left:
    - A constraint with 1 alternative, such as `^3.14.0`, takes the newest release in its major as its new floor, such as `^3.15.2`. For a `0.x` package, the minor is the major.
@@ -194,14 +208,14 @@ The 3 changes reach every generated project, so the snapshot fixtures change too
 git show --stat HEAD
 ```
 
-Run the unit tests and the scaffold lint:
+Still in `.eddy/tests`, run the unit tests and the scaffold lint:
 
 ```bash
-composer --working-dir=.eddy/tests test -- --group=p0
+composer test -- --group=p0
 ```
 
 ```bash
-composer --working-dir=.eddy/tests lint
+composer lint
 ```
 
 ## Step 7: Open the pull request

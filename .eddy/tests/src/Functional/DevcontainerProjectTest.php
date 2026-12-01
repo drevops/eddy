@@ -50,7 +50,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
 
     // A checkout has no template version, so the project names the release
     // that the template names.
-    $this->assertMatchesRegularExpression('#"image": "ghcr\.io/drevops/eddy-devcontainer-php' . preg_quote($php_version, '#') . ':\d+\.\d+\.\d+"#', File::read(self::$sut . '/.devcontainer/devcontainer.json'));
+    $this->assertMatchesRegularExpression('#"image": "ghcr\.io/drevops/eddy-devcontainer-php' . preg_quote($php_version, '#') . ':\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?"#', File::read(self::$sut . '/.devcontainer/devcontainer.json'));
 
     $this->composerHomeServeTooling();
 
