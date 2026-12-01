@@ -19,13 +19,13 @@ diff --git a/src/Iterator.php b/src/Iterator.php
          }
  
 -        return $this->acceptPath($realPath) &&
-+        return $this->acceptPath($current->getPathname()) &&
++        return $this->acceptPath($realPath, $current->getPathname()) &&
                 $this->acceptPrefix($filename) &&
                 $this->acceptSuffix($filename);
      }
- 
+
 -    private function acceptPath(string $path): bool
-+    private function acceptPath(string $pathname): bool
++    private function acceptPath(string $path, string $pathname): bool
      {
 -        // Filter files in hidden directories by checking path that is relative to the base path.
 -        if (preg_match('=/\.[^/]*/=', str_replace((string) $this->basePath, '', $path))) {
