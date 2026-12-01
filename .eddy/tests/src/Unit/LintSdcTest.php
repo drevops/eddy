@@ -198,7 +198,7 @@ final class LintSdcTest extends UnitTestCase {
 
     $output = $this->runCommand('eddy-lint-sdc', $expected_fail ? 1 : NULL);
 
-    $message = '[FAIL] The build has no link to the components directory, which assemble creates for the top-level files and directories that the project has when it runs. Run assemble and provision, then run this command again.';
+    $message = '[FAIL] The build has no link to the components directory, which assemble creates for the top-level files and directories that the project has when it runs. Run assemble, start and provision, then run this command again.';
 
     if ($expected_fail) {
       $this->assertSame('[TASK] Validating Single Directory Components of my_theme.' . "\n" . $message . "\n", $output);

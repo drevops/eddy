@@ -55,7 +55,7 @@ if (!isset(locked_packages('build/composer.lock', 'version')['drupal/sdc_devel']
 // Assemble links each top-level entry that the project has when it runs, so a
 // 'components' directory added later has no link in the build.
 if (!is_dir(sprintf('build/web/%s/custom/%s/components', $type_dir, $extension_name))) {
-  FAIL('The build has no link to the components directory, which assemble creates for the top-level files and directories that the project has when it runs. Run assemble and provision, then run this command again.');
+  FAIL('The build has no link to the components directory, which assemble creates for the top-level files and directories that the project has when it runs. Run assemble, start and provision, then run this command again.');
 }
 
 mkdir_or_fail(LOGS_DIR);
