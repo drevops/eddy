@@ -18,6 +18,7 @@ use function DrevOps\Eddy\Tooling\null_device;
 use function DrevOps\Eddy\Tooling\port_listener_pids;
 use function DrevOps\Eddy\Tooling\process_command;
 use function DrevOps\Eddy\Tooling\process_cwd;
+use function DrevOps\Eddy\Tooling\process_running;
 use function DrevOps\Eddy\Tooling\run_in_background;
 use function DrevOps\Eddy\Tooling\shell_path;
 use function DrevOps\Eddy\Tooling\site_db_file;
@@ -25,6 +26,7 @@ use function DrevOps\Eddy\Tooling\site_db_url;
 use function DrevOps\Eddy\Tooling\webdriver_listeners;
 use function DrevOps\Eddy\Tooling\webserver_docroot_argument;
 use function DrevOps\Eddy\Tooling\webserver_serves;
+use function DrevOps\Eddy\Tooling\windows_process_create;
 
 #[CoversFunction('DrevOps\Eddy\Tooling\is_windows')]
 #[CoversFunction('DrevOps\Eddy\Tooling\null_device')]
@@ -34,10 +36,12 @@ use function DrevOps\Eddy\Tooling\webserver_serves;
 #[CoversFunction('DrevOps\Eddy\Tooling\client_host')]
 #[CoversFunction('DrevOps\Eddy\Tooling\is_absolute_path')]
 #[CoversFunction('DrevOps\Eddy\Tooling\run_in_background')]
+#[CoversFunction('DrevOps\Eddy\Tooling\windows_process_create')]
 #[CoversFunction('DrevOps\Eddy\Tooling\port_listener_pids')]
 #[CoversFunction('DrevOps\Eddy\Tooling\port_listeners')]
 #[CoversFunction('DrevOps\Eddy\Tooling\process_command')]
 #[CoversFunction('DrevOps\Eddy\Tooling\process_cwd')]
+#[CoversFunction('DrevOps\Eddy\Tooling\process_running')]
 #[CoversFunction('DrevOps\Eddy\Tooling\kill_processes')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_docroot_argument')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_serves')]
@@ -140,25 +144,62 @@ final class HelpersPlatformTest extends UnitTestCase {
     $this->mockWindows();
     $this->mockFunction('getcwd', static fn(): string => "C:\\Users\\O'Brien\\project");
     $commands = [];
-    $this->mockFunction('exec', function (string $command) use (&$commands): string {
+    $this->mockFunction('shell_exec', function (string $command) use (&$commands): string {
       $commands[] = $command;
 
-      return '';
+      return "1234\r\n";
     });
 
     run_in_background('"C:\\php\\php.exe" -S "localhost":"8000"', '.logs/php.log');
 
-    $prefix = 'powershell -NoProfile -NonInteractive -EncodedCommand ';
     $this->assertCount(1, $commands);
-    $this->assertStringStartsWith($prefix, $commands[0]);
-    $this->assertStringEndsWith(' 2>NUL', $commands[0]);
-
-    $encoded = substr($commands[0], strlen($prefix), -strlen(' 2>NUL'));
-    $script = (string) iconv('UTF-16LE', 'UTF-8', (string) base64_decode($encoded, TRUE));
-
     // A single quote in a value is doubled inside the PowerShell string.
     $command_line = 'cmd.exe /c ""C:\\php\\php.exe" -S "localhost":"8000" >".logs/php.log" 2>&1"';
-    $this->assertSame("exit (Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = '" . $command_line . "'; CurrentDirectory = 'C:\\Users\\O''Brien\\project'}).ReturnValue", $script);
+    $this->assertSame('$process = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = \'' . $command_line . '\'; CurrentDirectory = \'C:\\Users\\O\'\'Brien\\project\'}; if ($process.ReturnValue -eq 0) { $process.ProcessId }', self::decodePowershellCommand($commands[0]));
+  }
+
+  #[DataProvider('dataProviderWindowsProcessCreate')]
+  public function testWindowsProcessCreate(?string $output, int $expected): void {
+    $this->mockWindows();
+    $this->mockFunction('getcwd', static fn(): string => 'C:\\project');
+    $this->mockShellExecOutputs([self::windowsProcessCreateCommand('"C:\\bin\\tool.exe" --flag', '.logs/tool.log', 'C:\\project') => $output]);
+
+    $this->assertSame($expected, windows_process_create('"C:\\bin\\tool.exe" --flag', '.logs/tool.log'));
+  }
+
+  public static function dataProviderWindowsProcessCreate(): \Iterator {
+    yield 'started' => ["5678\r\n", 5678];
+    // The script prints nothing when Win32_Process.Create fails.
+    yield 'not started' => ["\r\n", 0];
+    yield 'PowerShell not run' => [NULL, 0];
+    yield 'error text' => ["Invoke-CimMethod : Access denied\r\n", 0];
+    yield 'zero' => ["0\r\n", 0];
+  }
+
+  #[DataProvider('dataProviderProcessRunning')]
+  public function testProcessRunning(int $exit_code, bool $expected): void {
+    $this->mockPassthru(['cmd' => 'kill -0 4242 >/dev/null 2>&1', 'result_code' => $exit_code]);
+
+    $this->assertSame($expected, process_running(4242));
+  }
+
+  public static function dataProviderProcessRunning(): \Iterator {
+    yield 'running' => [0, TRUE];
+    yield 'exited' => [1, FALSE];
+  }
+
+  #[DataProvider('dataProviderProcessRunningOnWindows')]
+  public function testProcessRunningOnWindows(string $command_line, bool $expected): void {
+    $this->mockWindows();
+    $this->mockPassthruNever();
+    $this->mockShellExecOutputs([self::windowsProcessCommandCommand(4242) => $command_line]);
+
+    $this->assertSame($expected, process_running(4242));
+  }
+
+  public static function dataProviderProcessRunningOnWindows(): \Iterator {
+    yield 'running' => ["cmd.exe /c \"cloudflared tunnel\"\r\n", TRUE];
+    yield 'exited' => ["\r\n", FALSE];
   }
 
   public function testProcessCommandOnWindows(): void {

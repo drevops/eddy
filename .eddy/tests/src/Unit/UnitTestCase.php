@@ -158,6 +158,43 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
   }
 
   /**
+   * Build the command that windows_process_create() runs.
+   *
+   * @param string $command
+   *   The command, with its arguments quoted for Windows.
+   * @param string $log
+   *   The log file, quoted for Windows in the command line.
+   * @param string $cwd
+   *   The directory the process starts in.
+   */
+  protected static function windowsProcessCreateCommand(string $command, string $log, string $cwd): string {
+    $command_line = sprintf('cmd.exe /c "%s >"%s" 2>&1"', $command, $log);
+    $script = sprintf('$process = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = \'%s\'; CurrentDirectory = \'%s\'}; if ($process.ReturnValue -eq 0) { $process.ProcessId }', str_replace("'", "''", $command_line), str_replace("'", "''", $cwd));
+
+    return 'powershell -NoProfile -NonInteractive -EncodedCommand ' . base64_encode((string) iconv('UTF-8', 'UTF-16LE', $script)) . ' 2>NUL';
+  }
+
+  /**
+   * Build the command that process_command() runs on Windows.
+   */
+  protected static function windowsProcessCommandCommand(int $pid): string {
+    return sprintf('powershell -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_Process -Filter \'ProcessId=%d\').CommandLine" 2>NUL', $pid);
+  }
+
+  /**
+   * Decode the script of a PowerShell '-EncodedCommand' command line.
+   */
+  protected static function decodePowershellCommand(string $command): string {
+    $prefix = 'powershell -NoProfile -NonInteractive -EncodedCommand ';
+    self::assertStringStartsWith($prefix, $command);
+    self::assertStringEndsWith(' 2>NUL', $command);
+
+    $encoded = substr($command, strlen($prefix), -strlen(' 2>NUL'));
+
+    return (string) iconv('UTF-16LE', 'UTF-8', (string) base64_decode($encoded, TRUE));
+  }
+
+  /**
    * Build the command that kill_processes() runs for process IDs.
    */
   protected static function killProcessesCommand(int ...$pids): string {

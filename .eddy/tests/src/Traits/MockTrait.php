@@ -393,6 +393,8 @@ trait MockTrait {
   /**
    * Mock command_path() through the exec() probe behind it.
    *
+   * Both the POSIX 'command -v' probe and the Windows 'where' probe answer.
+   *
    * @param array<string, string|false> $paths
    *   The path of each command, or FALSE for a command that is missing. A
    *   command that is not listed is missing.
@@ -404,7 +406,7 @@ trait MockTrait {
       $output = [];
       $result_code = 1;
 
-      if (preg_match('/^command -v (.+) 2>\/dev\/null$/', $command, $matches) === 1 && is_string($paths[$matches[1]] ?? FALSE)) {
+      if (preg_match('/^(?|command -v (.+) 2>\/dev\/null|where (.+) 2>NUL)$/', $command, $matches) === 1 && is_string($paths[$matches[1]] ?? FALSE)) {
         $output = [$paths[$matches[1]]];
         $result_code = 0;
       }
