@@ -43,8 +43,14 @@ final class RenovateConfigTest extends UnitTestCase {
     $this->assertTrue($config['minimumReleaseAgePackageManagerSync'] ?? NULL, 'renovate.json must pass the release age to npm, so lock file maintenance waits too.');
     $this->assertSame('strict', $config['internalChecksFilter'] ?? NULL, 'renovate.json must hold back an update until the release age passes.');
 
+    $this->assertArrayNotHasKey('minimumReleaseAgeBehaviour', $config, 'renovate.json must require a release timestamp unless a package rule says otherwise.');
+
     foreach (self::packageRules() as $rule) {
       $this->assertArrayNotHasKey('minimumReleaseAge', $rule, 'No package rule may shorten the release age.');
+
+      if (array_key_exists('minimumReleaseAgeBehaviour', $rule)) {
+        $this->assertSame(['matchDatasources' => ['docker'], 'minimumReleaseAgeBehaviour' => 'timestamp-optional'], $rule, 'Only the docker datasource, which has release timestamps on Docker Hub alone, may skip the timestamp check.');
+      }
     }
   }
 
@@ -61,76 +67,78 @@ final class RenovateConfigTest extends UnitTestCase {
 
   public static function dataProviderUpdatePolicy(): \Iterator {
     yield 'npm runtime dependency' => [
-      ['manager' => 'npm', 'depType' => 'dependencies', 'depName' => 'is-positive', 'updateType' => 'minor'],
-      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'runtime'],
+      ['manager' => 'npm', 'datasource' => 'npm', 'depType' => 'dependencies', 'depName' => 'is-positive', 'updateType' => 'minor'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'runtime', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
     ];
 
     yield 'npm development dependency' => [
-      ['manager' => 'npm', 'depType' => 'devDependencies', 'depName' => 'eslint', 'updateType' => 'minor'],
+      ['manager' => 'npm', 'datasource' => 'npm', 'depType' => 'devDependencies', 'depName' => 'eslint', 'updateType' => 'minor'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
     ];
 
     yield 'GitHub Action' => [
-      ['manager' => 'github-actions', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest'],
-      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
     ];
 
     yield 'npm major update' => [
-      ['manager' => 'npm', 'depType' => 'dependencies', 'depName' => 'is-positive', 'updateType' => 'major'],
+      ['manager' => 'npm', 'datasource' => 'npm', 'depType' => 'dependencies', 'depName' => 'is-positive', 'updateType' => 'major'],
       ['enabled' => FALSE],
     ];
 
+    // The docker datasource reads release timestamps from Docker Hub only, so
+    // an image on another registry would stay pending forever.
     yield 'dev container image digest' => [
-      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'digest', 'currentValue' => '5.3.0'],
-      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'digest', 'currentValue' => '5.3.0'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
     ];
 
     // The tag is the Eddy release that the project came from, so a later
     // release of the same major updates it.
     yield 'dev container image Eddy release' => [
-      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.5', 'updateType' => 'minor', 'currentValue' => '5.3.0'],
-      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.5', 'updateType' => 'minor', 'currentValue' => '5.3.0'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
     ];
 
     yield 'dev container image Eddy major' => [
-      ['manager' => 'devcontainer', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'major', 'currentValue' => '5.3.0'],
+      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'image', 'depName' => 'ghcr.io/drevops/eddy-devcontainer-php8.3', 'updateType' => 'major', 'currentValue' => '5.3.0'],
       ['enabled' => FALSE],
     ];
 
     // The stage of each PHP version stays on that version.
     yield 'dev container base image digest' => [
-      ['manager' => 'dockerfile', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'digest', 'currentValue' => '8.3-trixie'],
-      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+      ['manager' => 'dockerfile', 'datasource' => 'docker', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'digest', 'currentValue' => '8.3-trixie'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
     ];
 
     yield 'dev container base image PHP version' => [
-      ['manager' => 'dockerfile', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'minor', 'currentValue' => '8.3-trixie'],
+      ['manager' => 'dockerfile', 'datasource' => 'docker', 'depType' => 'stage', 'depName' => 'mcr.microsoft.com/devcontainers/php', 'updateType' => 'minor', 'currentValue' => '8.3-trixie'],
       ['enabled' => FALSE],
     ];
 
     yield 'dev container Node.js release' => [
-      ['manager' => 'custom.regex', 'depType' => '', 'depName' => 'node', 'updateType' => 'minor', 'currentValue' => '22.23.5'],
-      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+      ['manager' => 'custom.regex', 'datasource' => 'node', 'depType' => '', 'depName' => 'node', 'updateType' => 'minor', 'currentValue' => '22.23.5'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
     ];
 
     // The image runs the Node.js major of the CI of a project.
     yield 'dev container Node.js major' => [
-      ['manager' => 'custom.regex', 'depType' => '', 'depName' => 'node', 'updateType' => 'major', 'currentValue' => '22.23.5'],
+      ['manager' => 'custom.regex', 'datasource' => 'node', 'depType' => '', 'depName' => 'node', 'updateType' => 'major', 'currentValue' => '22.23.5'],
       ['enabled' => FALSE],
     ];
 
     yield 'dev container tool release' => [
-      ['manager' => 'custom.regex', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'major', 'currentValue' => '1.0.12'],
+      ['manager' => 'custom.regex', 'datasource' => 'github-tags', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'major', 'currentValue' => '1.0.12'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
     ];
 
     yield 'dev container feature' => [
-      ['manager' => 'devcontainer', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
-      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
     ];
 
     yield 'Node.js engine' => [
-      ['manager' => 'npm', 'depType' => 'engines', 'depName' => 'node', 'updateType' => 'minor'],
+      ['manager' => 'npm', 'datasource' => 'npm', 'depType' => 'engines', 'depName' => 'node', 'updateType' => 'minor'],
       ['enabled' => FALSE],
     ];
   }
@@ -158,16 +166,17 @@ final class RenovateConfigTest extends UnitTestCase {
    * Renovate matches the names and the current value.
    *
    * @param array<string, string> $update
-   *   The 'manager', 'depType', 'depName' and 'updateType' of the update, and
-   *   its 'currentValue' when a rule matches on it.
+   *   The 'manager', 'datasource', 'depType', 'depName' and 'updateType' of
+   *   the update, and its 'currentValue' when a rule matches on it.
    *
    * @return array<string, mixed>
-   *   The resolved 'enabled', 'automerge' and 'groupSlug' options.
+   *   The resolved 'enabled', 'automerge', 'groupSlug' and
+   *   'minimumReleaseAgeBehaviour' options.
    */
   protected static function resolve(array $update): array {
     $config = self::config();
-    $resolved = ['enabled' => TRUE, 'automerge' => $config['automerge'] ?? FALSE, 'groupSlug' => NULL];
-    $matchers = ['matchManagers' => 'manager', 'matchDepTypes' => 'depType', 'matchDepNames' => 'depName', 'matchPackageNames' => 'depName', 'matchUpdateTypes' => 'updateType', 'matchCurrentValue' => 'currentValue'];
+    $resolved = ['enabled' => TRUE, 'automerge' => $config['automerge'] ?? FALSE, 'groupSlug' => NULL, 'minimumReleaseAgeBehaviour' => $config['minimumReleaseAgeBehaviour'] ?? 'timestamp-required'];
+    $matchers = ['matchManagers' => 'manager', 'matchDatasources' => 'datasource', 'matchDepTypes' => 'depType', 'matchDepNames' => 'depName', 'matchPackageNames' => 'depName', 'matchUpdateTypes' => 'updateType', 'matchCurrentValue' => 'currentValue'];
 
     foreach (self::packageRules() as $rule) {
       foreach (array_filter(array_keys($rule), static fn(int|string $key): bool => str_starts_with((string) $key, 'match')) as $key) {

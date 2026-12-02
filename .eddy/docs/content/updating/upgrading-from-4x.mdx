@@ -280,7 +280,13 @@ The rest of the template changed too, and an upgrade merges these files like any
   A project without FunctionalJavascript tests loses those entries altogether, since only those tests read them. A project that doesn't test Drupal 10 loses `phpunit.d10.xml`, which only a Drupal 10 build reads.
 - `.twig-cs-fixer.php` and the lint scripts of `package.json` also name only the custom directory of your extension's type.
 - `.editorconfig` loses its `[Makefile*]` section without a `Makefile`, and its `[package.json]` section without the npm tools. `.gitignore` loses `/.chromedriver` without FunctionalJavascript tests.
-- `renovate.json` turns on the weekly lock file maintenance (see [Dependency updates](renovate.mdx)). Without the npm tools, it loses the npm manager and its package rules instead.
+- `renovate.json` changed in these ways (see [Dependency updates](renovate.mdx#what-it-does)):
+  - It holds regular updates for 7 days after each release, through `minimumReleaseAge`, `minimumReleaseAgePackageManagerSync` and `internalChecksFilter: strict`. A package rule sets `minimumReleaseAgeBehaviour` to `timestamp-optional` for Docker images, so an image from a registry other than Docker Hub skips the wait.
+  - It turns on the weekly lock file maintenance, which waits for you to merge it.
+  - It groups the `dependencies` of `package.json` into a `runtime dependencies` pull request, which waits for you to merge it.
+  - When you keep the dev container, it adds the `devcontainer` manager and turns off major updates of the Eddy dev container image.
+
+  Without the npm tools, it loses the npm manager, its package rules and the lock file maintenance.
 - `.cspell.json` adds `isig` and `cweagans`, which `composer.dev.json` contains. It drops `killall` and `pkill`, which nothing in 5.x uses. It also drops the `ignorePaths` that pointed into `.scaffold/`, and the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests. It swaps `autologout` for `linkit`, the example module the template's `composer.json` suggests, so keep `autologout` if your project still uses that word. Merge it with your own words.
 - `AGENTS.md` describes the tooling commands, `vendor/` and `scripts/eddy-tooling` in place of `.devtools/`, drops CircleCI and carries the new "Updating the scaffold" section.
 - `CONTRIBUTING.md` documents only the command wrappers you keep, or the `vendor/bin/eddy-*` commands when you keep neither. Carry your own notes over from the old copy.
@@ -301,4 +307,4 @@ Run these checks before you merge the upgrade pull request:
 
 After you merge it, confirm that the next `Deploy` run reaches your Drupal.org repository, or reports a notice that says why it didn't. On a release from 4.15.0 to 4.18.0, also delete the branches that pull requests left in your Drupal.org repository. On 4.15.0 to 4.17.0, delete the branches named after release tags too (see [Deployment](#deployment)).
 
-{/* cspell:ignore autologout killall pkill isig phpmd */}
+{/* cspell:ignore autologout killall pkill isig phpmd Behaviour */}

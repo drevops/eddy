@@ -1,4 +1,4 @@
-@@ -5,38 +5,17 @@
+@@ -5,28 +5,14 @@
      "minimumReleaseAge": "7 days",
      "minimumReleaseAgePackageManagerSync": true,
      "internalChecksFilter": "strict",
@@ -25,6 +25,10 @@
 -            "enabled": false
 -        },
 -        {
+             "matchDatasources": ["docker"],
+             "minimumReleaseAgeBehaviour": "timestamp-optional"
+         },
+@@ -34,13 +20,6 @@
              "matchPackageNames": ["*"],
              "groupName": "all dependencies",
              "groupSlug": "all"
