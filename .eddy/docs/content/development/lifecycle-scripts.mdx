@@ -27,7 +27,7 @@ The command runs each script as an executable file. Give each script a shebang l
 chmod +x scripts/provision-site-name.sh
 ```
 
-A script without the executable bit fails with "Permission denied", and the command that runs it fails too. Git records the bit when you commit the script, so CI and other checkouts get it.
+A script without the executable bit fails with "Permission denied", and the command that runs it fails too. Git records the bit when you commit the script, so CI and other checkouts get it. On Windows, the command runs each script with the `bash` on your `PATH`, such as the one that Git for Windows installs.
 
 ## An example
 

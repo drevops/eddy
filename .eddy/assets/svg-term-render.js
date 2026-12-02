@@ -7,7 +7,7 @@
  * rendering.
  *
  * Usage:
- *   node svg-term-render.js <input.json> <output.svg> [options]
+ *   node svg-term-render.js <input.cast> <output.svg> [options]
  *
  * Options:
  *   --at <ms>          Timestamp of frame to render
@@ -26,7 +26,7 @@ const svgTermDefaultTheme = require('svg-term/lib/default-theme');
 const args = process.argv.slice(2);
 
 if (args.length < 2 || args.includes('--help')) {
-  console.log('Usage: node svg-term-render.js <input.json> <output.svg> [options]');
+  console.log('Usage: node svg-term-render.js <input.cast> <output.svg> [options]');
   console.log('');
   console.log('Options:');
   console.log('  --at <ms>          Timestamp of frame to render');

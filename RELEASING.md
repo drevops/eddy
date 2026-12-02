@@ -100,7 +100,7 @@ A project that the release installs with a dev container names the release's ima
 3. Checks that the tag is a version on `main`.
 4. Tags each image with the version, and with `latest` when the version is the newest release without a suffix. Then it attests each image.
 
-The workflow builds the images again from the tag, so a release image passes every test before it gets a tag. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
+The workflow builds the images again from the tag, so a release image passes every test before it gets a tag. It pushes the images without provenance or SBOM manifests, and their attestations stay in GitHub's attestation store, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
 
 ## Verify an installer
 
@@ -229,4 +229,4 @@ curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github --github-owner
 
 To apply the changes, run the command again without `--dry-run`.
 
-<!-- cspell:ignore goss intoto EAAB gpgv keyserver openpgp subkey subkeys -->
+<!-- cspell:ignore goss intoto EAAB gpgv keyserver openpgp SBOM subkey subkeys -->

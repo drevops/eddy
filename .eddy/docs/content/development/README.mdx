@@ -27,6 +27,7 @@ Run each command through the wrapper you kept, such as `make build` or `ahoy bui
 | `login`                      | Prints a one-time login link.                                                                      | None                              |
 | `lint`                       | Checks coding standards.                                                                           | None                              |
 | `lint-fix`                   | Fixes what the linters can fix.                                                                    | None                              |
+| `lint-sdc`                   | Validates the Single Directory Components on the provisioned site. `lint` leaves it out.           | None                              |
 | `test`                       | Starts the FunctionalJavascript browser and leaves it running, then runs every PHPUnit suite and the Jest tests. | None                              |
 | `test-unit`                  | Runs the PHPUnit Unit suite.                                                                       | None                              |
 | `test-kernel`                | Runs the PHPUnit Kernel suite.                                                                     | None                              |
@@ -40,7 +41,7 @@ Run each command through the wrapper you kept, such as `make build` or `ahoy bui
 
 The installer removes the commands of each tool you dropped, so a project without PHPUnit has no suite commands. `lint`, `lint-fix` and `test` stay and run the tools you kept. A bare `make` runs `build`, so run `make help` to list the `make` commands. A bare `ahoy` lists the Ahoy ones.
 
-Without a wrapper, the [tooling commands](tooling.mdx) cover `assemble`, `start`, `stop`, `provision`, `info`, `login`, `browser-start` and `browser-stop`. The `CONTRIBUTING.md` of your extension lists the commands for the rest.
+Without a wrapper, the [tooling commands](tooling.mdx) cover `assemble`, `start`, `stop`, `provision`, `info`, `login`, `lint-sdc`, `browser-start` and `browser-stop`. The `CONTRIBUTING.md` of your extension lists the commands for the rest.
 
 ## In this section
 

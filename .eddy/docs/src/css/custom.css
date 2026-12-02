@@ -32,7 +32,8 @@
      text. */
   --eddy-blue: #009cde;
   --eddy-glow: #7fd0f5;
-  /* The water of the home page, from the surface down to the deep end. */
+  /* The home page shades, from the lightest '--eddy-foam' at the top to the
+     darkest '--eddy-deep' at the bottom. */
   --eddy-foam: #f2f9fc;
   --eddy-shallow: #dcf0f9;
   --eddy-mid: #b9def0;
@@ -60,8 +61,8 @@
   /* The selected search result sits on the light blue, so its text takes the
      dark background color. */
   --search-local-hit-active-color: var(--ifm-background-color);
-  /* Night water: the whole home page sits in the deep palette, and the deep
-     end goes darker still. */
+  /* Dark mode moves every home page shade into the deep palette and makes
+     '--eddy-deep' darker. */
   --eddy-foam: #0b2545;
   --eddy-shallow: #0a2140;
   --eddy-mid: #081d38;
@@ -77,8 +78,8 @@ html[data-theme='dark'] {
   --ifm-background-surface-color: #0b2545;
 }
 
-/* Text colors for dark water: dark mode sets them on the whole page, and the
-   'eddy-night' class on a block that stays dark in light mode too. */
+/* Text colors for a dark background: dark mode sets them on the whole page,
+   and the 'eddy-night' class on a block that stays dark in light mode too. */
 [data-theme='dark'],
 .eddy-night {
   --eddy-water-ink: #e8f4fb;
@@ -101,7 +102,7 @@ html[data-theme='dark'] {
   height: 2.25rem;
 }
 
-/* The navbar takes the water color that the home page starts with. */
+/* The navbar takes '--eddy-foam', the color at the top of the home page. */
 .navbar {
   --ifm-navbar-background-color: var(--eddy-foam);
 }
@@ -153,7 +154,7 @@ html[data-theme='dark'] {
   --ifm-link-decoration: none;
 }
 
-/* The footer is the deep water in both color modes, so its links take the
+/* The footer uses '--eddy-deep' in both color modes, so its links take the
    dark-mode blue on hover. */
 .footer--dark {
   --ifm-footer-background-color: var(--eddy-deep);

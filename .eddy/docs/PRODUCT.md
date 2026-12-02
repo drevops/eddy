@@ -22,9 +22,9 @@ The site explains what Eddy gives an extension. It walks a maintainer from the i
 
 - Eddy is a template for 1 contributed module or theme. A Drupal website starts from Vortex, and the introduction says so.
 - The same `eddy-*` commands build, lint and test the extension locally and in CI, so a local pass predicts a CI pass.
-- The local site runs on the host's PHP, PHP's built-in webserver and SQLite, with no containers.
+- The local site runs on the host's PHP, PHP's built-in webserver and SQLite, with no containers. An optional dev container runs the same build for Codespaces, DevPod and VS Code.
 - After CI passes, the deploy workflow mirrors every tested commit and release tag to Drupal.org or another git remote.
-- The installer keeps only what the maintainer picks: the extension type, the Drupal majors, the tools and the command wrapper. An update renders the new release the same way and 3-way merges only what changed.
+- The installer keeps only what the maintainer picks: the extension type, the Drupal majors, the tools, the command wrapper and the dev container. An update renders the new release the same way and 3-way merges only what changed.
 
 ## Operating Context
 

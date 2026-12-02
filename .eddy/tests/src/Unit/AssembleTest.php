@@ -227,9 +227,10 @@ final class AssembleTest extends UnitTestCase {
       return \is_file($file);
     });
 
-    // The first 'build' check comes from assemble and returns the config
-    // value. Later checks come from chmod_recursive and remove_dir and return
-    // FALSE to avoid real filesystem iteration.
+    // With 'build_dir_remains', every 'build' check returns TRUE. Otherwise
+    // the first check comes from assemble and returns the config value, and
+    // later checks come from chmod_recursive and remove_dir and return FALSE
+    // to avoid real filesystem iteration.
     $build_dir_checked = FALSE;
     $this->mockFunction('is_dir', function (string $path) use ($config, &$build_dir_checked) {
       if ($path === 'build') {

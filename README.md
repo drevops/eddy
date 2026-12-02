@@ -31,7 +31,7 @@
 
 ---
 
-**Eddy** is a template for maintaining a contributed Drupal module or theme on GitHub. Start your extension from it and you get CI on GitHub Actions, a local Drupal site to develop and test against, coding standards checks, and mirroring of the code to [Drupal.org](https://drupal.org).
+**Eddy** is a template for maintaining a contributed Drupal module or theme on GitHub. Start your extension from it and you get CI on GitHub Actions, a local Drupal site to develop and test against, coding standards checks and mirroring of the code to [Drupal.org](https://drupal.org).
 
 Eddy isn't for building websites: use [Vortex](https://github.com/drevops/vortex) for that. The 2 templates do separate jobs, and a repository uses only 1 of them.
 
@@ -122,4 +122,8 @@ If you use Claude Code, ask Claude to "update scaffold" in your project, and it 
 
 Contributions are welcome.
 
-➡️ See [Contributing](https://eddy.drevops.com/contributing) for how to build and test the scaffold, run its self-tests, and work on the documentation.
+➡️ See [Contributing](https://eddy.drevops.com/contributing) for how to build and test the scaffold, run its self-tests and work on the documentation.
+
+## Security
+
+➡️ Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.

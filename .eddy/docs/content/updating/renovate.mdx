@@ -21,7 +21,7 @@ To add Renovate to an extension that left it out in the installer:
    - `"npm"` in `enabledManagers`
    - The 3 `packageRules` that match `npm`
    - The `lockFileMaintenance` block
-4. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers` and the 2 `packageRules` that match it.
+4. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers` and the `packageRules` entry that matches it.
 5. Add a `renovate.json export-ignore` line to `.gitattributes`. With that line, the release archives that Drupal.org packages leave the file out.
 6. Install the Renovate GitHub app on your repository.
 
