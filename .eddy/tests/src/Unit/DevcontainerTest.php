@@ -300,6 +300,26 @@ final class DevcontainerTest extends UnitTestCase {
   public static function dataProviderRenovateTracksEveryVersion(): \Iterator {
     yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile'];
     yield 'workflow' => ['.github/workflows/eddy-devcontainer.yml'];
+    yield 'test workflow' => ['.github/workflows/eddy-test.yml'];
+  }
+
+  public function testTestWorkflowInstallsImageAhoy(): void {
+    $found = preg_match('#depName=ahoy-cli/ahoy .*\nRUN version=(\d+\.\d+\.\d+) #', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
+    $this->assertSame(1, $found, 'The image must install a pinned Ahoy release.');
+    $image_version = $matches[1];
+
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-test.yml'));
+    $steps = self::value($workflow, 'jobs', 'eddy-test-tooling', 'steps');
+    $this->assertIsArray($steps);
+    $versions = [];
+
+    foreach ($steps as $step) {
+      if (self::value($step, 'name') === 'Install Ahoy') {
+        $versions[] = self::value($step, 'env', 'AHOY_VERSION');
+      }
+    }
+
+    $this->assertSame([$image_version], $versions, 'CI must install the Ahoy release that the dev container image ships, in 1 step.');
   }
 
   public function testPortsCoverFreePortRange(): void {
