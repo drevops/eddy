@@ -36,7 +36,7 @@ In `make` and Ahoy, `debug` has the aliases `debug-on`, `xdebug` and `xdebug-on`
 
 The server runs with `xdebug.mode=debug` and `xdebug.start_with_request=yes`, so every request starts a debug session. A browser extension that sets the XDebug trigger has no effect here. To skip debugging, stop listening in your IDE.
 
-`XDEBUG` is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case. Any other value turns XDebug on. `debug` sets `XDEBUG` only for the server it starts and leaves `.env` as it is. When `XDEBUG` is on and the extension is missing, `start` stops with an error before it starts a server.
+`XDEBUG` is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case, with or without surrounding spaces. Any other value turns XDebug on. `debug` sets `XDEBUG` only for the server it starts and leaves `.env` as it is. When `XDEBUG` is on and the extension is missing, `start` stops with an error before it starts a server.
 
 Code coverage stays on [pcov](https://github.com/krakjoe/pcov), because the XDebug settings apply only to the webserver.
 

@@ -12,7 +12,7 @@ This page lists every environment variable that the Eddy commands, the tests and
 
 The [tooling commands](tooling.mdx) read a variable from your shell first and from the project's `.env` file second. An empty value in your shell counts as unset. Git ignores `.env`, so it's the place for values that belong to your machine, such as the ports that `start` and `browser-start` save there.
 
-`XDEBUG`, `CLOUDFLARE_TUNNEL` and `LOGIN_QRCODE` are switches. Each one is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case. Any other value, such as `1`, turns it on. To turn off a switch that `.env` turns on, set it to `0` in your shell.
+`XDEBUG`, `CLOUDFLARE_TUNNEL` and `LOGIN_QRCODE` are switches. Each one is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case, with or without surrounding spaces. Any other value, such as `1`, turns it on. To turn off a switch that `.env` turns on, set it to `0` in your shell.
 
 `make` and Ahoy load `.env` into the environment of every command, and keep a variable that your shell sets to a non-empty value. So a prefix such as `WEBSERVER_PORT=9000` changes a value for 1 command and leaves `.env` as it is. A variable you export from your shell profile overrides the `.env` of every project.
 
