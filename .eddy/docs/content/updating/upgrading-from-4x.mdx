@@ -280,7 +280,13 @@ The rest of the template changed too, and an upgrade merges these files like any
   A project without FunctionalJavascript tests loses those entries altogether, since only those tests read them. A project that doesn't test Drupal 10 loses `phpunit.d10.xml`, which only a Drupal 10 build reads.
 - `.twig-cs-fixer.php` and the lint scripts of `package.json` also name only the custom directory of your extension's type.
 - `.editorconfig` loses its `[Makefile*]` section without a `Makefile`, and its `[package.json]` section without the npm tools. `.gitignore` loses `/.chromedriver` without FunctionalJavascript tests.
-- `renovate.json` turns on the weekly lock file maintenance (see [Dependency updates](renovate.mdx)). Without the npm tools, it loses the npm manager and its package rules instead.
+- `renovate.json` changed in these ways (see [Dependency updates](renovate.mdx#what-it-does)):
+  - It sets a 7-day wait after each release, through `minimumReleaseAge`, `minimumReleaseAgePackageManagerSync` and `internalChecksFilter: strict`.
+  - It turns on the weekly lock file maintenance, which waits for you to merge it.
+  - It groups the `dependencies` of `package.json` into a `runtime dependencies` pull request, which waits for you to merge it.
+  - When you keep the dev container, it adds the `devcontainer` manager with its major updates turned off.
+
+  Without the npm tools, it loses the npm manager, its package rules and the lock file maintenance.
 - `.cspell.json` adds `isig` and `cweagans`, which `composer.dev.json` contains. It drops `killall` and `pkill`, which nothing in 5.x uses. It also drops the `ignorePaths` that pointed into `.scaffold/`, and the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests. It swaps `autologout` for `linkit`, the example module the template's `composer.json` suggests, so keep `autologout` if your project still uses that word. Merge it with your own words.
 - `AGENTS.md` describes the tooling commands, `vendor/` and `scripts/eddy-tooling` in place of `.devtools/`, drops CircleCI and carries the new "Updating the scaffold" section.
 - `CONTRIBUTING.md` documents only the command wrappers you keep, or the `vendor/bin/eddy-*` commands when you keep neither. Carry your own notes over from the old copy.
