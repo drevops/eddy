@@ -55,15 +55,15 @@ const TEMPLATE_VERSION = '$Format:%(describe:tags=true)$';
 /**
  * The URL of the template archive of a release.
  *
- * The documentation build replaces the placeholder with the archive that the
- * release workflow publishes. A copy that no build stamped keeps it.
+ * The installer release workflow replaces the placeholder with the archive
+ * that it publishes. A copy that no release stamped keeps it.
  */
 const TEMPLATE_ARCHIVE_URL = '__EDDY_TEMPLATE_ARCHIVE_URL__';
 
 /**
  * The SHA-256 checksum of the archive in 'TEMPLATE_ARCHIVE_URL'.
  *
- * The documentation build stamps it with the URL.
+ * The installer release workflow stamps it with the URL.
  */
 const TEMPLATE_ARCHIVE_SHA256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
 
@@ -252,7 +252,7 @@ function command_wrapper_options(): array {
 }
 
 /**
- * Define the selectable development tools, all selected by default.
+ * Define the selectable development tools.
  *
  * @return array<string, string>
  *   Map of tool machine name to its label.
@@ -1332,10 +1332,6 @@ function join_list(array $items, string $conjunction = 'and'): string {
 
 /**
  * Trim wrapper-specific permissions from Claude settings to match selection.
- *
- * A failed read (file exists but is unreadable) is treated the same as a
- * missing file: the settings are left untouched rather than aborting the
- * whole 'process()' pipeline over a single non-critical file.
  *
  * @param array<string> $command_wrapper
  *   The selected command wrappers ('ahoy', 'makefile', or both).

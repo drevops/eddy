@@ -1688,7 +1688,9 @@ function resolve_webdriver_port(bool $auto_discover = FALSE, bool $validate_port
  *
  * 'ps' prints the command line unquoted, so an executable path with spaces
  * does not match. A process whose command line or working directory cannot be
- * read counts as another's, so it is never stopped.
+ * read counts as another's, so it is never stopped. Windows exposes no working
+ * directory, so there every chromedriver on the port counts as the project's
+ * own.
  *
  * @param string $port
  *   The WebDriver port.
