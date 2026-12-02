@@ -1395,7 +1395,9 @@ final class InstallHelpersTest extends UnitTestCase {
   #[Group('posix')]
   public function testRestoreDirectorySymlink(): void {
     File::dump(self::$tmp . '/target/a.txt', 'a');
-    symlink(self::$tmp . '/target', self::$sut . '/link');
+    symlink(self::$tmp . '/target', self::$sut . '/directory_link');
+    symlink(self::$tmp . '/target/a.txt', self::$sut . '/file_link');
+    symlink(self::$tmp . '/missing', self::$sut . '/dangling_link');
 
     restore_directory(self::$sut, [], self::$sut . '/install.php', NULL);
 

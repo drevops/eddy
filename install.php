@@ -2529,7 +2529,17 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 function restore_directory(string $dir, array $entries, string $installer, ?string $installer_content): void {
   foreach (array_diff(scandir($dir) ?: [], ['.', '..'], $entries) as $entry) {
     $path = $dir . DIRECTORY_SEPARATOR . $entry;
-    is_dir($path) && !is_link($path) ? remove_dir($path) : unlink($path);
+
+    if (!is_dir($path)) {
+      unlink($path);
+    }
+    elseif (!is_link($path)) {
+      remove_dir($path);
+    }
+    else {
+      // Windows removes a link to a directory with 'rmdir()' only.
+      PHP_OS_FAMILY === 'Windows' ? rmdir($path) : unlink($path);
+    }
   }
 
   if ($installer_content !== NULL && (!is_file($installer) || file_get_contents($installer) !== $installer_content)) {
