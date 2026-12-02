@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
-use function DrevOps\Eddy\Tooling\tunnel_enabled;
 use function DrevOps\Eddy\Tooling\tunnel_kill;
 use function DrevOps\Eddy\Tooling\tunnel_start;
 use function DrevOps\Eddy\Tooling\tunnel_stop;
@@ -19,7 +18,6 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Each test runs in an empty project root, so the PID file, the log, '.env'
  * and 'settings.php' are real files. Only the process calls are mocked.
  */
-#[CoversFunction('DrevOps\Eddy\Tooling\tunnel_enabled')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_start')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_stop')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_write_settings')]
@@ -52,39 +50,6 @@ final class HelpersTunnelTest extends UnitTestCase {
     $project_dir = self::$tmp . '/tunnel_' . uniqid();
     File::mkdir($project_dir, 0755);
     chdir($project_dir);
-  }
-
-  #[DataProvider('dataProviderTunnelEnabled')]
-  public function testTunnelEnabled(?string $env, ?string $dotenv, bool $expected): void {
-    if ($env !== NULL) {
-      self::envSet('CLOUDFLARE_TUNNEL', $env);
-    }
-
-    if ($dotenv !== NULL) {
-      File::dump('.env', 'CLOUDFLARE_TUNNEL=' . $dotenv . "\n");
-    }
-
-    $this->assertSame($expected, tunnel_enabled());
-  }
-
-  public static function dataProviderTunnelEnabled(): \Iterator {
-    yield 'unset' => [NULL, NULL, FALSE];
-    yield 'empty' => ['', NULL, FALSE];
-    yield '1' => ['1', NULL, TRUE];
-    yield 'true' => ['true', NULL, TRUE];
-    yield 'yes' => ['yes', NULL, TRUE];
-    yield 'on' => ['on', NULL, TRUE];
-    yield '0' => ['0', NULL, FALSE];
-    yield 'false' => ['false', NULL, FALSE];
-    yield 'no' => ['no', NULL, FALSE];
-    yield 'off' => ['off', NULL, FALSE];
-    yield 'upper case FALSE' => ['FALSE', NULL, FALSE];
-    yield 'mixed case Off' => ['Off', NULL, FALSE];
-    yield 'surrounding whitespace' => [' 0 ', NULL, FALSE];
-    yield 'enabled in .env' => [NULL, '1', TRUE];
-    yield 'disabled in .env' => [NULL, '0', FALSE];
-    yield 'env overrides .env' => ['0', '1', FALSE];
-    yield 'empty env falls back to .env' => ['', '1', TRUE];
   }
 
   public function testTunnelStartWithoutCloudflared(): void {

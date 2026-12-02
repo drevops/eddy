@@ -151,6 +151,9 @@ final class StartTest extends UnitTestCase {
     yield 'wait timeout from the environment over .env' => [['WEBSERVER_WAIT_TIMEOUT' => '7'], $timeout, 7, FALSE];
     yield 'XDebug from the environment' => [['WEBSERVER_PORT' => '8000', 'XDEBUG' => '1'], NULL, 5, TRUE];
     yield 'XDebug from .env' => [[], "WEBSERVER_PORT=8000\nXDEBUG=1\n", 5, TRUE];
+    yield 'XDebug off for 0 in the environment' => [['WEBSERVER_PORT' => '8000', 'XDEBUG' => '0'], NULL, 5, FALSE];
+    yield 'XDebug off for 0 in .env' => [[], "WEBSERVER_PORT=8000\nXDEBUG=0\n", 5, FALSE];
+    yield 'XDebug off in the environment over .env' => [['XDEBUG' => 'off'], "WEBSERVER_PORT=8000\nXDEBUG=1\n", 5, FALSE];
   }
 
   public function testStartFailsWithoutXdebugExtension(): void {

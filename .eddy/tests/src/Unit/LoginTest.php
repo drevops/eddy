@@ -52,9 +52,12 @@ final class LoginTest extends UnitTestCase {
     yield 'tunnel URL from .env' => [[], "WEBSERVER_PORT=8000\nTUNNEL_URL=https://abc.trycloudflare.com\n", 'https://abc.trycloudflare.com', FALSE];
     yield 'QR code from the environment' => [['LOGIN_QRCODE' => '1'], '', 'http://localhost:8000', TRUE];
     yield 'QR code from .env' => [[], "LOGIN_QRCODE=1\n", 'http://localhost:8000', TRUE];
-    yield 'QR code for any value that is set' => [['LOGIN_QRCODE' => '0'], '', 'http://localhost:8000', TRUE];
+    yield 'QR code for any value other than an off value' => [['LOGIN_QRCODE' => 'yes'], '', 'http://localhost:8000', TRUE];
     yield 'QR code of the tunnel link' => [['LOGIN_QRCODE' => '1'], "TUNNEL_URL=https://abc.trycloudflare.com\n", 'https://abc.trycloudflare.com', TRUE];
     yield 'no QR code for an empty value' => [['LOGIN_QRCODE' => ''], '', 'http://localhost:8000', FALSE];
+    yield 'no QR code for 0' => [['LOGIN_QRCODE' => '0'], '', 'http://localhost:8000', FALSE];
+    yield 'no QR code for off in .env' => [[], "LOGIN_QRCODE=off\n", 'http://localhost:8000', FALSE];
+    yield 'no QR code for false in the environment over .env' => [['LOGIN_QRCODE' => 'false'], "LOGIN_QRCODE=1\n", 'http://localhost:8000', FALSE];
   }
 
   public function testLoginFailsWhenDrushFails(): void {
