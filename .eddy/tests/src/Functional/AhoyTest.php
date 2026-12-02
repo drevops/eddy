@@ -11,21 +11,6 @@ use Symfony\Component\Process\Process;
 #[Group('p3')]
 final class AhoyTest extends ToolingTestCase {
 
-  /**
-   * A component definition with 1 prop, which each test template prints.
-   */
-  protected const string COMPONENT_DEFINITION = <<<'YAML'
-    $schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
-    name: Card
-    props:
-      type: object
-      properties:
-        title:
-          type: string
-          title: Title
-
-    YAML;
-
   public function testAssembleSkipNpmBuild(): void {
     File::dump(self::$sut . '/.skip_npm_build');
 

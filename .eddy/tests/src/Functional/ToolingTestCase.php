@@ -11,6 +11,21 @@ abstract class ToolingTestCase extends FunctionalTestCase {
 
   use WebserverTrait;
 
+  /**
+   * A component definition with 1 prop, which each test template prints.
+   */
+  protected const string COMPONENT_DEFINITION = <<<'YAML'
+    $schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+    name: Card
+    props:
+      type: object
+      properties:
+        title:
+          type: string
+          title: Title
+
+    YAML;
+
   protected int $longTimeout = 600;
 
   protected int $defaultTimeout = 300;
