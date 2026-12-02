@@ -18,7 +18,7 @@ Run each command through the wrapper you kept, such as `make build` or `ahoy bui
 |------------------------------|----------------------------------------------------------------------------------------------------|-----------------------------------|
 | `build`                      | Runs `assemble`, `start` and `provision`.                                                          | None                              |
 | `assemble`                   | Checks the project and stops a running webserver, then assembles the codebase in `build` and links the extension into it. | None                              |
-| `start`                      | Starts or restarts the PHP webserver, without XDebug unless `XDEBUG` is set.                       | `debug-off`, `xdebug-off`         |
+| `start`                      | Starts or restarts the PHP webserver, without XDebug unless `XDEBUG` is on.                        | `debug-off`, `xdebug-off`         |
 | `stop`                       | Stops the webserver.                                                                               | None                              |
 | `provision`                  | Installs Drupal with the extension enabled.                                                        | None                              |
 | `info`                       | Prints a read-only summary of the environment.                                                     | `describe`                        |
