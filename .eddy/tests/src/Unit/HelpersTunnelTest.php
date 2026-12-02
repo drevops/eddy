@@ -24,6 +24,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_pid')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_forwards_to')]
 #[CoversFunction('DrevOps\Eddy\Tooling\process_command')]
+#[CoversFunction('DrevOps\Eddy\Tooling\process_running')]
+#[CoversFunction('DrevOps\Eddy\Tooling\windows_process_create')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_log_url')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_responds')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tunnel_kill')]
@@ -39,6 +41,8 @@ final class HelpersTunnelTest extends UnitTestCase {
   protected const string LAUNCH = "nohup cloudflared tunnel --url 'http://localhost:8000' --no-autoupdate >'.logs/cloudflared.log' 2>&1 & echo \$!";
 
   protected const string PS = 'ps -p 4242 -o command= 2>/dev/null';
+
+  protected const string WINDOWS_CLOUDFLARED = 'C:\\Program Files\\cloudflared\\cloudflared.exe';
 
   protected const string API_ERROR = '2026-10-08T00:00:01Z ERR failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": dial tcp: lookup api.trycloudflare.com: no such host' . "\n";
 
@@ -351,6 +355,81 @@ final class HelpersTunnelTest extends UnitTestCase {
     $this->assertSame("5151\n", File::read('.logs/cloudflared.pid'));
   }
 
+  public function testTunnelStartStartsTunnelOnWindows(): void {
+    $this->mockWindows();
+    $this->mockCommandPaths(['cloudflared' => self::WINDOWS_CLOUDFLARED]);
+    $this->mockShellExec([self::windowsLaunch() => "4242\r\n"], self::banner(self::URL), self::windowsLaunch());
+    $this->mockPassthruNever();
+    $sleeps = 0;
+    $this->mockSleepCounted($sleeps);
+
+    $output = $this->capture(static fn() => tunnel_start('8000'));
+
+    $this->assertStringContainsString('Tunnel started at ' . self::URL . '.', $output);
+    $this->assertSame("4242\n", File::read('.logs/cloudflared.pid'));
+    $this->assertSame('TUNNEL_URL=' . self::URL . "\n", File::read('.env'));
+  }
+
+  #[DataProvider('dataProviderTunnelStartWithoutPidOnWindows')]
+  public function testTunnelStartWithoutPidOnWindows(?string $launch_output): void {
+    File::dump('.env', 'TUNNEL_URL=' . self::URL . "\n");
+    $this->mockWindows();
+    $this->mockCommandPaths(['cloudflared' => self::WINDOWS_CLOUDFLARED]);
+    $this->mockShellExec([self::windowsLaunch() => $launch_output]);
+    $this->mockPassthruNever();
+    $sleeps = 0;
+    $this->mockSleepCounted($sleeps);
+
+    $output = $this->capture(static fn() => tunnel_start('8000'));
+
+    $this->assertStringContainsString('Unable to read the cloudflared PID; see .logs/cloudflared.log. Continuing without the tunnel.', $output);
+    $this->assertSame(0, $sleeps);
+    $this->assertFileDoesNotExist('.logs/cloudflared.pid');
+    $this->assertSame('', File::read('.env'));
+  }
+
+  public static function dataProviderTunnelStartWithoutPidOnWindows(): \Iterator {
+    // The script prints nothing when Win32_Process.Create fails.
+    yield 'not created' => ["\r\n"];
+    yield 'PowerShell not run' => [NULL];
+  }
+
+  #[DataProvider('dataProviderTunnelStartChecksRunningTunnelOnWindows')]
+  public function testTunnelStartChecksRunningTunnelOnWindows(string $port, bool $expect_reused): void {
+    File::dump('.logs/cloudflared.pid', "4242\n");
+    File::dump('.logs/cloudflared.log', self::banner(self::URL));
+    $this->mockWindows();
+    $this->mockCommandPaths(['cloudflared' => self::WINDOWS_CLOUDFLARED]);
+    $this->mockFunction('get_headers', fn(): array => ['HTTP/1.1 200 OK']);
+    $this->mockShellExec([self::windowsProcessCommandCommand(4242) => self::windowsCommandLine($port), self::windowsLaunch() => "5151\r\n"], self::banner(self::NEW_URL), self::windowsLaunch());
+
+    if ($expect_reused) {
+      $this->mockPassthruNever();
+    }
+    else {
+      $this->mockPassthru(['cmd' => 'taskkill /F /T /PID 4242 >NUL 2>&1']);
+    }
+
+    $output = $this->capture(static fn() => tunnel_start('8000'));
+
+    if ($expect_reused) {
+      $this->assertStringContainsString('Reusing the tunnel at ' . self::URL . '.', $output);
+      $this->assertSame("4242\n", File::read('.logs/cloudflared.pid'));
+    }
+    else {
+      $this->assertStringContainsString('The running tunnel cannot be reused; stopping it.', $output);
+      $this->assertStringContainsString('Tunnel started at ' . self::NEW_URL . '.', $output);
+      $this->assertSame("5151\n", File::read('.logs/cloudflared.pid'));
+    }
+  }
+
+  public static function dataProviderTunnelStartChecksRunningTunnelOnWindows(): \Iterator {
+    // Windows reports the URL in the quotes that escapeshellarg() added.
+    yield 'same port' => ['8000', TRUE];
+    yield 'another port' => ['9000', FALSE];
+    yield 'a port starting with the same digits' => ['80001', FALSE];
+  }
+
   public function testTunnelStopWithoutTunnel(): void {
     File::dump('.env', "WEBSERVER_PORT=8000\n");
     $this->mockShellExec([]);
@@ -394,6 +473,46 @@ final class HelpersTunnelTest extends UnitTestCase {
     yield 'exits at once' => [[1], 0];
     yield 'exits after 1 second' => [[0, 1], 1];
     yield 'still running after 3 seconds' => [[0, 0, 0], 3];
+  }
+
+  /**
+   * @param array<int, bool> $running
+   *   Whether the process list holds the tunnel at each check after the kill.
+   */
+  #[DataProvider('dataProviderTunnelStopStopsTunnelOnWindows')]
+  public function testTunnelStopStopsTunnelOnWindows(array $running, int $expected_sleeps): void {
+    File::dump('.logs/cloudflared.pid', "4242\n");
+    File::dump('.env', "WEBSERVER_PORT=8000\nTUNNEL_URL=" . self::URL . "\n");
+    $this->mockWindows();
+
+    // The first lookup is the PID check of tunnel_pid(), before the kill.
+    $lookups = array_merge([TRUE], $running);
+    $calls = 0;
+    $this->mockShellExec([
+      self::windowsProcessCommandCommand(4242) => static function () use ($lookups, &$calls): string {
+        $output = $lookups[$calls] ?? throw new \RuntimeException('Unexpected process lookup.');
+        $calls++;
+
+        return $output ? self::windowsCommandLine('8000') : "\r\n";
+      },
+    ]);
+    $this->mockPassthru(['cmd' => 'taskkill /F /T /PID 4242 >NUL 2>&1']);
+    $sleeps = 0;
+    $this->mockSleepCounted($sleeps);
+
+    $output = $this->capture(static fn() => tunnel_stop());
+
+    $this->assertStringContainsString('Tunnel stopped.', $output);
+    $this->assertSame($expected_sleeps, $sleeps);
+    $this->assertSame(count($lookups), $calls);
+    $this->assertFileDoesNotExist('.logs/cloudflared.pid');
+    $this->assertSame("WEBSERVER_PORT=8000\n", File::read('.env'));
+  }
+
+  public static function dataProviderTunnelStopStopsTunnelOnWindows(): \Iterator {
+    yield 'exits at once' => [[FALSE], 0];
+    yield 'exits after 1 second' => [[TRUE, FALSE], 1];
+    yield 'still running after 3 seconds' => [[TRUE, TRUE, TRUE], 3];
   }
 
   public function testTunnelStopForgetsExitedTunnel(): void {
@@ -503,7 +622,8 @@ PHP;
    *   The commands expected to run.
    */
   #[DataProvider('dataProviderTunnelKill')]
-  public function testTunnelKill(int $pid, array $expected): void {
+  public function testTunnelKill(bool $windows, int $pid, array $expected): void {
+    $this->mockWindows($windows);
     $commands = [];
     $this->mockFunction('passthru', function (string $command) use (&$commands): void {
       $commands[] = $command;
@@ -515,10 +635,13 @@ PHP;
   }
 
   public static function dataProviderTunnelKill(): \Iterator {
-    yield 'process' => [4242, ['kill 4242 >/dev/null 2>&1']];
+    yield 'process' => [FALSE, 4242, ['kill 4242 >/dev/null 2>&1']];
     // 'kill' signals a process group for 0 and negative IDs.
-    yield 'zero' => [0, []];
-    yield 'negative' => [-1, []];
+    yield 'zero' => [FALSE, 0, []];
+    yield 'negative' => [FALSE, -1, []];
+    // The PID is that of the 'cmd.exe' that runs 'cloudflared'.
+    yield 'windows, process tree' => [TRUE, 4242, ['taskkill /F /T /PID 4242 >NUL 2>&1']];
+    yield 'windows, zero' => [TRUE, 0, []];
   }
 
   protected static function banner(string $url): string {
@@ -530,23 +653,40 @@ PHP;
   }
 
   /**
-   * @param array<string, string|null> $outputs
-   *   Output keyed by command. Any other command fails the test.
+   * @param array<string, string|\Closure|null> $outputs
+   *   Output keyed by command. A closure is called for its output. Any other
+   *   command fails the test.
    * @param string|null $log
    *   Log content written when the tunnel is launched, the way 'cloudflared'
    *   prints its banner.
+   * @param string $launch
+   *   The command that launches the tunnel.
    */
-  protected function mockShellExec(array $outputs, ?string $log = NULL): void {
+  protected function mockShellExec(array $outputs, ?string $log = NULL, string $launch = self::LAUNCH): void {
     if ($log !== NULL) {
-      $launch_output = $outputs[self::LAUNCH] ?? NULL;
-      $outputs[self::LAUNCH] = static function () use ($launch_output, $log): ?string {
+      $launch_output = $outputs[$launch] ?? NULL;
+      $outputs[$launch] = static function () use ($launch_output, $log): ?string {
         File::dump('.logs/cloudflared.log', $log);
 
-        return $launch_output;
+        return $launch_output instanceof \Closure ? $launch_output() : $launch_output;
       };
     }
 
     $this->mockShellExecOutputs($outputs);
+  }
+
+  /**
+   * Build the command that launches the tunnel on Windows.
+   */
+  protected static function windowsLaunch(): string {
+    return self::windowsProcessCreateCommand('"' . self::WINDOWS_CLOUDFLARED . '" tunnel --url "http://localhost:8000" --no-autoupdate', '.logs/cloudflared.log', (string) getcwd());
+  }
+
+  /**
+   * Build the command line that Windows reports for a tunnel process.
+   */
+  protected static function windowsCommandLine(string $port): string {
+    return sprintf('cmd.exe /c ""%s" tunnel --url "http://localhost:%s" --no-autoupdate >".logs/cloudflared.log" 2>&1"' . "\r\n", self::WINDOWS_CLOUDFLARED, $port);
   }
 
   /**

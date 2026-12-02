@@ -1080,11 +1080,31 @@ function run_in_background(string $command, string $log): void {
     return;
   }
 
+  windows_process_create($command, $log);
+}
+
+/**
+ * Start a command on Windows through the Windows Management Instrumentation.
+ *
+ * The command runs in 'cmd.exe', which redirects its output to the log, so
+ * the process ID is that of 'cmd.exe' and its command line holds the command.
+ *
+ * @param string $command
+ *   The command, with its arguments escaped and an absolute executable path.
+ * @param string $log
+ *   The file that receives the output of the command.
+ *
+ * @return int
+ *   The ID of the started process, or 0 when it did not start.
+ */
+function windows_process_create(string $command, string $log): int {
   $command_line = sprintf('cmd.exe /c "%s >%s 2>&1"', $command, escapeshellarg($log));
-  $script = sprintf("exit (Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = '%s'; CurrentDirectory = '%s'}).ReturnValue", str_replace("'", "''", $command_line), str_replace("'", "''", (string) getcwd()));
+  $script = sprintf('$process = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = \'%s\'; CurrentDirectory = \'%s\'}; if ($process.ReturnValue -eq 0) { $process.ProcessId }', str_replace("'", "''", $command_line), str_replace("'", "''", (string) getcwd()));
 
   // An encoded script reaches PowerShell without another layer of quoting.
-  exec('powershell -NoProfile -NonInteractive -EncodedCommand ' . base64_encode((string) iconv('UTF-8', 'UTF-16LE', $script)) . ' 2>NUL');
+  $pid = trim((string) shell_exec('powershell -NoProfile -NonInteractive -EncodedCommand ' . base64_encode((string) iconv('UTF-8', 'UTF-16LE', $script)) . ' 2>NUL'));
+
+  return is_positive_integer($pid) ? (int) $pid : 0;
 }
 
 /**
@@ -1105,6 +1125,29 @@ function process_command(int $pid): string {
   }
 
   return trim((string) shell_exec(sprintf('ps -p %d -o command= 2>/dev/null', $pid)));
+}
+
+/**
+ * Check whether a process is running.
+ *
+ * Windows has no 'kill -0', so the process is looked up in the process list
+ * there.
+ *
+ * @param int $pid
+ *   The process ID.
+ *
+ * @return bool
+ *   TRUE while a process with the ID runs.
+ */
+function process_running(int $pid): bool {
+  if (is_windows()) {
+    return process_command($pid) !== '';
+  }
+
+  $exit_code = 0;
+  passthru(sprintf('kill -0 %d >/dev/null 2>&1', $pid), $exit_code);
+
+  return $exit_code === 0;
 }
 
 /**
@@ -2565,7 +2608,9 @@ function tunnel_start(string $port): void {
     tunnel_kill($pid);
   }
 
-  if (command_path('cloudflared') === FALSE) {
+  $cloudflared = command_path('cloudflared');
+
+  if ($cloudflared === FALSE) {
     // A previous tunnel's URL would otherwise be reported as the site URL.
     tunnel_forget();
     NOTE('cloudflared is not on PATH; skipping the tunnel.');
@@ -2584,7 +2629,14 @@ function tunnel_start(string $port): void {
     return;
   }
 
-  $pid = (int) trim((string) shell_exec(sprintf('nohup cloudflared tunnel --url %s --no-autoupdate >%s 2>&1 & echo $!', escapeshellarg('http://localhost:' . $port), escapeshellarg(TUNNEL_LOG_FILE))));
+  $url_argument = escapeshellarg('http://localhost:' . $port);
+
+  if (is_windows()) {
+    $pid = windows_process_create(sprintf('%s tunnel --url %s --no-autoupdate', escapeshellarg($cloudflared), $url_argument), TUNNEL_LOG_FILE);
+  }
+  else {
+    $pid = (int) trim((string) shell_exec(sprintf('nohup cloudflared tunnel --url %s --no-autoupdate >%s 2>&1 & echo $!', $url_argument, escapeshellarg(TUNNEL_LOG_FILE))));
+  }
 
   if ($pid < 1) {
     tunnel_forget();
@@ -2643,14 +2695,7 @@ function tunnel_stop(): void {
 
     // 'cloudflared' drains open requests before it exits, so wait up to 3
     // seconds for it.
-    for ($i = 0; $i < 3; $i++) {
-      $exit_code = 0;
-      passthru(sprintf('kill -0 %d >/dev/null 2>&1', $pid), $exit_code);
-
-      if ($exit_code !== 0) {
-        break;
-      }
-
+    for ($i = 0; $i < 3 && process_running($pid); $i++) {
       sleep(1);
     }
 
@@ -2733,9 +2778,10 @@ function tunnel_pid(): ?int {
  *
  * @return bool
  *   TRUE when the process was started with '--url http://localhost:<port>'.
+ *   The URL may be in double quotes, which the Windows command line keeps.
  */
 function tunnel_forwards_to(int $pid, string $port): bool {
-  return preg_match('#--url http://localhost:' . preg_quote($port, '#') . '(?:\s|$)#', process_command($pid)) === 1;
+  return preg_match('#--url ("?)http://localhost:' . preg_quote($port, '#') . '\1(?:\s|$)#', process_command($pid)) === 1;
 }
 
 /**
@@ -2768,16 +2814,26 @@ function tunnel_responds(string $url): bool {
 }
 
 /**
- * Terminate a tunnel process with 'kill'.
+ * Terminate a tunnel process with 'kill', or with 'taskkill' on Windows.
  *
  * A process ID below 1 is ignored, because 'kill' signals a whole process
  * group for 0 and negative IDs.
+ *
+ * On Windows the process is the 'cmd.exe' that runs 'cloudflared', so its
+ * whole tree is ended. A console process ignores the close request that
+ * 'taskkill' sends without '/F'.
  *
  * @param int $pid
  *   The process ID.
  */
 function tunnel_kill(int $pid): void {
   if ($pid < 1) {
+    return;
+  }
+
+  if (is_windows()) {
+    passthru(sprintf('taskkill /F /T /PID %d >NUL 2>&1', $pid));
+
     return;
   }
 
