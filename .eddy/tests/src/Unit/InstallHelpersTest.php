@@ -73,6 +73,7 @@ use function remove_tokens_with_content;
 use function remove_tools;
 use function remove_unused_cspell_words;
 use function replace_string_content;
+use function restore_directory;
 use function run_installer;
 use function scaffold_paths;
 use function set_composer_dev_eddy_value;
@@ -177,6 +178,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield '--help' => ['--help'];
     yield '--version' => ['--version'];
     yield 'empty directory' => ['In an empty directory, it downloads its own'];
+    yield 'defaults without a terminal' => ['Without a terminal, such as in CI, each prompt without its variable takes'];
     yield 'INSTALL_NAME' => ['INSTALL_NAME'];
     yield 'INSTALL_MACHINE_NAME' => ['INSTALL_MACHINE_NAME'];
     yield 'INSTALL_TYPE' => ['INSTALL_TYPE'];
@@ -1298,17 +1300,107 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut));
   }
 
-  public function testInstallFromArchiveFailure(): void {
-    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['install.php' => self::stubInstaller(3)]));
-    File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+  /**
+   * @param array<int, string> $expected_entries
+   */
+  #[DataProvider('dataProviderInstallFromArchiveFailure')]
+  public function testInstallFromArchiveFailure(string $installer, array $expected_entries): void {
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive([
+      'install.php' => self::stubInstaller(3),
+      'your_extension.info.yml' => 'name: Your Extension',
+      'src/Example.php' => '<?php',
+      '.github/workflows/test.yml' => 'name: Test',
+      '.claude/settings.json' => '{}',
+    ]));
+    $installer_path = self::$sut . '/' . $installer;
+    File::dump($installer_path, '<?php // Downloaded installer.');
     File::dump(self::$sut . '/SHA256SUMS', 'Checksums.');
     File::dump(self::$sut . '/SHA256SUMS.asc', 'Signature.');
+    File::dump(self::$sut . '/.git/HEAD', 'ref: refs/heads/main');
+    File::dump(self::$sut . '/.claude/settings.local.json', '{}');
 
-    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, self::$sut . '/installer.php', [])));
+    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, [])));
 
-    $this->assertFileExists(self::$sut . '/installer.php');
-    $this->assertFileExists(self::$sut . '/SHA256SUMS', 'A failed installation keeps the checksum files.');
-    $this->assertFileExists(self::$sut . '/SHA256SUMS.asc', 'A failed installation keeps the checksum files.');
+    $this->assertSame($expected_entries, array_values(array_diff(scandir(self::$sut) ?: [], ['.', '..'])), 'A failed installation removes the entries the download added.');
+    $this->assertSame('<?php // Downloaded installer.', File::read($installer_path), 'A failed installation writes the installer back.');
+    $this->assertSame('ref: refs/heads/main', File::read(self::$sut . '/.git/HEAD'));
+    $this->assertSame('{}', File::read(self::$sut . '/.claude/settings.local.json'));
+  }
+
+  public static function dataProviderInstallFromArchiveFailure(): \Iterator {
+    yield 'saved as install.php' => ['install.php', ['.claude', '.git', 'SHA256SUMS', 'SHA256SUMS.asc', 'install.php']];
+    yield 'saved under another name' => ['installer.php', ['.claude', '.git', 'SHA256SUMS', 'SHA256SUMS.asc', 'installer.php']];
+  }
+
+  public function testInstallFromArchiveFailureOutsideDirectory(): void {
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['install.php' => self::stubInstaller(3), 'your_extension.info.yml' => 'name: Your Extension']));
+    $installer_path = self::$tmp . '/elsewhere/install.php';
+    File::dump($installer_path, '<?php // Downloaded installer.');
+
+    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, [])));
+
+    $this->assertSame(['.', '..'], scandir(self::$sut), 'A failed installation leaves the directory empty.');
+    $this->assertSame('<?php // Downloaded installer.', File::read($installer_path));
+  }
+
+  /**
+   * @param array<string, string> $before
+   * @param array<string, string> $after
+   * @param array<string, string> $expected
+   */
+  #[DataProvider('dataProviderRestoreDirectory')]
+  public function testRestoreDirectory(array $before, array $after, ?string $installer_content, array $expected): void {
+    foreach ($before as $path => $content) {
+      File::dump(self::$sut . '/' . $path, $content);
+    }
+
+    $entries = array_values(array_diff(scandir(self::$sut) ?: [], ['.', '..']));
+
+    foreach ($after as $path => $content) {
+      $content === '' ? File::remove(self::$sut . '/' . $path) : File::dump(self::$sut . '/' . $path, $content);
+    }
+
+    restore_directory(self::$sut, $entries, self::$sut . '/install.php', $installer_content);
+
+    $actual = [];
+
+    foreach (File::scandir(self::$sut) as $file) {
+      $actual[str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen(self::$sut) + 1))] = File::read($file);
+    }
+
+    ksort($actual);
+    ksort($expected);
+    $this->assertSame($expected, $actual);
+  }
+
+  public static function dataProviderRestoreDirectory(): \Iterator {
+    yield 'nothing added' => [['install.php' => 'installer'], [], 'installer', ['install.php' => 'installer']];
+    yield 'files and directories added' => [
+      ['install.php' => 'installer'],
+      ['README.md' => 'readme', 'src/a/b.php' => 'b', '.github/test.yml' => 'test'],
+      'installer',
+      ['install.php' => 'installer'],
+    ];
+    yield 'hidden entries kept' => [
+      ['install.php' => 'installer', '.git/HEAD' => 'head', '.claude/settings.local.json' => 'local'],
+      ['.claude/settings.json' => 'shared', 'README.md' => 'readme'],
+      'installer',
+      ['install.php' => 'installer', '.git/HEAD' => 'head', '.claude/settings.local.json' => 'local', '.claude/settings.json' => 'shared'],
+    ];
+    yield 'installer replaced' => [['install.php' => 'installer'], ['install.php' => 'template'], 'installer', ['install.php' => 'installer']];
+    yield 'installer removed' => [['install.php' => 'installer'], ['install.php' => ''], 'installer', ['install.php' => 'installer']];
+    yield 'installer left as it is' => [['install.php' => 'installer'], ['install.php' => 'template', 'README.md' => 'readme'], NULL, ['install.php' => 'template']];
+  }
+
+  #[Group('posix')]
+  public function testRestoreDirectorySymlink(): void {
+    File::dump(self::$tmp . '/target/a.txt', 'a');
+    symlink(self::$tmp . '/target', self::$sut . '/link');
+
+    restore_directory(self::$sut, [], self::$sut . '/install.php', NULL);
+
+    $this->assertSame(['.', '..'], scandir(self::$sut));
+    $this->assertSame('a', File::read(self::$tmp . '/target/a.txt'), 'A link is removed without what it points to.');
   }
 
   /**

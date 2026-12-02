@@ -162,9 +162,16 @@ function main(array $argv): int {
   $repository = parse_github_repository((string) getenv('INSTALL_GITHUB_REPOSITORY'));
   $version = template_version(TEMPLATE_VERSION);
 
+  // Without a terminal, a prompt that no variable answers takes its default.
+  $interactive = stream_isatty(STDIN);
+  // Prompty answers with a placeholder only when it reads input, so a run
+  // without a terminal takes the same answers as defaults.
+  $name_placeholder = 'My Extension';
+  $machine_name_placeholder = static fn(array $answers): string => convert_string((string) $answers['name'], 'file_name');
+
   $flow = Prompty::flow()
-    ->text('name', 'Extension name', placeholder: 'My Extension')
-    ->text('machine_name', 'Machine name', placeholder: static fn(array $answers): string => convert_string((string) $answers['name'], 'file_name'), validate: machine_name_error(...))
+    ->text('name', 'Extension name', default: $interactive ? '' : $name_placeholder, placeholder: $name_placeholder)
+    ->text('machine_name', 'Machine name', default: static fn(array $answers): string => $interactive ? '' : $machine_name_placeholder($answers), placeholder: $machine_name_placeholder, validate: machine_name_error(...))
     ->select('type', 'Extension type', options: extension_type_options())
     ->multiselect(
       'drupal_version',
@@ -212,6 +219,7 @@ function main(array $argv): int {
         failed: 'Failed.',
         numbering: TRUE,
         env_prefix: 'INSTALL_',
+        interactive: $interactive,
       );
   }
   catch (\Exception $exception) {
@@ -553,14 +561,18 @@ Options:
   --version             The Eddy version that the installer installs.
 
 Environment variables (to pre-fill prompts):
-  INSTALL_NAME            Extension name.
-  INSTALL_MACHINE_NAME    Extension machine name.
-  INSTALL_TYPE            Extension type: module or theme.
+  Without a terminal, such as in CI, each prompt without its variable takes
+  its default.
+
+  INSTALL_NAME            Extension name. Defaults to My Extension.
+  INSTALL_MACHINE_NAME    Extension machine name. Defaults to the extension
+                          name in lowercase, with underscores for spaces.
+  INSTALL_TYPE            Extension type: module or theme. Defaults to module.
   INSTALL_DRUPAL_VERSION  Target Drupal majors: comma-separated (e.g. 11).
                           Drupal 11 is targeted by default; CI runs against
                           every selected major. One or more of: 10, 11, 12.
   INSTALL_COMMAND_WRAPPER Command wrapper: ahoy, makefile, or both
-                          (comma-separated).
+                          (comma-separated). Defaults to neither.
   INSTALL_TOOLS           Tools to keep: comma-separated. All are kept by
                           default, apart from sdc_devel for a module; list
                           only the ones to keep to drop the rest. One or more
@@ -571,8 +583,9 @@ Environment variables (to pre-fill prompts):
                           are removed by default.
   INSTALL_DEVCONTAINER    Add a dev container: true or false. It is left out
                           by default.
-  INSTALL_REMOVE_SELF     Remove this script: true or false.
-  INSTALL_PROCEED         Proceed with installation: true or false.
+  INSTALL_REMOVE_SELF     Remove this script: true or false. Defaults to true.
+  INSTALL_PROCEED         Proceed with installation: true or false. Defaults
+                          to true.
 
 Other environment variables:
   INSTALL_BRANCHES        Branches the workflows run on: comma-separated
@@ -2423,7 +2436,9 @@ function directory_entries(string $dir, string $installer): array {
  * Install the template of the installer's version into an empty directory.
  *
  * The installer of the downloaded template asks the questions, so the template
- * and the code that rewrites it come from the same version.
+ * and the code that rewrites it come from the same version. When it fails or
+ * is cancelled, the directory gets back the entries and the installer it held
+ * before the download.
  *
  * @param string $dir
  *   The directory.
@@ -2454,6 +2469,11 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 
   $flow->task('download', sprintf('Downloading Eddy %s', $version ?? 'development'), $download, success: 'Downloaded from ' . $archive);
 
+  $entries = array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
+  $is_installer_in_dir = realpath(dirname($installer)) === realpath($dir);
+  // The template holds an 'install.php' that replaces a copy of that name.
+  $installer_content = $is_installer_in_dir ? (string) file_get_contents($installer) : NULL;
+
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
   }
@@ -2468,6 +2488,9 @@ function install_from_archive(string $dir, string $installer, array $args): int 
   $exit_code = run_installer($dir, $args);
 
   if ($exit_code !== 0) {
+    // An empty directory takes the download path again on the next run.
+    restore_directory($dir, $entries, $installer, $installer_content);
+
     return $exit_code;
   }
 
@@ -2481,11 +2504,37 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 
   // The template replaced a copy saved as 'install.php', so only a copy saved
   // under another name is left behind.
-  if (realpath(dirname($installer)) === realpath($dir) && basename($installer) !== 'install.php') {
+  if ($is_installer_in_dir && basename($installer) !== 'install.php') {
     unlink($installer);
   }
 
   return 0;
+}
+
+/**
+ * Remove what a run added to a directory, and write the installer back.
+ *
+ * Only top-level entries are compared, so a file added inside a directory that
+ * was already there stays.
+ *
+ * @param string $dir
+ *   The directory.
+ * @param array<int, string> $entries
+ *   The names of the entries the directory held before the run.
+ * @param string $installer
+ *   The path of the installer.
+ * @param string|null $installer_content
+ *   The content of the installer before the run, or NULL to leave it as it is.
+ */
+function restore_directory(string $dir, array $entries, string $installer, ?string $installer_content): void {
+  foreach (array_diff(scandir($dir) ?: [], ['.', '..'], $entries) as $entry) {
+    $path = $dir . DIRECTORY_SEPARATOR . $entry;
+    is_dir($path) && !is_link($path) ? remove_dir($path) : unlink($path);
+  }
+
+  if ($installer_content !== NULL && (!is_file($installer) || file_get_contents($installer) !== $installer_content)) {
+    file_put_contents($installer, $installer_content);
+  }
 }
 
 /**
