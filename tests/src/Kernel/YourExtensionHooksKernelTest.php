@@ -73,8 +73,16 @@ class YourExtensionHooksKernelTest extends KernelTestBase {
    * @dataProvider dataProviderPageBottom
    */
   #[DataProvider('dataProviderPageBottom')]
-  public function testPageBottom(string $text, ?string $expected_noscript): void {
-    $this->config('your_extension.settings')->set('text', $text)->save();
+  public function testPageBottom(?string $text, ?string $expected_noscript): void {
+    $config = $this->config('your_extension.settings');
+
+    if ($text === NULL) {
+      $config->clear('text')->save();
+    }
+    else {
+      $config->set('text', $text)->save();
+    }
+
     $page_bottom = [];
 
     your_extension_page_bottom($page_bottom);
@@ -96,6 +104,7 @@ class YourExtensionHooksKernelTest extends KernelTestBase {
     return [
       ['<p>This is <strong>bold</strong> text.</p>', 'This is bold text.'],
       ['', NULL],
+      [NULL, NULL],
     ];
   }
 

@@ -78,9 +78,9 @@ final class GeneratedProjectTest extends ToolingTestCase {
     // The 3 tests are the Unit and the FunctionalJavascript tests, and the
     // Kernel test of the bundled modules.
     yield 'theme bundling modules' => ['theme', 'modules', 'module', 'force_crystal_companion', 3];
-    // The 15 tests are the 4 Unit, the 8 Kernel, the Functional and the
+    // The 19 tests are the 7 Unit, the 9 Kernel, the Functional and the
     // FunctionalJavascript tests, and the Kernel test of the bundled themes.
-    yield 'module bundling themes' => ['module', 'themes', 'theme', 'force_crystal_admin', 15];
+    yield 'module bundling themes' => ['module', 'themes', 'theme', 'force_crystal_admin', 19];
   }
 
   /**

@@ -73,8 +73,16 @@ class ForceCrystalHooksKernelTest extends KernelTestBase {
    * @dataProvider dataProviderPageBottom
    */
   #[DataProvider('dataProviderPageBottom')]
-  public function testPageBottom(string $text, ?string $expected_noscript): void {
-    $this->config('force_crystal.settings')->set('text', $text)->save();
+  public function testPageBottom(?string $text, ?string $expected_noscript): void {
+    $config = $this->config('force_crystal.settings');
+
+    if ($text === NULL) {
+      $config->clear('text')->save();
+    }
+    else {
+      $config->set('text', $text)->save();
+    }
+
     $page_bottom = [];
 
     force_crystal_page_bottom($page_bottom);
@@ -96,6 +104,7 @@ class ForceCrystalHooksKernelTest extends KernelTestBase {
     return [
       ['<p>This is <strong>bold</strong> text.</p>', 'This is bold text.'],
       ['', NULL],
+      [NULL, NULL],
     ];
   }
 

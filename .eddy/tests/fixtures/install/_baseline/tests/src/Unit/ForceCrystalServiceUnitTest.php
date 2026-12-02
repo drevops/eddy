@@ -18,6 +18,31 @@ use Drupal\force_crystal\ForceCrystalService;
 class ForceCrystalServiceUnitTest extends UnitTestCase {
 
   /**
+   * Tests the getText method of ForceCrystalService.
+   *
+   * @covers \Drupal\force_crystal\ForceCrystalService::getText
+   *
+   * @dataProvider dataProviderGetText
+   */
+  #[DataProvider('dataProviderGetText')]
+  public function testGetText(array $settings, string $expected): void {
+    $service = new ForceCrystalService($this->getConfigFactoryStub(['force_crystal.settings' => $settings]));
+
+    $this->assertSame($expected, $service->getText());
+  }
+
+  /**
+   * Provides data for testing the getText method.
+   */
+  public static function dataProviderGetText(): array {
+    return [
+      [['text' => '<p>This is <strong>bold</strong> text.</p>'], 'This is bold text.'],
+      [['text' => ''], ''],
+      [[], ''],
+    ];
+  }
+
+  /**
    * Tests the sanitize method of ForceCrystalService.
    *
    * @covers \Drupal\force_crystal\ForceCrystalService::sanitize

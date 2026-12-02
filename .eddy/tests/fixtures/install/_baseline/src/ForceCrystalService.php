@@ -26,10 +26,11 @@ class ForceCrystalService {
    * Returns the configured text with HTML tags stripped.
    *
    * @return string
-   *   The 'text' value of 'force_crystal.settings', sanitized.
+   *   The 'text' value of 'force_crystal.settings', sanitized, or an empty
+   *   string when 'text' is not set.
    */
   public function getText(): string {
-    $text = $this->configFactory->get('force_crystal.settings')->get('text');
+    $text = $this->configFactory->get('force_crystal.settings')->get('text') ?? '';
 
     return static::sanitize($text);
   }
