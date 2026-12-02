@@ -30,6 +30,7 @@ use function get_files;
 use function get_marker_files;
 use function github_repository_from_url;
 use function gitignore_rules;
+use function handle_error;
 use function inline_json_lists;
 use function install_drupal_versions;
 use function install_from_archive;
@@ -1954,6 +1955,44 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'parent with a directory' => [['a/b/c.txt' => 'c', 'a/e/f.txt' => 'f'], 'a/b/c.txt', ['a/b/c.txt', 'a/b'], ['a/e/f.txt']];
     yield 'sibling in the directory' => [['a/b/c.txt' => 'c', 'a/b/g.txt' => 'g'], 'a/b/c.txt', ['a/b/c.txt'], ['a/b/g.txt']];
     yield 'missing file' => [['a/d.txt' => 'd'], 'a/b/c.txt', ['a/b'], ['a/d.txt']];
+  }
+
+  #[DataProvider('dataProviderHandleError')]
+  public function testHandleError(int $error_reporting, int $severity, bool $expected_exception): void {
+    $previous = error_reporting($error_reporting);
+
+    try {
+      if ($expected_exception) {
+        try {
+          handle_error($severity, 'The message.', '/path/to/file.php', 12);
+          $this->fail('No exception was thrown.');
+        }
+        catch (\ErrorException $exception) {
+          $this->assertSame('The message.', $exception->getMessage());
+          $this->assertSame($severity, $exception->getSeverity());
+          $this->assertSame('/path/to/file.php', $exception->getFile());
+          $this->assertSame(12, $exception->getLine());
+        }
+
+        return;
+      }
+
+      $this->assertFalse(handle_error($severity, 'The message.', '/path/to/file.php', 12));
+    }
+    finally {
+      error_reporting($previous);
+    }
+  }
+
+  public static function dataProviderHandleError(): \Iterator {
+    yield 'deprecation' => [E_ALL, E_DEPRECATED, FALSE];
+    yield 'user deprecation' => [E_ALL, E_USER_DEPRECATED, FALSE];
+    yield 'excluded from error reporting' => [E_ALL & ~E_WARNING, E_WARNING, FALSE];
+    yield 'warning' => [E_ALL, E_WARNING, TRUE];
+    yield 'notice' => [E_ALL, E_NOTICE, TRUE];
+    yield 'user warning' => [E_ALL, E_USER_WARNING, TRUE];
+    yield 'user notice' => [E_ALL, E_USER_NOTICE, TRUE];
+    yield 'recoverable error' => [E_ALL, E_RECOVERABLE_ERROR, TRUE];
   }
 
   #[DataProvider('dataProviderGetFiles')]
