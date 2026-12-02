@@ -126,7 +126,7 @@ TASK('Linking browser test output into %s.', LOGS_DIR . '/browser_output');
 link_browser_output($root . '/build/web', $root . '/' . LOGS_DIR);
 PASS('Browser test output linked.');
 
-if (tunnel_enabled()) {
+if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
   tunnel_write_settings('build/web/sites/default/settings.php');
 }
 

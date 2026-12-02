@@ -55,7 +55,7 @@ The package installs the following commands into `vendor/bin`:
 | `eddy-start`         | Starts the PHP built-in webserver. When neither your shell nor `.env` sets `WEBSERVER_PORT`, discovers a free port from 8000 to 8099 and writes it to `.env`. |
 | `eddy-stop`          | Stops the webserver.                                                                                                    |
 | `eddy-provision`     | Installs Drupal on the assembled site and enables the extension.                                                        |
-| `eddy-login`         | Prints a one-time login link without opening it in a browser, and draws it as a QR code when `LOGIN_QRCODE` is set.     |
+| `eddy-login`         | Prints a one-time login link without opening it in a browser, and draws it as a QR code when `LOGIN_QRCODE` is on.       |
 | `eddy-lint-sdc`      | Validates the extension's Single Directory Components with `drupal/sdc_devel`, and fails on findings at or above `SDC_DEVEL_FAIL_LEVEL`. |
 | `eddy-deploy`        | Mirrors the extension to a remote git repository, such as Drupal.org. CI runs it.                                       |
 | `eddy-browser-start` | Starts the WebDriver backend for FunctionalJavascript tests. When neither your shell nor `.env` sets `WEBDRIVER_PORT`, discovers a free port from 4444 to 4543 and writes it to `.env`. |

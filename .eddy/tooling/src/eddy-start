@@ -35,11 +35,11 @@ $webserver_log = LOGS_DIR . '/php.log';
 $root = (string) getcwd();
 $docroot = $root . '/build/web';
 
-// Enable XDebug when XDEBUG is set in the environment or '.env'. XDebug
+// Enable XDebug when XDEBUG is on in the environment or '.env'. XDebug
 // extension must be installed and configured on host environment (php -v
 // should show `with Xdebug`). The flags apply only to the development server,
 // so test commands keep pcov as the coverage driver.
-$xdebug_enabled = resolve_env_value('XDEBUG', '')['value'] !== '';
+$xdebug_enabled = resolve_env_flag('XDEBUG');
 $xdebug_flags = $xdebug_enabled ? ' -d xdebug.mode=debug -d xdebug.start_with_request=yes' : '';
 
 // -----------------------------------------------------------------------------
@@ -94,7 +94,7 @@ if ($headers === FALSE || !isset($headers[0]) || (!str_contains($headers[0], '20
 
 PASS('Server can serve content.');
 
-if (tunnel_enabled()) {
+if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
   tunnel_start($webserver_port);
 }
 

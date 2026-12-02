@@ -438,6 +438,26 @@ function resolve_env_value(string $name, string $default, string $dotenv_file = 
   return ['value' => $default, 'source' => 'default'];
 }
 
+/**
+ * Resolve an on/off flag from env, then dotenv.
+ *
+ * An empty value and '0', 'false', 'no' and 'off', in any letter case and
+ * with surrounding whitespace, are off. Any other value is on.
+ *
+ * @param string $name
+ *   Variable name to resolve.
+ * @param string $dotenv_file
+ *   Path to the dotenv file to consult.
+ *
+ * @return bool
+ *   TRUE when the flag is on.
+ */
+function resolve_env_flag(string $name, string $dotenv_file = '.env'): bool {
+  $value = strtolower(trim(resolve_env_value($name, '', $dotenv_file)['value']));
+
+  return !in_array($value, ['', '0', 'false', 'no', 'off'], TRUE);
+}
+
 // -----------------------------------------------------------------------------
 // Files and directories.
 // -----------------------------------------------------------------------------
@@ -2501,22 +2521,11 @@ function nvm_prefix(): string {
 // -----------------------------------------------------------------------------
 
 /**
- * Check whether the Cloudflare quick tunnel is enabled.
+ * Pattern of a quick tunnel URL.
  *
- * Resolves CLOUDFLARE_TUNNEL via the env -> '.env' chain. An empty value and
- * '0', 'false', 'no' and 'off', in any letter case, disable the tunnel.
- *
- * @return bool
- *   TRUE when the tunnel is enabled.
+ * 'cloudflared' logs 'https://api.trycloudflare.com' when the request that
+ * creates a quick tunnel fails, so that host is excluded.
  */
-function tunnel_enabled(): bool {
-  $value = strtolower(trim(resolve_env_value('CLOUDFLARE_TUNNEL', '')['value']));
-
-  return !in_array($value, ['', '0', 'false', 'no', 'off'], TRUE);
-}
-
-// 'cloudflared' logs 'https://api.trycloudflare.com' when the request that
-// creates a quick tunnel fails, so that host is excluded.
 const TUNNEL_URL_PATTERN = 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com';
 
 const TUNNEL_PID_FILE = LOGS_DIR . '/cloudflared.pid';
