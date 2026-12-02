@@ -18,6 +18,31 @@ use Drupal\your_extension\YourExtensionService;
 class YourExtensionServiceUnitTest extends UnitTestCase {
 
   /**
+   * Tests the getText method of YourExtensionService.
+   *
+   * @covers \Drupal\your_extension\YourExtensionService::getText
+   *
+   * @dataProvider dataProviderGetText
+   */
+  #[DataProvider('dataProviderGetText')]
+  public function testGetText(array $settings, string $expected): void {
+    $service = new YourExtensionService($this->getConfigFactoryStub(['your_extension.settings' => $settings]));
+
+    $this->assertSame($expected, $service->getText());
+  }
+
+  /**
+   * Provides data for testing the getText method.
+   */
+  public static function dataProviderGetText(): array {
+    return [
+      [['text' => '<p>This is <strong>bold</strong> text.</p>'], 'This is bold text.'],
+      [['text' => ''], ''],
+      [[], ''],
+    ];
+  }
+
+  /**
    * Tests the sanitize method of YourExtensionService.
    *
    * @covers \Drupal\your_extension\YourExtensionService::sanitize

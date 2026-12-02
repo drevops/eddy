@@ -26,10 +26,11 @@ class YourExtensionService {
    * Returns the configured text with HTML tags stripped.
    *
    * @return string
-   *   The 'text' value of 'your_extension.settings', sanitized.
+   *   The 'text' value of 'your_extension.settings', sanitized, or an empty
+   *   string when 'text' is not set.
    */
   public function getText(): string {
-    $text = $this->configFactory->get('your_extension.settings')->get('text');
+    $text = $this->configFactory->get('your_extension.settings')->get('text') ?? '';
 
     return static::sanitize($text);
   }
