@@ -29,7 +29,7 @@ To add Renovate to an extension that left it out in the installer:
 
 With this configuration, Renovate works like this:
 
-- Renovate offers a new version 7 days after its release, so a compromised release has time to be found and pulled first. It passes the same wait to npm when it rebuilds `package-lock.json`.
+- Renovate offers a new version 7 days after its release, so a compromised release has time to be found and pulled first. It passes the same wait to npm when it rebuilds `package-lock.json`. A security fix that a GitHub vulnerability alert raises skips the wait.
 - Minor, patch and digest updates share 1 pull request on the `deps/all` branch. The exception is the packages in the `dependencies` of `package.json`, which share 1 on `deps/runtime`. Major updates of GitHub Actions and Docker images share another on `deps/major-all`.
 - Renovate turns on GitHub's auto-merge for each pull request, so GitHub merges it after its checks pass. The `deps/runtime` and `deps/lock-file-maintenance` pull requests are the exception: both can change the packages your extension ships, so they wait for you to merge them. Auto-merge needs **Allow auto-merge** turned on in the repository's **Settings > General**. It waits only for the checks that [branch protection](../continuous-integration/branch-protection.mdx) requires, so set up branch protection before you rely on it.
 - GitHub Actions and Docker images are pinned to SHA digests.

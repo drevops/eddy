@@ -281,7 +281,7 @@ The rest of the template changed too, and an upgrade merges these files like any
 - `.twig-cs-fixer.php` and the lint scripts of `package.json` also name only the custom directory of your extension's type.
 - `.editorconfig` loses its `[Makefile*]` section without a `Makefile`, and its `[package.json]` section without the npm tools. `.gitignore` loses `/.chromedriver` without FunctionalJavascript tests.
 - `renovate.json` changed in these ways (see [Dependency updates](renovate.mdx#what-it-does)):
-  - It sets a 7-day wait after each release, through `minimumReleaseAge`, `minimumReleaseAgePackageManagerSync` and `internalChecksFilter: strict`.
+  - It holds regular updates for 7 days after each release, through `minimumReleaseAge`, `minimumReleaseAgePackageManagerSync` and `internalChecksFilter: strict`.
   - It turns on the weekly lock file maintenance, which waits for you to merge it.
   - It groups the `dependencies` of `package.json` into a `runtime dependencies` pull request, which waits for you to merge it.
   - When you keep the dev container, it adds the `devcontainer` manager with its major updates turned off.
