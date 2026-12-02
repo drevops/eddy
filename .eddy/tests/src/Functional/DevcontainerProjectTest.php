@@ -40,7 +40,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
       'INSTALL_TYPE' => 'module',
       'INSTALL_DRUPAL_VERSION' => $drupal_version,
       'INSTALL_COMMAND_WRAPPER' => 'ahoy,makefile',
-      'INSTALL_TOOLS' => 'phpcs,phpstan,rector,twigcs,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
+      'INSTALL_TOOLS' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
       'INSTALL_EXAMPLES' => 'false',
       'INSTALL_DEVCONTAINER' => 'true',
       'INSTALL_REMOVE_SELF' => 'true',
@@ -67,6 +67,11 @@ final class DevcontainerProjectTest extends ToolingTestCase {
     $this->devcontainerExec(['test', '-O', 'build']);
     $this->devcontainerExec(['test', '-x', 'vendor/bin/eddy-assemble']);
 
+    // 'assemble' links the top-level items of the project into the build, so
+    // the 'components' directory exists before it runs.
+    File::dump(self::$sut . '/components/card/card.component.yml', self::COMPONENT_DEFINITION);
+    File::dump(self::$sut . '/components/card/card.twig', "<div{{ attributes }}>{{ title }}</div>\n");
+
     $this->devcontainerExec(['make', 'build'], $this->longTimeout);
     $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
 
@@ -78,6 +83,9 @@ final class DevcontainerProjectTest extends ToolingTestCase {
     $this->devcontainerExec(['make', 'build'], $this->longTimeout);
     $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
     $this->devcontainerExec(['mountpoint', '-q', 'build']);
+
+    $this->devcontainerExec(['make', 'lint-sdc']);
+    $this->assertProcessAnyOutputContains('Findings at or above "warning": 0 of 0.');
 
     $this->devcontainerExec(['make', 'lint'], $this->longTimeout);
 
