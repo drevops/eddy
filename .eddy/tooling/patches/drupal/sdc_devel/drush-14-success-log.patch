@@ -1,0 +1,23 @@
+Log the clean validation result at the 'notice' level.
+Drush 14 deprecates the 'success()' method of its logger manager, and the
+logger of a Drupal 12 build rejects the 'success' level. 'sdc-devel:validate'
+then fails with 'The log level "success" does not exist.' for every project
+without findings. 'notice' prints by default on every Drush release, and it
+goes to stderr, so the JSON report on stdout stays intact.
+
+Issue: none upstream yet.
+Source: written for Eddy against sdc_devel 1.1.0.
+
+diff --git a/src/Drush/Commands/SdcDevelCommands.php b/src/Drush/Commands/SdcDevelCommands.php
+index 70d840e..c9bf69c 100644
+--- a/src/Drush/Commands/SdcDevelCommands.php
++++ b/src/Drush/Commands/SdcDevelCommands.php
+@@ -99,7 +99,7 @@ final class SdcDevelCommands extends DrushCommands {
+         $this->logger()->warning(dt('No components found, either it contains no components or is not enabled. Run this command with `--install` to try to force install.'));
+       }
+       elseif (empty($projectRows)) {
+-        $this->logger()->success(dt('No components errors found for @project, nice job! 👍', ['@project' => $project]));
++        $this->logger()->notice(dt('No components errors found for @project, nice job! 👍', ['@project' => $project]));
+       }
+       else {
+         $params = ['@count' => \count($projectRows), '@project' => $project];
