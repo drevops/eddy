@@ -331,6 +331,7 @@ git log -S'<release_pin>' --oneline -- <file>
 - Leave `package-lock.json` to the lock file step below.
 - A file the release removed and the project changed (`UD` in `git status --porcelain`) goes with the release: remove it with `git rm`, and note it for the pull request as a change that needs a new home (see Step 9).
 - A template file the project removed and the release changed (`DU`) stays removed: remove it with `git rm`.
+- A file that both the project and the release added (`AA`), such as a `.devcontainer/devcontainer.json` the project wrote before turning on Eddy's dev container, has no base to compare with. Take the release's file, then carry over each setting the project's file adds, such as a feature, a mount or a step of its `postCreateCommand`.
 
 Resolve each conflict by editing it. Restoring a whole file, as the lock file step does or with `git checkout --ours` or `--theirs`, loses the changes that merged cleanly from the other side, so do it for nothing but the lock file and `scripts/eddy-tooling`. While `.gitattributes` holds conflicts, git warns that its conflict markers are not valid attribute names, so resolve it first.
 

@@ -141,6 +141,7 @@ The template names the PHP 8.3 image at a release tag, such as `ghcr.io/drevops/
 - A project test leg for every image that a project can name
 - The labels and annotations of the workflow against the labels of the `Dockerfile`
 - The Node.js major of the image against `test.yml`
+- The `LANG` and `LC_ALL` of `remoteEnv` against the `LC_ALL` of the image
 - Every `# renovate:` comment against the regex custom manager
 - The file against the dev container schema in `.eddy/tests/fixtures/devcontainer/`
 
