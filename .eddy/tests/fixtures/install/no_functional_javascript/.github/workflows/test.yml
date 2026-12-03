@@ -4,7 +4,7 @@
  
 -    services:
 -      chrome:
--        image: selenium/standalone-chromium:latest@sha256:15e4837078779917bc81dc3815019e0f955e31ac09bd43b07a523d78e7808b46
+-        image: selenium/standalone-chromium:latest@__HASH__
 -        ports:
 -          - 4444:4444
 -

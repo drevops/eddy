@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   lint:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-__VERSION__
 
     permissions:
       contents: read
@@ -117,7 +117,7 @@ jobs:
         continue-on-error: ${{ vars.CI_NODEJS_LINT_IGNORE_FAILURE == '1' }}
 
   test:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-__VERSION__
 
     permissions:
       contents: read
@@ -154,7 +154,7 @@ jobs:
 
     services:
       chrome:
-        image: selenium/standalone-chromium:latest@sha256:15e4837078779917bc81dc3815019e0f955e31ac09bd43b07a523d78e7808b46
+        image: selenium/standalone-chromium:latest@__HASH__
         ports:
           - 4444:4444
 
@@ -179,9 +179,9 @@ jobs:
 
       - name: Upgrade sqlite3
         run: |
-          wget https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz -O /tmp/sqlite.tar.gz
+          wget https://www.sqlite.org/2024/sqlite-autoconf-__VERSION__.tar.gz -O /tmp/sqlite.tar.gz
           tar -xzf /tmp/sqlite.tar.gz -C /tmp
-          cd /tmp/sqlite-autoconf-3450300
+          cd /tmp/sqlite-autoconf-__VERSION__
           ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
           make && sudo make install
           sudo ldconfig
@@ -232,7 +232,7 @@ jobs:
       - name: Start built-in PHP server
         run: vendor/bin/eddy-start
         env:
-          WEBSERVER_HOST: __VERSION__.0
+          WEBSERVER_HOST: 0.0.0.0
 
       - name: Provision site
         run: vendor/bin/eddy-provision

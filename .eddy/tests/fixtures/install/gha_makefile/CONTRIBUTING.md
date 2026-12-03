@@ -125,14 +125,14 @@
  
  The `test` and `test-functional-javascript` commands start the browser before they run the tests. The browser keeps running for the next run to reuse, so stop it with `browser-stop` when you're done.
 @@ -211,10 +211,10 @@
- To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=__VERSION__.0`:
+ To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`:
  
  ```bash
--WEBSERVER_HOST=__VERSION__.0 ahoy start
+-WEBSERVER_HOST=0.0.0.0 ahoy start
 -ahoy provision
 -WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
 -ahoy browser-stop
-+WEBSERVER_HOST=__VERSION__.0 make start
++WEBSERVER_HOST=0.0.0.0 make start
 +make provision
 +WEBDRIVER_BACKEND=selenium make test-functional-javascript
 +make browser-stop
