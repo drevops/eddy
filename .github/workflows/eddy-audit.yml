@@ -47,7 +47,7 @@ jobs:
           publish_results: true
 
       - name: Upload the audit results to code scanning
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: results.sarif
           category: scorecard
@@ -72,7 +72,7 @@ jobs:
       # documentation site and the asset scripts under '.eddy' are listed as
       # roots of their own.
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: actions,javascript-typescript
           build-mode: none
@@ -86,7 +86,7 @@ jobs:
               - .stylelintrc.js
 
       - name: Scan code for vulnerabilities with CodeQL
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
 
       # CodeQL has no PHP analyzer.
       - name: Scan the installer for vulnerabilities with Semgrep
@@ -95,7 +95,7 @@ jobs:
             semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif install.php .eddy/installer
 
       - name: Upload the Semgrep results to code scanning
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: semgrep.sarif
           category: semgrep

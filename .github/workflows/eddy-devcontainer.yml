@@ -103,7 +103,7 @@ jobs:
       # renovate: datasource=github-releases depName=goss-org/goss
       GOSS_VERSION: v0.4.10
       # renovate: datasource=npm depName=@devcontainers/cli
-      DEVCONTAINERS_CLI_VERSION: 0.90.0
+      DEVCONTAINERS_CLI_VERSION: 0.91.0
 
     steps:
       - name: Checkout code
