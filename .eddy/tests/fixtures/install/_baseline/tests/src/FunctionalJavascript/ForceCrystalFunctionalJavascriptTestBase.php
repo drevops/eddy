@@ -41,7 +41,7 @@ abstract class ForceCrystalFunctionalJavascriptTestBase extends WebDriverTestBas
 
     if ($host === FALSE || $host === '') {
       $backend = getenv('WEBDRIVER_BACKEND') ?: 'chromedriver';
-      $host = $backend === 'selenium' ? (PHP_OS_FAMILY === 'Darwin' ? 'host.docker.internal' : '__VERSION__.1') : 'localhost';
+      $host = $backend === 'selenium' ? (PHP_OS_FAMILY === 'Darwin' ? 'host.docker.internal' : '172.17.0.1') : 'localhost';
     }
 
     putenv('SIMPLETEST_BASE_URL=http://' . $host . ':' . $port);

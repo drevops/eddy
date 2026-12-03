@@ -19,7 +19,7 @@ jobs:
       ${{ github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event == 'push'
       && github.event.workflow_run.head_repository.full_name == github.repository }}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-__VERSION__
 
     # Runs of a branch deploy 1 at a time, so no other run can push between
     # the tip check of a run and its push.

@@ -9,5 +9,5 @@
 -        continue-on-error: ${{ vars.CI_NODEJS_LINT_IGNORE_FAILURE == '1' }}
 -
    test:
-     runs-on: ubuntu-26.04
+     runs-on: ubuntu-__VERSION__
  

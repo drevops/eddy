@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   assign-author:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-__VERSION__
 
     permissions:
       pull-requests: write

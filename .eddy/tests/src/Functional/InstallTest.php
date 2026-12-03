@@ -7,6 +7,7 @@ namespace DrevOps\Eddy\Tests\Functional;
 use AlexSkrypnyk\File\File;
 use AlexSkrypnyk\Snapshot\Testing\SnapshotTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
@@ -16,6 +17,7 @@ final class InstallTest extends FunctionalTestCase {
 
   use GitTrait;
   use SnapshotTrait;
+  use VersionReplacerTrait;
 
   /**
    * The directory that holds the template archive and its extraction.
@@ -498,17 +500,6 @@ final class InstallTest extends FunctionalTestCase {
       'remove_self' => 'true',
       'proceed' => 'true',
     ];
-  }
-
-  protected static function replaceVersions(string $dir): void {
-    File::getReplacer()
-      ->addVersionReplacements()
-      ->addExclusions(['127.0.0.1'])
-      // The limit counts the patterns that match a file, and workflows and
-      // lock files match more patterns than the default 4. The value is
-      // empirical.
-      ->setMaxReplacements(5)
-      ->replaceInDir($dir);
   }
 
   protected function snapshotUpdateBefore(string $actual): void {

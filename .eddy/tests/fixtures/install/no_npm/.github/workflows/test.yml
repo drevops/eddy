@@ -29,7 +29,7 @@
 -        continue-on-error: ${{ vars.CI_NODEJS_LINT_IGNORE_FAILURE == '1' }}
 -
    test:
-     runs-on: ubuntu-26.04
+     runs-on: ubuntu-__VERSION__
  
 @@ -167,7 +148,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
