@@ -51,6 +51,18 @@ vendor/bin/eddy-provision`}
 
 The container has no copy of your git credentials. VS Code and Codespaces pass them in. With DevPod or the Dev Containers CLI, set up an SSH key or a credential helper in the container before you push.
 
+## Build a Drupal major that needs a newer PHP
+
+Your container runs the image of your lowest PHP version, so a newer Drupal major can need another image. For example, a Drupal 10, 11 and 12 project runs the PHP 8.3 image. Drupal 12 needs PHP 8.5, so `assemble` stops with an error when you build Drupal 12 there.
+
+To build Drupal 12, start the PHP 8.5 image at the tag your current image has. With DevPod, pass the image to `devpod up`:
+
+```bash
+devpod up . --ide none --devcontainer-image ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0
+```
+
+With the other tools, change the image in `.devcontainer/devcontainer.json` and rebuild the container. Change the image back before you commit, so the file keeps the PHP version of the `test-php-min-*` jobs.
+
 ## What the container has
 
 - PHP with Composer and the extensions that Drupal needs, `gd`, `pdo_sqlite` and `sodium` among them. It also has `zip`, which Composer unpacks packages with.
@@ -64,7 +76,7 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 
 Before Eddy publishes an image, CI checks each of these with [goss](https://github.com/goss-org/goss), and that Chromium answers a WebDriver session.
 
-The image sets `LC_ALL=C.UTF-8`, so a locale that your tool passes in from your machine, such as `en_AU.UTF-8`, prints no warning.
+The image has only the `C.UTF-8` locale and sets `LC_ALL` to it. An editor can set the locale of your machine, such as `en_AU.UTF-8`, while a terminal starts. The file sets `LANG` and `LC_ALL` to `C.UTF-8` in `remoteEnv`, so the terminal prints no locale warning.
 
 To add a PHP extension, run `sudo docker-php-ext-install` with its name. An extension that links to a system library needs that library's `-dev` package first. The image holds no package lists, so run `sudo apt-get update` before `sudo apt-get install`. The extension lasts until the container is removed, so add both commands to the `postCreateCommand` of your project to keep it.
 
