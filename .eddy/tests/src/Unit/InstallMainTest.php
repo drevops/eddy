@@ -17,7 +17,7 @@ use function main;
  * Prompty takes an answer from its 'INSTALL_' variable without reading input,
  * and changes the terminal settings only when STDIN is a terminal. A child
  * process reads STDIN from a closed pipe, so every test runs in its own
- * process, where an unanswered prompt reads the end of input and cancels.
+ * process, where an unanswered prompt takes its default.
  *
  * 'INSTALL_REMOVE_SELF' is always 'false': '__FILE__' inside 'install.php'
  * resolves to the repository copy, which 'true' would delete.
@@ -125,15 +125,56 @@ final class InstallMainTest extends UnitTestCase {
   }
 
   /**
-   * @param array<string, string> $answers
-   *   The answers that replace the defaults, keyed by prompt.
    * @param array<string> $unanswered
    *   The prompts left without an answer.
+   * @param array<string> $expected_present
+   *   The paths expected to exist.
+   * @param array<string> $expected_absent
+   *   The paths expected not to exist.
+   * @param array<string> $expected_output
+   *   The text expected in the output, such as the result line of a step.
+   */
+  #[DataProvider('dataProviderMainUnanswered')]
+  public function testMainUnanswered(array $unanswered, array $expected_present, array $expected_absent, array $expected_output): void {
+    self::envSetMultiple(self::answers());
+    self::envUnsetMultiple(array_map(static fn(string $prompt): string => 'INSTALL_' . strtoupper($prompt), $unanswered));
+
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+
+    $this->assertStringNotContainsString('Cancelled.', $output);
+
+    foreach ($expected_output as $text) {
+      $this->assertStringContainsString($text, $output);
+    }
+
+    foreach ($expected_present as $path) {
+      $this->assertFileExists(self::$sut . '/' . $path);
+    }
+
+    foreach ($expected_absent as $path) {
+      $this->assertFileDoesNotExist(self::$sut . '/' . $path);
+    }
+  }
+
+  public static function dataProviderMainUnanswered(): \Iterator {
+    yield 'proceed' => [['proceed'], ['acme_widgets.info.yml'], ['your_extension.info.yml'], ['Acme Widgets (acme_widgets) is ready.']];
+
+    // 'remove_self' stays answered, so the repository copy is kept.
+    yield 'every prompt but remove_self' => [
+      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'examples', 'devcontainer', 'proceed'],
+      ['my_extension.info.yml', 'my_extension.module', 'phpstan.neon'],
+      ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
+      ['Drupal 11', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'My Extension (my_extension) is ready.'],
+    ];
+  }
+
+  /**
+   * @param array<string, string> $answers
+   *   The answers that replace the defaults, keyed by prompt.
    */
   #[DataProvider('dataProviderMainAborts')]
-  public function testMainAborts(array $answers, array $unanswered, string $expected_output): void {
+  public function testMainAborts(array $answers, string $expected_output): void {
     self::envSetMultiple(self::answers($answers));
-    self::envUnsetMultiple(array_map(static fn(string $prompt): string => 'INSTALL_' . strtoupper($prompt), $unanswered));
 
     $output = $this->capture(fn() => $this->assertSame(1, main(['install.php'])));
 
@@ -143,9 +184,8 @@ final class InstallMainTest extends UnitTestCase {
   }
 
   public static function dataProviderMainAborts(): \Iterator {
-    yield 'installation declined' => [['proceed' => 'false'], [], 'Cancelled.'];
-    yield 'prompt cancelled' => [[], ['proceed'], 'Cancelled.'];
-    yield 'invalid machine name' => [['machine_name' => 'Acme-Widgets'], [], 'Failed.'];
+    yield 'installation declined' => [['proceed' => 'false'], 'Cancelled.'];
+    yield 'invalid machine name' => [['machine_name' => 'Acme-Widgets'], 'Failed.'];
   }
 
   /**
