@@ -387,6 +387,20 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertMatchesRegularExpression("/^\\s+'rector\\.php',\$/m", File::read(self::toolingDir() . '/src/eddy-assemble'), 'eddy-assemble must copy rector.php into the build.');
   }
 
+  /**
+   * The tools start every process with the locale that the image has.
+   *
+   * The 'LC_ALL' of the image reaches a terminal only once the editor has
+   * set the host's locale in it, and bash warns about a locale that the
+   * image lacks.
+   */
+  public function testLocale(): void {
+    $this->install(['10', '11'], ['ahoy']);
+
+    $this->assertSame(['LANG' => 'C.UTF-8', 'LC_ALL' => 'C.UTF-8'], self::devcontainer()['remoteEnv'] ?? NULL, 'The tools must start each process with the C.UTF-8 locale of the image.');
+    $this->assertStringContainsString("\nENV LC_ALL=C.UTF-8\n", File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), 'The locale of remoteEnv must be the one that the image sets.');
+  }
+
   public function testImage(): void {
     $dir = self::rootDir() . '/.eddy/devcontainer';
     $dockerfile = File::read($dir . '/Dockerfile');
