@@ -148,6 +148,26 @@ final class VersionReplacerTest extends UnitTestCase {
       'if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi',
     ];
 
+    yield 'Docker bridge address' => [
+      "\$host = PHP_OS_FAMILY === 'Darwin' ? 'host.docker.internal' : '172.17.0.1';",
+      "\$host = PHP_OS_FAMILY === 'Darwin' ? 'host.docker.internal' : '172.17.0.1';",
+    ];
+
+    yield 'private network address' => [
+      'http://192.168.10.20:8080',
+      'http://192.168.10.20:8080',
+    ];
+
+    yield 'version' => [
+      'Requires 1.2.3 or later.',
+      'Requires __VERSION__ or later.',
+    ];
+
+    yield 'version with a prefix and a suffix' => [
+      'Tag v1.2.3-rc.1 and ^4.5.6@beta here',
+      'Tag __VERSION__ and __VERSION__ here',
+    ];
+
     yield 'PHP matrix version' => [
       'php-version: 8.3',
       'php-version: 8.3',
@@ -169,6 +189,7 @@ final class VersionReplacerTest extends UnitTestCase {
         '"drupal/sdc_devel": "^1.1",',
         'drupal-version: 11.1.0',
         'WEBSERVER_HOST: 0.0.0.0',
+        'WEBDRIVER_HOST: 172.17.0.1',
       ]),
       implode("\n", [
         'runs-on: ubuntu-__VERSION__',
@@ -180,6 +201,7 @@ final class VersionReplacerTest extends UnitTestCase {
         '"drupal/sdc_devel": "__VERSION__",',
         'drupal-version: __VERSION__',
         'WEBSERVER_HOST: 0.0.0.0',
+        'WEBDRIVER_HOST: 172.17.0.1',
       ]),
     ];
   }

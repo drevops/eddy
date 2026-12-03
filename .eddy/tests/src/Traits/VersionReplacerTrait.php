@@ -41,13 +41,14 @@ trait VersionReplacerTrait {
       ->addReplacement(Replacement::create('runner_image', '/\b(ubuntu|macos|windows)-\d+(?:\.\d+)?\b/', '${1}-' . Replacement::VERSION))
       ->addReplacement(Replacement::create('json_constraint_list', '/": "' . $constraint . '(?:(?:\s*\|\|?\s*|\s*,\s*|\s+)' . $constraint . ')+"/', '": "' . Replacement::VERSION . '"'))
       ->addReplacement(Replacement::create('sqlite_tarball', '/sqlite-autoconf-\d+/', 'sqlite-autoconf-' . Replacement::VERSION))
-      ->addVersionReplacements();
+      ->addVersionReplacements()
+      // Overrides the library 'semver' in place, so 3 parts of an IPv4
+      // address, such as '172.17.0' in '172.17.0.1', are not a version.
+      ->addReplacement(Replacement::create('semver', '/(?<![\d.])(?:\^|~)?v?\d+\.\d+\.\d+(?!\.?\d)(?:(?:-|@)[\w.-]+)?/'));
 
     // Every pattern runs on every file, as a limit skips the patterns that
     // come after it once a file matches enough of them.
-    return $replacer
-      ->addExclusions(['0.0.0.0', '127.0.0.1'])
-      ->setMaxReplacements(0);
+    return $replacer->setMaxReplacements(0);
   }
 
 }
