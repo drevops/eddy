@@ -280,7 +280,6 @@ jobs:
           [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::The @embed-start marker of install.php names no Prompty version."; exit 1; }
           echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
           gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
-          curl -fsSL "https://raw.githubusercontent.com/AlexSkrypnyk/prompty/${version}/PUBLIC_KEY.asc" -o .prompty/PUBLIC_KEY.asc
 
       # 'gpg' accepts any key in its keyring, so the signature must come from
       # the pinned fingerprint of the Prompty signing key.
@@ -289,7 +288,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify .prompty/embed.php --repo AlexSkrypnyk/prompty
-          gpg --batch --import .prompty/PUBLIC_KEY.asc
+          gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
           gpg --batch --status-fd 1 --verify .prompty/SHA256SUMS.asc .prompty/SHA256SUMS > .prompty/gpg-status.txt
           grep -q '^\[GNUPG:\] VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D ' .prompty/gpg-status.txt || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} is not signed by the Prompty signing key."; exit 1; }
           cd .prompty
