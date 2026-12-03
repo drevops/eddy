@@ -58,7 +58,7 @@ command:
   # variable is assigned in the shell, not when it is inherited.
   locale:
     exec: >-
-      env LANG=en_AU.UTF-8 LC_CTYPE=en_AU.UTF-8 bash -c 'export LC_CTYPE=en_AU.UTF-8 LC_COLLATE=en_AU.UTF-8; perl -e 1; printenv LC_ALL' 2>&1
+      env LANG=en_AU.UTF-8 LC_CTYPE=en_AU.UTF-8 bash -c 'export LC_CTYPE=en_AU.UTF-8 LC_COLLATE=en_AU.UTF-8; perl -e 1 && printenv LC_ALL' 2>&1
     exit-status: 0
     stdout:
       - /^C\.UTF-8$/

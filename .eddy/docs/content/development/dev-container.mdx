@@ -55,11 +55,13 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 
 Your container runs the image of your lowest PHP version, so a newer Drupal major can need another image. For example, a Drupal 10, 11 and 12 project runs the PHP 8.3 image. Drupal 12 needs PHP 8.5, so `assemble` stops with an error when you build Drupal 12 there.
 
-To build Drupal 12, start the PHP 8.5 image at the tag your current image has. With DevPod, pass the image to `devpod up`. `--recreate` replaces the container of a workspace you've already started:
+To build Drupal 12, start the PHP 8.5 image at the tag your current image has. With DevPod, start a separate workspace with its own `--id`. DevPod saves the image of a workspace, so your project's own workspace keeps the image in `.devcontainer/devcontainer.json`:
 
 ```bash
-devpod up . --ide none --recreate --devcontainer-image ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0
+devpod up . --id my-extension-php85 --ide none --devcontainer-image ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0
 ```
+
+Remove that workspace with `devpod delete my-extension-php85` after you finish with Drupal 12.
 
 With the other tools, change the image in `.devcontainer/devcontainer.json` and rebuild the container. Change the image back before you commit, so the file keeps the PHP version of the `test-php-min-*` jobs.
 
