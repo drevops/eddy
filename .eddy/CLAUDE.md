@@ -321,6 +321,8 @@ The tooling reads a file through `file_read()` or `file_read_or_fail()`, which c
 
 `InstallTest` runs `install.php` end-to-end and diffs the output against `fixtures/install/_baseline/` plus 1 fixture directory per dataset, such as `gha_makefile/` and `theme/`. `InstallTest::dataProviderInstall()` lists the datasets.
 
+Before the comparison, `VersionReplacerTrait` replaces every value that Renovate or an upstream release can move with `__VERSION__` or `__HASH__`. These values include package constraints, action commits, image digests, runner labels and the SQLite tarball version. Values that a template edit sets, such as the PHP versions of the CI matrix, stay as they are. When a new kind of pinned value ships to projects, add a pattern for it to `versionReplacer()` and a case to `VersionReplacerTest`, or the fixtures fail on its next update.
+
 Each dataset installs from the template archive, which the first test of the class builds with `git archive` the way a release does, so the fixtures hold what a download installs. The archive holds the tracked files of the working tree, uncommitted changes included, through `git stash create`, so a new file reaches it once it's added with `git add`. The installer that runs is the working tree's `install.php`, copied over the archive's, so the run exercises the code being changed. The download tests install from the same archive.
 
 When a file that ships to projects changes, such as a workflow, `scripts/`, `composer.dev.json`, `install.php` or the Claude settings, the fixtures fall out of date. Regenerate them. `.eddy/tooling/` is not part of a generated project, so a change confined to it needs no regeneration.
