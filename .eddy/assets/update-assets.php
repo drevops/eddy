@@ -157,8 +157,8 @@ settle
 type_text "Your Extension"
 press "\r"
 
-# Text: Machine name - keep the placeholder, so install.php derives the
-# machine name from the extension name.
+# Text: Machine name - keep the default, which install.php derives from the
+# extension name.
 expect "Machine name"
 press "\r"
 

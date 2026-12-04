@@ -55,7 +55,7 @@ curl -fsSL https://eddy.drevops.com/install > install.php && php install.php
 
 The directory counts as empty while it holds only `install.php` and hidden entries such as `.git`, so an empty repository you've cloned works too. Create your GitHub repository without a README or a license file, because either one makes the directory non-empty. In a directory with other files, the installer works on the copy of Eddy already there when the directory holds `your_extension.info.yml` (see [Install from a download](#install-from-a-download)). Otherwise, it stops and changes nothing.
 
-The installer verifies the template before it expands it. Each release includes the template as `eddy-<version>.tar.gz`, and the installer of the release holds the SHA-256 checksum of that file. The installer stops on an archive with another checksum and leaves the directory as it was.
+The installer verifies the template before it expands it. Each release includes the template as `eddy-<version>.tar.gz`, and the installer of the release holds the SHA-256 checksum of that file. The installer stops on an archive with another checksum and leaves the directory as it was. When an installation in an empty directory fails or you cancel it, the installer removes the template it expanded, so the next run downloads it again.
 
 To install from another archive, such as a fork's, set the `INSTALL_TEMPLATE_ARCHIVE` environment variable to its URL or path. Set `INSTALL_TEMPLATE_ARCHIVE_SHA256` to its SHA-256 checksum, or the installer warns that the archive isn't verified. The installer reads both only in an empty directory. The archive is a `.tar.gz` file with the files in 1 top-level directory, the layout that GitHub builds.
 
@@ -74,11 +74,11 @@ The installer asks the following questions:
 | Keep example lifecycle scripts | 4 example [lifecycle scripts](development/lifecycle-scripts.mdx), 1 per phase, that print a marker line when their phase runs.                                        | No                             |
 | Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
 | Remove this script             | Whether `install.php` deletes itself when it's done.                                                                                                                  | Yes                            |
-| Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation and leaves the files as they are.                                      | Yes                            |
+| Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation before any file of the template changes.                               | Yes                            |
 
 :::tip Skip the prompts
 
-Every answer can come from an environment variable instead, which helps in scripts and for AI agents. `php install.php --help` lists the variables. The list includes `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`, which no question asks for. Set a variable in front of `php install.php`, such as `INSTALL_BRANCHES=1.x,2.x php install.php`.
+Every answer can come from an environment variable instead, which helps in scripts and for AI agents. `php install.php --help` lists the variables. Without a terminal, such as in CI, each question without its variable takes the default from the preceding table. The list includes `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`, which no question asks for. Set a variable in front of `php install.php`, such as `INSTALL_BRANCHES=1.x,2.x php install.php`.
 
 :::
 

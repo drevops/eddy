@@ -357,26 +357,79 @@ final class InstallTest extends FunctionalTestCase {
   }
 
   /**
+   * @param array<string, string> $answers
+   * @param array<int, string> $expected_present
+   * @param array<int, string> $expected_absent
+   */
+  #[DataProvider('dataProviderInstallDownloadDefaults')]
+  public function testInstallDownloadDefaults(array $answers, string $expected_output, array $expected_present, array $expected_absent): void {
+    $archive = self::$archiveDir . '/eddy.tar.gz';
+    $project = $this->createProject('install.php', static function (string $dir): void {});
+
+    // Only the given variables are set, and the process reads no terminal.
+    $this->processRun('php', ['install.php'], [], self::installEnv([...$answers, 'template_archive' => $archive]));
+
+    $this->assertProcessSuccessful();
+    $this->assertProcessOutputContains([$expected_output]);
+    $this->assertProcessOutputNotContains(['(cancelled)', 'Cancelled.']);
+
+    foreach ($expected_present as $path) {
+      $this->assertFileExists($project . '/' . $path);
+    }
+
+    foreach ($expected_absent as $path) {
+      $this->assertFileDoesNotExist($project . '/' . $path);
+    }
+  }
+
+  public static function dataProviderInstallDownloadDefaults(): \Iterator {
+    // Neither command wrapper, no example scripts, no dev container and every
+    // tool but SDC Devel for a module.
+    $absent = ['install.php', 'your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh', '.eddy'];
+
+    yield 'some variables' => [
+      ['name' => 'Release Test', 'machine_name' => 'release_test', 'type' => 'module', 'drupal_version' => '11', 'command_wrapper' => 'makefile', 'remove_self' => 'true', 'proceed' => 'true'],
+      'Release Test (release_test) is ready.',
+      ['release_test.info.yml', 'Makefile', 'phpstan.neon', 'package.json'],
+      ['install.php', 'your_extension.info.yml', '.ahoy.yml', '.devcontainer', 'scripts/assemble-example.sh'],
+    ];
+
+    yield 'name only' => [['name' => 'Force Crystal'], 'Force Crystal (force_crystal) is ready.', ['force_crystal.info.yml', 'phpstan.neon'], $absent];
+
+    yield 'no variables' => [[], 'My Extension (my_extension) is ready.', ['my_extension.info.yml', 'phpstan.neon'], $absent];
+  }
+
+  /**
    * @param array<int, string> $expected_output
    * @param array<int, string> $expected_present
+   * @param array<int, string> $expected_absent
    */
   #[DataProvider('dataProviderInstallDownloadFailure')]
-  public function testInstallDownloadFailure(callable $setup, array $answers, bool $missing_archive, array $expected_output, array $expected_present): void {
+  public function testInstallDownloadFailure(callable $setup, array $answers, bool $missing_archive, array $expected_output, array $expected_present, array $expected_absent): void {
     $archive = $missing_archive ? self::$tmp . '/missing.tar.gz' : self::$archiveDir . '/eddy.tar.gz';
     $project = $this->createProject('install.php', $setup);
+    $installer = File::read($project . '/install.php');
 
     $this->processRun('php', ['install.php'], [], self::installEnv(array_replace(self::defaultAnswers(), $answers, ['template_archive' => $archive])));
 
     $this->assertProcessFailed();
     $this->assertProcessOutputContains($expected_output);
+    $this->assertSame($installer, File::read($project . '/install.php'), 'A failed installation keeps the installer it ran.');
 
     foreach ($expected_present as $path) {
       $this->assertFileExists($project . '/' . $path);
+    }
+
+    foreach ($expected_absent as $path) {
+      $this->assertFileDoesNotExist($project . '/' . $path);
     }
   }
 
   public static function dataProviderInstallDownloadFailure(): \Iterator {
     $none = static function (string $dir): void {};
+    // A failed installation in an empty directory leaves it empty, so the next
+    // run downloads the template again.
+    $template = ['your_extension.info.yml', 'README.md', 'composer.dev.json', '.github', '.eddy'];
 
     yield 'directory with other files' => [
       static function (string $dir): void {
@@ -386,17 +439,16 @@ final class InstallTest extends FunctionalTestCase {
       FALSE,
       ['The current directory holds no copy of the template and is not empty: README.md.'],
       ['install.php', 'README.md'],
+      ['your_extension.info.yml'],
     ];
 
-    yield 'missing archive' => [$none, [], TRUE, ['Unable to download the template from', 'Failed.'], ['install.php']];
+    yield 'missing archive' => [$none, [], TRUE, ['Unable to download the template from', 'Failed.'], ['install.php'], $template];
 
-    yield 'cancelled' => [
-      $none,
-      ['proceed' => 'false'],
-      FALSE,
-      ['Cancelled.'],
-      ['install.php', 'your_extension.info.yml'],
-    ];
+    yield 'cancelled' => [$none, ['proceed' => 'false'], FALSE, ['Cancelled.'], ['install.php'], $template];
+
+    yield 'invalid answer' => [$none, ['type' => 'plugin'], FALSE, ['Extension type'], ['install.php'], $template];
+
+    yield 'invalid machine name' => [$none, ['machine_name' => 'Force Crystal'], FALSE, ['Machine name must start with a lowercase letter'], ['install.php'], $template];
   }
 
   /**
