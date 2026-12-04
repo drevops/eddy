@@ -64,13 +64,13 @@ function main(): int {
   // Composer keeps an installed package whose version is unchanged, even when
   // its patches changed, and keeps an existing bin proxy, so the previous
   // install is removed first.
-  remove_path(PACKAGE_DIR);
+  foreach ([PACKAGE_DIR, ...(glob(BIN_DIR . '/eddy-*') ?: []), PATCHES_LOCK] as $path) {
+    if (!remove_path($path)) {
+      fail(sprintf('Unable to remove %s.', $path));
 
-  foreach (glob(BIN_DIR . '/eddy-*') ?: [] as $bin) {
-    remove_path($bin);
+      return 1;
+    }
   }
-
-  remove_path(PATCHES_LOCK);
 
   if (!is_dir('vendor')) {
     @mkdir('vendor', 0755, TRUE);
@@ -86,7 +86,10 @@ function main(): int {
 
   if ($exit_code !== 0) {
     // The manifest marks a completed install, so a failed one leaves none.
-    remove_path(MANIFEST);
+    if (!remove_path(MANIFEST)) {
+      fail(sprintf('Unable to remove %s.', MANIFEST));
+    }
+
     fail(sprintf('Unable to install %s.', PACKAGE));
 
     return $exit_code;
@@ -283,29 +286,38 @@ function composer(string $arguments): int {
  *
  * @param string $path
  *   The path to remove.
+ *
+ * @return bool
+ *   TRUE when the path is gone or never existed, FALSE when a directory
+ *   can't be listed or an entry can't be removed. The removal stops at the
+ *   first entry that fails.
  */
-function remove_path(string $path): void {
+function remove_path(string $path): bool {
   if (PHP_OS_FAMILY === 'Windows' && is_dir($path) && realpath($path) !== realpath(dirname($path)) . DIRECTORY_SEPARATOR . basename($path)) {
-    rmdir($path);
-
-    return;
+    return @rmdir($path);
   }
 
   if (is_link($path) || is_file($path)) {
-    unlink($path);
-
-    return;
+    return @unlink($path);
   }
 
   if (!is_dir($path)) {
-    return;
+    return TRUE;
   }
 
-  foreach (array_diff(scandir($path) ?: [], ['.', '..']) as $entry) {
-    remove_path($path . '/' . $entry);
+  $entries = @scandir($path);
+
+  if ($entries === FALSE) {
+    return FALSE;
   }
 
-  rmdir($path);
+  foreach (array_diff($entries, ['.', '..']) as $entry) {
+    if (!remove_path($path . '/' . $entry)) {
+      return FALSE;
+    }
+  }
+
+  return @rmdir($path);
 }
 
 /**
