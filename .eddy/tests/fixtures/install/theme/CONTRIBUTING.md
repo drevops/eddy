@@ -7,8 +7,8 @@
  ahoy test-unit -- --group=wip
  ahoy test-unit -- --filter=MyUnitTest::testSomething
  ```
-@@ -238,7 +238,7 @@
- ```bash
+@@ -241,7 +241,7 @@
+ export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
  cd build
  php -d pcov.directory=.. vendor/bin/phpunit \
 -  web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php

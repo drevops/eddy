@@ -7,7 +7,7 @@
  
  ### Drupal versions
  
-@@ -178,67 +178,4 @@
+@@ -178,70 +178,4 @@
  
  ```bash
  ahoy test
@@ -66,9 +66,12 @@
 -ahoy test-unit -- --filter=MyUnitTest::testSomething
 -```
 -
--To run PHPUnit directly, run it from `build`:
+-To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The `start` command can pick another port, so export the URL of that port before `cd build`:
 -
 -```bash
+-export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
+-export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+-export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 -cd build
 -php -d pcov.directory=.. vendor/bin/phpunit \
 -  web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php

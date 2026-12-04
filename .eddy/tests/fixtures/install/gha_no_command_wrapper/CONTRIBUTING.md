@@ -223,7 +223,7 @@
 -ahoy test-unit -- --filter=MyUnitTest::testSomething
 -```
 -
--To run PHPUnit directly, run it from `build`:
+-To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The `start` command can pick another port, so export the URL of that port before `cd build`:
  
  ```bash
- cd build
+ export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
