@@ -1343,6 +1343,44 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path));
   }
 
+  public function testInstallFromArchiveWithoutInstaller(): void {
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['your_extension.info.yml' => 'name: Your Extension', 'src/Example.php' => '<?php']));
+    File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+
+    try {
+      $this->capture(fn(): int => install_from_archive(self::$sut, self::$sut . '/installer.php', []));
+      $this->fail('No exception was thrown.');
+    }
+    catch (\Exception $exception) {
+      $this->assertSame(sprintf('The template in %s holds no install.php.', self::$sut), $exception->getMessage());
+    }
+
+    $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut), 'A template without an installer is removed.');
+    $this->assertSame('<?php // Downloaded installer.', File::read(self::$sut . '/installer.php'));
+  }
+
+  public function testInstallFromArchiveMoveFailure(): void {
+    // 'm.txt' is a directory here, so the file of the same name from the
+    // template fails to move after 'a.txt' has moved.
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['install.php' => self::stubInstaller(), 'a.txt' => 'a', 'm.txt' => 'm', 'z.txt' => 'z']));
+    File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+    File::dump(self::$sut . '/m.txt/kept.txt', 'kept');
+
+    // The entrypoint of 'install.php' turns warnings into exceptions.
+    set_error_handler(handle_error(...));
+
+    try {
+      $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', [])));
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    $this->assertStringContainsString('Failed.', $output);
+    $this->assertSame(['.', '..', 'installer.php', 'm.txt'], scandir(self::$sut), 'A download that fails while moving the template leaves nothing of it.');
+    $this->assertSame('kept', File::read(self::$sut . '/m.txt/kept.txt'));
+  }
+
   /**
    * @param array<string, string> $before
    * @param array<string, string> $after
@@ -2016,6 +2054,23 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testRemoveDirMissing(): void {
     remove_dir(self::$sut . '/nonexistent');
     $this->addToAssertionCount(1);
+  }
+
+  #[Group('posix')]
+  public function testRemoveDirLinks(): void {
+    File::dump(self::$tmp . '/target/a.txt', 'a');
+    File::dump(self::$sut . '/dir/sub/b.txt', 'b');
+    symlink(self::$tmp . '/target', self::$sut . '/dir/directory_link');
+    symlink(self::$tmp . '/target', self::$sut . '/dir/sub/nested_directory_link');
+    symlink(self::$tmp . '/target/a.txt', self::$sut . '/dir/file_link');
+    symlink(self::$tmp . '/missing', self::$sut . '/dir/dangling_link');
+    symlink(self::$tmp . '/target', self::$sut . '/link');
+
+    remove_dir(self::$sut . '/dir');
+    remove_dir(self::$sut . '/link');
+
+    $this->assertSame(['.', '..'], scandir(self::$sut));
+    $this->assertSame('a', File::read(self::$tmp . '/target/a.txt'), 'A link is removed without what it points to.');
   }
 
   /**
