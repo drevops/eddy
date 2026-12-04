@@ -336,6 +336,55 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'symlink' => [TRUE];
   }
 
+  /**
+   * @param callable-string $function
+   *   The removal function that fails for the failing path.
+   */
+  #[DataProvider('dataProviderRemovalFailure')]
+  public function testRemovalFailure(string $function, string $failing_path, string $expected_path): void {
+    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
+    File::dump('vendor/drevops/eddy-tooling/src/eddy-old', 'old');
+    File::dump('vendor/bin/eddy-old', 'old');
+    File::dump('vendor/eddy-tooling-patches.lock.json', '{}');
+
+    $this->mockFunction($function, fn(string $path): mixed => $path === $failing_path ? FALSE : $function($path), self::NAMESPACE);
+    $this->mockPassthruNever(self::NAMESPACE);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString('[FAIL] Unable to remove ' . $expected_path . '.', $output);
+    $this->assertTrue(File::exists($expected_path), 'The path that could not be removed is still there.');
+    $this->assertFileDoesNotExist('vendor/eddy-tooling.json', 'A failed removal stops the install before the manifest is written.');
+  }
+
+  public static function dataProviderRemovalFailure(): \Iterator {
+    yield 'package directory not listed' => ['scandir', 'vendor/drevops/eddy-tooling/src', 'vendor/drevops/eddy-tooling'];
+    yield 'package file not removed' => ['unlink', 'vendor/drevops/eddy-tooling/src/eddy-old', 'vendor/drevops/eddy-tooling'];
+    yield 'package directory not removed' => ['rmdir', 'vendor/drevops/eddy-tooling', 'vendor/drevops/eddy-tooling'];
+    yield 'command proxy not removed' => ['unlink', 'vendor/bin/eddy-old', 'vendor/bin/eddy-old'];
+    yield 'patches lock not removed' => ['unlink', 'vendor/eddy-tooling-patches.lock.json', 'vendor/eddy-tooling-patches.lock.json'];
+  }
+
+  #[Group('posix')]
+  public function testUnreadablePackageDirectory(): void {
+    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
+    File::dump('vendor/drevops/eddy-tooling/src/eddy-old', 'old');
+    chmod('vendor/drevops/eddy-tooling/src', 0000);
+
+    $this->mockPassthruNever(self::NAMESPACE);
+
+    try {
+      $output = $this->runMain(1);
+    }
+    finally {
+      chmod('vendor/drevops/eddy-tooling/src', 0755);
+    }
+
+    $this->assertStringContainsString('[FAIL] Unable to remove vendor/drevops/eddy-tooling.', $output);
+    $this->assertFileExists('vendor/drevops/eddy-tooling/src/eddy-old');
+    $this->assertFileDoesNotExist('vendor/eddy-tooling.json', 'A failed removal stops the install before the manifest is written.');
+  }
+
   #[DataProvider('dataProviderFailsWithoutConstraint')]
   public function testFailsWithoutConstraint(?string $content, string $expected_message): void {
     if ($content !== NULL) {
@@ -374,6 +423,17 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertStringContainsString('[FAIL] Unable to install drevops/eddy-tooling.', $output);
     $this->assertStringNotContainsString('[ OK ]', $output);
     $this->assertFileDoesNotExist('vendor/eddy-tooling.json', 'A failed install leaves no manifest, so the next run installs again.');
+  }
+
+  public function testComposerFailureKeepsManifest(): void {
+    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
+    $this->mockComposer(3);
+    $this->mockFunction('unlink', fn(string $path): bool => $path === 'vendor/eddy-tooling.json' ? FALSE : unlink($path), self::NAMESPACE);
+
+    $output = $this->runMain(3);
+
+    $this->assertStringContainsString('[FAIL] Unable to remove vendor/eddy-tooling.json.', $output);
+    $this->assertStringContainsString('[FAIL] Unable to install drevops/eddy-tooling.', $output);
   }
 
   public function testManifestWriteFailure(): void {
