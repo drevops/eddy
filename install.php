@@ -2431,9 +2431,9 @@ function directory_entries(string $dir, string $installer): array {
  * Install the template of the installer's version into an empty directory.
  *
  * The installer of the downloaded template asks the questions, so the template
- * and the code that rewrites it come from the same version. When it fails or
- * is cancelled, the directory gets back the entries and the installer it held
- * before the download.
+ * and the code that rewrites it come from the same version. When the download
+ * or the installer fails, or the installer is cancelled, the directory gets
+ * back the entries and the installer it held before the download.
  *
  * @param string $dir
  *   The directory.
@@ -2445,6 +2445,10 @@ function directory_entries(string $dir, string $installer): array {
  * @return int
  *   The exit code: 1 when the download fails or does not match its checksum,
  *   or the exit code of the installer of the template.
+ *
+ * @throws \Exception
+ *   When the template holds no installer, or the download fails with an error
+ *   that the download step does not draw.
  */
 function install_from_archive(string $dir, string $installer, array $args): int {
   $version = template_version(TEMPLATE_VERSION);
@@ -2469,10 +2473,15 @@ function install_from_archive(string $dir, string $installer, array $args): int 
   // The template holds an 'install.php' that replaces a copy of that name.
   $installer_content = $is_installer_in_dir ? (string) file_get_contents($installer) : NULL;
 
+  // An empty directory takes the download path again on the next run, so a
+  // run that fails at any point restores it.
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
+    $exit_code = run_installer($dir, $args);
   }
   catch (\Exception $exception) {
+    restore_directory($dir, $entries, $installer, $installer_content);
+
     if (!Prompty::isDrawn($exception)) {
       throw $exception;
     }
@@ -2480,10 +2489,7 @@ function install_from_archive(string $dir, string $installer, array $args): int 
     return 1;
   }
 
-  $exit_code = run_installer($dir, $args);
-
   if ($exit_code !== 0) {
-    // An empty directory takes the download path again on the next run.
     restore_directory($dir, $entries, $installer, $installer_content);
 
     return $exit_code;
@@ -2524,17 +2530,7 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 function restore_directory(string $dir, array $entries, string $installer, ?string $installer_content): void {
   foreach (array_diff(scandir($dir) ?: [], ['.', '..'], $entries) as $entry) {
     $path = $dir . DIRECTORY_SEPARATOR . $entry;
-
-    if (!is_dir($path)) {
-      unlink($path);
-    }
-    elseif (!is_link($path)) {
-      remove_dir($path);
-    }
-    else {
-      // Windows removes a link to a directory with 'rmdir()' only.
-      PHP_OS_FAMILY === 'Windows' ? rmdir($path) : unlink($path);
-    }
+    is_dir($path) ? remove_dir($path) : remove_link_or_file($path);
   }
 
   if ($installer_content !== NULL && (!is_file($installer) || file_get_contents($installer) !== $installer_content)) {
@@ -3623,14 +3619,33 @@ function remove_dir(string $dir): void {
     return;
   }
 
+  // The iterator lists the target of a link, so the link is removed instead.
+  if (is_link($dir)) {
+    remove_link_or_file($dir);
+
+    return;
+  }
+
+  // The iterator does not descend into a link to a directory.
   $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
 
   /** @var \SplFileInfo $item */
   foreach ($items as $item) {
-    $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    $item->isDir() && !$item->isLink() ? rmdir($item->getPathname()) : remove_link_or_file($item->getPathname());
   }
 
   rmdir($dir);
+}
+
+/**
+ * Remove a file or a link, without what the link points to.
+ *
+ * @param string $path
+ *   The path of the file or the link.
+ */
+function remove_link_or_file(string $path): void {
+  // Windows removes a link to a directory with 'rmdir()' only.
+  PHP_OS_FAMILY === 'Windows' && is_link($path) && is_dir($path) ? rmdir($path) : unlink($path);
 }
 
 /**
