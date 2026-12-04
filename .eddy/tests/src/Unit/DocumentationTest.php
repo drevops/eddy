@@ -399,6 +399,23 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
+  #[DataProvider('dataProviderDirectPhpunitRunExportsSiteUrl')]
+  public function testDirectPhpunitRunExportsSiteUrl(string $block): void {
+    $this->assertStringContainsString('export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"', $block, 'A direct PHPUnit run in CONTRIBUTING.dist.md does not read the port that start picked, so its Functional tests request the port 8000 of phpunit.xml.');
+    $this->assertStringContainsString('export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"', $block, 'A direct PHPUnit run in CONTRIBUTING.dist.md does not export SIMPLETEST_BASE_URL, so its Functional tests request the port 8000 of phpunit.xml.');
+  }
+
+  public static function dataProviderDirectPhpunitRunExportsSiteUrl(): \Iterator {
+    preg_match_all('/```bash\n(.*?)```/s', File::read(self::rootDir() . '/CONTRIBUTING.dist.md'), $matches);
+    $blocks = array_values(array_filter($matches[1], static fn(string $block): bool => str_contains($block, 'vendor/bin/phpunit')));
+
+    self::assertNotSame([], $blocks, 'CONTRIBUTING.dist.md has no command block that runs vendor/bin/phpunit.');
+
+    foreach ($blocks as $index => $block) {
+      yield 'block ' . ($index + 1) => ['block' => $block];
+    }
+  }
+
   #[DataProvider('dataProviderUpdateSkillDetectsTool')]
   public function testUpdateSkillDetectsTool(string $tool): void {
     $skill = File::read(self::updateSkillPath());
