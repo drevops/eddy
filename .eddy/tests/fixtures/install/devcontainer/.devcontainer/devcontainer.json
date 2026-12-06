@@ -15,13 +15,6 @@
   // Docker creates the volume as root, so its owner changes before the
   // tooling commands install.
   "postCreateCommand": "sudo chown vscode:vscode build && scripts/eddy-tooling",
-  // The image has only the C.UTF-8 locale. An editor can set the host's
-  // locale while a terminal starts, before the LC_ALL of the image applies,
-  // so bash warns that it can't set the locale.
-  "remoteEnv": {
-    "LANG": "C.UTF-8",
-    "LC_ALL": "C.UTF-8"
-  },
   // 'start' serves on the first free port from 8000 to 8099.
   "portsAttributes": {
     "8000-8099": {
