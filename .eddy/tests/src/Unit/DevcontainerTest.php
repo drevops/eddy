@@ -400,7 +400,8 @@ final class DevcontainerTest extends UnitTestCase {
 
     $dir = self::rootDir() . '/.eddy/devcontainer';
     $dockerfile = File::read($dir . '/Dockerfile');
-    $goss = (string) self::value(Yaml::parse(File::read($dir . '/goss.yaml')), 'command', 'locale', 'exec');
+    $goss = self::value(Yaml::parse(File::read($dir . '/goss.yaml')), 'command', 'locale', 'exec');
+    $this->assertIsString($goss, 'The image test must check the locales.');
 
     $this->assertSame(1, preg_match('/^RUN sed .+en_\(([A-Z|]+)\).+ \/etc\/locale\.gen && \\\\$/m', $dockerfile, $matches), 'The image must enable the English locales.');
     $this->assertStringContainsString("\n    locale-gen > /dev/null\n", $dockerfile, 'The image must generate the locales it enables.');
