@@ -1,7 +1,7 @@
 name: 'Auto Author Assign'
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -12,6 +12,8 @@ permissions:
 jobs:
   assign-author:
     runs-on: ubuntu-__VERSION__
+    # A fork pull request gets a read-only token, so the assignment would fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
 
     permissions:
       pull-requests: write
