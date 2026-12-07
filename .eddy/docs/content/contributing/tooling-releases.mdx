@@ -89,7 +89,7 @@ Publish the release before you raise the constraint. `~1.1.0` matches release ta
 The build job of `Release Eddy installer` enforces this order before it builds anything:
 
 - On every version tag, it stops unless the release that the constraint starts from is published.
-- On a minor or major version, such as `5.4.0` or `5.4.0-rc.1`, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag. That release must also pass the [provenance check](#verify-a-release), which only releases from `Release Eddy tooling` have.
+- On a minor or major version, such as `5.4.0` or `5.4.0-rc.1`, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag. The check leaves out `README.md`, because the raise rewrites its constraint example after the release. That release must also pass the [provenance check](#verify-a-release), which only releases from `Release Eddy tooling` have.
 
 2 [scaffold tests](scaffold-tests.mdx) guard the constraint:
 

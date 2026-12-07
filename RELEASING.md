@@ -10,7 +10,7 @@ Make sure you have the following:
 
 - The maintain or admin role on `drevops/eddy`. The `tags` ruleset in [Repository settings](#repository-settings) lets only those roles push a tag.
 - A `main` with every change of the release merged and every required check passing.
-- For a minor or major version, a tooling release that holds `.eddy/tooling/` of the commit you tag, created with the `Release Eddy tooling` workflow. [Tooling releases](https://eddy.drevops.com/contributing/tooling-releases#release-the-package) shows how to create one.
+- For a minor or major version, a tooling release that holds `.eddy/tooling/` of the commit you tag, apart from `README.md`, created with the `Release Eddy tooling` workflow. [Tooling releases](https://eddy.drevops.com/contributing/tooling-releases#release-the-package) shows how to create one.
 - The pull request from the `prepare-eddy-release` skill, merged. It raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the dev container image tag in `.devcontainer/devcontainer.json` to the version. To run it, ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version.
 - The signing key in `release`, the GitHub Actions environment that holds the signing secrets, as [Store the signing key](#store-the-signing-key) describes.
 
@@ -51,7 +51,7 @@ The workflow publishes a tag with a suffix as a pre-release, which never becomes
 `eddy-release-installer-build` runs in the `release` environment with a read-only token:
 
 1. Checks that the tag is a version and that its commit is on `main`.
-2. Checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag and passes its provenance check.
+2. Checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, apart from `README.md`, and passes its provenance check.
 3. Builds `eddy-TAG.tar.gz` from the tag with `git archive`. GitHub builds its own archives on demand, with no promise that their bytes stay the same, so the release carries an archive of its own.
 4. Stamps `install.php` with the version and with the URL and SHA-256 checksum of the archive, through `.eddy/docs/scripts/stamp-installer.mjs`. Then it checks that the installer reports the version and holds the URL and the checksum.
 5. Runs the stamped installer in an empty directory against the local archive. The installer verifies the archive against the stamped checksum and installs an extension.

@@ -92,9 +92,13 @@ jobs:
 
           tooling="$(grep -E "^${minor//./\\.}\.[0-9]+$" <<< "${releases}" | sort -V | tail -n 1)"
 
+          # Raising the constraint after the release rewrites its example in
+          # 'README.md', so that file is left out of the comparison.
           git fetch --quiet --no-tags --depth 1 "https://github.com/${TOOLING_REPO}.git" "refs/tags/${tooling}"
-          if [ "$(git rev-parse 'FETCH_HEAD^{tree}')" != "$(git rev-parse "${GITHUB_SHA}:.eddy/tooling")" ]; then
-            echo "::error::Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}. Release the tooling and raise the constraint first."
+          released_tree="$(git ls-tree FETCH_HEAD | awk -F '\t' '$2 != "README.md"')"
+          source_tree="$(git ls-tree "${GITHUB_SHA}:.eddy/tooling" | awk -F '\t' '$2 != "README.md"')"
+          if [ "${released_tree}" != "${source_tree}" ]; then
+            echo "::error::Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md'. Release the tooling and raise the constraint first."
             exit 1
           fi
 
