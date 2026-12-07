@@ -5,6 +5,7 @@
  * @file
  * Deploy code to a remote repository.
  *
+ * - Pins the SSH host keys of the remote and keeps host key checking on.
  * - Configures local git.
  * - Force-pushes code to a remote code repository branch, or only a tag when
  *   DEPLOY_TAG is set.
@@ -17,6 +18,8 @@
  * - DEPLOY_REMOTE - remote repository to push code to.
  * - DEPLOY_PROCEED - set to 1 if the deployment should proceed. Useful for
  *   testing CI configuration before an actual code push.
+ * - DEPLOY_SSH_KNOWN_HOSTS - 'known_hosts' entries of a remote host other than
+ *   Drupal.org and GitHub.
  */
 
 declare(strict_types=1);
@@ -52,20 +55,67 @@ $deploy_proceed = getenv_default('DEPLOY_PROCEED', '0');
 // The fingerprint of the SSH key.
 $deploy_ssh_key_fingerprint = getenv_default('DEPLOY_SSH_KEY_FINGERPRINT', '');
 
+// 'known_hosts' entries of the remote host, 1 per line or joined by a literal
+// '\n' on a single line.
+$deploy_ssh_known_hosts = getenv_default('DEPLOY_SSH_KNOWN_HOSTS', '');
+
 // -----------------------------------------------------------------------------
+
+// Host keys of Drupal.org and GitHub, matching the fingerprints published at
+// https://git.drupalcode.org/help/instance_configuration and
+// https://api.github.com/meta.
+$pinned_known_hosts = [
+  'git.drupal.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKCkFTXM7BUQUHlDkVmQV6qNkIeSIRBTNzlLn+T/APHa',
+  'git.drupal.org ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEyYM2eEQJJLgBxDmCMHykxAkTLMryXJ2zHeQWMFaRCweHmivtuNRzvEfiir09IMwtC+1gP1Tu9tlkqXqtMrWl8=',
+  'git.drupal.org ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDbjTZ+rsrZ82kHqPBFfRxP/JJJWrpAaOGGS5Qj6ewK3gQt/ENa47e/rqAjvm8aSvm0GAhjbMmgKQA95USTRqT/VmNmX9NsGzvG1FV9PZ2q6ejoeAkT6PAOF+ZNrG1nNx4ly9h3mYocNgEx6GhqQHznzwXHqK82ZEtXNBVjd+i+sCbz54udQTUZH+KV/yeqYDKsYYA9o+R8ULPTF89bqCaTEy6NyP4d+mv+nqt8ztSWLph8mjol6Cr/LpNtM2Xijr8KmeJ9cEjOW2Tj3v2pyAHhBtLRtL8UgQGRUcOgMgj8fZHAFOhK36n9Esv+i7sFfALy1v0DdLObk8ixWc5eZF1x',
+  'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+  'github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=',
+  'github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=',
+];
 
 echo '===============================' . "\n";
 echo '           🚚 DEPLOY           ' . "\n";
 echo '===============================' . "\n";
 echo "\n";
 
+$is_ssh_remote = is_ssh_remote($deploy_remote);
+
+if ($is_ssh_remote) {
+  TASK('Pinning SSH host keys.');
+
+  $known_hosts = $pinned_known_hosts;
+
+  foreach (split_lines(str_replace('\n', "\n", $deploy_ssh_known_hosts)) as $line) {
+    $line = trim($line);
+
+    if ($line === '' || str_starts_with($line, '#')) {
+      continue;
+    }
+
+    if (count(preg_split('/\s+/', $line) ?: []) < 3) {
+      FAIL('DEPLOY_SSH_KNOWN_HOSTS holds a line that is not a known_hosts entry: %s', $line);
+    }
+
+    $known_hosts[] = $line;
+  }
+
+  $ssh_dir = getenv_or_fail('HOME') . '/.ssh';
+  mkdir_or_fail($ssh_dir, 0700);
+  $known_hosts_file = $ssh_dir . '/known_hosts_deploy';
+  file_write_or_fail($known_hosts_file, implode("\n", $known_hosts) . "\n");
+
+  // Options on the command line take precedence over '~/.ssh/config', so a
+  // config that turns off host key checking does not apply to the push. 'ssh'
+  // splits UserKnownHostsFile on spaces unless the path is quoted.
+  putenv(sprintf('GIT_SSH_COMMAND=%s -o StrictHostKeyChecking=yes -o %s', getenv_default('GIT_SSH_COMMAND', 'ssh'), escapeshellarg('UserKnownHostsFile="' . $known_hosts_file . '"')));
+
+  PASS('Pinned %d SSH host keys in %s.', count($known_hosts), $known_hosts_file);
+}
+
 if ($deploy_ssh_key_fingerprint !== '') {
   TASK('Setting up SSH.');
 
-  $home = getenv('HOME') ?: '';
-  $ssh_dir = $home . '/.ssh';
-  mkdir_or_fail($ssh_dir, 0700);
-  file_write_or_fail($ssh_dir . '/config', "\nHost *\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null\n");
+  $home = getenv_or_fail('HOME');
 
   // Find the MD5 hash if the DEPLOY_SSH_KEY_FINGERPRINT starts with SHA256.
   if (str_starts_with($deploy_ssh_key_fingerprint, 'SHA256:')) {
@@ -152,17 +202,19 @@ passthru_or_fail('git config --global push.default matching');
 TASK('Adding remote %s.', $deploy_remote);
 passthru_or_fail(sprintf('git remote add deployremote %s', escapeshellarg($deploy_remote)));
 
+$push_failure = $is_ssh_remote ? 'Unable to push to %s. When the output reports "Host key verification failed", add the host keys of the remote to DEPLOY_SSH_KNOWN_HOSTS.' : '';
+
 if ($deploy_tag !== '') {
   TASK('Pushing tag %s.', $deploy_tag);
   // The full refspec cannot resolve to a branch that shares the tag's name.
-  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg('refs/tags/' . $deploy_tag)));
+  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg('refs/tags/' . $deploy_tag)), $push_failure, $deploy_remote);
   PASS('Tag pushed to %s:%s.', $deploy_remote, $deploy_tag);
 }
 else {
   TASK('Pushing code to branch %s.', $deploy_branch);
   // Git cannot infer a new remote ref's type from a detached HEAD, so the
   // destination is a full refname.
-  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg('HEAD:refs/heads/' . $deploy_branch)));
+  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg('HEAD:refs/heads/' . $deploy_branch)), $push_failure, $deploy_remote);
   PASS('Code pushed to %s:%s.', $deploy_remote, $deploy_branch);
 }
 

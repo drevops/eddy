@@ -6,7 +6,7 @@ description: How Eddy mirrors your extension and its tags to Drupal.org, or any 
 
 # Deployment
 
-After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. You develop on GitHub, and CI does the pushing to Drupal.org for you. This page covers what deploys, the order that deployments run in and what turns deployment on.
+After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. You develop on GitHub, and CI does the pushing to Drupal.org for you. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on.
 
 Eddy deploys itself to [drevops/eddy_destination](https://github.com/drevops/eddy_destination) the same way, so that repository shows a destination at work.
 
@@ -58,6 +58,31 @@ To confirm that a tag reached the destination, run `git ls-remote --tags <remote
 ## Deployment order
 
 Each deployment of a branch waits for the previous one, then checks the branch on GitHub right before it pushes. When the tested commit is no longer the tip of the branch, the deployment skips the push with a notice, and the run passes. A newer push causes that skip, and so does a re-run of the `Test` or `Deploy` run of an older commit. So an older commit of the branch never replaces a newer one. Deployments of different branches run independently, even when `DEPLOY_BRANCH` sends them to the same destination branch.
+
+## SSH host keys
+
+Before an SSH push, `eddy-deploy` writes the host keys it trusts to `~/.ssh/known_hosts_deploy` on the runner. It pushes with strict host key checking on, so a host whose key isn't in that file fails the push with "Host key verification failed". `eddy-deploy` holds the keys of `git.drupal.org` and `github.com`. For any other host, add its keys as the `DEPLOY_SSH_KNOWN_HOSTS` repository variable, under **Settings > Secrets and variables > Actions > Variables**.
+
+To add the keys of a host, such as `git.example.com`:
+
+1. Print the fingerprints of the host's keys:
+
+   ```bash
+   ssh-keyscan git.example.com | ssh-keygen -lf -
+   ```
+
+   For a port other than 22, add `-p` and the port to `ssh-keyscan`, here and in the next step.
+
+2. Compare each fingerprint with the one your git host publishes. Continue only when they match.
+3. Print the `known_hosts` entries of the host:
+
+   ```bash
+   ssh-keyscan git.example.com
+   ```
+
+4. Paste the entries into the `DEPLOY_SSH_KNOWN_HOSTS` variable, 1 per line. A value on 1 line can join them with `\n`.
+
+When Drupal.org or GitHub replaces a host key, pushes fail until a tooling release carries the new key. CI installs the latest patch release of the tooling on every run. Until that release is out, add the new key to `DEPLOY_SSH_KNOWN_HOSTS` with the preceding steps, and delete the variable after the release. When another host replaces its key, replace its entries in the variable.
 
 ## Turn on deployment
 

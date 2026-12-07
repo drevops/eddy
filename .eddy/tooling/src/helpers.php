@@ -143,6 +143,39 @@ function split_lines(string $text): array {
 }
 
 /**
+ * Check whether git connects to a remote over SSH.
+ *
+ * Git reads 'ssh://', 'git+ssh://' and 'ssh+git://' URLs, and the scp-like
+ * '[user@]host:path' form, as SSH. A colon after the first slash is part of a
+ * local path, and so is a drive letter on Windows.
+ *
+ * @param string $remote
+ *   The URL or path of the remote.
+ *
+ * @return bool
+ *   TRUE when git connects to the remote over SSH.
+ */
+function is_ssh_remote(string $remote): bool {
+  if (preg_match('#^([A-Za-z][A-Za-z0-9+.-]*)://#', $remote, $matches) === 1) {
+    return in_array(strtolower($matches[1]), ['ssh', 'git+ssh', 'ssh+git'], TRUE);
+  }
+
+  if (is_windows() && preg_match('/^[A-Za-z]:/', $remote) === 1) {
+    return FALSE;
+  }
+
+  $colon = strpos($remote, ':');
+
+  if ($colon === FALSE) {
+    return FALSE;
+  }
+
+  $slash = strpos($remote, '/');
+
+  return $slash === FALSE || $colon < $slash;
+}
+
+/**
  * Check whether a string holds a whole number of 1 or more.
  *
  * @param string $value
