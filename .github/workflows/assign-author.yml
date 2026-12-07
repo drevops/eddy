@@ -2,9 +2,12 @@ name: 'Auto Author Assign'
 
 on:
   pull_request:
+    # A pull request with a merge conflict starts no run, so the push that
+    # resolves the conflict assigns it.
     types:
       - opened
       - reopened
+      - synchronize
 
 permissions:
   contents: read
