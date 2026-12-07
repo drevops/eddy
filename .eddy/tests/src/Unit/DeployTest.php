@@ -392,6 +392,14 @@ final class DeployTest extends UnitTestCase {
       self::envSet('GIT_SSH_COMMAND', $ssh_command);
     }
 
+    // Windows keeps no POSIX modes, so the mode is read from the call.
+    $mkdir_calls = [];
+    $this->mockFunction('mkdir', function (string $dir, int $mode = 0777, bool $recursive = FALSE) use (&$mkdir_calls): bool {
+      $mkdir_calls[$dir] = $mode;
+
+      return \mkdir($dir, $mode, $recursive);
+    });
+
     $this->mockQuit(0);
 
     $output = $this->runCommand('eddy-deploy', 0);
@@ -402,7 +410,7 @@ final class DeployTest extends UnitTestCase {
 
     $this->assertSame(['git.drupal.org', 'git.drupal.org', 'git.drupal.org', 'github.com', 'github.com', 'github.com'], $hosts, 'The built-in host keys must open the file.');
     $this->assertSame($expected_entries, array_slice($lines, 6));
-    $this->assertSame(0700, fileperms(self::home() . '/.ssh') & 0777, 'Only the owner may read the SSH directory.');
+    $this->assertSame([self::home() . '/.ssh' => 0700], $mkdir_calls, 'Only the owner may read the SSH directory.');
     $this->assertSame(sprintf('%s -o StrictHostKeyChecking=yes -o %s', $expected_command, escapeshellarg('UserKnownHostsFile="' . $file . '"')), self::envGet('GIT_SSH_COMMAND'));
     $this->assertStringContainsString(sprintf('Pinned %d SSH host keys in %s.', count($lines), $file), $output);
 
