@@ -1,10 +1,13 @@
 name: 'Auto Author Assign'
 
 on:
-  pull_request_target:
+  pull_request:
+    # A pull request with a merge conflict starts no run, so the push that
+    # resolves the conflict assigns it.
     types:
       - opened
       - reopened
+      - synchronize
 
 permissions:
   contents: read
@@ -12,6 +15,8 @@ permissions:
 jobs:
   assign-author:
     runs-on: ubuntu-26.04
+    # A fork pull request gets a read-only token, so the assignment would fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
 
     permissions:
       pull-requests: write
