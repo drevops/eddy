@@ -50,7 +50,7 @@ Until the `DEPLOY_PROCEED` secret is `1`, the `Deploy` job runs but stops before
 
 :::tip Other destinations
 
-`DEPLOY_REMOTE` can name any git remote that accepts the key, such as a mirror on another git host.
+`DEPLOY_REMOTE` can name any git remote that accepts the key, such as a mirror on another git host. For a host other than `git.drupal.org` and `github.com`, add its host keys as the `DEPLOY_SSH_KNOWN_HOSTS` variable (see [SSH host keys](README.mdx#ssh-host-keys)).
 
 :::
 

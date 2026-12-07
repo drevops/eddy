@@ -4,13 +4,28 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
+use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Process\Process;
 
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
 final class DeployTest extends UnitTestCase {
+
+  /**
+   * The SSH remote that the tests deploy to.
+   */
+  protected const string REMOTE = 'git@git.drupal.org:project/test.git';
+
+  protected function setUp(): void {
+    parent::setUp();
+
+    // The script writes the pinned host keys under the home directory.
+    self::envSet('HOME', self::home());
+    self::envUnset('GIT_SSH_COMMAND');
+  }
 
   #[DataProvider('dataProviderDeploySkipsWhenProceedIsNotOne')]
   public function testDeploySkipsWhenProceedIsNotOne(?string $deploy_proceed): void {
@@ -173,23 +188,28 @@ final class DeployTest extends UnitTestCase {
     ];
   }
 
-  public function testDeployTagPushFailure(): void {
-    $deploy_remote = 'git@git.drupal.org:project/test.git';
-
+  #[DataProvider('dataProviderDeployPushFailure')]
+  public function testDeployPushFailure(string $deploy_remote, string $deploy_tag, bool $expect_hint): void {
     self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
     self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
     self::envSet('DEPLOY_REMOTE', $deploy_remote);
     self::envSet('DEPLOY_PROCEED', '1');
-    self::envSet('DEPLOY_TAG', '1.2.0');
+    self::envSet('DEPLOY_BRANCH', '1.x');
+
+    if ($deploy_tag !== '') {
+      self::envSet('DEPLOY_TAG', $deploy_tag);
+    }
 
     $this->mockFunction('shell_exec', fn(): string => 'Existing');
+
+    $refspec = $deploy_tag !== '' ? 'refs/tags/' . $deploy_tag : 'HEAD:refs/heads/1.x';
 
     $this->mockPassthruMultiple([
       ['cmd' => 'git config --global push.default matching'],
       ['cmd' => sprintf('git remote add deployremote %s', escapeshellarg($deploy_remote))],
       [
-        'cmd' => sprintf('git push --force deployremote %s', escapeshellarg('refs/tags/1.2.0')),
-        'output' => ' ! [remote rejected] 1.2.0 -> 1.2.0 (pre-receive hook declined)' . "\n",
+        'cmd' => sprintf('git push --force deployremote %s', escapeshellarg($refspec)),
+        'output' => ' ! [remote rejected] (pre-receive hook declined)' . "\n",
         'result_code' => 1,
       ],
     ]);
@@ -198,8 +218,24 @@ final class DeployTest extends UnitTestCase {
 
     $output = $this->runCommand('eddy-deploy', 1);
 
-    $this->assertStringContainsString('[remote rejected] 1.2.0 -> 1.2.0', $output);
-    $this->assertStringNotContainsString('Tag pushed', $output);
+    $this->assertStringContainsString('[remote rejected]', $output);
+    $this->assertStringNotContainsString('pushed to', $output);
+
+    $hint = sprintf('Unable to push to %s. When the output reports "Host key verification failed", add the host keys of the remote to DEPLOY_SSH_KNOWN_HOSTS.', $deploy_remote);
+
+    if ($expect_hint) {
+      $this->assertStringContainsString($hint, $output);
+    }
+    else {
+      $this->assertStringNotContainsString('DEPLOY_SSH_KNOWN_HOSTS', $output);
+    }
+  }
+
+  public static function dataProviderDeployPushFailure(): \Iterator {
+    yield 'tag to an SSH remote' => [self::REMOTE, '1.2.0', TRUE];
+    yield 'branch to an SSH remote' => ['ssh://git@example.com:2222/project.git', '', TRUE];
+    yield 'branch to a local remote' => ['/srv/git/project.git', '', FALSE];
+    yield 'tag to an HTTPS remote' => ['https://example.com/project.git', '1.2.0', FALSE];
   }
 
   public function testDeployMissingRequiredVars(): void {
@@ -223,7 +259,13 @@ final class DeployTest extends UnitTestCase {
     self::envSet('HOME', '/home/testuser');
 
     $this->mockFunction('mkdir', fn(): true => TRUE);
-    $this->mockFunction('file_put_contents', fn(): int => 100);
+
+    $written = [];
+    $this->mockFunction('file_put_contents', function (string $file) use (&$written): int {
+      $written[] = $file;
+
+      return 100;
+    });
 
     if ($glob !== NULL) {
       $this->mockFunction('glob', fn(): array => $glob);
@@ -270,6 +312,8 @@ final class DeployTest extends UnitTestCase {
     $this->assertIsInt($skip);
     $this->assertLessThan($ssh, $banner, 'The banner must open the output, before the SSH setup.');
     $this->assertLessThan($skip, $ssh, 'SSH must be set up before the proceed check.');
+
+    $this->assertSame(['/home/testuser/.ssh/known_hosts_deploy'], $written, 'Loading the key must not write an SSH config that turns off host key checking.');
   }
 
   public static function dataProviderDeploySshKeyFingerprint(): \Iterator {
@@ -330,46 +374,148 @@ final class DeployTest extends UnitTestCase {
     yield 'SHA256 with empty ssh-keygen output' => ['SHA256:abcdef', ['/home/testuser/.ssh/id_rsa_test'], []];
   }
 
-  public function testDeploySshCreatesSshDir(): void {
+  /**
+   * @param list<string> $expected_entries
+   *   The entries that follow the built-in ones in the pinned file.
+   */
+  #[DataProvider('dataProviderDeployPinsHostKeys')]
+  public function testDeployPinsHostKeys(string $deploy_remote, ?string $known_hosts, ?string $ssh_command, array $expected_entries, string $expected_command): void {
     self::envSet('DEPLOY_USER_NAME', 'Test User');
     self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
-    self::envSet('DEPLOY_REMOTE', 'git@git.drupal.org:project/test.git');
-    self::envSet('DEPLOY_SSH_KEY_FINGERPRINT', 'aa:bb:cc:dd');
-    self::envSet('HOME', '/home/testuser');
+    self::envSet('DEPLOY_REMOTE', $deploy_remote);
 
+    if ($known_hosts !== NULL) {
+      self::envSet('DEPLOY_SSH_KNOWN_HOSTS', $known_hosts);
+    }
+
+    if ($ssh_command !== NULL) {
+      self::envSet('GIT_SSH_COMMAND', $ssh_command);
+    }
+
+    // Windows keeps no POSIX modes, so the mode is read from the call.
     $mkdir_calls = [];
-    $this->mockFunction('mkdir', function (string $dir, int $mode = 0777) use (&$mkdir_calls): true {
+    $this->mockFunction('mkdir', function (string $dir, int $mode = 0777, bool $recursive = FALSE) use (&$mkdir_calls): bool {
       $mkdir_calls[$dir] = $mode;
 
-      return TRUE;
+      return \mkdir($dir, $mode, $recursive);
     });
-
-    $this->mockFunction('file_put_contents', fn(): int => 100);
-
-    $key_file = '/home/testuser/.ssh/id_rsa_aabbccdd';
-    $this->mockFunction('is_file', fn(string $file): bool => $file === $key_file);
-
-    self::envSet('SSH_AGENT_PID', '12345');
-
-    $this->mockPassthruMultiple([
-      ['cmd' => 'ssh-add -D'],
-      ['cmd' => sprintf('ssh-add %s', escapeshellarg($key_file))],
-      ['cmd' => 'ssh-add -l'],
-    ]);
 
     $this->mockQuit(0);
 
-    $this->runCommand('eddy-deploy', 0);
+    $output = $this->runCommand('eddy-deploy', 0);
 
-    $this->assertSame(['/home/testuser/.ssh' => 0700], $mkdir_calls, 'Only the owner may read the SSH directory.');
+    $file = self::home() . '/.ssh/known_hosts_deploy';
+    $lines = explode("\n", rtrim(File::read($file), "\n"));
+    $hosts = array_map(static fn(string $line): string => explode(' ', $line)[0], array_slice($lines, 0, 6));
+
+    $this->assertSame(['git.drupal.org', 'git.drupal.org', 'git.drupal.org', 'github.com', 'github.com', 'github.com'], $hosts, 'The built-in host keys must open the file.');
+    $this->assertSame($expected_entries, array_slice($lines, 6));
+    $this->assertSame([self::home() . '/.ssh' => 0700], $mkdir_calls, 'Only the owner may read the SSH directory.');
+    $this->assertSame(sprintf('%s -o StrictHostKeyChecking=yes -o %s', $expected_command, escapeshellarg('UserKnownHostsFile="' . $file . '"')), self::envGet('GIT_SSH_COMMAND'));
+    $this->assertStringContainsString(sprintf('Pinned %d SSH host keys in %s.', count($lines), $file), $output);
+
+    $pinned = strpos($output, 'Pinning SSH host keys.');
+    $skip = strpos($output, 'Skip deployment');
+    $this->assertIsInt($pinned);
+    $this->assertIsInt($skip);
+    $this->assertLessThan($skip, $pinned, 'Host keys must be pinned before the proceed check.');
+  }
+
+  public static function dataProviderDeployPinsHostKeys(): \Iterator {
+    yield 'built-in keys only' => [self::REMOTE, NULL, NULL, [], 'ssh'];
+    yield 'ssh URL' => ['ssh://git@example.com:2222/project.git', NULL, NULL, [], 'ssh'];
+    yield 'entries on separate lines' => [
+      'git@example.com:project.git',
+      "example.com ssh-ed25519 AAAA1\n\n# The RSA key.\n  example.com ssh-rsa AAAA2  \n",
+      NULL,
+      ['example.com ssh-ed25519 AAAA1', 'example.com ssh-rsa AAAA2'],
+      'ssh',
+    ];
+    yield 'entries joined by \n on 1 line' => [
+      'git@example.com:project.git',
+      'example.com ssh-ed25519 AAAA1\nexample.com ssh-rsa AAAA2',
+      NULL,
+      ['example.com ssh-ed25519 AAAA1', 'example.com ssh-rsa AAAA2'],
+      'ssh',
+    ];
+    yield 'entries with Windows line endings' => [
+      'git@example.com:project.git',
+      "example.com ssh-ed25519 AAAA1\r\n[example.com]:2222 ssh-rsa AAAA2\r\n",
+      NULL,
+      ['example.com ssh-ed25519 AAAA1', '[example.com]:2222 ssh-rsa AAAA2'],
+      'ssh',
+    ];
+    yield 'entry with a marker' => [
+      'git@example.com:project.git',
+      '@cert-authority *.example.com ssh-ed25519 AAAA3',
+      NULL,
+      ['@cert-authority *.example.com ssh-ed25519 AAAA3'],
+      'ssh',
+    ];
+    yield 'existing ssh command' => [self::REMOTE, NULL, 'ssh -i /keys/deploy', [], 'ssh -i /keys/deploy'];
+  }
+
+  #[DataProvider('dataProviderDeploySkipsHostKeysForNonSshRemote')]
+  public function testDeploySkipsHostKeysForNonSshRemote(string $deploy_remote): void {
+    self::envSet('DEPLOY_USER_NAME', 'Test User');
+    self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
+    self::envSet('DEPLOY_REMOTE', $deploy_remote);
+    self::envSet('DEPLOY_SSH_KNOWN_HOSTS', 'not an entry');
+
+    $this->mockQuit(0);
+
+    $output = $this->runCommand('eddy-deploy', 0);
+
+    $this->assertStringNotContainsString('Pinning SSH host keys', $output);
+    $this->assertFileDoesNotExist(self::home() . '/.ssh/known_hosts_deploy');
+    $this->assertFalse(self::envGet('GIT_SSH_COMMAND'));
+  }
+
+  public static function dataProviderDeploySkipsHostKeysForNonSshRemote(): \Iterator {
+    yield 'HTTPS' => ['https://example.com/project.git'];
+    yield 'local path' => ['/srv/git/project.git'];
+  }
+
+  #[DataProvider('dataProviderDeployFailsOnInvalidKnownHosts')]
+  public function testDeployFailsOnInvalidKnownHosts(string $known_hosts, string $line): void {
+    self::envSet('DEPLOY_USER_NAME', 'Test User');
+    self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
+    self::envSet('DEPLOY_REMOTE', self::REMOTE);
+    self::envSet('DEPLOY_SSH_KNOWN_HOSTS', $known_hosts);
+
+    $this->mockPassthruNever();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-deploy', 1);
+
+    $this->assertStringContainsString('DEPLOY_SSH_KNOWN_HOSTS holds a line that is not a known_hosts entry: ' . $line, $output);
+    $this->assertFileDoesNotExist(self::home() . '/.ssh/known_hosts_deploy');
+  }
+
+  public static function dataProviderDeployFailsOnInvalidKnownHosts(): \Iterator {
+    yield 'fingerprint' => ['SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU', 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'];
+    yield 'host and key type only' => ["example.com ssh-ed25519 AAAA1\nexample.com ssh-rsa", 'example.com ssh-rsa'];
+  }
+
+  public function testDeployFailsWithoutHome(): void {
+    self::envSet('DEPLOY_USER_NAME', 'Test User');
+    self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
+    self::envSet('DEPLOY_REMOTE', self::REMOTE);
+    self::envUnset('HOME');
+
+    $this->mockPassthruNever();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-deploy', 1);
+
+    $this->assertStringContainsString('Missing required value for HOME.', $output);
   }
 
   #[DataProvider('dataProviderDeployFailsWhenSshSetupFails')]
   public function testDeployFailsWhenSshSetupFails(bool $mkdir_succeeds, bool $write_succeeds, string $expected_message): void {
     self::envSet('DEPLOY_USER_NAME', 'Test User');
     self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
-    self::envSet('DEPLOY_REMOTE', 'git@git.drupal.org:project/test.git');
-    self::envSet('DEPLOY_SSH_KEY_FINGERPRINT', 'aa:bb:cc:dd');
+    self::envSet('DEPLOY_REMOTE', self::REMOTE);
     self::envSet('HOME', '/home/testuser');
 
     $this->mockFunction('mkdir', fn(): bool => $mkdir_succeeds);
@@ -381,12 +527,41 @@ final class DeployTest extends UnitTestCase {
     $output = $this->runCommand('eddy-deploy', 1);
 
     $this->assertStringContainsString($expected_message, $output);
-    $this->assertStringNotContainsString('SSH key', $output);
+    $this->assertStringNotContainsString('Pinned', $output);
+    $this->assertFalse(self::envGet('GIT_SSH_COMMAND'));
   }
 
   public static function dataProviderDeployFailsWhenSshSetupFails(): \Iterator {
     yield 'directory' => [FALSE, TRUE, 'Unable to create directory /home/testuser/.ssh.'];
-    yield 'config' => [TRUE, FALSE, 'Unable to write /home/testuser/.ssh/config.'];
+    yield 'known hosts file' => [TRUE, FALSE, 'Unable to write /home/testuser/.ssh/known_hosts_deploy.'];
+  }
+
+  #[Group('posix')]
+  public function testDeployPinnedHostKeyFingerprints(): void {
+    self::envSet('DEPLOY_USER_NAME', 'Test User');
+    self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
+    self::envSet('DEPLOY_REMOTE', self::REMOTE);
+
+    $this->mockQuit(0);
+
+    $this->runCommand('eddy-deploy', 0);
+
+    $process = new Process(['ssh-keygen', '-l', '-E', 'sha256', '-f', self::home() . '/.ssh/known_hosts_deploy']);
+    $process->run();
+    $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
+
+    $fingerprints = array_map(static fn(string $line): string => implode(' ', array_slice(explode(' ', $line), 1)), explode("\n", trim($process->getOutput())));
+
+    // https://git.drupalcode.org/help/instance_configuration and
+    // https://api.github.com/meta publish these fingerprints.
+    $this->assertSame([
+      'SHA256:dPC6RYiFfvVB/epk5s/lisF4jCbOFJnitbYPy6Dsog8 git.drupal.org (ED25519)',
+      'SHA256:FeJiekFTTnXWc1GDUfFVcRckyZkZfdmks1dSqtS6OVg git.drupal.org (ECDSA)',
+      'SHA256:Uk7aogRsvRphJsBjM6Q1IQINpOmMyXytdgs9QGqdrCA git.drupal.org (RSA)',
+      'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU github.com (ED25519)',
+      'SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM github.com (ECDSA)',
+      'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s github.com (RSA)',
+    ], $fingerprints);
   }
 
   #[DataProvider('dataProviderDeploySshAgentStarted')]
@@ -463,6 +638,13 @@ final class DeployTest extends UnitTestCase {
     yield 'no output' => [''];
     yield 'no socket' => ["SSH_AGENT_PID=4242; export SSH_AGENT_PID;\necho Agent pid 4242;\n"];
     yield 'no process ID' => ["SSH_AUTH_SOCK=/home/testuser/.ssh/agent/s.started; export SSH_AUTH_SOCK;\n"];
+  }
+
+  /**
+   * The home directory of the script, inside the temporary directory.
+   */
+  protected static function home(): string {
+    return self::$tmp . '/home';
   }
 
 }

@@ -67,10 +67,8 @@ jobs:
         uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3 # v2.8.1
         with:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          # 'eddy-deploy' pins the host keys and turns on strict checking.
           known_hosts: unnecessary
-          config: |
-            Host *
-              StrictHostKeyChecking no
 
       - name: Deploy to Remote
         if: ${{ env.DEPLOY_REMOTE != '' }}
@@ -78,6 +76,9 @@ jobs:
           # Optional repository variable for branch pushes. Falls back to the
           # branch that triggered the build.
           DEPLOY_BRANCH: ${{ vars.DEPLOY_BRANCH }}
+          # Optional repository variable with the host keys of a remote other
+          # than Drupal.org and GitHub.
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

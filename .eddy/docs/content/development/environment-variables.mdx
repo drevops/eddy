@@ -96,7 +96,9 @@ The following table lists the deployment variables:
 | `DEPLOY_USER_EMAIL`          | Secret        | The email address that git uses on the runner. Required when `DEPLOY_REMOTE` is set, like `DEPLOY_USER_NAME`.         |
 | `DEPLOY_PROCEED`             | Secret        | `1` lets the deployment push. Any other value runs the job without pushing.                                           |
 | `DEPLOY_BRANCH`              | Variable      | The branch to push to in the remote repository. Defaults to the branch that triggered the build.                      |
+| `DEPLOY_SSH_KNOWN_HOSTS`     | Variable      | The `known_hosts` entries of an SSH remote host other than `git.drupal.org` and `github.com`, 1 per line or joined by `\n`. See [SSH host keys](../deployment/README.mdx#ssh-host-keys). |
 | `DEPLOY_TAG`                 | Workflow      | The tag to deploy. The `Deploy` workflow sets it for a tag push, and `eddy-deploy` then pushes only that tag and ignores `DEPLOY_BRANCH`. Without it, `eddy-deploy` pushes the branch and no tags. |
+| `GIT_SSH_COMMAND`            | Your workflow | The command that git runs to reach an SSH remote. Defaults to `ssh`. `eddy-deploy` adds the options that turn on strict host key checking against its pinned host keys. |
 | `DEPLOY_SSH_KEY_FINGERPRINT` | Your workflow | Loads `~/.ssh/id_rsa_<fingerprint>` into the SSH agent before the push, starting an agent when `SSH_AGENT_PID` is empty. For a CI that installs keys by fingerprint. The `Deploy` workflow doesn't pass it, so set it in a workflow of your own. |
 
 ## Continuous integration
