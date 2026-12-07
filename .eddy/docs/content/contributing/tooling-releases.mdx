@@ -127,16 +127,16 @@ The publish job writes to the mirror through a GitHub App, and an environment ho
    gh api -X PUT repos/drevops/eddy/environments/tooling-release
    ```
 
-4. Store the client ID as the `PUBLISHER_APP_CLIENT_ID` variable of the environment, with the client ID in place of `CLIENT_ID`:
+4. Store the client ID as the `EDDY_PUBLISHER_APP_CLIENT_ID` variable of the environment, with the client ID in place of `CLIENT_ID`:
 
    ```bash
-   gh variable set PUBLISHER_APP_CLIENT_ID --env tooling-release --repo drevops/eddy --body CLIENT_ID
+   gh variable set EDDY_PUBLISHER_APP_CLIENT_ID --env tooling-release --repo drevops/eddy --body CLIENT_ID
    ```
 
-5. Store the private key as the `PUBLISHER_APP_PRIVATE_KEY` secret of the environment, with the path of the key file in place of `KEY_FILE`:
+5. Store the private key as the `EDDY_PUBLISHER_APP_PRIVATE_KEY` secret of the environment, with the path of the key file in place of `KEY_FILE`:
 
    ```bash
-   gh secret set PUBLISHER_APP_PRIVATE_KEY --env tooling-release --repo drevops/eddy < KEY_FILE
+   gh secret set EDDY_PUBLISHER_APP_PRIVATE_KEY --env tooling-release --repo drevops/eddy < KEY_FILE
    ```
 
    Then delete the key file.
