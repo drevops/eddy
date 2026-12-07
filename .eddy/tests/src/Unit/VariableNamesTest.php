@@ -14,8 +14,9 @@ use Symfony\Component\Yaml\Yaml;
  *
  * A name says what the variable configures, not which project owns it, so no
  * name carries a project segment such as 'EDDY_' or 'DREVOPS_'. A
- * segment that spells a package, such as 'EDDY_TOOLING' for 'eddy-tooling',
- * names what the variable configures and is allowed.
+ * segment that spells a package or a GitHub App, such as 'EDDY_TOOLING' for
+ * 'eddy-tooling' or 'EDDY_PUBLISHER' for 'DrevOps Eddy Publisher', names what
+ * the variable configures and is allowed.
  *
  * Every toggle that lets a CI step fail without failing its job is named
  * 'CI_<TOOL>_IGNORE_FAILURE'.
@@ -26,10 +27,11 @@ final class VariableNamesTest extends UnitTestCase {
   /**
    * An uppercase identifier with a project segment at its start or after '_'.
    *
-   * 'EDDY_' followed by 'TOOLING' spells the 'eddy-tooling' package, so it is
-   * not a project segment.
+   * 'EDDY_' followed by 'TOOLING' spells the 'eddy-tooling' package, and
+   * followed by 'PUBLISHER' the 'DrevOps Eddy Publisher' App, so neither is a
+   * project segment.
    */
-  protected const string PROJECT_SEGMENT = '/\b(?:[A-Z0-9]+_)*(?:DREVOPS_|VORTEX_|EDDY_(?!TOOLING(?:_|\b)))\w*/';
+  protected const string PROJECT_SEGMENT = '/\b(?:[A-Z0-9]+_)*(?:DREVOPS_|VORTEX_|EDDY_(?!(?:TOOLING|PUBLISHER)(?:_|\b)))\w*/';
 
   #[DataProvider('dataProviderNoProjectSegment')]
   public function testNoProjectSegment(string $path): void {
@@ -95,6 +97,10 @@ final class VariableNamesTest extends UnitTestCase {
     yield 'package name at the end' => ['EDDY_TOOLING=1', []];
     yield 'longer word after the project name' => ['EDDY_TOOLINGS', ['EDDY_TOOLINGS']];
     yield 'package word after another project name' => ['DREVOPS_TOOLING_A', ['DREVOPS_TOOLING_A']];
+    yield 'app name' => ['EDDY_PUBLISHER_APP_CLIENT_ID and EDDY_PUBLISHER_APP_PRIVATE_KEY', []];
+    yield 'app name at the end' => ['EDDY_PUBLISHER=1', []];
+    yield 'longer word after the app name' => ['EDDY_PUBLISHERS', ['EDDY_PUBLISHERS']];
+    yield 'app word after another project name' => ['VORTEX_PUBLISHER_A', ['VORTEX_PUBLISHER_A']];
     yield 'functional prefixes' => ['CI_PHPCS_IGNORE_FAILURE INSTALL_NAME', []];
   }
 
