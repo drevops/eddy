@@ -53,12 +53,21 @@ command:
       - /^\/usr\/local\/etc\/php$/
     timeout: 10000
 
-  # A host locale that the image lacks, such as en_AU.UTF-8, prints no
-  # warning, as LC_ALL takes precedence. Bash warns only when a locale
-  # variable is assigned in the shell, not when it is inherited.
+  # Bash warns when a shell with no LC_ALL assigns LC_CTYPE or LC_COLLATE a
+  # locale that the system lacks. Inheriting the variables never warns.
   locale:
     exec: >-
-      env LANG=en_AU.UTF-8 LC_CTYPE=en_AU.UTF-8 bash -c 'export LC_CTYPE=en_AU.UTF-8 LC_COLLATE=en_AU.UTF-8; perl -e 1 && printenv LC_ALL' 2>&1
+      env -u LC_ALL bash -c 'for name in en_AU en_CA en_GB en_IE en_NZ en_US; do export LANG="${name}.UTF-8" LC_CTYPE="${name}.UTF-8" LC_COLLATE="${name}.UTF-8"; perl -e 1 || exit 1; done' 2>&1
+    exit-status: 0
+    stdout:
+      - '!/./'
+    timeout: 10000
+
+  # A host locale that the image lacks prints no warning, as LC_ALL takes
+  # precedence.
+  locale fallback:
+    exec: >-
+      env LANG=de_DE.UTF-8 bash -c 'export LC_CTYPE=de_DE.UTF-8 LC_COLLATE=de_DE.UTF-8; perl -e 1 && printenv LC_ALL' 2>&1
     exit-status: 0
     stdout:
       - /^C\.UTF-8$/

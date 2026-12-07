@@ -388,17 +388,26 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * The tools start every process with the locale that the image has.
+   * The image generates the host locales that a terminal can set.
    *
-   * The 'LC_ALL' of the image reaches a terminal only once the editor has
-   * set the host's locale in it, and bash warns about a locale that the
-   * image lacks.
+   * A terminal can set the host's locale before 'LC_ALL' applies, so the
+   * locale has to exist, and an environment that the file sets can't stop it.
    */
   public function testLocale(): void {
     $this->install(['10', '11'], ['ahoy']);
 
-    $this->assertSame(['LANG' => 'C.UTF-8', 'LC_ALL' => 'C.UTF-8'], self::devcontainer()['remoteEnv'] ?? NULL, 'The tools must start each process with the C.UTF-8 locale of the image.');
-    $this->assertStringContainsString("\nENV LC_ALL=C.UTF-8\n", File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), 'The locale of remoteEnv must be the one that the image sets.');
+    $this->assertArrayNotHasKey('remoteEnv', self::devcontainer(), 'The locale must come from the image, as remoteEnv does not reach a terminal.');
+
+    $dir = self::rootDir() . '/.eddy/devcontainer';
+    $dockerfile = File::read($dir . '/Dockerfile');
+    $goss = self::value(Yaml::parse(File::read($dir . '/goss.yaml')), 'command', 'locale', 'exec');
+    $this->assertIsString($goss, 'The image test must check the locales.');
+
+    $this->assertSame(1, preg_match('/^RUN sed .+en_\(([A-Z|]+)\).+ \/etc\/locale\.gen && \\\\$/m', $dockerfile, $matches), 'The image must enable the English locales.');
+    $this->assertStringContainsString("\n    locale-gen > /dev/null\n", $dockerfile, 'The image must generate the locales it enables.');
+    $locales = array_map(static fn(string $region): string => 'en_' . $region, explode('|', $matches[1] ?? ''));
+    $this->assertStringContainsString('for name in ' . implode(' ', $locales) . '; do', $goss, 'The image test must check every locale that the image generates.');
+    $this->assertStringStartsWith('env -u LC_ALL ', $goss, 'Bash warns about a missing locale only while LC_ALL is unset.');
   }
 
   public function testImage(): void {
@@ -420,7 +429,7 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertStringContainsString('Defaults env_keep += "PHP_INI_DIR"', $dockerfile, 'sudo must keep PHP_INI_DIR, which docker-php-ext-install needs.');
     $this->assertNotNull(self::value($goss, 'command', 'sudo keeps PHP_INI_DIR'));
     $this->assertStringContainsString("\nENV LC_ALL=C.UTF-8\n", $dockerfile, 'A host locale that the image lacks must print no warning.');
-    $this->assertNotNull(self::value($goss, 'command', 'locale'));
+    $this->assertNotNull(self::value($goss, 'command', 'locale fallback'));
 
     // The image runs the Node.js major of the CI of a project.
     $ci_major = preg_match('/^\s+node-version: (\d+)$/m', File::read(self::rootDir() . '/.github/workflows/test.yml'), $ci) === 1 ? $ci[1] : NULL;

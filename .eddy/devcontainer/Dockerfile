@@ -148,7 +148,10 @@ RUN printf 'xdebug.mode=off\nmemory_limit=-1\n' > "${PHP_INI_DIR}/conf.d/zz-eddy
 # refuse links to 0.0.0.0.
 ENV WEBSERVER_HOST=127.0.0.1
 
-# Tools pass the host's locale into the container, which has only C.UTF-8,
-# so every shell, perl and apt run warns that it can't set the locale.
-# LC_ALL takes precedence over LANG and each LC_* variable.
+# Tools pass the host's locale into the container, and bash warns when a
+# terminal sets LC_CTYPE or LC_COLLATE to a locale that the system lacks, so
+# the common English locales are generated. LC_ALL takes precedence over LANG
+# and each LC_* variable, so perl and apt don't warn about any other locale.
+RUN sed -i -E 's/^# (en_(AU|CA|GB|IE|NZ|US)\.UTF-8 UTF-8)$/\1/' /etc/locale.gen && \
+    locale-gen > /dev/null
 ENV LC_ALL=C.UTF-8

@@ -78,7 +78,11 @@ With the other tools, change the image in `.devcontainer/devcontainer.json` and 
 
 Before Eddy publishes an image, CI checks each of these with [goss](https://github.com/goss-org/goss), and that Chromium answers a WebDriver session.
 
-The image has only the `C.UTF-8` locale and sets `LC_ALL` to it. An editor can set the locale of your machine, such as `en_AU.UTF-8`, while a terminal starts. The file sets `LANG` and `LC_ALL` to `C.UTF-8` in `remoteEnv`, so the terminal prints no locale warning.
+An editor can pass the locale of your machine, such as `en_AU.UTF-8`, into a terminal. Bash warns when that locale is missing from the container, so the image has the `en_AU`, `en_CA`, `en_GB`, `en_IE`, `en_NZ` and `en_US` UTF-8 locales. The image also sets `LC_ALL` to `C.UTF-8`, so `perl` and `apt` print no warning for any locale. To stop the bash warning for another locale, add these commands to the `postCreateCommand` of your project, with your locale in place of `de_DE`:
+
+```bash
+sudo sed -i 's/^# de_DE.UTF-8 UTF-8$/de_DE.UTF-8 UTF-8/' /etc/locale.gen && sudo locale-gen
+```
 
 To add a PHP extension, run `sudo docker-php-ext-install` with its name. An extension that links to a system library needs that library's `-dev` package first. The image holds no package lists, so run `sudo apt-get update` before `sudo apt-get install`. The extension lasts until the container is removed, so add both commands to the `postCreateCommand` of your project to keep it.
 
