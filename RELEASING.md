@@ -277,7 +277,7 @@ Each job that holds a credential runs in an environment, in **Settings > Environ
 |---|---|---|---|
 | `release` | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `RELEASE_GPG_KEY_EMAIL` | You | Tags that match `[0-9]*` |
 | `tooling-release` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `main` branch |
-| `tooling-mirror` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | None | The `main` branch, and the `*eddy-tooling*` and `**/*eddy-tooling*` branch patterns |
+| `tooling-mirror` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | None | The `main` branch, and the `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns |
 | `github-pages` | None | None | Tags of the **Tag** ref type, and the `main` branch |
 
 ## Repository settings

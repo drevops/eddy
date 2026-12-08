@@ -147,7 +147,7 @@ Both workflows write to the mirror through a GitHub App, and 2 environments hold
 
    Then delete the key file.
 6. In **Settings > Environments > tooling-release** of `drevops/eddy`, add yourself under **Required reviewers**. Limit **Deployment branches and tags** to the `main` branch.
-7. In **Settings > Environments > tooling-mirror**, limit **Deployment branches and tags** to the `main` branch and the `*eddy-tooling*` and `**/*eddy-tooling*` branch patterns. Leave **Required reviewers** empty, so every push mirrors.
+7. In **Settings > Environments > tooling-mirror**, limit **Deployment branches and tags** to the `main` branch and the `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns. Leave **Required reviewers** empty, so every push mirrors.
 8. Apply the settings of `drevops/eddy-tooling` in [Mirror settings](#mirror-settings).
 
 ### Mirror settings
