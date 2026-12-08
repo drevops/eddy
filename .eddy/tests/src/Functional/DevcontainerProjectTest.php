@@ -16,7 +16,7 @@ use Symfony\Component\Process\Process;
  * The test generates a module with the dev container and starts it with the
  * Dev Containers CLI, as Codespaces, DevPod and VS Code would. The image that
  * the project names must already be in the local Docker, as the
- * 'eddy-devcontainer.yml' workflow builds it, so nothing is pulled.
+ * 'eddy-build-devcontainer.yml' workflow builds it, so nothing is pulled.
  *
  * Each dataset is named after the PHP version of its image, so a workflow leg
  * runs the dataset of its image with a filter such as

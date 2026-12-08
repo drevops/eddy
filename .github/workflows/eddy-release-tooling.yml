@@ -1,4 +1,4 @@
-name: Release Eddy tooling
+name: Eddy - Release tooling
 
 # Releases the 'drevops/eddy-tooling' mirror at the commit that holds
 # '.eddy/tooling/' of the dispatched 'main' commit. Attaches an archive of the
@@ -9,8 +9,9 @@ name: Release Eddy tooling
 # check. A published immutable release keeps its notes editable, so the full
 # notes replace them afterward.
 #
-# The publish job holds the only credential that writes to the mirror's
-# releases: a GitHub App token, read from the 'tooling-release' environment.
+# The create-release job writes the release as the 'DrevOps Eddy Publisher'
+# GitHub App, whose key is a secret of the 'tooling-release' environment, so
+# its required reviewer approves every release.
 
 on:
   workflow_dispatch:
@@ -32,7 +33,9 @@ env:
   RELEASE_VERSION: ${{ inputs.version }}
 
 jobs:
-  eddy-release-tooling-build:
+  eddy-release-tooling-build-archive:
+    name: Build and attest archive
+
     if: github.repository == 'drevops/eddy' && github.ref == 'refs/heads/main'
 
     runs-on: ubuntu-26.04
@@ -77,7 +80,7 @@ jobs:
 
           echo "RELEASE_ARCHIVE=eddy-tooling-${RELEASE_VERSION}.tar.gz" >> "${GITHUB_ENV}"
 
-      # A commit pushed to the mirror by anything other than the publish
+      # A commit pushed to the mirror by anything other than the mirror
       # workflow holds a tree that no 'main' commit has, so it is never
       # released.
       - name: Find mirror commit
@@ -88,7 +91,7 @@ jobs:
           mirror_tree="$(git rev-parse 'FETCH_HEAD^{tree}')"
           source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/tooling")"
           if [ "${mirror_tree}" != "${source_tree}" ]; then
-            echo "::error::The main branch of ${MIRROR_REPO} (${mirror_sha}) does not hold '.eddy/tooling/' of ${GITHUB_SHA}. Wait for 'Publish Eddy Tooling' to finish for that commit, then run this workflow again."
+            echo "::error::The main branch of ${MIRROR_REPO} (${mirror_sha}) does not hold '.eddy/tooling/' of ${GITHUB_SHA}. Wait for 'Eddy - Mirror tooling' to finish for that commit, then run this workflow again."
             exit 1
           fi
           echo "sha=${mirror_sha}" >> "${GITHUB_OUTPUT}"
@@ -126,7 +129,7 @@ jobs:
             gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml" --source-ref refs/heads/main
           done
 
-      # The reviewer of the publish job reads what it releases from here.
+      # The reviewer of the create-release job reads what it releases from here.
       - name: Summarize release
         run: |
           {
@@ -147,8 +150,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  eddy-release-tooling-publish:
-    needs: eddy-release-tooling-build
+  eddy-release-tooling-create-github-release:
+    name: Create GitHub release
+
+    needs: eddy-release-tooling-build-archive
 
     runs-on: ubuntu-26.04
 
@@ -160,7 +165,7 @@ jobs:
       contents: read # Read the attestations; the mirror is written with the App token.
 
     env:
-      MIRROR_SHA: ${{ needs.eddy-release-tooling-build.outputs.mirror-sha }}
+      MIRROR_SHA: ${{ needs.eddy-release-tooling-build-archive.outputs.mirror-sha }}
       RELEASE_ARCHIVE: eddy-tooling-${{ inputs.version }}.tar.gz
 
     steps:
@@ -190,7 +195,7 @@ jobs:
           repositories: eddy-tooling
           permission-contents: write
 
-      - name: Publish the release
+      - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ env.MIRROR_REPO }}
@@ -274,10 +279,12 @@ jobs:
           gh release upload "${RELEASE_VERSION}" .release/* --clobber
           gh release edit "${RELEASE_VERSION}" --draft=false --prerelease="${prerelease}" --latest="${latest}"
 
-  eddy-release-tooling-verify:
+  eddy-release-tooling-verify-github-release:
+    name: Verify GitHub release
+
     needs:
-      - eddy-release-tooling-build
-      - eddy-release-tooling-publish
+      - eddy-release-tooling-build-archive
+      - eddy-release-tooling-create-github-release
 
     runs-on: ubuntu-26.04
 
@@ -286,7 +293,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
-      MIRROR_SHA: ${{ needs.eddy-release-tooling-build.outputs.mirror-sha }}
+      MIRROR_SHA: ${{ needs.eddy-release-tooling-build-archive.outputs.mirror-sha }}
 
     steps:
       - name: Verify published assets

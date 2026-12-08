@@ -1,0 +1,172 @@
+name: Eddy - Deploy site
+
+# Deploys the site in '.eddy/docs'.
+#
+# A push to 'main' deploys the dev site to Netlify, and a pull request deploys
+# a preview of it. The dev site serves the 'install.php' of its commit at
+# '/install'.
+#
+# A version tag, or a manual run with a version, deploys the prod site to
+# GitHub Pages at eddy.drevops.com, with the version in the footer. The prod
+# site holds no installer: 'eddy-release.yml' attaches it to the release, and
+# eddy.drevops.com/install redirects there. A manual run builds the branch it
+# runs on, so a site fix on 'main' deploys between releases.
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+
+  pull_request:
+    branches:
+      - main
+      - 'feature/**'
+
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version shown in the footer, such as 5.4.0. It must be a tag on main.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  eddy-deploy-site-dev:
+    name: Deploy dev site
+
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
+
+    runs-on: ubuntu-26.04
+
+    concurrency:
+      group: eddy-deploy-site-dev-${{ github.ref }}
+      cancel-in-progress: true
+
+    permissions:
+      contents: read # Read the site source.
+      pull-requests: write # Post the Netlify preview link on the pull request.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The installer that the build serves takes its version from
+          # 'git describe', which needs the tags and the history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        working-directory: .eddy/docs
+
+      - name: Build site
+        run: npm run build
+        working-directory: .eddy/docs
+
+      # A push to 'main' updates the dev site, and a pull request deploys a
+      # preview. Fork pull requests get no secrets, so they skip it.
+      - name: Deploy site to Netlify
+        if: ${{ env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != '' }}
+        uses: nwtgck/actions-netlify@d22a32a27c918fe470bbc562e984f80ec48c2668 # v4.0
+        with:
+          publish-dir: .eddy/docs/build
+          production-deploy: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          deploy-message: Deploy from GitHub Actions
+          enable-pull-request-comment: true
+          overwrites-pull-request-comment: true
+          enable-commit-comment: false
+          enable-commit-status: false
+          enable-github-deployment: false
+        env:
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        timeout-minutes: 5
+
+  eddy-deploy-site-prod:
+    name: Deploy prod site
+
+    if: github.repository == 'drevops/eddy' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag'))
+
+    runs-on: ubuntu-26.04
+
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+
+    permissions:
+      contents: read # Read the site source.
+      pages: write # Deploy the built site with 'actions/deploy-pages'.
+      id-token: write # Authenticate 'actions/deploy-pages' to GitHub Pages.
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The version check reads the tags and the history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Setup GitHub Pages
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+
+      # A tag push takes the tag, and a manual run the version input.
+      - name: Check version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME}}"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'${version}' is not a version."; exit 1; }
+          sha="$(git rev-parse --verify --quiet "refs/tags/${version}^{commit}")" || { echo "::error::Version ${version} is not a tag of this repository."; exit 1; }
+          git merge-base --is-ancestor "${sha}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${version}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
+          echo "RELEASE_VERSION=${version}" >> "${GITHUB_ENV}"
+          echo "Version: ${version}"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        working-directory: .eddy/docs
+
+      - name: Build site
+        run: npm run build
+        working-directory: .eddy/docs
+        env:
+          DOCS_URL: ${{ steps.pages.outputs.origin }}
+          DOCS_BASE_URL: ${{ steps.pages.outputs.base_path }}/
+
+      # A copy at '/install' would be the installer of this build, not of the
+      # latest release.
+      - name: Check that the site holds no installer
+        run: |
+          [ ! -e .eddy/docs/build/install ] || { echo '::error::The prod build holds an installer at /install.'; exit 1; }
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: .eddy/docs/build
+
+      - name: Deploy site to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
