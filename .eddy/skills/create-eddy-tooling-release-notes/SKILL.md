@@ -1,6 +1,6 @@
 ---
 name: create-eddy-tooling-release-notes
-description: Use when preparing release notes for the 'drevops/eddy-tooling' Composer package, published as a read-only mirror of '.eddy/tooling/' from the Eddy repository. Builds a tooling-only changelog from the previous release tag (or a commit) up to the release being prepared, enriches each entry from its 'drevops/eddy' pull request and issue, and writes consumer-facing notes to paste into the GitHub release. Releases are created by hand in the GitHub UI and rarely align with Eddy releases, so the range is driven by tooling tags, not by an Eddy tag. Triggers on phrases like 'tooling release notes', 'eddy-tooling release notes', 'release notes for eddy-tooling'.
+description: Use when preparing release notes for the 'drevops/eddy-tooling' Composer package, published as a read-only mirror of '.eddy/tooling/' from the Eddy repository. Builds a tooling-only changelog from the previous release tag (or a commit) up to the release being prepared, enriches each entry from its 'drevops/eddy' pull request and issue, and writes consumer-facing notes to paste into a published release. The 'Release Eddy tooling' workflow creates every release with default notes that end with a 'release-tooling:default-notes' marker, and releases rarely align with Eddy releases, so the range is driven by tooling tags, not by an Eddy tag. Triggers on phrases like 'tooling release notes', 'eddy-tooling release notes', 'release notes for eddy-tooling'.
 user-invocable: true
 ---
 
@@ -8,15 +8,15 @@ user-invocable: true
 
 Generate consumer-facing release notes for the `drevops/eddy-tooling` Composer package.
 
-`drevops/eddy-tooling` is a **read-only mirror** of the `.eddy/tooling/` directory in the `drevops/eddy` repository. The `eddy-publish-tooling.yml` workflow copies that directory to the mirror on every push to `main`, so the mirror's history is mostly noise: it holds 1 commit per push to `main`, empty when the push didn't touch the tooling, and none for a push that a newer one overtook. Tooling releases are created by hand in the GitHub UI and rarely align with Eddy releases, so "what changed since the last tooling release" can't be read off an Eddy tag. This skill rebuilds that set from the Eddy history and turns it into release notes.
+`drevops/eddy-tooling` is a **read-only mirror** of the `.eddy/tooling/` directory in the `drevops/eddy` repository. The `eddy-publish-tooling.yml` workflow copies that directory to the mirror on every push to `main`, so the mirror's history is mostly noise: it holds 1 commit per push to `main`, empty when the push didn't touch the tooling, and none for a push that a newer one overtook. The `eddy-release-tooling.yml` workflow creates every tooling release, and releases rarely align with Eddy releases, so "what changed since the last tooling release" can't be read off an Eddy tag. This skill rebuilds that set from the Eddy history and turns it into release notes.
 
 ## When to use
 
-- A `drevops/eddy-tooling` release was created in the GitHub UI, as a draft or published, and needs notes.
+- A `drevops/eddy-tooling` release was published by the `Release Eddy tooling` workflow and still holds its default notes.
 - An existing tooling release has empty or missing notes.
-- You want to see what tooling changes have accumulated since the last release.
+- You want to see what tooling changes have accumulated since the last release, and which version they call for.
 
-Run it from a `drevops/eddy` clone with `git` and an authenticated GitHub CLI (`gh`). It produces notes only: it doesn't tag, publish or otherwise change the `drevops/eddy-tooling` repository. The maintainer pastes the notes into the release in the GitHub UI.
+Run it from a `drevops/eddy` clone with `git` and an authenticated GitHub CLI (`gh`). It produces notes only: it doesn't tag, publish or otherwise change the `drevops/eddy-tooling` repository. The maintainer pastes the notes into the published release, whose notes stay editable.
 
 ## How the reconciliation works
 
@@ -37,8 +37,8 @@ When the newest release already has notes, the upper bound is the mirror's `main
 
 3 common shapes:
 
-- **A release created in the GitHub UI** (the usual case): give nothing, or the release's version. The maintainer creates the release, as a draft or published, before running this skill, so it's the newest release and its notes are empty.
-- **The next release, not created yet**: the range is "previous release to the mirror's `main`", and you choose the new version in Step 4.
+- **A release published without notes** (the usual case): give nothing, or the release's version. The workflow publishes every release with default notes that end with a `<!-- release-tooling:default-notes -->` marker. Treat a body with that marker, or a body that holds nothing but a `**Full Changelog**` line, as empty.
+- **The next release, not created yet**: the range is "previous release to the mirror's `main`", and you choose the new version in Step 4. Use it to pick the version the maintainer enters when running the workflow.
 - **Notes for an older release**: give both bounds as tags, for example `1.1.0` and `1.2.0`. The new version is the upper tag.
 
 ## Process
@@ -57,7 +57,7 @@ gh release list -R drevops/eddy-tooling --json tagName,isDraft,isPrerelease,publ
 gh release view <TAG> -R drevops/eddy-tooling --json tagName,isDraft,targetCommitish,body,url
 ```
 
-When its body is empty, it's the release being prepared. When it already has notes, the release being prepared doesn't exist yet: the upper bound is the mirror's `main` branch.
+When its body is empty, holds the `<!-- release-tooling:default-notes -->` marker or holds only a `**Full Changelog**` line, it's the release being prepared. When it already has notes, the release being prepared doesn't exist yet: the upper bound is the mirror's `main` branch.
 
 **Lower bound.** Use the bound the user named. Otherwise take the highest published release below the upper bound from the list. Drafts don't count, since a draft has no tag until it's published.
 
@@ -149,7 +149,7 @@ If `gh` is unavailable or auth fails, fall back to writing conservative paragrap
 
 `PREVIOUS_VERSION` is the lower-bound tag. When the lower bound is a bare commit, it's that commit's short SHA instead, so the heading names the range the notes actually cover.
 
-- **The release exists**, as a draft or published: `NEW_VERSION` is its tag, which the maintainer chose in the GitHub UI. Check it against the rules below and warn the user before writing if it looks wrong. Don't change the release.
+- **The release exists**, as a draft or published: `NEW_VERSION` is its tag, which the maintainer entered when running the workflow. Check it against the rules below and warn the user before writing if it looks wrong. Don't change the release.
 - **The release isn't created yet**: suggest `NEW_VERSION` by bumping the highest published release according to the nature of the changes, then **confirm it with the user** before writing. The version only labels the notes; no tag is created.
 
 Projects require `~1.<minor>.<patch>` in `composer.dev.json`, so they install a new patch release on their next fresh install, without a scaffold update. A minor or major release reaches them only when the scaffold raises that constraint. A patch release must therefore hold nothing that needs the matching scaffold update: never suggest a patch for such a change, and warn when the maintainer chose one.
@@ -163,6 +163,8 @@ Remind the user to raise the constraint in `composer.dev.json` in `drevops/eddy`
 ### Step 5: Write and display the notes
 
 Write the file to `.artifacts/release-notes-tooling-<NEW_VERSION>.md` (for example `release-notes-tooling-1.0.1.md`) using the structure and rules below. Then display its full contents to the user in a fenced `markdown` code block, ready to paste into the release description, together with the release's URL from Step 1 when the release exists.
+
+When the release doesn't exist yet, tell the maintainer to run `Release Eddy tooling` from the **Actions** tab with `NEW_VERSION`, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, and to paste the notes after it publishes. Don't start the workflow yourself: the release is the maintainer's call.
 
 ## Output structure
 

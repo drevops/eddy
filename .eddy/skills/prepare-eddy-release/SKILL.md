@@ -80,7 +80,7 @@ Generated projects install the tooling from the releases that the `drevops/eddy-
    git log --oneline SOURCE_SHA..origin/main -- .eddy/tooling/
    ```
 
-   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, with notes from `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`, then run this step again. Go on without them only when the maintainer says so. When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
+   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Release Eddy installer` stops on such a tag anyway. Go on without them only when the maintainer says so. When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
 
 4. Set the constraint to `~TOOLING_VERSION`, such as `~1.2.1`, in `composer.dev.json`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
 
