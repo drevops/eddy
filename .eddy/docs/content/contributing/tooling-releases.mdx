@@ -35,7 +35,7 @@ Each run of the workflow adds 1 commit to the mirror branch, with the subject of
 
 ## Release the package
 
-The `Release Eddy tooling` workflow, `.github/workflows/eddy-release-tooling.yml`, creates every release. You start it on Eddy's `main`. It releases the mirror commit whose files match `.eddy/tooling/` at the Eddy commit you start it on. Its build job checks and attests the release, its publish job creates the release after your approval, and its verify job checks the published release. The `create-eddy-tooling-release-notes` skill in `.eddy/skills/` writes the notes. The skill needs `git` and an authenticated GitHub CLI (`gh`).
+The `Release Eddy tooling` workflow, `.github/workflows/eddy-release-tooling.yml`, creates every release. You run it from the **Actions** tab on Eddy's `main`. It releases the mirror commit whose files match `.eddy/tooling/` at the Eddy commit you run it on. Its build job checks and attests the release, its publish job creates the release after your approval, and its verify job checks the published release. The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
 
 Follow 2 rules for every release:
 
@@ -44,29 +44,31 @@ Follow 2 rules for every release:
 
 To release the package:
 
-1. From a clone of Eddy, ask Claude Code to follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`. Claude Code lists only the skills in `.claude/skills/` as slash commands, so give it the path. The skill suggests a version and writes the notes to `.artifacts/release-notes-tooling-<version>.md`.
-2. Start the workflow on `main` with the version and the notes file:
-
-   ```bash
-   gh workflow run eddy-release-tooling.yml --repo drevops/eddy --ref main -f version=1.3.0 -F notes=@.artifacts/release-notes-tooling-1.3.0.md
-   ```
-
-3. On the **Actions** tab, open the run. The summary of its build job lists the mirror commit, the source commit and the checksum of the archive. Check them, then approve the `tooling-release` deployment of the publish job.
+1. On the **Actions** tab of `drevops/eddy`, select **Release Eddy tooling**, then click **Run workflow**.
+2. Keep **Use workflow from** on the `main` branch and enter the version. Then click **Run workflow**.
+3. Open the run. The summary of its build job lists the mirror commit, the source commit and the checksum of the archive. Check them, then click **Review deployments**, select `tooling-release` and click **Approve and deploy**.
 4. Confirm that the verify job passes. The release on `drevops/eddy-tooling` holds these assets, where `VERSION` is the version:
    - `eddy-tooling-VERSION.tar.gz`
    - `SHA256SUMS`
    - `eddy-tooling-VERSION.intoto.jsonl`
 5. If the release is a new minor or major version, or Eddy relies on what it ships, [raise the constraint](#raise-the-constraint) to it.
 
-Without the `notes` input, the release gets GitHub's changelog link. A published release keeps its notes editable, so you can paste the notes later.
+### Add the release notes
 
-The skill lists the commits that changed `.eddy/tooling/` since the highest published release. It describes each commit from its subject, or from its pull request, its issue or its diff when the subject isn't enough. It suggests a version from the changes and asks you to confirm it. When the newest release on the mirror has no notes, the skill writes the notes of that release instead.
+The `create-eddy-tooling-release-notes` skill in `.eddy/skills/` writes the notes of a published release. It needs `git` and an authenticated GitHub CLI (`gh`). A published release keeps its notes editable, so you can add them at any time after the release.
+
+To add the notes to a release:
+
+1. From a clone of Eddy, ask Claude Code to follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`. Claude Code lists only the skills in `.claude/skills/` as slash commands, so give it the path. The skill writes the notes to `.artifacts/release-notes-tooling-<version>.md`.
+2. On the release's page in `drevops/eddy-tooling`, click **Edit**, replace the notes with the contents of that file, and click **Update release**.
+
+The skill lists the commits that changed `.eddy/tooling/` between the release and the highest published release lower than it. It describes each commit from its subject, or from its pull request, its issue or its diff when the subject isn't enough. It takes the newest release while that release holds the default notes, which end with a `<!-- release-tooling:default-notes -->` marker. To pick a version before you release, ask the skill for the changes since the newest release, and it suggests a version from them.
 
 Generated projects accept every patch release within their `~` constraint. A project picks up a patch release when it installs the tooling from scratch, such as after `vendor/` is removed.
 
 ### Fix a failed release run
 
-To fix a failed run, start the workflow again with the same inputs, or re-run the failed job from the **Actions** tab:
+To fix a failed run, run the workflow again with the same version, or re-run the failed job from the **Actions** tab:
 
 - After the build job fails, the mirror holds nothing new. The usual cause is a run started before `Publish Eddy Tooling`, `eddy-publish-tooling.yml`, finished for the same commit. Wait for it to finish, then start the workflow again.
 - A re-run of the publish job reuses a draft that targets the same commit. It passes when the release is already published with the same `SHA256SUMS`.
