@@ -6,13 +6,13 @@ description: How the drevops/eddy-tooling package is published from Eddy and rel
 
 # Tooling releases
 
-Changes to the [tooling commands](../development/tooling.mdx) go into `.eddy/tooling/`, where the scaffold's own tests and builds use them straight away. Generated projects get them through releases of the `drevops/eddy-tooling` package. This page covers how the package is published and how to release it.
+Changes to the [tooling commands](../development/tooling.mdx) go into `.eddy/tooling/`, where the scaffold's own tests and builds use them straight away. Generated projects get them through releases of the `drevops/eddy-tooling` package. This page covers how the package is mirrored and how to release it.
 
-## How the package is published
+## How the package is mirrored
 
-On every push to `main`, `.github/workflows/eddy-mirror-tooling.yml` mirrors the `.eddy/tooling/` directory to the `main` branch of [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling), which Packagist serves. The workflow pushes with the `EDDY_TOOLING_DEPLOY_KEY` secret, a deploy key with write access to the mirror. It runs only in `drevops/eddy`, so a push to a fork publishes nothing.
+On every push to `main`, `.github/workflows/eddy-mirror-tooling.yml` mirrors the `.eddy/tooling/` directory to the `main` branch of [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling), which Packagist serves. The workflow pushes as the `DrevOps Eddy Publisher` GitHub App, with the App key from the `tooling-mirror` environment. It runs only in `drevops/eddy`, so a push to a fork mirrors nothing.
 
-The workflow also publishes each `drevops/eddy` branch whose name contains `eddy-tooling`, such as `feature/123-eddy-tooling-fix`, to the mirror branch of the same name. A change on either kind of branch reaches generated projects only with the next [release](#release-the-package), because their `~` constraint matches release tags only.
+The workflow also mirrors each `drevops/eddy` branch whose name contains `eddy-tooling`, such as `feature/123-eddy-tooling-fix`, to the mirror branch of the same name. A change on either kind of branch reaches generated projects only with the next [release](#release-the-package), because their `~` constraint matches release tags only.
 
 To try a published branch in a generated project before it merges:
 
@@ -35,16 +35,16 @@ Each run of the workflow adds 1 commit to the mirror branch, with the subject of
 
 ## Release the package
 
-The `Release Eddy tooling` workflow, `.github/workflows/eddy-release-tooling.yml`, creates every release. You run it from the **Actions** tab on Eddy's `main`. It releases the mirror commit whose files match `.eddy/tooling/` at the Eddy commit you run it on. Its build job checks and attests the release, its publish job creates the release after your approval, and its verify job checks the published release. The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
+The `Eddy - Release tooling` workflow, `.github/workflows/eddy-release-tooling.yml`, creates every release. You run it from the **Actions** tab on Eddy's `main`. It releases the mirror commit whose files match `.eddy/tooling/` at the Eddy commit you run it on. Its build job checks and attests the release, its create-release job creates the GitHub release after your approval, and its verify job checks the published release. The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
 
 Follow 2 rules for every release:
 
-- Release the tooling before every Eddy minor or major release. `Release Eddy` stops on a new minor without it (see [Raise the constraint](#raise-the-constraint)).
+- Release the tooling before every Eddy minor or major release. `Eddy - Release` stops on a new minor without it (see [Raise the constraint](#raise-the-constraint)).
 - Pick a version, such as `1.3.0`, that's higher than every published release, with no `v` prefix. A pre-release takes an `-alpha`, `-beta` or `-rc` suffix with an optional number, such as `1.3.0-rc.1`, because Packagist skips a tag that Composer can't parse. The workflow stops on any other suffix, on a lower version and on a pre-release of a released version.
 
 To release the package:
 
-1. On the **Actions** tab of `drevops/eddy`, select **Release Eddy tooling**, then click **Run workflow**.
+1. On the **Actions** tab of `drevops/eddy`, select **Eddy - Release tooling**, then click **Run workflow**.
 2. Keep **Use workflow from** on the `main` branch and enter the version. Then click **Run workflow**.
 3. Open the run. The summary of its build job lists the mirror commit, the source commit and the checksum of the archive. Check them, then click **Review deployments**, select `tooling-release` and click **Approve and deploy**.
 4. Confirm that the verify job passes. The release on `drevops/eddy-tooling` holds these assets, where `VERSION` is the version:
@@ -70,8 +70,8 @@ Generated projects accept every patch release within their `~` constraint. A pro
 
 The fix depends on the job that failed:
 
-- After the build job fails, the mirror holds nothing new. The usual cause is a run started before `Mirror Eddy tooling`, `eddy-mirror-tooling.yml`, finished for the same commit. Wait for it to finish, then run the workflow again with the same version.
-- After the publish job fails, open the run and click **Re-run failed jobs**. The release can be published even though the job failed, and a new run then stops in its build job because the tag exists. The re-run reuses a draft that targets the same commit. It passes when the release is already published with the same `SHA256SUMS`.
+- After the build job fails, the mirror holds nothing new. The usual cause is a run started before `Eddy - Mirror tooling`, `eddy-mirror-tooling.yml`, finished for the same commit. Wait for it to finish, then run the workflow again with the same version.
+- After the create-release job fails, open the run and click **Re-run failed jobs**. The release can be published even though the job failed, and a new run then stops in its build job because the tag exists. The re-run reuses a draft that targets the same commit. It passes when the release is already published with the same `SHA256SUMS`.
 - After the verify job fails, the release stays published and takes no new assets. Fix the cause on `main` and release a new version.
 
 The verify job warns when Packagist doesn't list the version within 5 minutes. Check the [package page](https://packagist.org/packages/drevops/eddy-tooling), and update the package there when its GitHub hook missed the tag.
@@ -88,10 +88,10 @@ Then update the examples on the [Tooling package](../development/tooling.mdx#how
 
 Publish the release before you raise the constraint. `~1.1.0` matches release tags only, so a project with it can't install the tooling until 1.1.0 is out. Generated projects receive the new constraint with their next scaffold update. The changed constraint makes `scripts/eddy-tooling` install the release on its next run. Without the raise, a project's checkout keeps the release it installed, even one that lacks what the new scaffold calls.
 
-The `Release Eddy` workflow enforces this order before it calls the installer and docs releases:
+The `Eddy - Release` workflow enforces this order before it builds the installer:
 
 - On every version tag, it stops unless the release that the constraint starts from is published.
-- On a minor or major version, such as `5.4.0` or `5.4.0-rc.1`, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag. The check leaves out `README.md`, because the raise rewrites its constraint example after the release. That release must also pass the [provenance check](#verify-a-release), which only releases from `Release Eddy tooling` have.
+- On a minor or major version, such as `5.4.0` or `5.4.0-rc.1`, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag. The check leaves out `README.md`, because the raise rewrites its constraint example after the release. That release must also pass the [provenance check](#verify-a-release), which only releases from `Eddy - Release tooling` have.
 
 2 [scaffold tests](scaffold-tests.mdx) guard the constraint:
 
@@ -100,50 +100,55 @@ The `Release Eddy` workflow enforces this order before it calls the installer an
 
 ## Release security
 
-Generated projects install the newest release within their `~` constraint on every fresh install. Composer installs the commit that Packagist lists for the tag, so anyone who can create a tag on the mirror can ship code to every project. Only the `Release Eddy tooling` workflow creates a tag, after a reviewer approves its run. Each release carries provenance that names the workflow and the Eddy commit.
+Generated projects install the newest release within their `~` constraint on every fresh install. Composer installs the commit that Packagist lists for the tag, so anyone who can create a tag on the mirror can ship code to every project. Every write to the mirror goes through the `DrevOps Eddy Publisher` GitHub App: `Eddy - Mirror tooling` pushes branches, and `Eddy - Release tooling` creates tags and releases after a reviewer approves its run. Each release carries provenance that names the workflow and the Eddy commit.
 
 The following table lists what each control stops:
 
 | Threat | Control |
 |---|---|
-| A leaked `EDDY_TOOLING_DEPLOY_KEY` pushes a tag to the mirror | The mirror's `tags` ruleset lets only the `DrevOps Eddy Publisher` App create, move or delete a tag. Deploy keys can't bypass it. |
-| A leaked deploy key pushes a commit to the mirror's `main` for the next release to pick up | The build job releases a mirror commit only when its tree matches `.eddy/tooling/` of the `drevops/eddy` commit the run starts from. |
-| A leaked deploy key pushes a workflow that releases with the mirror's own token | GitHub Actions is turned off on the mirror. |
-| A change to `.eddy/tooling/` reaches a release without a review | `.github/CODEOWNERS` requires a code owner's review of `.eddy/tooling/`, and the `main` ruleset of `drevops/eddy` requires a pull request. |
-| A workflow run on another branch of `drevops/eddy` reads the App key | The `tooling-release` environment holds the key and accepts deployments from `main` only. Its required reviewer approves every release. |
+| Someone other than the App creates a tag on the mirror | The mirror's `tags` ruleset lets only the `DrevOps Eddy Publisher` App create, move or delete a tag. |
+| A commit on the mirror's `main` that no `drevops/eddy` commit holds gets released | The build job releases a mirror commit only when its tree matches `.eddy/tooling/` of the `drevops/eddy` commit the run starts from. |
+| A workflow pushed to the mirror releases with the mirror's own token | GitHub Actions is turned off on the mirror. |
+| A change to `.eddy/tooling/` or a workflow reaches the mirror without a review | `.github/CODEOWNERS` requires a code owner's review of `.eddy/tooling/` and `.github/workflows/`, and the `main` ruleset of `drevops/eddy` requires a pull request. |
+| A workflow run on another branch of `drevops/eddy` reads the App key | The `tooling-mirror` environment accepts deployments from `main` and the branches whose name contains `eddy-tooling` only. The `tooling-release` environment accepts `main` only. |
+| A release goes out without your approval | The create-release job runs in the `tooling-release` environment, whose required reviewer approves every release. |
 | A published release changes afterward | Immutable releases lock the tag and the assets. |
 | A tag that came from elsewhere passes as a release | The build provenance names `eddy-release-tooling.yml` on `main` of `drevops/eddy`, and GitHub signs a release attestation of the tag and its assets. |
 | Packagist serves another commit for the version | The verify job compares the commit that Packagist lists with the tag. |
 
-The deploy key stays a repository secret of `drevops/eddy`, because `Mirror Eddy tooling` pushes branches with it on every push. With the `tags` ruleset in place, a leaked key reaches only mirror branches. Projects install release tags only.
+`Eddy - Mirror tooling` runs on every push with no approval, and its job reads the same App key. Code that reaches `main`, or a branch whose name contains `eddy-tooling`, can therefore use the App, which can create a tag. Code review guards `main`. A branch whose name contains `eddy-tooling` has no review, so only maintainers you trust with releases need write access to `drevops/eddy`.
 
 ### Set up the release
 
-The publish job writes to the mirror through a GitHub App, and an environment holds the App key. Set them up before the first release:
+Both workflows write to the mirror through a GitHub App, and 2 environments hold the App key. Set them up before the first release:
 
 1. Create a GitHub App owned by `drevops`, named `DrevOps Eddy Publisher`, with webhooks turned off and the **Contents: Read and write** repository permission. Install it on `drevops/eddy-tooling` only.
 2. Generate a private key for the App, and note its client ID.
-3. Create the `tooling-release` environment:
+3. Create the `tooling-release` and `tooling-mirror` environments:
 
    ```bash
    gh api -X PUT repos/drevops/eddy/environments/tooling-release
+   gh api -X PUT repos/drevops/eddy/environments/tooling-mirror
    ```
 
-4. Store the client ID as the `EDDY_PUBLISHER_APP_CLIENT_ID` variable of the environment, with the client ID in place of `CLIENT_ID`:
+4. Store the client ID as the `EDDY_PUBLISHER_APP_CLIENT_ID` variable of both environments, with the client ID in place of `CLIENT_ID`:
 
    ```bash
    gh variable set EDDY_PUBLISHER_APP_CLIENT_ID --env tooling-release --repo drevops/eddy --body CLIENT_ID
+   gh variable set EDDY_PUBLISHER_APP_CLIENT_ID --env tooling-mirror --repo drevops/eddy --body CLIENT_ID
    ```
 
-5. Store the private key as the `EDDY_PUBLISHER_APP_PRIVATE_KEY` secret of the environment, with the path of the key file in place of `KEY_FILE`:
+5. Store the private key as the `EDDY_PUBLISHER_APP_PRIVATE_KEY` secret of both environments, with the path of the key file in place of `KEY_FILE`:
 
    ```bash
    gh secret set EDDY_PUBLISHER_APP_PRIVATE_KEY --env tooling-release --repo drevops/eddy < KEY_FILE
+   gh secret set EDDY_PUBLISHER_APP_PRIVATE_KEY --env tooling-mirror --repo drevops/eddy < KEY_FILE
    ```
 
    Then delete the key file.
 6. In **Settings > Environments > tooling-release** of `drevops/eddy`, add yourself under **Required reviewers**. Limit **Deployment branches and tags** to the `main` branch.
-7. Apply the settings of `drevops/eddy-tooling` in [Mirror settings](#mirror-settings).
+7. In **Settings > Environments > tooling-mirror**, limit **Deployment branches and tags** to the `main` branch and the `*eddy-tooling*` and `**/*eddy-tooling*` branch patterns. Leave **Required reviewers** empty, so every push mirrors.
+8. Apply the settings of `drevops/eddy-tooling` in [Mirror settings](#mirror-settings).
 
 ### Mirror settings
 
@@ -157,13 +162,13 @@ The release flow relies on these settings of `drevops/eddy-tooling`:
 | GitHub Actions | Off |
 | Secret scanning | On |
 | Push protection | On |
-| Deploy keys | `Eddy GHA` only, with write access. `EDDY_TOOLING_DEPLOY_KEY` holds its private key. |
+| Deploy keys | None |
 
 On Packagist, every maintainer of `drevops/eddy-tooling` uses 2-factor authentication, and the package updates through its GitHub hook.
 
 ## Verify a release
 
-A release from `Release Eddy tooling` carries build provenance: a signed statement that `eddy-release-tooling.yml` on `main` of `drevops/eddy` built its archive. Its author on the mirror's **Releases** page is `drevops-eddy-publisher[bot]`. To check a release by hand, run these commands with the version in place of `1.3.0`:
+A release from `Eddy - Release tooling` carries build provenance: a signed statement that `eddy-release-tooling.yml` on `main` of `drevops/eddy` built its archive. Its author on the mirror's **Releases** page is `drevops-eddy-publisher[bot]`. To check a release by hand, run these commands with the version in place of `1.3.0`:
 
 1. Download the release assets:
 
@@ -191,6 +196,6 @@ A release from `Release Eddy tooling` carries build provenance: a signed stateme
    diff -r tooling-check/eddy-tooling-1.3.0 vendor/drevops/eddy-tooling
    ```
 
-Releases before `Release Eddy tooling` carry no provenance. GitHub's release attestation covers 1.2.0 and later, the releases published after the mirror turned on immutable releases.
+Releases before `Eddy - Release tooling` carry no provenance. GitHub's release attestation covers 1.2.0 and later, the releases published after the mirror turned on immutable releases.
 
 {/* cspell:ignore intoto */}

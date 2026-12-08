@@ -63,7 +63,7 @@ Tests are tagged `p0` to `p5` so CI can run them as parallel jobs, and the test 
 | `p3`  | `AhoyTest`, plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets.                 | The build setup, Ahoy and a WebDriver backend. |
 | `p4`  | `MakeTest`, plus `GeneratedProjectTest`, which generates a theme and a module that each bundle an extension of the other type, then builds, lints and tests them through `make`, and `HiddenProjectPathTest`, which runs the unit tests with coverage in a project below a hidden directory. | The build setup, `make` and a WebDriver backend. |
 | `p5`  | `XdebugTest`, the XDebug toggle through both wrappers.                                                                 | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
-| `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |
+| `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-build-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |
 
 Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. CI also upgrades SQLite for every group except `p0`. `p5` is the only group that loads the xdebug extension in place of pcov.
 
@@ -92,12 +92,12 @@ To regenerate the fixtures:
 
 ## Continuous integration
 
-The `Test Eddy` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 4 jobs:
+The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 4 jobs:
 
 - `eddy-test-tooling` runs the suite in the `p0` to `p5` groups on Ubuntu, macOS and Windows. It runs `p3` and `p4` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
 - `eddy-test-embed` verifies the Prompty release that the `@embed-start` marker of `install.php` names, by its attestation and its GPG signature. Then it checks the embedded code against that release, and checks that a changed copy fails.
-- `eddy-test-docs` builds and tests these docs and deploys them to Netlify (see [Documentation](documentation.mdx)).
-- `eddy-test-actions` lints the workflows with yamllint and actionlint, and checks them for security issues with Zizmor.
+- `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
+- `eddy-test-workflows` lints the workflows with yamllint and actionlint, and checks them for security issues with Zizmor.
 
 `install.php` deletes every `.github/workflows/eddy-*.yml` from generated projects (see [What lives where](README.mdx#what-lives-where)).
 

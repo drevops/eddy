@@ -80,7 +80,7 @@ Generated projects install the tooling from the releases that the `drevops/eddy-
    git log --oneline SOURCE_SHA..origin/main -- .eddy/tooling/
    ```
 
-   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Release Eddy` stops on such a tag anyway. Go on without them only when the maintainer says so. When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
+   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Eddy - Release` stops on such a tag anyway. Go on without them only when the maintainer says so. When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
 
 4. Set the constraint to `~TOOLING_VERSION`, such as `~1.2.1`, in `composer.dev.json`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
 
@@ -184,7 +184,7 @@ The root `package.json` holds the linters and the test runner that projects with
 
 ## Step 5: Set the dev container image tag
 
-The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image at the tag of a release, never `canary`. `install.php` renders the image of each project's PHP version from it, and the release's `Eddy dev container` run publishes the image under that tag. A checkout of `main` after the release then names an image that exists.
+The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image at the tag of a release, never `canary`. `install.php` renders the image of each project's PHP version from it, and the release's `Eddy - Build devcontainer` run pushes the image under that tag. A checkout of `main` after the release then names an image that exists.
 
 1. Set the tag of the `image` line to `VERSION`, and drop any `@sha256:` digest after it:
 
@@ -227,7 +227,7 @@ Open the pull request with the `/open-pr` skill. Its description lists:
 - Each new major left out, for the maintainer to decide.
 - The dev container image tag.
 
-CI builds every Drupal major with the new dependencies, and the `Eddy dev container` workflow builds the images under the new tag. After the pull request merges, release the version as `RELEASING.md` describes.
+CI builds every Drupal major with the new dependencies, and the `Eddy - Build devcontainer` workflow builds the images under the new tag. After the pull request merges, release the version as `RELEASING.md` describes.
 
 ## Command rules - CRITICAL
 

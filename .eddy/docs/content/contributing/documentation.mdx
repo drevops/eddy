@@ -108,7 +108,7 @@ Automated checks miss some problems, so every page also needs these from its aut
 
 ## Checks on pull requests
 
-The `Test Eddy` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. Its `eddy-test-docs` job runs these steps in order:
+The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. Its `eddy-test-site` job runs these steps in order:
 
 1. Installs the dependencies
 2. Builds the site
@@ -124,7 +124,7 @@ The job fails on any of these:
 - A failed upload to Codecov, while `CODECOV_TOKEN` is set
 - An accessibility violation
 
-A failed check skips the Netlify deployment of the [development site and the previews](#the-development-site-and-previews).
+The [development site and the previews](#the-development-site-and-previews) deploy from their own workflow, so a failed check doesn't stop them.
 
 The `p0` group of the [scaffold tests](scaffold-tests.mdx) also checks the pages against the code, with `DocumentationTest`. To run that test from the root of your clone:
 
@@ -142,21 +142,21 @@ The `p0` group of the [scaffold tests](scaffold-tests.mdx) also checks the pages
 
 ## The development site and previews
 
-The `eddy-test-docs` job deploys the built site to [Netlify](https://www.netlify.com/):
+The `eddy-deploy-site-dev` job of the `Eddy - Deploy site` workflow, `.github/workflows/eddy-deploy-site.yml`, deploys the site to [Netlify](https://www.netlify.com/):
 
 - Every push to `main` updates the [development site](https://drevops-eddy-docs.netlify.app).
 - Every pull request from the repository itself, against `main` or a `feature/**` branch, gets a preview of its own, linked in a comment on the pull request.
 
-The deployment runs only when the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set. GitHub doesn't pass repository secrets to a pull request from a fork, so such a pull request gets no preview. It still builds and tests the docs.
+The deployment runs only when the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set. GitHub doesn't pass repository secrets to a pull request from a fork, so such a pull request gets no preview. The `eddy-test-site` job still builds and tests it.
 
 These builds show "development" as the version in the footer, and search engines don't index them.
 
 ## The published site
 
-`.github/workflows/eddy-release-docs.yml` publishes the docs to [eddy.drevops.com](https://eddy.drevops.com) on GitHub Pages, in these cases:
+The `eddy-deploy-site-prod` job of `.github/workflows/eddy-deploy-site.yml` deploys the site to [eddy.drevops.com](https://eddy.drevops.com) on GitHub Pages, in these cases:
 
-- On a version tag push, when the `Release Eddy` workflow calls it with the tag as the version. A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, and its commit must be on `main`. Any other tag fails the run before the build.
-- On a manual run of the `Release Eddy docs` workflow from **Actions**, with the version you type. The version must be a tag on `main`, such as `5.0.0`. Any other version fails the run before the build. Without a version, the workflow takes the tag you run it from, or the nearest version tag of the branch, such as `5.0.0`.
+- On a version tag push, with the tag as the version. A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, and its commit must be on `main`. Any other tag fails the run before the build.
+- On a manual run of `Eddy - Deploy site` from **Actions**, with the version you enter, which is required. The version must be a tag on `main`, such as `5.0.0`. Any other version fails the run before the build. The run builds the site of the branch you run it from.
 
 The workflow runs only in `drevops/eddy`, and a newer run cancels 1 that's still in progress. The repository's GitHub Pages source must be **GitHub Actions**. The `github-pages` environment must let the tag or the branch you run from deploy.
 
@@ -164,8 +164,8 @@ The workflow reads the site URL and base path from the GitHub Pages settings, so
 
 ## The installer
 
-A development build, such as a local build, the development site or a preview, serves the root `install.php` at `/install`. `src/installer.js` writes the file after the build, with the `git describe` output of its commit in place of the version placeholder, so its installer installs that commit. A release build serves no installer, and the docs release workflow fails when the build holds `/install`. On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release.
+A development build, such as a local build, the development site or a preview, serves the root `install.php` at `/install`. `src/installer.js` writes the file after the build, with the `git describe` output of its commit in place of the version placeholder, so its installer installs that commit. A release build serves no installer, and the prod site job fails when the build holds `/install`. On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release.
 
-`.github/workflows/eddy-release-installer.yml` builds that installer when you push a version tag, or when you run `Release Eddy installer` from **Actions**. It stamps `install.php` with the version and with the URL and SHA-256 checksum of the template archive, through `scripts/stamp-installer.mjs` and `stampInstaller()` from `src/installer.js`. Then it signs and attests the files, attaches them to the draft release and publishes the release. [`RELEASING.md`](https://github.com/drevops/eddy/blob/main/RELEASING.md) covers each step and how to release a version.
+`.github/workflows/eddy-release.yml` builds that installer when you push a version tag. It stamps `install.php` with the version and with the URL and SHA-256 checksum of the template archive, through `scripts/stamp-installer.mjs` and `stampInstaller()` from `src/installer.js`. Then it signs and attests the files, attaches them to the draft release and publishes the release. [`RELEASING.md`](https://github.com/drevops/eddy/blob/main/RELEASING.md) covers each step and how to release a version.
 
 {/* cspell:ignore fraunces figtree */}

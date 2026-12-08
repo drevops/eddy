@@ -245,7 +245,7 @@ jobs:
             # The marker lets 'create-eddy-tooling-release-notes' tell these
             # notes from the full ones that replace them.
             {
-              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Release Eddy tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
+              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Eddy - Release tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
               echo
               echo "[Tooling changes](${source_url}/commits/${GITHUB_SHA}/.eddy/tooling) in \`${GITHUB_REPOSITORY}\`."
               echo
