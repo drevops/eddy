@@ -1,17 +1,17 @@
-name: Publish Eddy Tooling
+name: Mirror Eddy tooling
 
 # Mirrors '.eddy/tooling/' to the branch of the same name in the read-only
 # 'drevops/eddy-tooling' repository.
 #
-# Besides 'main', a branch whose name contains 'eddy-tooling' is published, so
-# a tooling change can be installed from the mirror before it merges.
+# Besides 'main', a branch whose name contains 'eddy-tooling' is mirrored too,
+# so a tooling change can be installed from the mirror before it merges.
 #
 # Each run adds 1 commit with the pushed commit's subject, even when the
 # directory is unchanged.
 #
 # Runs queue rather than overlap, and GitHub cancels a queued run when a newer
 # push arrives. A push in a quick burst can get no commit of its own, but the
-# latest state is always published.
+# latest state is always mirrored.
 #
 # The 'EDDY_TOOLING_DEPLOY_KEY' secret holds a deploy key with write access to
 # the mirror.
@@ -23,14 +23,14 @@ on:
       - '**eddy-tooling**'
 
 concurrency:
-  group: eddy-publish-tooling-${{ github.ref }}
+  group: eddy-mirror-tooling-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  eddy-publish-tooling:
+  eddy-mirror-tooling:
     if: github.repository == 'drevops/eddy'
 
     runs-on: ubuntu-26.04
@@ -50,7 +50,7 @@ jobs:
           key: ${{ secrets.EDDY_TOOLING_DEPLOY_KEY }}
           known_hosts: unnecessary
 
-      - name: Publish '.eddy/tooling/' to 'drevops/eddy-tooling'
+      - name: Mirror '.eddy/tooling/' to 'drevops/eddy-tooling'
         env:
           SOURCE_DIR: ${{ github.workspace }}/.eddy/tooling
           BRANCH: ${{ github.ref_name }}
@@ -73,10 +73,10 @@ jobs:
           find "${work_dir}" -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
           cp -R "${SOURCE_DIR}/." "${work_dir}/"
 
-          git -C "${work_dir}" config user.name 'Eddy Publisher'
+          git -C "${work_dir}" config user.name 'Eddy Mirror'
           git -C "${work_dir}" config user.email 'noreply@drevops.com'
           git -C "${work_dir}" add --all
           git -C "${work_dir}" commit --quiet --allow-empty --message "${subject}" --message "Source: ${REPO_SRC}@${SHA}"
           git -C "${work_dir}" push --quiet origin "${BRANCH}"
 
-          echo "Published ${REPO_SRC}@${SHA} to drevops/eddy-tooling ${BRANCH}."
+          echo "Mirrored ${REPO_SRC}@${SHA} to drevops/eddy-tooling ${BRANCH}."
