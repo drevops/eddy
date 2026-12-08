@@ -1,21 +1,27 @@
 name: Release Eddy docs
 
-# Publishes '.eddy/docs' to GitHub Pages on a version tag on 'main', or on a
-# manual run. The site holds no installer: 'eddy-release-installer.yml'
-# attaches it to the release.
+# Publishes '.eddy/docs' of the ref the run starts from to GitHub Pages, with a
+# version in the footer. The site holds no installer:
+# 'eddy-release-installer.yml' attaches it to the release.
+#
+# 'eddy-release.yml' calls it with the pushed tag. A manual run takes the
+# version input, the tag the run starts from, or the nearest version tag of the
+# branch, in that order, so a docs fix on 'main' deploys between releases.
 #
 # The site URL and base path come from the GitHub Pages settings at build
 # time, so a custom domain set there takes effect on the next run.
 
 on:
-  push:
-    tags:
-      - '[0-9]+.[0-9]+.[0-9]+'
-      - '[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_call:
+    inputs:
+      version:
+        description: Version tag shown in the footer.
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version, which must be an existing tag. Leave empty for the tag, or the git describe output of the branch.'
+        description: Version tag shown in the footer, such as 5.4.0. Empty takes the nearest version tag of the branch.
         required: false
         type: string
 
@@ -59,30 +65,24 @@ jobs:
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
-      # The tag filter can't check the branch, and its '-*' takes any suffix.
-      - name: Check release tag
-        if: github.event_name == 'push'
+      - name: Resolve release version
         env:
+          INPUT_VERSION: ${{ inputs.version }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '${GITHUB_REF_NAME}' is not a version."; exit 1; }
-          git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${GITHUB_REF_NAME}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
-
-      - name: Set release version
-        env:
-          INPUTS_VERSION: ${{ github.event.inputs.version }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ -n "${INPUTS_VERSION}" ]; then
-            version="${INPUTS_VERSION}"
-            git show-ref --verify --quiet "refs/tags/${version}" || { echo "::error::Version ${version} is not a tag of this repository."; exit 1; }
-          elif [ "${REF_TYPE}" = "tag" ]; then
-            version="${REF_NAME}"
-          else
-            version="$(git describe --tags --always)"
+          version="${INPUT_VERSION}"
+          if [ -z "${version}" ] && [ "${GITHUB_REF_TYPE}" = 'tag' ]; then
+            version="${GITHUB_REF_NAME}"
           fi
-          echo "RELEASE_VERSION=${version}" >> "$GITHUB_ENV"
+          if [ -z "${version}" ]; then
+            version="$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' HEAD)" || { echo '::error::The branch has no version tag. Enter a version.'; exit 1; }
+          fi
+
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'${version}' is not a version."; exit 1; }
+          sha="$(git rev-parse --verify --quiet "refs/tags/${version}^{commit}")" || { echo "::error::Version ${version} is not a tag of this repository."; exit 1; }
+          git merge-base --is-ancestor "${sha}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${version}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
+
+          echo "RELEASE_VERSION=${version}" >> "${GITHUB_ENV}"
           echo "Release version: ${version}"
 
       - name: Install dependencies

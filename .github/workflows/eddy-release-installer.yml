@@ -1,23 +1,35 @@
 name: Release Eddy installer
 
 # Attaches 'install.php', the template archive it downloads, 'SHA256SUMS',
-# 'SHA256SUMS.asc' and the attestation bundle to the draft release of a pushed
-# version tag, publishes the release, then checks the published files.
+# 'SHA256SUMS.asc' and the attestation bundle to the draft release of a version
+# tag, publishes the release, then checks the published files.
 # eddy.drevops.com/install redirects to the 'install.php' of the latest release.
+#
+# 'eddy-release.yml' calls it with the pushed tag. A manual run takes the
+# version input, the tag the run starts from, or the nearest version tag of the
+# branch, in that order.
 #
 # An immutable release takes no assets once published, so every asset goes on
 # the draft before the release is published.
 
 on:
-  push:
-    tags:
-      - '[0-9]+.[0-9]+.[0-9]+'
-      - '[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_call:
+    inputs:
+      version:
+        description: Version tag to release.
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version tag to release, such as 5.4.0. Empty takes the nearest version tag of the branch.
+        required: false
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: eddy-release-installer-${{ github.ref_name }}
+  group: eddy-release-installer-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -35,13 +47,45 @@ jobs:
       id-token: write # Sign the attestations.
       attestations: write # Record the attestations.
 
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The tag check reads the history of the default branch.
+          # The version check reads the tags and the history of the default
+          # branch.
           fetch-depth: 0
           persist-credentials: false
+
+      # The version becomes part of asset names and URLs. The build uses the
+      # files of its tag, whatever ref the run starts from.
+      - name: Resolve release version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          version="${INPUT_VERSION}"
+          if [ -z "${version}" ] && [ "${GITHUB_REF_TYPE}" = 'tag' ]; then
+            version="${GITHUB_REF_NAME}"
+          fi
+          if [ -z "${version}" ]; then
+            version="$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' HEAD)" || { echo '::error::The branch has no version tag. Enter a version.'; exit 1; }
+          fi
+
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'${version}' is not a version."; exit 1; }
+          sha="$(git rev-parse --verify --quiet "refs/tags/${version}^{commit}")" || { echo "::error::Version ${version} is not a tag of this repository."; exit 1; }
+          git merge-base --is-ancestor "${sha}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${version}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
+          git checkout --quiet --detach "${sha}"
+
+          echo "RELEASE_VERSION=${version}" >> "${GITHUB_ENV}"
+          echo "RELEASE_ARCHIVE=eddy-${version}.tar.gz" >> "${GITHUB_ENV}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          echo "Release version: ${version} (${sha})"
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -53,64 +97,6 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: 8.3
-
-      # The tag becomes part of asset names and URLs.
-      - name: Check release tag
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '${GITHUB_REF_NAME}' is not a version."; exit 1; }
-          git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${GITHUB_REF_NAME}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
-          echo "RELEASE_VERSION=${GITHUB_REF_NAME}" >> "${GITHUB_ENV}"
-          echo "RELEASE_ARCHIVE=eddy-${GITHUB_REF_NAME}.tar.gz" >> "${GITHUB_ENV}"
-
-      # Projects install the newest tooling release that the constraint allows,
-      # so a new minor or major ships only with '.eddy/tooling/' released.
-      - name: Check tooling release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TOOLING_REPO: drevops/eddy-tooling
-        run: |
-          constraint="$(jq -r '."require-dev"."drevops/eddy-tooling" // empty' composer.dev.json)"
-          [[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || { echo "::error::The tooling constraint '${constraint}' in composer.dev.json is not a '~X.Y.Z' constraint."; exit 1; }
-          floor="${BASH_REMATCH[1]}"
-          minor="${BASH_REMATCH[2]}"
-
-          if ! releases="$(gh release list --repo "${TOOLING_REPO}" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
-            echo "::error::Could not list the releases of ${TOOLING_REPO}."
-            exit 1
-          fi
-          if ! grep -qxF "${floor}" <<< "${releases}"; then
-            echo "::error::Tooling ${floor}, which the constraint '${constraint}' starts from, is not a published release of ${TOOLING_REPO}. Release the tooling first."
-            exit 1
-          fi
-
-          if [[ ! "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.0(-|$) ]]; then
-            echo "Tooling ${floor} is published. ${RELEASE_VERSION} is a patch release, so unreleased tooling changes are allowed."
-            exit 0
-          fi
-
-          tooling="$(grep -E "^${minor//./\\.}\.[0-9]+$" <<< "${releases}" | sort -V | tail -n 1)"
-
-          # Raising the constraint after the release rewrites its example in
-          # 'README.md', so that file is left out of the comparison.
-          git fetch --quiet --no-tags --depth 1 "https://github.com/${TOOLING_REPO}.git" "refs/tags/${tooling}"
-          released_tree="$(git ls-tree FETCH_HEAD | awk -F '\t' '$2 != "README.md"')"
-          source_tree="$(git ls-tree "${GITHUB_SHA}:.eddy/tooling" | awk -F '\t' '$2 != "README.md"')"
-          if [ "${released_tree}" != "${source_tree}" ]; then
-            echo "::error::Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md'. Release the tooling and raise the constraint first."
-            exit 1
-          fi
-
-          tooling_dir="${RUNNER_TEMP}/tooling"
-          mkdir -p "${tooling_dir}"
-          if ! gh release download "${tooling}" --repo "${TOOLING_REPO}" --dir "${tooling_dir}" --pattern "eddy-tooling-${tooling}.tar.gz" --pattern "eddy-tooling-${tooling}.intoto.jsonl"; then
-            echo "::error::Tooling ${tooling} has no attested archive. Release the tooling with the 'Release Eddy tooling' workflow and raise the constraint first."
-            exit 1
-          fi
-          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml"
-          gh attestation verify "${tooling_dir}/eddy-tooling-${tooling}.tar.gz" --bundle "${tooling_dir}/eddy-tooling-${tooling}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main
-          echo "Tooling ${tooling} holds '.eddy/tooling/' of ${RELEASE_VERSION} and passes its provenance check."
 
       - name: Build template archive
         run: |
@@ -263,7 +249,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.eddy-release-installer-build.outputs.version }}
+      RELEASE_SHA: ${{ needs.eddy-release-installer-build.outputs.sha }}
 
     steps:
       - name: Download release assets
@@ -287,8 +274,8 @@ jobs:
           check_tag() {
             local tag_sha
             tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
-            if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
-              echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
+            if [ "${tag_sha}" != "${RELEASE_SHA}" ]; then
+              echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${RELEASE_SHA}, which the assets were built from."
               exit 1
             fi
           }
@@ -374,7 +361,9 @@ jobs:
           gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
 
   eddy-release-installer-verify:
-    needs: eddy-release-installer-publish
+    needs:
+      - eddy-release-installer-build
+      - eddy-release-installer-publish
 
     runs-on: ubuntu-26.04
 
@@ -383,7 +372,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_VERSION: ${{ github.ref_name }}
+      RELEASE_VERSION: ${{ needs.eddy-release-installer-build.outputs.version }}
 
     steps:
       - name: Checkout code
