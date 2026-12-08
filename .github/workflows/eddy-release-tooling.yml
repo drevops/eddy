@@ -5,6 +5,10 @@ name: Release Eddy tooling
 # commit, 'SHA256SUMS' and the attestation bundle to a draft, publishes it,
 # then checks the published release.
 #
+# The release gets default notes that name its source and the provenance
+# check. A published immutable release keeps its notes editable, so the full
+# notes replace them afterward.
+#
 # The publish job holds the only credential that writes to the mirror's
 # releases: a GitHub App token, read from the 'tooling-release' environment.
 
@@ -14,10 +18,6 @@ on:
       version:
         description: Version to release, such as 1.3.0, with no 'v'.
         required: true
-        type: string
-      notes:
-        description: Release notes in Markdown. Empty generates a changelog link.
-        required: false
         type: string
 
 permissions: {}
@@ -192,7 +192,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ env.MIRROR_REPO }}
-          NOTES: ${{ inputs.notes }}
         run: |
           # Prints 'draft', 'published' or 'none'.
           release_state() {
@@ -231,12 +230,32 @@ jobs:
           fi
 
           if [ "${state}" = 'none' ]; then
-            if [ -n "${NOTES}" ]; then
-              printf '%s\n' "${NOTES}" > "${RUNNER_TEMP}/notes.md"
-              gh release create "${RELEASE_VERSION}" --draft --title "${RELEASE_VERSION}" --target "${MIRROR_SHA}" --notes-file "${RUNNER_TEMP}/notes.md"
-            else
-              gh release create "${RELEASE_VERSION}" --draft --title "${RELEASE_VERSION}" --target "${MIRROR_SHA}" --generate-notes
-            fi
+            # The build job checked that no published release is higher.
+            previous="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)"
+            source_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+            signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml"
+
+            # The marker lets 'create-eddy-tooling-release-notes' tell these
+            # notes from the full ones that replace them.
+            {
+              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Release Eddy tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
+              echo
+              echo "[Tooling changes](${source_url}/commits/${GITHUB_SHA}/.eddy/tooling) in \`${GITHUB_REPOSITORY}\`."
+              echo
+              echo 'Check the provenance of the archive:'
+              echo
+              echo '```bash'
+              echo "gh attestation verify eddy-tooling-${RELEASE_VERSION}.tar.gz --bundle eddy-tooling-${RELEASE_VERSION}.intoto.jsonl --repo ${GITHUB_REPOSITORY} --signer-workflow ${signer} --source-ref refs/heads/main"
+              echo '```'
+              if [ -n "${previous}" ]; then
+                echo
+                echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${MIRROR_REPO}/compare/${previous}...${RELEASE_VERSION}"
+              fi
+              echo
+              echo '<!-- release-tooling:default-notes -->'
+            } > "${RUNNER_TEMP}/notes.md"
+
+            gh release create "${RELEASE_VERSION}" --draft --title "${RELEASE_VERSION}" --target "${MIRROR_SHA}" --notes-file "${RUNNER_TEMP}/notes.md"
           fi
 
           prerelease='false'
