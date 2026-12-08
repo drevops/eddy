@@ -1,8 +1,58 @@
 # Release Eddy
 
-Follow this guide to release a new version of Eddy. It's for maintainers of `drevops/eddy`, and it covers the tag push, the signing key, the docs deploy, the dev container images and the checks on a published installer. To change Eddy itself, follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Follow this guide to release Eddy, or to release 1 of its parts on its own: the tooling, the installer or the docs. It's for maintainers of `drevops/eddy`. To change Eddy itself, follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 `php install.php` deletes this file from generated projects.
+
+## How a release fits together
+
+You release Eddy by pushing a version tag, which starts the `Release Eddy` workflow. `Release Eddy` calls the installer and docs releases with that version. The tooling has a release of its own, which you run by hand first, so the `drevops/eddy-tooling` constraint in `composer.dev.json` can point at it.
+
+```
+ RELEASE EDDY   (you do the 3 numbered steps)
+ ════════════
+ 1. Actions > Release Eddy tooling > Run workflow, version 1.3.0
+      eddy-release-tooling.yml           [you approve: tooling-release]
+        ├─ checks: version higher than every release, tag doesn't exist
+        └─ publishes drevops/eddy-tooling 1.3.0
+             through the DrevOps Eddy Publisher App, attested
+
+ 2. Merge the prepare-eddy-release pull request (by hand)
+      composer.dev.json: "drevops/eddy-tooling": "~1.3.0"
+
+ 3. git push origin 5.4.0
+      eddy-release.yml "Release Eddy"
+        ├─ checks: tag on main, tooling released and attested
+        ├─ eddy-release-installer.yml    [you approve: release]
+        │    └─ publishes the 5.4.0 release: install.php, eddy-5.4.0.tar.gz,
+        │       SHA256SUMS signed with GPG, attestation bundle
+        └─ eddy-release-docs.yml         [no approval]
+             └─ deploys eddy.drevops.com, footer 5.4.0
+
+      the same push also starts:
+        eddy-devcontainer.yml ── ghcr.io images tagged 5.4.0
+        Test ── Deploy ── drevops/eddy_destination
+
+ RELEASE 1 PART ON ITS OWN   (Actions > <workflow> > Run workflow on main)
+ ═════════════════════════
+ Release Eddy tooling     version required    new tag on drevops/eddy-tooling
+ Release Eddy installer   version optional    assets of an existing Eddy tag
+ Release Eddy docs        version optional    site of the branch you run from
+ An empty version means the nearest version tag of the branch.
+```
+
+The following table lists the workflows in the **Actions** tab that take part in a release:
+
+| Workflow | File | Runs on | Does |
+|---|---|---|---|
+| `Draft release notes` | `draft-release-notes.yml` | Every push to `main` | Keeps a draft release with the merged pull requests, through Release Drafter |
+| `Mirror Eddy tooling` | `eddy-mirror-tooling.yml` | Every push to `main` | Copies `.eddy/tooling/` to the `main` branch of `drevops/eddy-tooling`. It creates no tag and no release |
+| `Release Eddy tooling` | `eddy-release-tooling.yml` | A manual run | Tags a mirror commit as a tooling version and publishes its release |
+| `Release Eddy` | `eddy-release.yml` | A pushed version tag | Checks the tag and the tooling, then calls the installer and docs releases |
+| `Release Eddy installer` | `eddy-release-installer.yml` | `Release Eddy`, or a manual run | Signs, attests and attaches the installer to the release, then publishes it |
+| `Release Eddy docs` | `eddy-release-docs.yml` | `Release Eddy`, or a manual run | Deploys the documentation site to [eddy.drevops.com](https://eddy.drevops.com) |
+| `Eddy dev container` | `eddy-devcontainer.yml` | A pushed version tag, among others | Publishes the dev container images of the version |
+| `Deploy` | `deploy.yml` | `Test` passing on a tag | Pushes the tag to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination) |
 
 ## Before you begin
 
@@ -10,99 +60,93 @@ Make sure you have the following:
 
 - The maintain or admin role on `drevops/eddy`. The `tags` ruleset in [Repository settings](#repository-settings) lets only those roles push a tag.
 - A `main` with every change of the release merged and every required check passing.
-- For a minor or major version, a tooling release that holds `.eddy/tooling/` of the commit you tag, apart from `README.md`, created with the `Release Eddy tooling` workflow. [Tooling releases](https://eddy.drevops.com/contributing/tooling-releases#release-the-package) shows how to create one.
-- The pull request from the `prepare-eddy-release` skill, merged. It raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the dev container image tag in `.devcontainer/devcontainer.json` to the version. To run it, ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version.
-- The signing key in `release`, the GitHub Actions environment that holds the signing secrets, as [Store the signing key](#store-the-signing-key) describes.
+- The signing key in the `release` environment, as [Store the signing key](#store-the-signing-key) describes.
+- The `DrevOps Eddy Publisher` App key in the `tooling-release` environment, as [Set up the release](https://eddy.drevops.com/contributing/tooling-releases#set-up-the-release) describes.
 
-## Release a version
+## Release Eddy
 
-You release a version by pushing its tag. The tag starts `Release Eddy installer`, which attaches the installer files to the draft release and then publishes it. The draft comes from the `Draft release notes` workflow, which runs Release Drafter on every push to `main` to list the merged pull requests.
+A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, with no `v`. A published release is immutable, so it takes no new assets. Follow 4 rules for every release:
 
-A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, with no `v`. A published release is immutable, so it takes no new assets. Follow 3 rules for every release:
-
+- Release the tooling first. For a minor or major version, `Release Eddy` fails unless the newest tooling release that the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check.
 - Release only by pushing the tag. The **Publish release** button publishes the draft without the installer, and the only fix is a new version.
-- Push the tag from `main`. The workflows stop on a tag whose commit isn't on `main`.
+- Push the tag from `main`. `Release Eddy` stops on a tag whose commit isn't on `main`.
 - Push 1 version tag at a time. Every release starts from the same Release Drafter draft.
 
 To release a version:
 
-1. Optional: On the **Releases** page, click **Edit** on the draft release and edit its notes. The workflow sets the tag and the title to the version you push.
-2. On an up-to-date `main`, tag the commit and push the tag:
+1. Release the tooling, as [Release the tooling](#release-the-tooling) describes. For a patch version, skip this step when projects need no tooling change.
+2. Ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version, then merge the pull request it opens. The pull request raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the dev container image tag in `.devcontainer/devcontainer.json` to the version.
+3. Optional: On the **Releases** page, click **Edit** on the draft release and edit its notes. `Release Eddy installer` sets the tag and the title to the version you push.
+4. On an up-to-date `main`, tag the commit and push the tag:
 
    ```bash
    git tag 5.2.1
    git push origin 5.2.1
    ```
 
-3. On the **Actions** tab, open the `Release Eddy installer`, `Release Eddy docs` and `Eddy dev container` runs for the tag. Confirm that all 3 pass. When the `release` environment has required reviewers, approve the run so its build job can read the signing key.
-4. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
+5. On the **Actions** tab, open the `Release Eddy` run for the tag. Click **Review deployments**, select `release` and click **Approve and deploy**, so the installer's build job can read the signing key.
+6. Confirm that the `Release Eddy` and `Eddy dev container` runs pass.
+7. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
    - `install.php`
    - `eddy-TAG.tar.gz`
    - `SHA256SUMS`
    - `SHA256SUMS.asc`
    - `eddy-TAG.intoto.jsonl`
 
-The workflow publishes a tag with a suffix as a pre-release, which never becomes the latest release. A version older than the latest release leaves "latest" on the newer one.
+The installer release publishes a tag with a suffix as a pre-release, which never becomes the latest release. A version older than the latest release leaves "latest" on the newer one.
 
-## What the tag starts
+## Release 1 part on its own
 
-`Release Eddy installer`, defined in `.github/workflows/eddy-release-installer.yml`, runs 3 jobs. Only the first job reads the signing key, and only the second one writes to the repository.
+Each part has a workflow that you run from the **Actions** tab: select the workflow, click **Run workflow** and keep **Use workflow from** on `main`. The installer and docs releases take an optional version. Without one, they take the nearest version tag of the branch, which on `main` is the latest Eddy release.
 
-`eddy-release-installer-build` runs in the `release` environment with a read-only token:
+### Release the tooling
 
-1. Checks that the tag is a version and that its commit is on `main`.
-2. Checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, apart from `README.md`, and passes its provenance check.
-3. Builds `eddy-TAG.tar.gz` from the tag with `git archive`. GitHub builds its own archives on demand, with no promise that their bytes stay the same, so the release carries an archive of its own.
-4. Stamps `install.php` with the version and with the URL and SHA-256 checksum of the archive, through `.eddy/docs/scripts/stamp-installer.mjs`. Then it checks that the installer reports the version and holds the URL and the checksum.
-5. Runs the stamped installer in an empty directory against the local archive. The installer verifies the archive against the stamped checksum and installs an extension.
-6. Writes `SHA256SUMS` for the installer and the archive. It fetches the key that keys.openpgp.org has confirmed for the `RELEASE_GPG_KEY_EMAIL` address, and stops unless it's the key in `GPG_PRIVATE_KEY`. Then it signs the file as `SHA256SUMS.asc`, with `GPG_PASSPHRASE` when the key has one, and checks the signature with `gpgv` against the keyserver's copy.
-7. Checks the signature with `.eddy/installer/verify-release.php`. The script fetches the key from keys.openpgp.org by its pinned fingerprint and accepts only a signature from that key. Then it checks every file that `SHA256SUMS` lists.
-8. Attests the installer, the archive and `SHA256SUMS`. It saves the attestation bundle as `eddy-TAG.intoto.jsonl`. OpenSSF Scorecard reads provenance from release assets only.
+The tooling release needs a version, such as `1.3.0`, that's higher than every published tooling release. It stops when the tag already exists on `drevops/eddy-tooling`. Its publish job writes to the mirror through the `DrevOps Eddy Publisher` GitHub App, after you approve the `tooling-release` environment.
 
-`eddy-release-installer-publish` holds a token that writes releases, and no secret:
+To release the tooling:
 
-1. Waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too. Release Drafter sets its draft's tag back to its own guess, so the 2 never run at once.
-2. Checks the checksums and the attestations of the files from the build job, and that the tag still points to the commit they came from. It checks the tag again right before it publishes.
-3. Moves the draft to the pushed tag when Release Drafter guessed another version, or creates a draft when there's none.
-4. Uploads the 5 files to the draft, then publishes it.
+1. Run `Release Eddy tooling` with the version.
+2. Open the run, check the mirror commit, the source commit and the checksum in the summary of its build job, then approve the `tooling-release` deployment.
+3. Confirm that the verify job passes.
 
-`eddy-release-installer-verify` reads the published release with a read-only token:
+[Tooling releases](https://eddy.drevops.com/contributing/tooling-releases#release-the-package) covers the version rules, the release notes and the checks the workflow makes.
 
-1. Downloads the published files and checks the signature, the checksums and the attestations again.
-2. For the latest release, checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte.
-3. Runs the published installer in an empty directory, so it downloads the archive from the release and verifies it.
+### Release the installer
 
-The tag also starts the `Test` workflow. After `Test` passes, `Deploy` pushes the tag to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination).
+Run `Release Eddy installer` to finish the installer of a version whose `Release Eddy` run didn't publish it. The version must be a tag on `main`, and the workflow builds the installer from that tag, whatever branch you run it from. It needs the same approval of the `release` environment as a release of Eddy. A published release takes no new assets, so the run passes only when the release has no installer yet or already has the same one.
+
+### Release the docs
+
+Run `Release Eddy docs` to deploy a docs change between releases. The workflow builds the site from the branch you run it from. The footer shows the version you enter, which must be a tag on `main`, such as `5.2.1`. An empty version shows the nearest version tag of the branch.
 
 ## Fix a failed release run
 
-To fix a failed run, re-run the failed job from the **Actions** tab:
+The fix depends on the job that failed:
 
-- After the build job fails, the draft holds no new file, so a re-run starts over from the same tag.
-- A re-run of the publish job passes when the published release already holds the same `install.php`.
-- After the verify job fails, the release stays published and takes no new file. Fix the cause on `main` and release a new version.
+- After the `Release Eddy` check fails, nothing is built. When the tooling release it names is missing, release the tooling, then re-run the failed jobs. For any other cause, fix it on `main` and release a new version.
+- After the installer's build job fails, the draft holds no new file. Re-run the failed jobs, or run `Release Eddy installer` with the version.
+- A re-run of the installer's publish job passes when the published release already holds the same `install.php`.
+- After the installer's verify job fails, the release stays published and takes no new file. Fix the cause on `main` and release a new version.
+- After the docs release fails, run `Release Eddy docs` with the version.
 
-The publish job stops on a release published without its files, such as one published with the **Publish release** button. Release a new version.
+The installer's publish job stops on a release published without its files, such as one published with the **Publish release** button. Release a new version.
 
-## Docs on a release
+## What each workflow checks
 
-`Release Eddy docs`, defined in `.github/workflows/eddy-release-docs.yml`, publishes the documentation site to [eddy.drevops.com](https://eddy.drevops.com) on GitHub Pages:
+`Release Eddy` checks the tag before it calls anything:
 
-- On a version tag, it checks that the tag is a version on `main`. Then it deploys the site built from the tag, with the tag as the version in the footer.
-- To deploy a docs change between releases, run the workflow on `main` from the **Actions** tab. The version you type stamps the footer, and it must be an existing tag, such as `5.2.1`. Without a version, the footer shows the `git describe` output of the branch, such as `5.2.1-3-g1a2b3c4`.
+1. Checks that the tag is a version and that its commit is on `main`.
+2. Checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check.
 
-The `github-pages` environment needs a deployment rule for the `main` branch and 1 of the **Tag** ref type.
+`Release Eddy installer` runs 3 jobs. Only the first job reads the signing key, and only the second one writes to the repository:
 
-## Dev container images on a release
+1. `eddy-release-installer-build` runs in the `release` environment with a read-only token. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps `install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
+2. `eddy-release-installer-publish` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
+3. `eddy-release-installer-verify` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.
 
-A project that the release installs with a dev container names the release's image, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. `Eddy dev container`, defined in `.github/workflows/eddy-devcontainer.yml`, publishes those images on the tag:
+`Release Eddy docs` checks that the version is a tag on `main` and fails when the built site holds `/install`. It deploys to the `github-pages` environment.
 
-1. Lints the `Dockerfile`, then builds the image of each PHP version on an amd64 and an arm64 runner.
-2. Tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5.
-3. Checks that the tag is a version on `main`.
-4. Tags each image with the version, and with `latest` when the version is the newest release without a suffix. Then it attests each image.
-
-The workflow builds the images again from the tag, so a release image passes every test before it gets a tag. It pushes the images without provenance or SBOM manifests, and their attestations stay in GitHub's attestation store, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
+`Eddy dev container` publishes the images that a project installed with a dev container names, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. On the tag, it lints the `Dockerfile` and builds the image of each PHP version on an amd64 and an arm64 runner. It tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5. It checks that the tag is a version on `main`. Then it tags each image with the version, adds `latest` when the version is the newest release without a suffix, and attests the image. Each image is built again from the tag, so it passes every test before it gets a tag. The images go out without provenance or SBOM manifests, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
 
 ## Verify an installer
 
@@ -130,7 +174,7 @@ To check the files of a release by hand, run these commands in a clone of `drevo
 
 ## Manage the signing key
 
-The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FEC8 E532 2FD0 EC15 511E` and expires on 2028-11-09. Its public half is on [keys.openpgp.org](https://keys.openpgp.org/search?q=7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E), confirmed for `alex+eddy@drevops.com`. The workflow signs with the private half, which it reads from the `GPG_PRIVATE_KEY` secret. `VerifyReleaseTest` fails until `SIGNING_KEY_FINGERPRINT` in `.eddy/installer/verify-release.php` and the fingerprint in `.eddy/CLAUDE.md`, `README.md` and `.eddy/docs/content/installation.mdx` agree.
+The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FEC8 E532 2FD0 EC15 511E` and expires on 2028-11-09. Its public half is on [keys.openpgp.org](https://keys.openpgp.org/search?q=7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E), confirmed for `alex+eddy@drevops.com`. The installer release signs with the private half, which it reads from the `GPG_PRIVATE_KEY` secret. `VerifyReleaseTest` fails until `SIGNING_KEY_FINGERPRINT` in `.eddy/installer/verify-release.php` and the fingerprint in `.eddy/CLAUDE.md`, `README.md` and `.eddy/docs/content/installation.mdx` agree.
 
 keys.openpgp.org returns 1 key for an address, so the signing address belongs to Eddy alone. A plus address such as `alex+eddy@drevops.com` reaches the same mailbox.
 
@@ -170,7 +214,7 @@ To publish the key and store its secrets in the `release` environment:
    gh secret set GPG_PASSPHRASE --env release --repo drevops/eddy
    ```
 
-In **Settings > Environments > release**, limit **Deployment branches and tags** to tags that match `[0-9]*`, so only a version tag reaches the key. To approve every release before it reads the key, add yourself under **Required reviewers**.
+7. Set the protection rules of the `release` environment, as [Environments](#environments) lists.
 
 ### Extend the signing key
 
@@ -203,10 +247,20 @@ To extend the key by 2 years:
 To replace the key with a new one:
 
 1. Create the new key. `verify-release.php` pins the fingerprint of its primary key, and accepts a signature from that key or from one of its subkeys.
-2. Confirm a second address on the retiring key at keys.openpgp.org. The address moves to the new key in the next step, and a key left with no user ID fails to import into older GnuPG releases, so older Eddy releases stop verifying.
+2. Confirm a second address on the retiring key at keys.openpgp.org. The address moves to the new key in the next step. A key left with no user ID fails to import into older GnuPG releases, so older Eddy releases stop verifying.
 3. Publish the new key and store its secrets with the steps in [Store the signing key](#store-the-signing-key), with its fingerprint in place of the old one. keys.openpgp.org links the address to the newly confirmed key, and releases stop until both secrets hold that key.
 4. Put the new fingerprint in `verify-release.php`, in this file, in `.eddy/CLAUDE.md`, in `README.md` and in `.eddy/docs/content/installation.mdx`.
 5. Add a note about the new key to the release notes of the next version.
+
+## Environments
+
+Each release job that holds a credential runs in an environment, in **Settings > Environments** of `drevops/eddy`. The following table lists their settings:
+
+| Environment | Holds | Required reviewer | Deployment branches and tags |
+|---|---|---|---|
+| `release` | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `RELEASE_GPG_KEY_EMAIL` | You | Tags that match `[0-9]*`, and the `main` branch for a manual installer release |
+| `tooling-release` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `main` branch |
+| `github-pages` | None | None | Tags of the **Tag** ref type, and the `main` branch |
 
 ## Repository settings
 
@@ -230,5 +284,7 @@ curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github --github-owner
 ```
 
 To apply the changes, run the command again without `--dry-run`.
+
+The settings of the tooling mirror, `drevops/eddy-tooling`, are in [Mirror settings](https://eddy.drevops.com/contributing/tooling-releases#mirror-settings).
 
 <!-- cspell:ignore goss intoto EAAB gpgv keyserver openpgp SBOM subkey subkeys -->
