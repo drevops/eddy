@@ -28,7 +28,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
  eddy-build-devcontainer.yml
  "Eddy - Build devcontainer"       eddy-build-devcontainer-lint-dockerfile .. Lint Dockerfile
                                    eddy-build-devcontainer-image ............ Build and test image (PHP <php>, <arch>)
-                                   eddy-build-devcontainer-push-image ....... Push image (PHP <php>) ──> ghcr.io :canary
+                                   eddy-build-devcontainer-push-image ....... Push image (<php>) ──> ghcr.io :canary
                                      (a pull request runs only lint, build and test)
 
  ══ B. RELEASE EDDY: 3 steps, by you ════════════════════════════════════════════════════════

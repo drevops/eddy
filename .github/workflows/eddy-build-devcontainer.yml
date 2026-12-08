@@ -259,7 +259,7 @@ jobs:
   # Joins the 2 architectures of each PHP version under the tags of the run.
   # It builds nothing, so only images that passed every test get a tag.
   eddy-build-devcontainer-push-image:
-    name: Push image (PHP ${{ matrix.php }})
+    name: Push image
 
     needs: eddy-build-devcontainer-image
 
