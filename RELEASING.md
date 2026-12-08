@@ -16,8 +16,9 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  ══ A. AUTOMATIC: every push to main (deploy only, no versions) ═════════════════════════════
 
- eddy-mirror-tooling.yml
- "Eddy - Mirror tooling"           eddy-mirror-tooling-push-branch .......... Push branch to mirror
+ eddy-release-tooling.yml
+ "Eddy - Mirror and release tooling"
+                                   eddy-release-tooling-push-branch ......... Push branch to mirror
                                      App ──> drevops/eddy-tooling main (and *eddy-tooling* branches)
 
  eddy-deploy-site.yml
@@ -33,9 +34,11 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  ══ B. RELEASE EDDY: 3 steps, by you ════════════════════════════════════════════════════════
 
- 1. Actions > "Eddy - Release tooling" > Run workflow (version required)
+ 1. Actions > "Eddy - Mirror and release tooling" > Run workflow (version required)
  eddy-release-tooling.yml
- "Eddy - Release tooling"          eddy-release-tooling-build-archive ....... Build and attest archive
+ "Eddy - Mirror and release tooling"
+                                   eddy-release-tooling-push-branch ......... Push branch to mirror
+                                   eddy-release-tooling-build-archive ....... Build and attest archive
                                    eddy-release-tooling-create-github-release Create GitHub release
                                      [YOU APPROVE: tooling-release], App ──> drevops/eddy-tooling 1.3.0
                                    eddy-release-tooling-verify-github-release Verify GitHub release
@@ -62,7 +65,8 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  ══ C. AD HOC: Actions > Run workflow (version required) ════════════════════════════════════
 
- "Eddy - Release tooling"  a new tooling version, the same as B.1
+ "Eddy - Mirror and release tooling"
+                           a new tooling version, the same as B.1
  "Eddy - Deploy site"      runs eddy-deploy-site-prod: the site of main, footer = the version
                            you enter (a tag on main)
  installer                 no ad hoc run, because it's served from a release
@@ -75,10 +79,9 @@ The following table lists the workflows in the **Actions** tab that take part:
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
-| `Eddy - Mirror tooling` | `eddy-mirror-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling` | Pushes `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`, through the `DrevOps Eddy Publisher` App. It creates no tag and no release |
+| `Eddy - Mirror and release tooling` | `eddy-release-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling`, or a manual run | A push mirrors `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`. A manual run mirrors the commit, then creates a GitHub release of that mirror commit. Both write through the `DrevOps Eddy Publisher` App |
 | `Eddy - Deploy site` | `eddy-deploy-site.yml` | A push to `main`, a pull request, a version tag or a manual run | Deploys the dev site to Netlify, or the prod site to [eddy.drevops.com](https://eddy.drevops.com) |
 | `Eddy - Build devcontainer` | `eddy-build-devcontainer.yml` | A push to `main`, a version tag or a pull request | Builds and tests the devcontainer images, then pushes them as `canary` or as the version |
-| `Eddy - Release tooling` | `eddy-release-tooling.yml` | A manual run | Creates a GitHub release of a mirror commit on `drevops/eddy-tooling` |
 | `Eddy - Release` | `eddy-release.yml` | A pushed version tag | Checks the tag and the tooling, builds and signs the installer, then creates the GitHub release |
 | `Draft release notes` | `draft-release-notes.yml` | A push to `main` | Keeps a draft release with the merged pull requests, through Release Drafter |
 | `Deploy` | `deploy.yml` | `Test` passing on a tag | Pushes the tag to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination) |
@@ -126,11 +129,11 @@ To release a version:
 
 ## Release the tooling
 
-The tooling release needs a version, such as `1.3.0`, that's higher than every published tooling release. It stops when the tag already exists on `drevops/eddy-tooling`. Its `Create GitHub release` job writes to the mirror through the `DrevOps Eddy Publisher` GitHub App, after you approve the `tooling-release` environment.
+The tooling release needs a version, such as `1.3.0`, that's higher than every published tooling release. It stops when the tag already exists on `drevops/eddy-tooling`. The run first mirrors the commit with `Push branch to mirror`, then its `Create GitHub release` job writes to the mirror through the `DrevOps Eddy Publisher` GitHub App, after you approve the `tooling-release` environment.
 
 To release the tooling:
 
-1. On the **Actions** tab, select `Eddy - Release tooling`, click **Run workflow**, enter the version and click **Run workflow**.
+1. On the **Actions** tab, select `Eddy - Mirror and release tooling`, click **Run workflow**, enter the version and click **Run workflow**.
 2. Open the run, check the mirror commit, the source commit and the checksum in the summary of `Build and attest archive`, then approve the `tooling-release` deployment.
 3. Confirm that `Verify GitHub release` passes.
 

@@ -1,19 +1,31 @@
-name: Eddy - Release tooling
+name: Eddy - Mirror and release tooling
 
-# Releases the 'drevops/eddy-tooling' mirror at the commit that holds
-# '.eddy/tooling/' of the dispatched 'main' commit. Attaches an archive of the
-# commit, 'SHA256SUMS' and the attestation bundle to a draft, publishes it,
-# then checks the published release.
+# Mirrors '.eddy/tooling/' to the branch of the same name in the read-only
+# 'drevops/eddy-tooling' repository, and releases it on a manual run.
 #
-# The release gets default notes that name its source and the provenance
-# check. A published immutable release keeps its notes editable, so the full
-# notes replace them afterward.
+# A push to 'main', or to a branch whose name contains 'eddy-tooling', runs
+# only the mirror job, so a tooling change can be installed from the mirror
+# before it merges. Each push adds 1 mirror commit with the pushed commit's
+# subject, even when the directory is unchanged.
 #
-# The create-release job writes the release as the 'DrevOps Eddy Publisher'
-# GitHub App, whose key is a secret of the 'tooling-release' environment, so
-# its required reviewer approves every release.
+# A manual run on 'main' with a version mirrors the commit first, then
+# releases that mirror commit: it attaches an archive of the commit,
+# 'SHA256SUMS' and the attestation bundle to a draft, publishes it, then
+# checks the published release. The release gets default notes that name its
+# source and the provenance check. A published immutable release keeps its
+# notes editable, so the full notes replace them afterward.
+#
+# Both writes go through the 'DrevOps Eddy Publisher' GitHub App. The mirror
+# job reads its key from the 'tooling-mirror' environment. The create-release
+# job reads it from the 'tooling-release' environment, whose required
+# reviewer approves every release.
 
 on:
+  push:
+    branches:
+      - main
+      - '**eddy-tooling**'
+
   workflow_dispatch:
     inputs:
       version:
@@ -23,22 +35,105 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: eddy-release-tooling
-  cancel-in-progress: false
-
 env:
   MIRROR_REPO: drevops/eddy-tooling
   MIRROR_URL: https://github.com/drevops/eddy-tooling.git
   RELEASE_VERSION: ${{ inputs.version }}
 
 jobs:
+  eddy-release-tooling-push-branch:
+    name: Push branch to mirror
+
+    if: github.repository == 'drevops/eddy' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+
+    runs-on: ubuntu-26.04
+
+    environment: tooling-mirror
+
+    # Pushes to 1 mirror branch run one after another, including the push of
+    # a manual run, so no push overtakes another. 'queue: max' keeps every
+    # waiting run, so a release run is never cancelled by a newer push.
+    concurrency:
+      group: eddy-release-tooling-push-branch-${{ github.ref }}
+      cancel-in-progress: false
+      queue: max
+
+    permissions:
+      contents: read # Read the source; the mirror is written with the App token.
+
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Create App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.EDDY_PUBLISHER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.EDDY_PUBLISHER_APP_PRIVATE_KEY }}
+          owner: drevops
+          repositories: eddy-tooling
+          permission-contents: write
+
+      - name: Push '.eddy/tooling/' to 'drevops/eddy-tooling'
+        id: push
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          SOURCE_DIR: ${{ github.workspace }}/.eddy/tooling
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO_SRC: ${{ github.repository }}
+        run: |
+          set -eu
+
+          work_dir="${RUNNER_TEMP}/eddy-tooling"
+          subject="$(git log -1 --pretty=%s "${SHA}")"
+
+          # The header keeps the token out of the remote URL that git stores.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w 0)"
+          git_auth() {
+            git -c "http.https://github.com/.extraheader=${auth}" "$@"
+          }
+
+          # A branch the mirror does not have yet starts without history.
+          if ! git_auth clone --quiet --branch "${BRANCH}" --single-branch "${MIRROR_URL}" "${work_dir}"; then
+            rm -rf "${work_dir}"
+            git_auth clone --quiet "${MIRROR_URL}" "${work_dir}"
+            git -C "${work_dir}" checkout --quiet --orphan "${BRANCH}"
+          fi
+
+          find "${work_dir}" -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
+          cp -R "${SOURCE_DIR}/." "${work_dir}/"
+
+          bot_id="$(gh api "users/${APP_SLUG}[bot]" --jq .id)"
+          git -C "${work_dir}" config user.name "${APP_SLUG}[bot]"
+          git -C "${work_dir}" config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git -C "${work_dir}" add --all
+          git -C "${work_dir}" commit --quiet --allow-empty --message "${subject}" --message "Source: ${REPO_SRC}@${SHA}"
+          git_auth -C "${work_dir}" push --quiet origin "${BRANCH}"
+
+          mirror_sha="$(git -C "${work_dir}" rev-parse HEAD)"
+          echo "sha=${mirror_sha}" >> "${GITHUB_OUTPUT}"
+          echo "Mirrored ${REPO_SRC}@${SHA} to ${MIRROR_REPO} ${BRANCH} as ${mirror_sha}."
+
   eddy-release-tooling-build-archive:
     name: Build and attest archive
 
-    if: github.repository == 'drevops/eddy' && github.ref == 'refs/heads/main'
+    needs: eddy-release-tooling-push-branch
+
+    if: github.event_name == 'workflow_dispatch'
 
     runs-on: ubuntu-26.04
+
+    concurrency:
+      group: eddy-release-tooling-release
+      cancel-in-progress: false
 
     permissions:
       contents: read # Read the source.
@@ -80,22 +175,22 @@ jobs:
 
           echo "RELEASE_ARCHIVE=eddy-tooling-${RELEASE_VERSION}.tar.gz" >> "${GITHUB_ENV}"
 
-      # A commit pushed to the mirror by anything other than the mirror
-      # workflow holds a tree that no 'main' commit has, so it is never
-      # released.
-      - name: Find mirror commit
+      # Releases the mirror commit that the push job of this run created, and
+      # only when its tree matches '.eddy/tooling/' of the dispatched commit.
+      - name: Check mirror commit
         id: mirror
+        env:
+          MIRROR_SHA: ${{ needs.eddy-release-tooling-push-branch.outputs.sha }}
         run: |
-          git fetch --quiet --no-tags --depth 1 "${MIRROR_URL}" main
-          mirror_sha="$(git rev-parse FETCH_HEAD)"
-          mirror_tree="$(git rev-parse 'FETCH_HEAD^{tree}')"
+          git fetch --quiet --no-tags --depth 1 "${MIRROR_URL}" "${MIRROR_SHA}"
+          mirror_tree="$(git rev-parse "${MIRROR_SHA}^{tree}")"
           source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/tooling")"
           if [ "${mirror_tree}" != "${source_tree}" ]; then
-            echo "::error::The main branch of ${MIRROR_REPO} (${mirror_sha}) does not hold '.eddy/tooling/' of ${GITHUB_SHA}. Wait for 'Eddy - Mirror tooling' to finish for that commit, then run this workflow again."
+            echo "::error::Mirror commit ${MIRROR_SHA} does not hold '.eddy/tooling/' of ${GITHUB_SHA}."
             exit 1
           fi
-          echo "sha=${mirror_sha}" >> "${GITHUB_OUTPUT}"
-          echo "MIRROR_SHA=${mirror_sha}" >> "${GITHUB_ENV}"
+          echo "sha=${MIRROR_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "MIRROR_SHA=${MIRROR_SHA}" >> "${GITHUB_ENV}"
 
       - name: Build archive
         run: |
@@ -245,7 +340,7 @@ jobs:
             # The marker lets 'create-eddy-tooling-release-notes' tell these
             # notes from the full ones that replace them.
             {
-              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Eddy - Release tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
+              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Eddy - Mirror and release tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
               echo
               echo "[Tooling changes](${source_url}/commits/${GITHUB_SHA}/.eddy/tooling) in \`${GITHUB_REPOSITORY}\`."
               echo

@@ -1,6 +1,6 @@
 ---
 name: create-eddy-tooling-release-notes
-description: Use when preparing release notes for the 'drevops/eddy-tooling' Composer package, published as a read-only mirror of '.eddy/tooling/' from the Eddy repository. Builds a tooling-only changelog from the previous release tag (or a commit) up to the release being prepared, enriches each entry from its 'drevops/eddy' pull request and issue, and writes consumer-facing notes to paste into a published release. The 'Eddy - Release tooling' workflow creates every release with default notes that end with a 'release-tooling:default-notes' marker, and releases rarely align with Eddy releases, so the range is driven by tooling tags, not by an Eddy tag. Triggers on phrases like 'tooling release notes', 'eddy-tooling release notes', 'release notes for eddy-tooling'.
+description: Use when preparing release notes for the 'drevops/eddy-tooling' Composer package, published as a read-only mirror of '.eddy/tooling/' from the Eddy repository. Builds a tooling-only changelog from the previous release tag (or a commit) up to the release being prepared, enriches each entry from its 'drevops/eddy' pull request and issue, and writes consumer-facing notes to paste into a published release. The 'Eddy - Mirror and release tooling' workflow creates every release with default notes that end with a 'release-tooling:default-notes' marker, and releases rarely align with Eddy releases, so the range is driven by tooling tags, not by an Eddy tag. Triggers on phrases like 'tooling release notes', 'eddy-tooling release notes', 'release notes for eddy-tooling'.
 user-invocable: true
 ---
 
@@ -8,11 +8,11 @@ user-invocable: true
 
 Generate consumer-facing release notes for the `drevops/eddy-tooling` Composer package.
 
-`drevops/eddy-tooling` is a **read-only mirror** of the `.eddy/tooling/` directory in the `drevops/eddy` repository. The `eddy-mirror-tooling.yml` workflow copies that directory to the mirror on every push to `main`, so the mirror's history is mostly noise: it holds 1 commit per push to `main`, empty when the push didn't touch the tooling, and none for a push that a newer one overtook. The `eddy-release-tooling.yml` workflow creates every tooling release, and releases rarely align with Eddy releases, so "what changed since the last tooling release" can't be read off an Eddy tag. This skill rebuilds that set from the Eddy history and turns it into release notes.
+`drevops/eddy-tooling` is a **read-only mirror** of the `.eddy/tooling/` directory in the `drevops/eddy` repository. The `eddy-release-tooling.yml` workflow copies that directory to the mirror on every push to `main`, so the mirror's history is mostly noise: it holds 1 commit per push to `main`, empty when the push didn't touch the tooling, and none for a push that a newer one overtook. A manual run of the same workflow creates every tooling release, and releases rarely align with Eddy releases, so "what changed since the last tooling release" can't be read off an Eddy tag. This skill rebuilds that set from the Eddy history and turns it into release notes.
 
 ## When to use
 
-- A `drevops/eddy-tooling` release was published by the `Eddy - Release tooling` workflow and still holds its default notes.
+- A `drevops/eddy-tooling` release was published by the `Eddy - Mirror and release tooling` workflow and still holds its default notes.
 - An existing tooling release has empty or missing notes.
 - You want to see what tooling changes have accumulated since the last release, and which version they call for.
 
@@ -164,7 +164,7 @@ Remind the user to raise the constraint in `composer.dev.json` in `drevops/eddy`
 
 Write the file to `.artifacts/release-notes-tooling-<NEW_VERSION>.md` (for example `release-notes-tooling-1.0.1.md`) using the structure and rules below. Then display its full contents to the user in a fenced `markdown` code block, ready to paste into the release description, together with the release's URL from Step 1 when the release exists.
 
-When the release doesn't exist yet, tell the maintainer to run `Eddy - Release tooling` from the **Actions** tab with `NEW_VERSION`, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, and to paste the notes after it publishes. Don't start the workflow yourself: the release is the maintainer's call.
+When the release doesn't exist yet, tell the maintainer to run `Eddy - Mirror and release tooling` from the **Actions** tab with `NEW_VERSION`, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, and to paste the notes after it publishes. Don't start the workflow yourself: the release is the maintainer's call.
 
 ## Output structure
 

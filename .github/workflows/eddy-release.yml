@@ -100,7 +100,7 @@ jobs:
           tooling_dir="${RUNNER_TEMP}/tooling"
           mkdir -p "${tooling_dir}"
           if ! gh release download "${tooling}" --repo "${TOOLING_REPO}" --dir "${tooling_dir}" --pattern "eddy-tooling-${tooling}.tar.gz" --pattern "eddy-tooling-${tooling}.intoto.jsonl"; then
-            echo "::error::Tooling ${tooling} has no attested archive. Release the tooling with the 'Eddy - Release tooling' workflow and raise the constraint first."
+            echo "::error::Tooling ${tooling} has no attested archive. Release the tooling with the 'Eddy - Mirror and release tooling' workflow and raise the constraint first."
             exit 1
           fi
           signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml"
