@@ -276,33 +276,33 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   #[DataProvider('dataProviderCiJobIsDocumented')]
-  public function testCiJobIsDocumented(string $name, string $php, string $drupal): void {
+  public function testCiJobIsDocumented(string $label, string $php, string $drupal): void {
     $page = File::read(self::docsDir() . '/continuous-integration/README.mdx');
 
-    $row = '/^\|\s*`' . preg_quote($name, '/') . '`\s*\|\s*`' . preg_quote($php, '/') . '`\s*\|\s*`' . preg_quote($drupal, '/') . '`\s*\|/m';
+    $row = '/^\|\s*`' . preg_quote($label, '/') . '`\s*\|\s*`' . preg_quote($php, '/') . '`\s*\|\s*`' . preg_quote($drupal, '/') . '`\s*\|/m';
     $documented = preg_match($row, $page) === 1;
 
-    $this->assertTrue($documented, sprintf('The CI page has no row for `%s` on PHP %s and Drupal %s.', $name, $php, $drupal));
+    $this->assertTrue($documented, sprintf('The CI page has no row for `%s` on PHP %s and Drupal %s.', $label, $php, $drupal));
   }
 
   public static function dataProviderCiJobIsDocumented(): \Iterator {
     foreach (self::ciJobs() as $job) {
-      yield $job['name'] => $job;
+      yield $job['label'] => ['label' => $job['label'], 'php' => $job['php'], 'drupal' => $job['drupal']];
     }
   }
 
   #[DataProvider('dataProviderRequiredJobIsDocumented')]
-  public function testRequiredJobIsDocumented(string $name): void {
+  public function testRequiredJobIsDocumented(string $label): void {
     $page = File::read(self::docsDir() . '/continuous-integration/branch-protection.mdx');
 
-    $documented = str_contains($page, '`' . $name . '`');
+    $documented = str_contains($page, '`' . $label . '`');
 
-    $this->assertTrue($documented, sprintf('The branch protection page does not list the `%s` job.', $name));
+    $this->assertTrue($documented, sprintf('The branch protection page does not list the `%s` job.', $label));
   }
 
   public static function dataProviderRequiredJobIsDocumented(): \Iterator {
     foreach (self::ciJobs() as $job) {
-      yield $job['name'] => ['name' => $job['name']];
+      yield $job['label'] => ['label' => $job['label']];
     }
   }
 
