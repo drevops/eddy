@@ -608,7 +608,7 @@ final class InstallProcessTest extends UnitTestCase {
     $phpunit = ['behat', 'browserkit', 'codecov', 'mikey', 'phpspec', 'vfsstream'];
     $functional_javascript = ['chromedriver', 'headful', 'lullabot', 'webdriver'];
     $renovate = ['renovatebot'];
-    $audit = ['sarif'];
+    $audit = ['sarif', 'semgrep'];
     $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
 
     yield 'no tool' => [[], []];

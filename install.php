@@ -2084,7 +2084,7 @@ function tool_specs(): array {
       'composer_dev' => [],
       'composer_allow_plugins' => [],
       'composer_extra' => [],
-      'cspell_words' => ['sarif'],
+      'cspell_words' => ['sarif', 'semgrep'],
     ],
   ];
 }
