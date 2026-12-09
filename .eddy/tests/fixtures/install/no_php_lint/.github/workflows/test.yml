@@ -1,4 +1,4 @@
-@@ -90,26 +90,6 @@
+@@ -89,26 +89,6 @@
          env:
            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
  

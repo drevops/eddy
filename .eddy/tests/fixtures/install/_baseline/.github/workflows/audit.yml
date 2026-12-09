@@ -1,0 +1,106 @@
+name: Audit
+
+# Uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning, so
+# findings show under Security > Code scanning. A private repository needs
+# GitHub Advanced Security for the uploads.
+
+on:
+  schedule:
+    - cron: '37 5 * * 1'
+  push:
+    branches:
+      - 1.x
+  pull_request:
+    branches:
+      - 1.x
+  branch_protection_rule:
+
+permissions: {}
+
+jobs:
+  audit-repository:
+    name: Audit repository with OpenSSF Scorecard
+
+    # Most Scorecard checks rate repository settings and history, which a pull
+    # request does not change. A fork can't publish the results.
+    if: github.event_name != 'pull_request' && github.event.repository.fork != true
+
+    runs-on: ubuntu-__VERSION__
+
+    permissions:
+      actions: read # Read the workflow runs for the CI checks.
+      contents: read # Read the repository.
+      id-token: write # Sign the results published to the Scorecard API.
+      security-events: write # Upload the results to code scanning.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@__HASH__ # __VERSION__
+        with:
+          persist-credentials: false
+
+      - name: Audit security practices with OpenSSF Scorecard
+        uses: ossf/scorecard-action@__HASH__ # __VERSION__
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          # The archive omits 'export-ignore' paths.
+          file_mode: git
+          publish_results: true
+
+      - name: Upload the audit results to code scanning
+        uses: github/codeql-action/upload-sarif@__HASH__ # __VERSION__
+        with:
+          sarif_file: results.sarif
+          category: scorecard
+
+  audit-code:
+    name: Audit code with CodeQL and Semgrep
+
+    if: github.event_name != 'branch_protection_rule'
+
+    runs-on: ubuntu-__VERSION__
+
+    permissions:
+      actions: read # Read the workflow run for the code scanning upload.
+      contents: read # Read the repository.
+      security-events: write # Upload the results to code scanning.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@__HASH__ # __VERSION__
+        with:
+          persist-credentials: false
+
+      # CodeQL fails a language without source files, and its JavaScript
+      # extractor skips paths that start with a dot.
+      - name: Detect languages for CodeQL
+        id: languages
+        run: |
+          languages='actions'
+          javascript="$(git ls-files -- '*.js' '*.cjs' '*.mjs' '*.jsx' '*.ts' '*.cts' '*.mts' '*.tsx' | grep -Ev '(^|/)\.' || true)"
+          if [ -n "${javascript}" ]; then
+            languages="${languages},javascript-typescript"
+          fi
+          echo "languages=${languages}" >> "${GITHUB_OUTPUT}"
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@__HASH__ # __VERSION__
+        with:
+          languages: ${{ steps.languages.outputs.languages }}
+          build-mode: none
+
+      - name: Scan code for vulnerabilities with CodeQL
+        uses: github/codeql-action/analyze@__HASH__ # __VERSION__
+
+      # CodeQL has no PHP analyzer.
+      - name: Scan code for vulnerabilities with Semgrep
+        run: |
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src" --workdir /src semgrep/semgrep:__VERSION__@__HASH__ \
+            semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif
+
+      - name: Upload the Semgrep results to code scanning
+        uses: github/codeql-action/upload-sarif@__HASH__ # __VERSION__
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep

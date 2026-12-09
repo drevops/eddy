@@ -130,7 +130,15 @@
  ## CI/CD Support
  
  - **GitHub Actions**: `.github/workflows/test.yml` and deployment
-@@ -129,8 +115,6 @@
+@@ -122,7 +108,6 @@
+   - Drupal 10 on PHP 8.3-8.4
+   - Drupal 11 on PHP 8.3-8.5
+ - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
+-- **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
+ - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
+ - **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
+ 
+@@ -132,8 +117,6 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `/tmp/site_force_crystal.sqlite`, or in `build/site_force_crystal.sqlite` on Windows

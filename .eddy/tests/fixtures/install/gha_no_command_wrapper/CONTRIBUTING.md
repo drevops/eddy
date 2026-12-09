@@ -92,7 +92,7 @@
 +vendor/bin/twig-cs-fixer
 +npm run lint
 +cd ..
-+npm install
++npm ci --ignore-scripts
 +npm run lint-spell
  ```
  

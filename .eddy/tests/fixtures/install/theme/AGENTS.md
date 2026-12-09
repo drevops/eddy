@@ -43,7 +43,7 @@
  3. Check standards: `ahoy lint`
  4. Run tests: `ahoy test`
  5. Access site at the URL that `ahoy info` reports
-@@ -126,7 +125,7 @@
+@@ -129,7 +128,7 @@
  ## Important Notes
  
  - The `build/` directory contains the assembled Drupal site

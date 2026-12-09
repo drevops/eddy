@@ -1,6 +1,6 @@
-@@ -15,11 +15,8 @@
- ![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-orange.svg)
+@@ -16,11 +16,8 @@
  ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
+ [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/force_crystal/force_crystal/badge)](https://scorecard.dev/viewer/?uri=github.com/force_crystal/force_crystal)
  
 -![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
 -![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)

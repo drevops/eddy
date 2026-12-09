@@ -7,7 +7,7 @@
  
  ### Drupal versions
  
-@@ -178,70 +178,4 @@
+@@ -178,72 +178,6 @@
  
  ```bash
  ahoy test
@@ -78,3 +78,5 @@
 -php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 -php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
  ```
+ 
+ ## Repository settings

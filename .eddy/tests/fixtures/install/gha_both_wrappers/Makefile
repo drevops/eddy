@@ -155,7 +155,7 @@ lint:
 	$(call title,Running ESLint)
 	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint) && popd >/dev/null || exit 1
 	$(call title,Running CSpell)
-	[ -d node_modules ] || npm install --no-audit --no-fund
+	[ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
 	npm run lint-spell
 
 lint-fix:

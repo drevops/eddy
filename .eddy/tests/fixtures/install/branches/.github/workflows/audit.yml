@@ -1,0 +1,15 @@
+@@ -9,10 +9,12 @@
+     - cron: '37 5 * * 1'
+   push:
+     branches:
+-      - 1.x
++      - 2.x
++      - 3.x
+   pull_request:
+     branches:
+-      - 1.x
++      - 2.x
++      - 3.x
+   branch_protection_rule:
+ 
+ permissions: {}

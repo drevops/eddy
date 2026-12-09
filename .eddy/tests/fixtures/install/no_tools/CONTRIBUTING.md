@@ -102,7 +102,7 @@
  
  ```bash
  ahoy lint
-@@ -155,93 +177,21 @@
+@@ -155,97 +177,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -143,8 +143,9 @@
 -ahoy test-kernel                  # Run Kernel tests
 -ahoy test-functional              # Run Functional tests
 -ahoy test-functional-javascript   # Run FunctionalJavascript tests
--```
--
++ahoy test
+ ```
+ 
 -### Running FunctionalJavascript tests
 -
 -FunctionalJavascript tests drive a real browser through WebDriver. By default, they use the Google Chrome installed on your machine, with a matching `chromedriver` that the first run downloads.
@@ -198,5 +199,14 @@
 -  web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php
 -php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 -php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
-+ahoy test
- ```
+-```
+-
+ ## Repository settings
+ 
+ Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
+@@ -262,5 +212,3 @@
+ | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
+ 
+ Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
+-
+-The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.

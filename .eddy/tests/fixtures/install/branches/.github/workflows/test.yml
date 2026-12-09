@@ -11,5 +11,5 @@
 +      - 2.x
 +      - 3.x
  
- permissions:
-   contents: read
+ permissions: {}
+ 
