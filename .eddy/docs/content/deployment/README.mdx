@@ -15,7 +15,7 @@ Eddy deploys itself to [drevops/eddy_destination](https://github.com/drevops/edd
 CI deploys each of these pushes after the `Test` run of that push passes:
 
 - A push to a branch in the `push` filter of `.github/workflows/test.yml`. The installer sets that filter to the branches in `INSTALL_BRANCHES`, or to `1.x` by default (see [What the installer changes](../installation.mdx#what-the-installer-changes)).
-- A version tag on the default branch, such as `1.2.3` or `1.2.3-rc.1`, with no `v`.
+- A version tag on the default branch: 3 numbers with an optional suffix after a `-`, such as `1.2.3` or `1.2.3-rc.1`. The suffix holds only letters, digits, dots and hyphens, so `v1.2.3` and `1.2.3+build.1` don't deploy.
 
 Pull requests never deploy. To deploy another branch, such as `2.x`, add it to the `push` filter. The [`update-consumer-eddy`](../updating/README.mdx) skill keeps your branches in that filter when it updates the scaffold.
 

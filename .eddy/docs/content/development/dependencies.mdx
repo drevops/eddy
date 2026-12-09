@@ -49,7 +49,13 @@ Provisioning enables a suggested `drupal/*` package as a theme when its Composer
 
 Add the frontend dependencies your tests need to `package.json`, and commit `package-lock.json` with it. When your project has a `package-lock.json`, `assemble` runs `npm ci --ignore-scripts` and `npm run build` in the `build` directory. So `package.json` needs a `build` script, even one that does nothing: the template's `build` script prints `Would run build`.
 
-Every npm install runs with install scripts turned off, so a compromised dependency can't run code on your machine or in CI when it installs. `assemble`, `lint` and CI pass `--ignore-scripts`, and the project's `.npmrc` sets `ignore-scripts=true` for an `npm install` you run yourself. `npm run` and `npm test` still run the scripts of `package.json`. To run the install script of a dependency that needs it, such as one that compiles a native module, run `npm rebuild <package> --ignore-scripts=false`.
+Every npm install runs with install scripts turned off, so a compromised dependency can't run code on your machine or in CI when it installs. `assemble`, `lint` and CI pass `--ignore-scripts`, and the project's `.npmrc` sets `ignore-scripts=true` for an `npm install` you run yourself. `npm run` and `npm test` still run the scripts of `package.json`. A dependency that needs its install script, such as one that compiles a native module, can't build through `assemble`, which runs `npm run build` before any lifecycle script. Commit an empty `.skip_npm_build` file, then run the install from a `scripts/assemble-*.sh` [lifecycle script](lifecycle-scripts.mdx):
+
+```bash
+npm --prefix build ci --ignore-scripts
+npm --prefix build rebuild <package> --ignore-scripts=false
+npm --prefix build run build
+```
 
 When your project has an `.nvmrc`, `assemble` runs both commands on the Node.js version it names, using [nvm](https://github.com/nvm-sh/nvm). It loads nvm from `NVM_DIR`, or from the directory nvm installs to by default: `$XDG_CONFIG_HOME/nvm`, or `~/.nvm`. When nvm doesn't have that version yet, `nvm install` fetches it. Without nvm, or on Windows, `assemble` prints a note and runs npm with the Node.js on your `PATH`.
 
