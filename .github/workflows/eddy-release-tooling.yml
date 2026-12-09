@@ -256,6 +256,13 @@ jobs:
     # approves the release before the job can write to the mirror.
     environment: tooling-release
 
+    # 2 runs can pass the build job's version check while both wait for
+    # approval, so this job checks the published versions again under its own
+    # lock.
+    concurrency:
+      group: eddy-release-tooling-create-github-release
+      cancel-in-progress: false
+
     permissions:
       contents: read # Read the attestations; the mirror is written with the App token.
 
@@ -331,9 +338,22 @@ jobs:
             fi
           fi
 
+          # A release approved after this run's build job can be higher.
+          if ! published="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
+            echo "::error::Could not list the releases of ${MIRROR_REPO}."
+            exit 1
+          fi
+          previous="$(awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' <<< "${published}" | sort -V | tail -n 1)"
+          if grep -qxF "${RELEASE_VERSION%%-*}" <<< "${published}"; then
+            echo "::error::'${RELEASE_VERSION%%-*}' is already released. Release a higher version."
+            exit 1
+          fi
+          if [ -n "${previous}" ] && [ "$(printf '%s\n%s\n' "${previous}" "${RELEASE_VERSION%%-*}" | sort -V | tail -n 1)" != "${RELEASE_VERSION%%-*}" ]; then
+            echo "::error::'${RELEASE_VERSION}' is lower than the published release '${previous}'. Release a higher version."
+            exit 1
+          fi
+
           if [ "${state}" = 'none' ]; then
-            # The build job checked that no published release is higher.
-            previous="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)"
             source_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
             signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml"
 
@@ -365,7 +385,7 @@ jobs:
             prerelease='true'
           fi
 
-          # The build job checked that no published release is higher.
+          # The check above leaves no published release higher than this one.
           latest='false'
           if [ "${prerelease}" = 'false' ]; then
             latest='true'

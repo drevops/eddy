@@ -79,7 +79,7 @@ The following table lists the workflows in the **Actions** tab that take part:
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
-| `Eddy - Mirror and release tooling` | `eddy-release-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling`, or a manual run | A push mirrors `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`. A manual run mirrors the commit, then creates a GitHub release of that mirror commit. Both write through the `DrevOps Eddy Publisher` App |
+| `Eddy - Mirror and release tooling` | `eddy-release-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling`, or a manual run on `main` | A push mirrors `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`. A manual run on `main` mirrors the commit, then creates a GitHub release of that mirror commit. Both write through the `DrevOps Eddy Publisher` App |
 | `Eddy - Deploy site` | `eddy-deploy-site.yml` | A push to `main`, a pull request, a version tag or a manual run | Deploys the dev site to Netlify, or the prod site to [eddy.drevops.com](https://eddy.drevops.com) |
 | `Eddy - Build devcontainer` | `eddy-build-devcontainer.yml` | A push to `main`, a version tag or a pull request | Builds and tests the devcontainer images, then pushes them as `canary` or as the version |
 | `Eddy - Release` | `eddy-release.yml` | A pushed version tag | Checks the tag and the tooling, builds and signs the installer, then creates the GitHub release |
