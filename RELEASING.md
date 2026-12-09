@@ -16,10 +16,11 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  ══ A. AUTOMATIC: every push to main (deploy only, no versions) ═════════════════════════════
 
- eddy-release-tooling.yml
- "Eddy - Mirror and release tooling"
-                                   eddy-release-tooling-push-branch ......... Push branch to mirror
-                                     App ──> drevops/eddy-tooling main (and *eddy-tooling* branches)
+ eddy-mirror-tooling.yml
+ "Eddy - Mirror tooling"           eddy-mirror-tooling-push-branch .......... Push branch to mirror
+                                     main: tooling-mirror-main, automatic
+                                     *eddy-tooling* branch: tooling-mirror-branch, [YOU APPROVE]
+                                     App ──> drevops/eddy-tooling, branch of the same name
 
  eddy-deploy-site.yml
  "Eddy - Deploy site"              eddy-deploy-site-dev ..................... Deploy dev site
@@ -34,14 +35,13 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  ══ B. RELEASE EDDY: 3 steps, by you ════════════════════════════════════════════════════════
 
- 1. Actions > "Eddy - Mirror and release tooling" > Run workflow (version required)
- eddy-release-tooling.yml
- "Eddy - Mirror and release tooling"
-                                   eddy-release-tooling-push-branch ......... Push branch to mirror
-                                   eddy-release-tooling-build-archive ....... Build and attest archive
-                                   eddy-release-tooling-create-github-release Create GitHub release
+ 1. Actions > "Eddy - Mirror tooling" > Run workflow (version required)
+ eddy-mirror-tooling.yml
+ "Eddy - Mirror tooling"           eddy-mirror-tooling-push-branch .......... Push branch to mirror (main)
+                                   eddy-mirror-tooling-build-archive ........ Build and attest archive
+                                   eddy-mirror-tooling-create-github-release  Create GitHub release
                                      [YOU APPROVE: tooling-release], App ──> drevops/eddy-tooling 1.3.0
-                                   eddy-release-tooling-verify-github-release Verify GitHub release
+                                   eddy-mirror-tooling-verify-github-release  Verify GitHub release
 
  2. Merge the prepare-eddy-release pull request ("~1.3.0")
 
@@ -50,7 +50,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
  eddy-release.yml            ▼
  "Eddy - Release"                  eddy-release-check-tag-and-tooling ....... Check tag and tooling
                                    eddy-release-build-installer ............. Build and sign installer
-                                     [YOU APPROVE: release], GPG key
+                                     [YOU APPROVE: installer-signing], GPG key
                                    eddy-release-create-github-release ....... Create GitHub release
                                      ──> drevops/eddy 5.4.0 with installer, archive, signed checksums
                                    eddy-release-verify-github-release ....... Verify GitHub release
@@ -65,8 +65,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  ══ C. AD HOC: Actions > Run workflow (version required) ════════════════════════════════════
 
- "Eddy - Mirror and release tooling"
-                           a new tooling version, the same as B.1
+ "Eddy - Mirror tooling"   a new tooling version, the same as B.1
  "Eddy - Deploy site"      runs eddy-deploy-site-prod: the site of main, footer = the version
                            you enter (a tag on main)
  installer                 no ad hoc run, because it's served from a release
@@ -79,7 +78,7 @@ The following table lists the workflows in the **Actions** tab that take part:
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
-| `Eddy - Mirror and release tooling` | `eddy-release-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling`, or a manual run on `main` | A push mirrors `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`. A manual run on `main` mirrors the commit, then creates a GitHub release of that mirror commit. Both write through the `DrevOps Eddy Publisher` App |
+| `Eddy - Mirror tooling` | `eddy-mirror-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling`, or a manual run on `main` | A push mirrors `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`. A manual run on `main` mirrors the commit, then creates a GitHub release of that mirror commit. Both write through the `DrevOps Eddy Publisher` App |
 | `Eddy - Deploy site` | `eddy-deploy-site.yml` | A push to `main`, a pull request, a version tag or a manual run | Deploys the dev site to Netlify, or the prod site to [eddy.drevops.com](https://eddy.drevops.com) |
 | `Eddy - Build devcontainer` | `eddy-build-devcontainer.yml` | A push to `main`, a version tag or a pull request | Builds and tests the devcontainer images, then pushes them as `canary` or as the version |
 | `Eddy - Release` | `eddy-release.yml` | A pushed version tag | Checks the tag and the tooling, builds and signs the installer, then creates the GitHub release |
@@ -92,8 +91,8 @@ Make sure you have the following:
 
 - The maintain or admin role on `drevops/eddy`. The `tags` ruleset in [Repository settings](#repository-settings) lets only those roles push a tag.
 - A `main` with every change of the release merged and every required check passing.
-- The signing key in the `release` environment, as [Store the signing key](#store-the-signing-key) describes.
-- The `DrevOps Eddy Publisher` App key in the `tooling-release` and `tooling-mirror` environments, as [Set up the release](https://eddy.drevops.com/contributing/tooling-releases#set-up-the-release) describes.
+- The signing key in the `installer-signing` environment, as [Store the signing key](#store-the-signing-key) describes.
+- The `DrevOps Eddy Publisher` App key in the `tooling-mirror-main`, `tooling-mirror-branch` and `tooling-release` environments, as [Set up the release](https://eddy.drevops.com/contributing/tooling-releases#set-up-the-release) describes.
 
 ## Release Eddy
 
@@ -116,7 +115,7 @@ To release a version:
    git push origin 5.2.1
    ```
 
-5. On the **Actions** tab, open the `Eddy - Release` run for the tag. Click **Review deployments**, select `release` and click **Approve and deploy**, so `Build and sign installer` can read the signing key.
+5. On the **Actions** tab, open the `Eddy - Release` run for the tag. Click **Review deployments**, select `installer-signing` and click **Approve and deploy**, so `Build and sign installer` can read the signing key.
 6. Confirm that the `Eddy - Release`, `Eddy - Deploy site` and `Eddy - Build devcontainer` runs for the tag pass.
 7. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
    - `install.php`
@@ -133,7 +132,7 @@ The tooling release needs a version, such as `1.3.0`, that's higher than every p
 
 To release the tooling:
 
-1. On the **Actions** tab, select `Eddy - Mirror and release tooling`, click **Run workflow**, enter the version and click **Run workflow**.
+1. On the **Actions** tab, select `Eddy - Mirror tooling`, click **Run workflow**, enter the version and click **Run workflow**.
 2. Open the run, check the mirror commit, the source commit and the checksum in the summary of `Build and attest archive`, then approve the `tooling-release` deployment.
 3. Confirm that `Verify GitHub release` passes.
 
@@ -160,7 +159,7 @@ The installer is served from its release, so it has no run of its own. The fix d
 `Eddy - Release` runs 4 jobs. Only `Build and sign installer` reads the signing key, and only `Create GitHub release` writes to the repository:
 
 1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check.
-2. `Build and sign installer` runs in the `release` environment with a read-only token. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps `install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
+2. `Build and sign installer` runs in the `installer-signing` environment with a read-only token. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps `install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
 3. `Create GitHub release` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
 4. `Verify GitHub release` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.
 
@@ -200,7 +199,7 @@ keys.openpgp.org returns 1 key for an address, so the signing address belongs to
 
 ### Store the signing key
 
-To publish the key and store its secrets in the `release` environment:
+To publish the key and store its secrets in the `installer-signing` environment:
 
 1. Add the signing address to the key as a user ID, unless the key already has it:
 
@@ -215,26 +214,26 @@ To publish the key and store its secrets in the `release` environment:
    ```
 
 3. Open the link that the upload prints, and request verification of `alex+eddy@drevops.com`. Confirm the address from the email that keys.openpgp.org sends.
-4. Create the `release` environment:
+4. Create the `installer-signing` environment:
 
    ```bash
-   gh api -X PUT repos/drevops/eddy/environments/release
+   gh api -X PUT repos/drevops/eddy/environments/installer-signing
    ```
 
 5. Store the private key as `GPG_PRIVATE_KEY`:
 
    ```bash
-   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set GPG_PRIVATE_KEY --env release --repo drevops/eddy
+   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set GPG_PRIVATE_KEY --env installer-signing --repo drevops/eddy
    ```
 
 6. Store the confirmed address as `RELEASE_GPG_KEY_EMAIL`, and the passphrase as `GPG_PASSPHRASE`. Each command prompts for its value:
 
    ```bash
-   gh secret set RELEASE_GPG_KEY_EMAIL --env release --repo drevops/eddy
-   gh secret set GPG_PASSPHRASE --env release --repo drevops/eddy
+   gh secret set RELEASE_GPG_KEY_EMAIL --env installer-signing --repo drevops/eddy
+   gh secret set GPG_PASSPHRASE --env installer-signing --repo drevops/eddy
    ```
 
-7. Set the protection rules of the `release` environment, as [Environments](#environments) lists.
+7. Set the protection rules of the `installer-signing` environment, as [Environments](#environments) lists.
 
 ### Extend the signing key
 
@@ -257,7 +256,7 @@ To extend the key by 2 years:
 3. Store the extended private key again. `GPG_PRIVATE_KEY` still holds the copy with the old expiry date:
 
    ```bash
-   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set GPG_PRIVATE_KEY --env release --repo drevops/eddy
+   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set GPG_PRIVATE_KEY --env installer-signing --repo drevops/eddy
    ```
 
 4. Update the expiry date in [Manage the signing key](#manage-the-signing-key) and in `.eddy/CLAUDE.md`.
@@ -278,9 +277,10 @@ Each job that holds a credential runs in an environment, in **Settings > Environ
 
 | Environment | Holds | Required reviewer | Deployment branches and tags |
 |---|---|---|---|
-| `release` | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `RELEASE_GPG_KEY_EMAIL` | You | Tags that match `[0-9]*` |
+| `installer-signing` | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `RELEASE_GPG_KEY_EMAIL` | You | Tags that match `[0-9]*` |
+| `tooling-mirror-main` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | None | The `main` branch |
+| `tooling-mirror-branch` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns |
 | `tooling-release` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `main` branch |
-| `tooling-mirror` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | None | The `main` branch, and the `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns |
 | `github-pages` | None | None | Tags of the **Tag** ref type, and the `main` branch |
 
 ## Repository settings

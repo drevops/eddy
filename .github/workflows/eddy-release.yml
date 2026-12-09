@@ -100,10 +100,10 @@ jobs:
           tooling_dir="${RUNNER_TEMP}/tooling"
           mkdir -p "${tooling_dir}"
           if ! gh release download "${tooling}" --repo "${TOOLING_REPO}" --dir "${tooling_dir}" --pattern "eddy-tooling-${tooling}.tar.gz" --pattern "eddy-tooling-${tooling}.intoto.jsonl"; then
-            echo "::error::Tooling ${tooling} has no attested archive. Release the tooling with the 'Eddy - Mirror and release tooling' workflow and raise the constraint first."
+            echo "::error::Tooling ${tooling} has no attested archive. Release the tooling with the 'Eddy - Mirror tooling' workflow and raise the constraint first."
             exit 1
           fi
-          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml"
+          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml"
           gh attestation verify "${tooling_dir}/eddy-tooling-${tooling}.tar.gz" --bundle "${tooling_dir}/eddy-tooling-${tooling}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main
           echo "Tooling ${tooling} holds '.eddy/tooling/' of ${RELEASE_VERSION} and passes its provenance check."
 
@@ -116,7 +116,7 @@ jobs:
 
     # The signing key is a secret of this environment, so its protection rules
     # apply before the job can read the key.
-    environment: release
+    environment: installer-signing
 
     permissions:
       contents: read # Read the tagged source.
@@ -202,8 +202,8 @@ jobs:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           RELEASE_GPG_KEY_EMAIL: ${{ secrets.RELEASE_GPG_KEY_EMAIL }}
         run: |
-          [ -n "${GPG_PRIVATE_KEY}" ] || { echo "::error::The GPG_PRIVATE_KEY secret of the 'release' environment is not set. RELEASING.md shows how to set it."; exit 1; }
-          [ -n "${RELEASE_GPG_KEY_EMAIL}" ] || { echo "::error::The RELEASE_GPG_KEY_EMAIL secret of the 'release' environment is not set. RELEASING.md shows how to set it."; exit 1; }
+          [ -n "${GPG_PRIVATE_KEY}" ] || { echo "::error::The GPG_PRIVATE_KEY secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."; exit 1; }
+          [ -n "${RELEASE_GPG_KEY_EMAIL}" ] || { echo "::error::The RELEASE_GPG_KEY_EMAIL secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."; exit 1; }
 
           echo "${GPG_PRIVATE_KEY}" | gpg --batch --import
 

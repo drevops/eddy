@@ -1,4 +1,4 @@
-name: Eddy - Mirror and release tooling
+name: Eddy - Mirror tooling
 
 # Mirrors '.eddy/tooling/' to the branch of the same name in the read-only
 # 'drevops/eddy-tooling' repository, and releases it on a manual run.
@@ -15,10 +15,12 @@ name: Eddy - Mirror and release tooling
 # source and the provenance check. A published immutable release keeps its
 # notes editable, so the full notes replace them afterward.
 #
-# Both writes go through the 'DrevOps Eddy Publisher' GitHub App. The mirror
-# job reads its key from the 'tooling-mirror' environment. The create-release
-# job reads it from the 'tooling-release' environment, whose required
-# reviewer approves every release.
+# Both writes go through the 'DrevOps Eddy Publisher' GitHub App, whose key is
+# a secret of 3 environments. 'tooling-mirror-main' accepts only 'main' and
+# needs no approval. 'tooling-mirror-branch' accepts the 'eddy-tooling'
+# branches, and 'tooling-release' accepts only 'main'. Both need their
+# required reviewer to approve, so a branch's own copy of this workflow gets
+# the App token only after that approval.
 
 on:
   push:
@@ -41,20 +43,20 @@ env:
   RELEASE_VERSION: ${{ inputs.version }}
 
 jobs:
-  eddy-release-tooling-push-branch:
+  eddy-mirror-tooling-push-branch:
     name: Push branch to mirror
 
     if: github.repository == 'drevops/eddy' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
 
     runs-on: ubuntu-26.04
 
-    environment: tooling-mirror
+    environment: ${{ github.ref == 'refs/heads/main' && 'tooling-mirror-main' || 'tooling-mirror-branch' }}
 
     # Pushes to 1 mirror branch run one after another, including the push of
     # a manual run, so no push overtakes another. 'queue: max' keeps every
     # waiting run, so a release run is never cancelled by a newer push.
     concurrency:
-      group: eddy-release-tooling-push-branch-${{ github.ref }}
+      group: eddy-mirror-tooling-push-branch-${{ github.ref }}
       cancel-in-progress: false
       queue: max
 
@@ -122,17 +124,17 @@ jobs:
           echo "sha=${mirror_sha}" >> "${GITHUB_OUTPUT}"
           echo "Mirrored ${REPO_SRC}@${SHA} to ${MIRROR_REPO} ${BRANCH} as ${mirror_sha}."
 
-  eddy-release-tooling-build-archive:
+  eddy-mirror-tooling-build-archive:
     name: Build and attest archive
 
-    needs: eddy-release-tooling-push-branch
+    needs: eddy-mirror-tooling-push-branch
 
     if: github.event_name == 'workflow_dispatch'
 
     runs-on: ubuntu-26.04
 
     concurrency:
-      group: eddy-release-tooling-release
+      group: eddy-mirror-tooling-release
       cancel-in-progress: false
 
     permissions:
@@ -180,7 +182,7 @@ jobs:
       - name: Check mirror commit
         id: mirror
         env:
-          MIRROR_SHA: ${{ needs.eddy-release-tooling-push-branch.outputs.sha }}
+          MIRROR_SHA: ${{ needs.eddy-mirror-tooling-push-branch.outputs.sha }}
         run: |
           git fetch --quiet --no-tags --depth 1 "${MIRROR_URL}" "${MIRROR_SHA}"
           mirror_tree="$(git rev-parse "${MIRROR_SHA}^{tree}")"
@@ -221,7 +223,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
-            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml" --source-ref refs/heads/main
+            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
           done
 
       # The reviewer of the create-release job reads what it releases from here.
@@ -240,15 +242,15 @@ jobs:
       - name: Upload release assets as an artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: eddy-release-tooling
+          name: eddy-mirror-tooling
           path: .release
           include-hidden-files: true
           if-no-files-found: error
 
-  eddy-release-tooling-create-github-release:
+  eddy-mirror-tooling-create-github-release:
     name: Create GitHub release
 
-    needs: eddy-release-tooling-build-archive
+    needs: eddy-mirror-tooling-build-archive
 
     runs-on: ubuntu-26.04
 
@@ -260,21 +262,21 @@ jobs:
     # approval, so this job checks the published versions again under its own
     # lock.
     concurrency:
-      group: eddy-release-tooling-create-github-release
+      group: eddy-mirror-tooling-create-github-release
       cancel-in-progress: false
 
     permissions:
       contents: read # Read the attestations; the mirror is written with the App token.
 
     env:
-      MIRROR_SHA: ${{ needs.eddy-release-tooling-build-archive.outputs.mirror-sha }}
+      MIRROR_SHA: ${{ needs.eddy-mirror-tooling-build-archive.outputs.mirror-sha }}
       RELEASE_ARCHIVE: eddy-tooling-${{ inputs.version }}.tar.gz
 
     steps:
       - name: Download release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: eddy-release-tooling
+          name: eddy-mirror-tooling
           path: .release
 
       - name: Verify release assets
@@ -284,7 +286,7 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS
           for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
-            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml" --source-ref refs/heads/main
+            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
           done
 
       - name: Create App token
@@ -355,12 +357,12 @@ jobs:
 
           if [ "${state}" = 'none' ]; then
             source_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-            signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml"
+            signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml"
 
             # The marker lets 'create-eddy-tooling-release-notes' tell these
             # notes from the full ones that replace them.
             {
-              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Eddy - Mirror and release tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
+              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Eddy - Mirror tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
               echo
               echo "[Tooling changes](${source_url}/commits/${GITHUB_SHA}/.eddy/tooling) in \`${GITHUB_REPOSITORY}\`."
               echo
@@ -394,12 +396,12 @@ jobs:
           gh release upload "${RELEASE_VERSION}" .release/* --clobber
           gh release edit "${RELEASE_VERSION}" --draft=false --prerelease="${prerelease}" --latest="${latest}"
 
-  eddy-release-tooling-verify-github-release:
+  eddy-mirror-tooling-verify-github-release:
     name: Verify GitHub release
 
     needs:
-      - eddy-release-tooling-build-archive
-      - eddy-release-tooling-create-github-release
+      - eddy-mirror-tooling-build-archive
+      - eddy-mirror-tooling-create-github-release
 
     runs-on: ubuntu-26.04
 
@@ -408,7 +410,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
-      MIRROR_SHA: ${{ needs.eddy-release-tooling-build-archive.outputs.mirror-sha }}
+      MIRROR_SHA: ${{ needs.eddy-mirror-tooling-build-archive.outputs.mirror-sha }}
 
     steps:
       - name: Verify published assets
@@ -418,7 +420,7 @@ jobs:
           cd .published
           sha256sum --check SHA256SUMS
           for asset in "eddy-tooling-${RELEASE_VERSION}.tar.gz" SHA256SUMS; do
-            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release-tooling.yml" --source-ref refs/heads/main
+            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
           done
 
       # GitHub signs an attestation of the tag and the assets of every
