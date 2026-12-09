@@ -1,8 +1,9 @@
-@@ -85,7 +85,6 @@
+@@ -85,8 +85,6 @@
          "rector",
          "renovatebot",
          "ruleset",
 -        "sarif",
+-        "semgrep",
          "shivammathur",
          "simpletest",
          "skrypnyk",

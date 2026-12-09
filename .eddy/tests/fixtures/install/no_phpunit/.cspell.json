@@ -43,7 +43,7 @@
          "phpstan",
          "phpstorm",
          "phpunit",
-@@ -96,10 +88,8 @@
+@@ -97,10 +89,8 @@
          "twigcs",
          "twigcsfixer",
          "updatedb",
