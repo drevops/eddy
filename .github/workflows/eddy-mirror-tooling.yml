@@ -438,12 +438,14 @@ jobs:
             exit 1
           fi
 
-      # Composer installs the commit that Packagist lists for the version.
-      # Packagist reads a new tag through a webhook, so it can lag behind.
+      # Composer installs the commit that the Composer v2 metadata lists for
+      # the version. Packagist reads a new tag through a webhook, so it can lag
+      # behind. 'packages/<name>.json' is a separate API with a 12-hour CDN
+      # cache, so it can miss a release that Composer already sees.
       - name: Verify Packagist
         run: |
           for attempt in $(seq 1 10); do
-            reference="$(curl -fsS --retry 3 https://packagist.org/packages/drevops/eddy-tooling.json | jq -r --arg version "${RELEASE_VERSION}" '.package.versions[$version].source.reference // empty')"
+            reference="$(curl -fsS --retry 3 https://repo.packagist.org/p2/drevops/eddy-tooling.json | jq -r --arg version "${RELEASE_VERSION}" '.packages["drevops/eddy-tooling"][]? | select(.version == $version) | .source.reference')"
             if [ -n "${reference}" ]; then
               if [ "${reference}" != "${MIRROR_SHA}" ]; then
                 echo "::error::Packagist lists ${reference} for '${RELEASE_VERSION}', not ${MIRROR_SHA}."
