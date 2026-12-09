@@ -130,7 +130,7 @@ function get_jobs(): array {
       'env' => ['CI' => 'true', 'FORCE_COLOR' => '1'],
       // 'ahoy lint' installs the CSpell dependencies when they are missing,
       // and npm's install output differs between runs.
-      'prepare' => 'npm ci --ignore-scripts --no-audit --no-fund',
+      'prepare' => 'npm install --no-audit --no-fund',
     ],
     'test' => [
       'command' => 'ahoy test',

@@ -1243,6 +1243,10 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect, str_contains($readme, '[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/owner/my_extension/badge)](https://scorecard.dev/viewer/?uri=github.com/owner/my_extension)'), 'README.md Scorecard badge presence mismatch.');
     $this->assertSame($expect, str_contains($contributing, 'The `Audit` workflow, `audit.yml`'), 'CONTRIBUTING.md code scanning note presence mismatch.');
     $this->assertSame($expect, File::exists(self::$sut . '/.github/workflows/audit.yml'), 'audit.yml presence mismatch.');
+
+    if ($expect) {
+      $this->assertStringNotContainsString('drevops/eddy', File::read(self::$sut . '/.github/workflows/audit.yml'), 'audit.yml keeps the condition that skips its jobs in the template repository.');
+    }
   }
 
   public static function dataProviderProcessRemovesScorecardBadge(): \Iterator {

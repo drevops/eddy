@@ -100,7 +100,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   public static function dataProviderMain(): \Iterator {
     $install = ['record: install', 'render: install'];
     $build = ['record: build', 'render: build'];
-    $lint = ['run: npm ci --ignore-scripts --no-audit --no-fund', 'record: lint', 'render: lint'];
+    $lint = ['run: npm install --no-audit --no-fund', 'record: lint', 'render: lint'];
     $test = ['run: ahoy browser-start', 'record: test', 'render: test'];
 
     yield 'every asset' => [
@@ -188,10 +188,10 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $before_lint = ['export', 'record: install', 'render: install', 'record: build', 'render: build'];
 
     yield 'preparing an asset fails' => [
-      ['npm ci --ignore-scripts --no-audit --no-fund' => [1, ['npm error code E404']]],
+      ['npm install --no-audit --no-fund' => [1, ['npm error code E404']]],
       NULL,
       "Preparing 'lint' failed:\nnpm error code E404",
-      [...$before_lint, 'run: npm ci --ignore-scripts --no-audit --no-fund', 'run: ahoy stop', 'remove: workspace'],
+      [...$before_lint, 'run: npm install --no-audit --no-fund', 'run: ahoy stop', 'remove: workspace'],
     ];
     yield 'recording an asset fails' => [
       [],
