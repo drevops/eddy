@@ -22,11 +22,11 @@ The project root holds a working Drupal module, the demo extension. The rest of 
 The `.eddy/` directory holds these parts:
 
 - `.eddy/assets/` - the animated demos that these docs and the README embed, the generator that records them and the social preview card.
-- `.eddy/devcontainer/` - the `Dockerfile` of the [dev container](../development/dev-container.mdx) images and the `goss.yaml` that tests them. `eddy-devcontainer.yml` builds, tests and publishes the images.
+- `.eddy/devcontainer/` - the `Dockerfile` of the [dev container](../development/dev-container.mdx) images and the `goss.yaml` that tests them. `eddy-build-devcontainer.yml` builds, tests and pushes the images.
 - `.eddy/docs/` - the source of these docs (see [Documentation](documentation.mdx)).
 - `.eddy/installer/` - `verify-release.php`, which the installer release workflow runs to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
-- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. `eddy-release-tooling.yml` releases it (see [Tooling releases](tooling-releases.mdx)).
+- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves, on a push to `main` or to a branch whose name contains `eddy-tooling`. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)).
 - `.eddy/skills/` - the Claude Code skills. Generated projects fetch `update-consumer-eddy` to update themselves, and `create-eddy-tooling-release-notes` writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes). `prepare-eddy-release` updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release. Put a new skill for maintaining Eddy here too. `install.php` leaves `.claude/skills/` to a project's own skills, so a skill tracked there ships to every generated project. `InstallHelpersTest` fails while git tracks a file in `.claude/skills/`.
 - `.eddy/CLAUDE.md` - the [maintenance reference](#the-maintenance-reference).
 
@@ -58,9 +58,9 @@ A pull request merges after it passes the checks that the ruleset on `main` requ
 The ruleset on `main` requires these checks:
 
 - The `lint-*` and `test-php-*` jobs of the `Test` workflow, `test.yml`
-- The `eddy-test-tooling`, `eddy-test-embed`, `eddy-test-docs` and `eddy-test-actions` jobs of the `Test Eddy` workflow, `eddy-test.yml`
-- The `eddy-security` job of the `Audit Eddy` workflow, `eddy-audit.yml`
-- `CodeQL` and `Semgrep OSS`, the code scanning results of `eddy-security`
+- The `Test tooling (<os>, <group>, <backend>)`, `Test embedded Prompty`, `Test site` and `Test workflows` jobs of the `Eddy - Test` workflow, `eddy-test.yml`
+- The `Audit code with CodeQL and Semgrep` job of the `Eddy - Audit` workflow, `eddy-audit.yml`
+- `CodeQL` and `Semgrep OSS`, the code scanning results of `eddy-audit-code`
 - `codecov/patch` and `codecov/project`, the Codecov coverage checks
 - `zizmor`, the workflow audit
 

@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   release-drafter:
+    name: Draft release notes
+
     permissions:
       contents: write # Create and update the draft release.
       pull-requests: read # List the merged pull requests for the notes.

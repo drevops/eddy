@@ -1,4 +1,4 @@
-name: Test Eddy
+name: Eddy - Test
 
 on:
   push:
@@ -15,6 +15,8 @@ permissions:
 
 jobs:
   eddy-test-tooling:
+    name: Test tooling (${{ matrix.os }}, ${{ matrix.group }}, ${{ matrix.backend }})
+
     runs-on: ${{ matrix.os }}
 
     permissions:
@@ -34,8 +36,8 @@ jobs:
       fail-fast: false
 
       matrix:
-        # Job names include these values, so check the ruleset before renaming
-        # one: https://github.com/drevops/eddy/rules/8469831
+        # Job labels include these values, and the ruleset requires each label
+        # by name: https://github.com/drevops/eddy/rules/8469831
         os: [ubuntu-latest, macos-latest, windows-latest]
         group: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5']
         # Only the FunctionalJavascript groups (p3/p4) use a WebDriver
@@ -256,6 +258,8 @@ jobs:
   # Checks the minified Prompty in 'install.php' against the signed Prompty
   # release that its '@embed-start' marker names.
   eddy-test-embed:
+    name: Test embedded Prompty
+
     runs-on: ubuntu-26.04
 
     permissions:
@@ -310,12 +314,13 @@ jobs:
           cat .prompty/changed.txt
           grep -q 'FAIL  The embedded code does not match the marker hash' .prompty/changed.txt
 
-  eddy-test-docs:
+  eddy-test-site:
+    name: Test site
+
     runs-on: ubuntu-26.04
 
     permissions:
-      contents: read # Read the documentation source.
-      pull-requests: write # Post the Netlify preview link on the pull request.
+      contents: read # Read the site source.
 
     steps:
       - name: Checkout code
@@ -371,27 +376,9 @@ jobs:
         run: npm run test:accessibility
         working-directory: .eddy/docs
 
-      # A push to 'main' updates the development site, and any other build
-      # deploys a preview. Fork pull requests get no secrets, so they skip it.
-      - name: Deploy documentation to Netlify
-        if: ${{ env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != '' }}
-        uses: nwtgck/actions-netlify@d22a32a27c918fe470bbc562e984f80ec48c2668 # v4.0
-        with:
-          publish-dir: .eddy/docs/build
-          production-deploy: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          deploy-message: Deploy from GitHub Actions
-          enable-pull-request-comment: true
-          overwrites-pull-request-comment: true
-          enable-commit-comment: false
-          enable-commit-status: false
-          enable-github-deployment: false
-        env:
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        timeout-minutes: 5
+  eddy-test-workflows:
+    name: Test workflows
 
-  eddy-test-actions:
     runs-on: ubuntu-26.04
 
     permissions:

@@ -556,6 +556,8 @@ When `DEPLOY_REMOTE` isn't in the list, the project doesn't deploy, so carry on.
 
 Push the branch and open a pull request. Use the `/open-pr` skill or create the PR manually with a summary of all changes. Include the conflicts you resolved by judgment, the changes from Step 9 that need a new home, the leftover template files and the jobs below PHP 8.3 from Step 11, the code changes Step 12 made to the FunctionalJavascript base class and for a new Drupal major, and a new major that Step 13 left to CI.
 
+Branch protection matches required checks by job label. When the merge changes the label of a job in `.github/workflows/`, list each old label with its new label in the description. Tell the user to require the new labels and drop the old ones before merging, because an old required check never reports and blocks the pull request.
+
 When the deployment check above found `DEPLOY_REMOTE`, end the description with what's left around the merge:
 
 - Set `DEPLOY_PROCEED` back to `1` just before merging.

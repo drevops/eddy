@@ -31,7 +31,7 @@
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -167,7 +148,6 @@
+@@ -180,7 +161,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -39,7 +39,7 @@
        CI_IS_PHPUNIT_RUNNER: true
        CI_IS_SDC_RUNNER: true
  
-@@ -241,12 +221,6 @@
+@@ -254,12 +234,6 @@
          if: ${{ env.CI_IS_SDC_RUNNER == 'true' }}
          run: vendor/bin/eddy-lint-sdc
          continue-on-error: ${{ vars.CI_SDC_DEVEL_IGNORE_FAILURE == '1' }}

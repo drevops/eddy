@@ -26,14 +26,14 @@ jobs:
       matrix:
         include:
           - name: lint-d10
-            php-version: 8.4
             drupal-version: 10
+            php-version: 8.4
 
           - name: lint-d11
-            php-version: 8.5
             drupal-version: 11
+            php-version: 8.5
 
-    name: ${{ matrix.name }}
+    name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
 
     env:
       DRUPAL_VERSION: ${{ matrix.drupal-version }}
@@ -128,28 +128,41 @@ jobs:
       matrix:
         include:
           - name: test-php-min-d10-stable
-            php-version: 8.3
+            drupal-major: 10
             drupal-version: 10
+            php-version: 8.3
+            php-bound: min
 
           - name: test-php-max-d10-stable
-            php-version: 8.4
+            drupal-major: 10
             drupal-version: 10
+            php-version: 8.4
+            php-bound: max
 
           - name: test-php-min-d11-stable
-            php-version: 8.3
+            drupal-major: 11
             drupal-version: 11
+            php-version: 8.3
+            php-bound: min
 
           - name: test-php-max-d11-stable
-            php-version: 8.5
+            drupal-major: 11
             drupal-version: 11
+            php-version: 8.5
+            php-bound: max
 
           - name: test-php-min-d11-legacy
-            php-version: 8.3
+            drupal-major: 11
             drupal-version: __VERSION__
+            php-version: 8.3
+            php-bound: min
+            stability: legacy
 
           - name: test-php-max-d11-canary
-            php-version: 8.5
+            drupal-major: 11
             drupal-version: 11@beta
+            php-version: 8.5
+            php-bound: max
             stability: canary
 
     services:
@@ -158,7 +171,7 @@ jobs:
         ports:
           - 4444:4444
 
-    name: ${{ matrix.name }}
+    name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
 
     env:
       DRUPAL_VERSION: ${{ matrix.drupal-version }}

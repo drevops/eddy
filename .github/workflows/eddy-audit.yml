@@ -1,4 +1,4 @@
-name: Audit Eddy
+name: Eddy - Audit
 
 # Uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning, so
 # findings show under Security > Code scanning.
@@ -18,7 +18,9 @@ on:
 permissions: {}
 
 jobs:
-  eddy-audit:
+  eddy-audit-repository:
+    name: Audit repository with OpenSSF Scorecard
+
     # Most Scorecard checks rate repository settings and history, which a pull
     # request does not change.
     if: github.repository == 'drevops/eddy' && github.event_name != 'pull_request'
@@ -52,7 +54,9 @@ jobs:
           sarif_file: results.sarif
           category: scorecard
 
-  eddy-security:
+  eddy-audit-code:
+    name: Audit code with CodeQL and Semgrep
+
     if: github.event_name != 'branch_protection_rule'
 
     runs-on: ubuntu-26.04

@@ -3,24 +3,28 @@
        matrix:
          include:
 -          - name: lint-d10
--            php-version: 8.4
 -            drupal-version: 10
+-            php-version: 8.4
 -
            - name: lint-d11
-             php-version: 8.5
              drupal-version: 11
-@@ -127,14 +123,6 @@
+             php-version: 8.5
+@@ -127,18 +123,6 @@
  
        matrix:
          include:
 -          - name: test-php-min-d10-stable
--            php-version: 8.3
+-            drupal-major: 10
 -            drupal-version: 10
+-            php-version: 8.3
+-            php-bound: min
 -
 -          - name: test-php-max-d10-stable
--            php-version: 8.4
+-            drupal-major: 10
 -            drupal-version: 10
+-            php-version: 8.4
+-            php-bound: max
 -
            - name: test-php-min-d11-stable
-             php-version: 8.3
+             drupal-major: 11
              drupal-version: 11

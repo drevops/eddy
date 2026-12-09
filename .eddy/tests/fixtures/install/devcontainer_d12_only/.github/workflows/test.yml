@@ -1,55 +1,69 @@
-@@ -25,13 +25,9 @@
+@@ -25,12 +25,8 @@
  
        matrix:
          include:
 -          - name: lint-d10
--            php-version: 8.4
 -            drupal-version: 10
+-            php-version: 8.4
 -
 -          - name: lint-d11
-+          - name: lint-d12
-             php-version: 8.5
 -            drupal-version: 11
++          - name: lint-d12
 +            drupal-version: 12
+             php-version: 8.5
  
-     name: ${{ matrix.name }}
- 
-@@ -127,29 +123,21 @@
+     name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
+@@ -127,40 +123,28 @@
  
        matrix:
          include:
 -          - name: test-php-min-d10-stable
--            php-version: 8.3
+-            drupal-major: 10
 -            drupal-version: 10
+-            php-version: 8.3
 +          - name: test-php-min-d12-stable
-+            php-version: 8.5
++            drupal-major: 12
 +            drupal-version: 12
++            php-version: 8.5
+             php-bound: min
  
 -          - name: test-php-max-d10-stable
--            php-version: 8.4
+-            drupal-major: 10
 -            drupal-version: 10
-+          - name: test-php-max-d12-stable
-+            php-version: 8.5
-+            drupal-version: 12
- 
+-            php-version: 8.4
+-            php-bound: max
+-
 -          - name: test-php-min-d11-stable
--            php-version: 8.3
+-            drupal-major: 11
 -            drupal-version: 11
+-            php-version: 8.3
+-            php-bound: min
 -
 -          - name: test-php-max-d11-stable
-+          - name: test-php-min-d12-legacy
-             php-version: 8.5
+-            drupal-major: 11
 -            drupal-version: 11
--
++          - name: test-php-max-d12-stable
++            drupal-major: 12
++            drupal-version: 12
+             php-version: 8.5
+             php-bound: max
+ 
 -          - name: test-php-min-d11-legacy
--            php-version: 8.3
+-            drupal-major: 11
++          - name: test-php-min-d12-legacy
++            drupal-major: 12
              drupal-version: __VERSION__
+-            php-version: 8.3
++            php-version: 8.5
+             php-bound: min
+             stability: legacy
  
 -          - name: test-php-max-d11-canary
-+          - name: test-php-max-d12-canary
-             php-version: 8.5
+-            drupal-major: 11
 -            drupal-version: 11@beta
++          - name: test-php-max-d12-canary
++            drupal-major: 12
 +            drupal-version: 12@beta
+             php-version: 8.5
+             php-bound: max
              stability: canary
- 
-     services:

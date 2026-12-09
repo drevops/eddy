@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   deploy:
+    name: Deploy to remote
+
     # The checkout below names the commit that triggered the run. Only a push
     # to this repository carries a commit meant for deployment; a pull
     # request, fork or not, does not.

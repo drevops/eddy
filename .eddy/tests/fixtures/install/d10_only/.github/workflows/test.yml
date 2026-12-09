@@ -1,34 +1,43 @@
 @@ -29,10 +29,6 @@
-             php-version: 8.4
              drupal-version: 10
+             php-version: 8.4
  
 -          - name: lint-d11
--            php-version: 8.5
 -            drupal-version: 11
+-            php-version: 8.5
 -
-     name: ${{ matrix.name }}
+     name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
  
      env:
-@@ -134,23 +130,6 @@
-           - name: test-php-max-d10-stable
-             php-version: 8.4
+@@ -138,32 +134,6 @@
              drupal-version: 10
+             php-version: 8.4
+             php-bound: max
 -
 -          - name: test-php-min-d11-stable
--            php-version: 8.3
+-            drupal-major: 11
 -            drupal-version: 11
+-            php-version: 8.3
+-            php-bound: min
 -
 -          - name: test-php-max-d11-stable
--            php-version: 8.5
+-            drupal-major: 11
 -            drupal-version: 11
+-            php-version: 8.5
+-            php-bound: max
 -
 -          - name: test-php-min-d11-legacy
--            php-version: 8.3
+-            drupal-major: 11
 -            drupal-version: __VERSION__
+-            php-version: 8.3
+-            php-bound: min
+-            stability: legacy
 -
 -          - name: test-php-max-d11-canary
--            php-version: 8.5
+-            drupal-major: 11
 -            drupal-version: 11@beta
+-            php-version: 8.5
+-            php-bound: max
 -            stability: canary
  
      services:

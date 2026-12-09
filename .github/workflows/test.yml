@@ -27,23 +27,23 @@ jobs:
         include:
           #;< DRUPAL_10
           - name: lint-d10
-            php-version: 8.4
             drupal-version: 10
+            php-version: 8.4
 
           #;> DRUPAL_10
           #;< DRUPAL_11
           - name: lint-d11
-            php-version: 8.5
             drupal-version: 11
+            php-version: 8.5
 
           #;> DRUPAL_11
           #;< DRUPAL_12
           - name: lint-d12
-            php-version: 8.5
             drupal-version: 12
+            php-version: 8.5
 
           #;> DRUPAL_12
-    name: ${{ matrix.name }}
+    name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
 
     env:
       DRUPAL_VERSION: ${{ matrix.drupal-version }}
@@ -153,49 +153,71 @@ jobs:
         include:
           #;< DRUPAL_10
           - name: test-php-min-d10-stable
-            php-version: 8.3
+            drupal-major: 10
             drupal-version: 10
+            php-version: 8.3
+            php-bound: min
 
           - name: test-php-max-d10-stable
-            php-version: 8.4
+            drupal-major: 10
             drupal-version: 10
+            php-version: 8.4
+            php-bound: max
 
           #;> DRUPAL_10
           #;< DRUPAL_11
           - name: test-php-min-d11-stable
-            php-version: 8.3
+            drupal-major: 11
             drupal-version: 11
+            php-version: 8.3
+            php-bound: min
 
           - name: test-php-max-d11-stable
-            php-version: 8.5
+            drupal-major: 11
             drupal-version: 11
+            php-version: 8.5
+            php-bound: max
 
           - name: test-php-min-d11-legacy
-            php-version: 8.3
+            drupal-major: 11
             drupal-version: 11.1.0
+            php-version: 8.3
+            php-bound: min
+            stability: legacy
 
           - name: test-php-max-d11-canary
-            php-version: 8.5
+            drupal-major: 11
             drupal-version: 11@beta
+            php-version: 8.5
+            php-bound: max
             stability: canary
 
           #;> DRUPAL_11
           #;< DRUPAL_12
           - name: test-php-min-d12-stable
-            php-version: 8.5
+            drupal-major: 12
             drupal-version: 12
+            php-version: 8.5
+            php-bound: min
 
           - name: test-php-max-d12-stable
-            php-version: 8.5
+            drupal-major: 12
             drupal-version: 12
+            php-version: 8.5
+            php-bound: max
 
           - name: test-php-min-d12-legacy
-            php-version: 8.5
+            drupal-major: 12
             drupal-version: 12.0.0
+            php-version: 8.5
+            php-bound: min
+            stability: legacy
 
           - name: test-php-max-d12-canary
-            php-version: 8.5
+            drupal-major: 12
             drupal-version: 12@beta
+            php-version: 8.5
+            php-bound: max
             stability: canary
 
           #;> DRUPAL_12
@@ -207,7 +229,7 @@ jobs:
           - 4444:4444
 
     #;> DEV_FUNCTIONAL_JAVASCRIPT
-    name: ${{ matrix.name }}
+    name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
 
     env:
       DRUPAL_VERSION: ${{ matrix.drupal-version }}

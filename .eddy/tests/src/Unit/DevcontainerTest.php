@@ -25,9 +25,9 @@ use function sort_php_versions;
  * The '.devcontainer/devcontainer.json' of a project names the image of a PHP
  * version, forwards the ports that 'start' picks from, installs the tooling and
  * keeps the build on a volume. The image comes from the Dockerfile in
- * '.eddy/devcontainer/', which the 'eddy-devcontainer.yml' workflow builds for
- * each PHP version and tests with its 'goss.yaml'. Each of these files stays
- * valid when another changes, so the test reads them together.
+ * '.eddy/devcontainer/', which the 'eddy-build-devcontainer.yml' workflow
+ * builds for each PHP version and tests with its 'goss.yaml'. Each of these
+ * files stays valid when another changes, so the test reads them together.
  *
  * The file is validated against the dev container schema from the
  * 'devcontainers/spec' repository, at commit
@@ -173,17 +173,17 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public function testWorkflowBuildsEveryPhpVersion(): void {
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
 
     $this->assertSame(self::IMAGE_PREFIX, self::value($workflow, 'env', 'IMAGE_PREFIX'), 'The workflow must publish the images that the dev container names.');
 
     $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
 
-    foreach (['eddy-devcontainer-build', 'eddy-devcontainer-publish'] as $job) {
+    foreach (['eddy-build-devcontainer-image', 'eddy-build-devcontainer-push-image'] as $job) {
       $this->assertSame($php_versions, self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'php'), sprintf('The %s job must cover every PHP version that a Drupal major supports.', $job));
     }
 
-    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-devcontainer-build', 'strategy', 'matrix', 'arch'));
+    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-build-devcontainer-image', 'strategy', 'matrix', 'arch'));
   }
 
   /**
@@ -200,9 +200,9 @@ final class DevcontainerTest extends UnitTestCase {
     unset($labels['org.opencontainers.image.source']);
     ksort($labels);
 
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
 
-    foreach (['eddy-devcontainer-build' => 'labels', 'eddy-devcontainer-publish' => 'annotations'] as $job => $input) {
+    foreach (['eddy-build-devcontainer-image' => 'labels', 'eddy-build-devcontainer-push-image' => 'annotations'] as $job => $input) {
       $steps = array_values(array_filter((array) self::value($workflow, 'jobs', $job, 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['id'] ?? NULL) === 'meta'));
       $this->assertCount(1, $steps, sprintf('The %s job must have 1 metadata step.', $job));
       $lines = self::value($steps[0], 'with', $input);
@@ -224,8 +224,8 @@ final class DevcontainerTest extends UnitTestCase {
    * Every image that a project can name gets a generated project tested in it.
    */
   public function testWorkflowTestsEveryProjectImage(): void {
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-devcontainer.yml'));
-    $include = self::value($workflow, 'jobs', 'eddy-devcontainer-build', 'strategy', 'matrix', 'include');
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
+    $include = self::value($workflow, 'jobs', 'eddy-build-devcontainer-image', 'strategy', 'matrix', 'include');
     $this->assertIsArray($include);
 
     $tested = [];
@@ -299,7 +299,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   public static function dataProviderRenovateTracksEveryVersion(): \Iterator {
     yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile'];
-    yield 'workflow' => ['.github/workflows/eddy-devcontainer.yml'];
+    yield 'workflow' => ['.github/workflows/eddy-build-devcontainer.yml'];
     yield 'test workflow' => ['.github/workflows/eddy-test.yml'];
   }
 
