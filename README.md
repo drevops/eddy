@@ -43,7 +43,8 @@ Eddy isn't for building websites: use [Vortex](https://github.com/drevops/vortex
 - 🧪 **[Tests](https://eddy.drevops.com/testing)** - PHPUnit Unit, Kernel, Functional and FunctionalJavascript tests, in a local Chrome or a Selenium container, and JavaScript tests with [Jest](https://jestjs.io/).
 - 🚚 **[Deployment](https://eddy.drevops.com/deployment)** - mirroring of the code and its tags to Drupal.org, or any other git remote, once CI passes.
 - 🤖 **[Renovate](https://eddy.drevops.com/updating/renovate)** - grouped pull requests that keep dependencies up to date.
-- 📝 **Docs for your extension** - [README.md](README.dist.md) and [CONTRIBUTING.md](CONTRIBUTING.dist.md) templates.
+- 🔒 **[Security](https://eddy.drevops.com/continuous-integration/code-scanning)** - OpenSSF Scorecard, CodeQL and Semgrep code scanning, least-privilege workflows, a 7-day wait on new dependency releases and npm installs that run no install scripts.
+- 📝 **Docs for your extension** - [README.md](README.dist.md), [CONTRIBUTING.md](CONTRIBUTING.dist.md), [RELEASING.md](RELEASING.dist.md) and [SECURITY.md](SECURITY.dist.md) templates.
 
 Eddy tests itself the way it tests a project created from it, and deploys to [drevops/eddy_destination](https://github.com/drevops/eddy_destination) as a working example.
 

@@ -17,6 +17,8 @@ use Symfony\Component\Process\Process;
  * A tag push reports the tag name as the head branch, so the workflow deploys
  * that tag instead of a branch. A tag can share a branch's name, so the run
  * counts as a tag push only when that tag points at the triggering commit.
+ * A tag that is not a version, or that is not on the default branch, fails
+ * the run.
  *
  * A branch push deploys only while its commit is the branch tip on 'origin'.
  * Runs finish out of order and can be re-run, and deploying an older commit
@@ -45,6 +47,12 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   protected const string LIGHTWEIGHT_TAG = '1.0.0';
 
   protected const string ANNOTATED_TAG = '2.0.0';
+
+  protected const string PRERELEASE_TAG = '1.1.0-rc.1';
+
+  protected const string NON_VERSION_TAG = 'v1.2.0';
+
+  protected const string OFF_BRANCH_TAG = '3.0.0';
 
   /**
    * @param array<string, string>|null $expected
@@ -88,6 +96,14 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'head_commit' => 'tagged',
       'after_checkout' => 'none',
       'expected' => ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::ANNOTATED_TAG],
+    ];
+
+    yield 'pre-release tag push' => [
+      'deploy_branch' => '',
+      'head_branch' => self::PRERELEASE_TAG,
+      'head_commit' => 'tagged',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::PRERELEASE_TAG],
     ];
 
     yield 'branch sharing a name with a tag on another commit' => [
@@ -179,6 +195,46 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     ];
   }
 
+  #[DataProvider('dataProviderRejectedTag')]
+  public function testRejectedTag(string $tag, string $head_commit, string $default_branch, string $expected_error): void {
+    $repository = self::createRepository();
+
+    $process = self::startStep($repository, [
+      'DEFAULT_BRANCH' => $default_branch,
+      'DEPLOY_BRANCH' => '',
+      'HEAD_BRANCH' => $tag,
+      'HEAD_SHA' => self::resolveCommit($repository, $head_commit),
+    ]);
+    $process->wait();
+
+    $this->assertFalse($process->isSuccessful(), 'A tag that is not a version on the default branch must fail the run.');
+    $this->assertSame($expected_error . "\n", $process->getOutput());
+    $this->assertNull(self::readDeployment());
+  }
+
+  public static function dataProviderRejectedTag(): \Iterator {
+    yield 'tag that is not a version' => [
+      'tag' => self::NON_VERSION_TAG,
+      'head_commit' => 'tagged',
+      'default_branch' => self::DEFAULT_BRANCH,
+      'expected_error' => sprintf("::error::Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", self::NON_VERSION_TAG),
+    ];
+
+    yield 'version tag off the default branch' => [
+      'tag' => self::OFF_BRANCH_TAG,
+      'head_commit' => 'side',
+      'default_branch' => self::DEFAULT_BRANCH,
+      'expected_error' => sprintf("::error::Tag '%s' is not on the default branch '%s', so it is not deployed.", self::OFF_BRANCH_TAG, self::DEFAULT_BRANCH),
+    ];
+
+    yield 'default branch missing from the clone' => [
+      'tag' => self::LIGHTWEIGHT_TAG,
+      'head_commit' => 'tagged',
+      'default_branch' => 'missing',
+      'expected_error' => sprintf("::error::Tag '%s' is not on the default branch 'missing', so it is not deployed.", self::LIGHTWEIGHT_TAG),
+    ];
+  }
+
   public function testSkippedRunReportsNotice(): void {
     $repository = self::createRepository();
     $head_sha = self::resolveCommit($repository, 'tagged');
@@ -248,6 +304,12 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $this->assertSame('${{ secrets.GITHUB_TOKEN }}', $token, sprintf('The "%s" step must receive GITHUB_TOKEN, since its fetch needs credentials on a private repository.', self::STEP));
   }
 
+  public function testStepReceivesDefaultBranch(): void {
+    $default_branch = self::deployChild(self::deployChild(self::deployStep(self::STEP), 'env'), 'DEFAULT_BRANCH');
+
+    $this->assertSame('${{ github.event.repository.default_branch }}', $default_branch, sprintf('The "%s" step must receive the default branch, which a deployed tag must be on.', self::STEP));
+  }
+
   public function testStepTakesEveryValueFromEnvironment(): void {
     $this->assertStringNotContainsString('${{', self::stepScript(), sprintf('The "%s" step must read every value through `env:` so that its shell can be executed as it stands.', self::STEP));
   }
@@ -268,7 +330,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     File::dump($script, self::stepScript());
 
     // GitHub Actions runs a `run` block as `bash -e {0}`.
-    $process = new Process(['bash', '-e', $script], $repository, $environment + self::gitEnvironment());
+    $process = new Process(['bash', '-e', $script], $repository, $environment + ['DEFAULT_BRANCH' => self::DEFAULT_BRANCH] + self::gitEnvironment());
     $process->start();
 
     return $process;
@@ -341,6 +403,11 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     self::gitRun($origin, ['tag', self::LIGHTWEIGHT_TAG]);
     self::gitRun($origin, ['tag', '--annotate', self::ANNOTATED_TAG, '--message', 'Release']);
+    self::gitRun($origin, ['tag', self::PRERELEASE_TAG]);
+    self::gitRun($origin, ['tag', self::NON_VERSION_TAG]);
+
+    $side_commit = self::gitRun($origin, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Side commit']);
+    self::gitRun($origin, ['tag', self::OFF_BRANCH_TAG, $side_commit]);
 
     File::dump($origin . '/file.txt', 'second');
     self::gitRun($origin, ['commit', '--all', '--message', 'Second commit']);
@@ -401,6 +468,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     return match ($name) {
       'tagged' => self::gitRun($repository, ['rev-parse', self::DEFAULT_BRANCH . '~1']),
       'tip' => self::gitRun($repository, ['rev-parse', self::DEFAULT_BRANCH]),
+      'side' => self::gitRun($repository, ['rev-parse', self::OFF_BRANCH_TAG . '^{commit}']),
       'unknown' => str_repeat('0', 40),
       default => self::fail(sprintf('Unknown commit "%s".', $name)),
     };

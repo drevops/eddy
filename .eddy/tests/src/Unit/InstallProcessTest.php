@@ -113,6 +113,10 @@ final class InstallProcessTest extends UnitTestCase {
       'js/my_extension.test.js',
       'README.md',
       'CONTRIBUTING.md',
+      'RELEASING.md',
+      'SECURITY.md',
+      '.npmrc',
+      '.github/workflows/audit.yml',
       'install.php',
     ];
 
@@ -127,10 +131,10 @@ final class InstallProcessTest extends UnitTestCase {
       'src/Form/YourExtensionForm.php',
       'README.dist.md',
       'CONTRIBUTING.dist.md',
+      'RELEASING.dist.md',
+      'SECURITY.dist.md',
       'LICENSE.txt',
       'MIGRATION.md',
-      'RELEASING.md',
-      'SECURITY.md',
       'logo.svg',
       '.github/CODEOWNERS',
       '.github/workflows/eddy-test.yml',
@@ -158,6 +162,8 @@ final class InstallProcessTest extends UnitTestCase {
         'js/my_theme.test.js',
         'README.md',
         'CONTRIBUTING.md',
+        'RELEASING.md',
+        'SECURITY.md',
         '.github/workflows',
         '.ahoy.yml',
       ],
@@ -521,6 +527,14 @@ final class InstallProcessTest extends UnitTestCase {
       [],
       [],
     ];
+
+    yield 'audit' => [
+      ['audit'],
+      ['.github/workflows/audit.yml'],
+      [],
+      [],
+      [],
+    ];
   }
 
   /**
@@ -594,7 +608,8 @@ final class InstallProcessTest extends UnitTestCase {
     $phpunit = ['behat', 'browserkit', 'codecov', 'mikey', 'phpspec', 'vfsstream'];
     $functional_javascript = ['chromedriver', 'headful', 'lullabot', 'webdriver'];
     $renovate = ['renovatebot'];
-    $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate'];
+    $audit = ['sarif'];
+    $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
 
     yield 'no tool' => [[], []];
     yield 'phpcs' => [['phpcs'], $phpcs];
@@ -605,7 +620,8 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'functional_javascript' => [['functional_javascript'], $functional_javascript];
     yield 'phpunit' => [['phpunit'], [...$phpunit, ...$functional_javascript]];
     yield 'renovate' => [['renovate'], $renovate];
-    yield 'every tool but CSpell' => [$every_tool_but_cspell, [...$phpcs, ...$phpstan, ...$rector, ...$twigcs, ...$phpunit, ...$functional_javascript, ...$renovate]];
+    yield 'audit' => [['audit'], $audit];
+    yield 'every tool but CSpell' => [$every_tool_but_cspell, [...$phpcs, ...$phpstan, ...$rector, ...$twigcs, ...$phpunit, ...$functional_javascript, ...$renovate, ...$audit]];
     yield 'word in the extension name' => [['phpunit'], [...array_diff($phpunit, ['behat']), ...$functional_javascript], 'Behat Tools'];
     yield 'kept install.php' => [['phpunit'], [], 'My Extension', TRUE];
     yield 'theme' => [[], ['noscript'], 'My Theme', FALSE, 'theme'];
@@ -763,7 +779,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'no PHPCS' => [['phpcs'], 'PHP and JavaScript', 'Composer, npm, Drush'];
     yield 'no PHP lint tools' => [$php_lint, 'JavaScript', 'Composer, npm, Drush'];
     yield 'no PHP or JavaScript lint tools' => [[...$php_lint, 'eslint', 'stylelint'], '', 'Composer, npm, Drush'];
-    yield 'no tools' => [[...$php_lint, ...$npm, 'sdc_devel', 'phpunit', 'functional_javascript', 'renovate'], '', 'Composer, Drush'];
+    yield 'no tools' => [[...$php_lint, ...$npm, 'sdc_devel', 'phpunit', 'functional_javascript', 'renovate', 'audit'], '', 'Composer, Drush'];
   }
 
   /**
@@ -1114,7 +1130,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessLeavesNoDoubleBlankLines(): \Iterator {
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
 
     yield 'both wrappers' => [['10', '11'], ['ahoy', 'makefile'], []];
     yield 'ahoy only' => [['10', '11'], ['ahoy'], []];
@@ -1159,7 +1175,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessKeepsInstaller(): \Iterator {
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
 
     yield 'module, all majors, both wrappers, every tool' => ['module', ['10', '11', '12'], ['ahoy', 'makefile'], []];
     yield 'module, Drupal 12, no wrapper, no tools' => ['module', ['12'], [], $tools];
@@ -1191,7 +1207,47 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'jest' => [['jest'], ['jest.config.js']];
     yield 'phpunit' => [['phpunit'], ['phpunit.xml', 'phpunit.d10.xml']];
     yield 'renovate' => [['renovate'], ['renovate.json']];
-    yield 'all npm tools' => [['eslint', 'stylelint', 'cspell', 'jest'], ['.skip_npm_build', 'package-lock.json', 'package.json']];
+    yield 'all npm tools' => [['eslint', 'stylelint', 'cspell', 'jest'], ['.npmrc', '.skip_npm_build', 'package-lock.json', 'package.json']];
+  }
+
+  /**
+   * A project gets its own release guide and security policy, not Eddy's.
+   */
+  public function testProcessRendersProjectGuides(): void {
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, 'owner/my_extension');
+
+    $releasing = File::read(self::$sut . '/RELEASING.md');
+    $security = File::read(self::$sut . '/SECURITY.md');
+
+    $this->assertStringStartsWith("# Release My Extension\n", $releasing);
+    $this->assertStringContainsString('`git@git.drupal.org:project/my_extension.git`', $releasing);
+    $this->assertStringNotContainsString('installer-signing', $releasing, 'RELEASING.md is the release guide of Eddy.');
+    $this->assertStringContainsString('Drupal Security Team', $security);
+    $this->assertStringNotContainsString('alex@drevops.com', $security, 'SECURITY.md is the security policy of Eddy.');
+    $this->assertFileDoesNotExist(self::$sut . '/RELEASING.dist.md');
+    $this->assertFileDoesNotExist(self::$sut . '/SECURITY.dist.md');
+  }
+
+  /**
+   * The Scorecard badge goes with the code scanning workflow.
+   *
+   * @param array<string> $tools_remove
+   */
+  #[DataProvider('dataProviderProcessRemovesScorecardBadge')]
+  public function testProcessRemovesScorecardBadge(array $tools_remove, bool $expect): void {
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, [], NULL, 'owner/my_extension');
+
+    $readme = File::read(self::$sut . '/README.md');
+    $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
+
+    $this->assertSame($expect, str_contains($readme, '[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/owner/my_extension/badge)](https://scorecard.dev/viewer/?uri=github.com/owner/my_extension)'), 'README.md Scorecard badge presence mismatch.');
+    $this->assertSame($expect, str_contains($contributing, 'The `Audit` workflow, `audit.yml`'), 'CONTRIBUTING.md code scanning note presence mismatch.');
+    $this->assertSame($expect, File::exists(self::$sut . '/.github/workflows/audit.yml'), 'audit.yml presence mismatch.');
+  }
+
+  public static function dataProviderProcessRemovesScorecardBadge(): \Iterator {
+    yield 'code scanning' => [[], TRUE];
+    yield 'no code scanning' => [['audit'], FALSE];
   }
 
   /**
@@ -1209,6 +1265,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     $this->assertSame($expect_npm, File::exists(self::$sut . '/package.json'), 'package.json presence mismatch.');
     $this->assertSame($expect_npm, File::exists(self::$sut . '/package-lock.json'), 'package-lock.json presence mismatch.');
+    $this->assertSame($expect_npm, File::exists(self::$sut . '/.npmrc'), '.npmrc presence mismatch.');
     $this->assertSame($expect_npm, str_contains($workflow, '- name: Setup Node.js'), 'test.yml Node.js setup presence mismatch.');
     $this->assertSame($expect_npm, str_contains($workflow, 'run: npm ci --ignore-scripts'), 'test.yml npm install presence mismatch.');
     $this->assertSame($expect_npm, preg_match('/^package\.json +export-ignore$/m', $gitattributes) === 1, '.gitattributes package.json entry presence mismatch.');
@@ -1219,7 +1276,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function dataProviderProcessRemovesNpm(): \Iterator {
     yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], FALSE];
-    yield 'every tool' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate'], FALSE];
+    yield 'every tool' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'], FALSE];
     yield 'all npm tools but ESLint' => [['stylelint', 'cspell', 'jest'], TRUE];
     yield 'all npm tools but Stylelint' => [['eslint', 'cspell', 'jest'], TRUE];
     yield 'all npm tools but CSpell' => [['eslint', 'stylelint', 'jest'], TRUE];
@@ -1251,6 +1308,8 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect_npm, $config === self::renovateWithoutEddyManagers(), 'renovate.json differs from the template without its image managers only without npm.');
     $this->assertSame($expect_npm ? ['github-actions', 'npm', 'devcontainer'] : ['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
+    $this->assertSame('7 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 7-day release age.');
+    $this->assertSame($expect_npm, in_array(['matchManagers' => ['npm'], 'matchDepTypes' => ['dependencies'], 'groupName' => 'runtime dependencies', 'groupSlug' => 'runtime', 'automerge' => FALSE], $rules, TRUE), 'renovate.json keeps the runtime dependencies out of automerge while npm stays.');
   }
 
   public static function dataProviderProcessRemovesRenovateNpm(): \Iterator {
@@ -1679,7 +1738,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function dataProviderProcessNamesOwnCustomDirectory(): \Iterator {
     $configs = ['.twig-cs-fixer.php', 'AGENTS.md', 'CONTRIBUTING.md', 'jest.config.js', 'package.json', 'phpcs.xml', 'phpstan.neon', 'phpunit.d10.xml', 'phpunit.xml', 'rector.php'];
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
 
     yield 'module' => ['module', [], $configs];
     yield 'theme' => ['theme', [], $configs];

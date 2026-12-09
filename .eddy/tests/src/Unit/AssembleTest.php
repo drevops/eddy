@@ -418,7 +418,7 @@ final class AssembleTest extends UnitTestCase {
     if ($config['has_package_lock'] && !$config['has_skip_npm_build']) {
       $nvm = $config['has_nvmrc'] && $config['has_nvm'] ? '. "$NVM_DIR/nvm.sh"; { nvm use || nvm install; } && ' : '';
       if (!$config['has_node_modules']) {
-        $passthru_responses[] = ['cmd' => $nvm . 'npm --prefix build ci'];
+        $passthru_responses[] = ['cmd' => $nvm . 'npm --prefix build ci --ignore-scripts'];
       }
       $passthru_responses[] = ['cmd' => $nvm . 'npm --prefix build run build'];
     }

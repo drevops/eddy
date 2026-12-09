@@ -1,0 +1,27 @@
+---
+title: Code scanning
+sidebar_position: 4
+description: The Audit workflow that uploads OpenSSF Scorecard, CodeQL and Semgrep results to GitHub code scanning.
+---
+
+# Code scanning
+
+The `Audit` workflow, `.github/workflows/audit.yml`, scans your extension and your repository settings for security problems. Its findings show under **Security > Code scanning** in your repository and on the pull requests that add them. The installer adds the workflow when you keep **Code scanning** among the tools.
+
+## What it runs
+
+The workflow runs 3 scanners:
+
+| Scanner | Checks | Runs on |
+|---|---|---|
+| [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to your branches, every Monday and every change to the branch protection rules |
+| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches and pull requests that target them |
+| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches and pull requests that target them |
+
+Scorecard skips pull requests, because most of its checks rate repository settings that a pull request can't change. It also skips forks, which can't publish its results. Scorecard publishes each result to the Scorecard API, so the badge in your `README.md` shows the latest score.
+
+The installer sets the branch filters of `audit.yml` with those of `test.yml` (see [The workflows](README.mdx#the-workflows)).
+
+## Private repositories
+
+A public repository has code scanning at no cost. On a private repository, the uploads need [GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security), and the `Audit` jobs fail without it. To leave the scanners out, clear **Code scanning** in the Tools list of the installer, or delete `.github/workflows/audit.yml` and the Scorecard badge in `README.md`.

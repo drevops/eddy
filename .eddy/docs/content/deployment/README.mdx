@@ -15,7 +15,7 @@ Eddy deploys itself to [drevops/eddy_destination](https://github.com/drevops/edd
 CI deploys each of these pushes after the `Test` run of that push passes:
 
 - A push to a branch in the `push` filter of `.github/workflows/test.yml`. The installer sets that filter to the branches in `INSTALL_BRANCHES`, or to `1.x` by default (see [What the installer changes](../installation.mdx#what-the-installer-changes)).
-- A tag.
+- A version tag on the default branch, such as `1.2.3` or `1.2.3-rc.1`, with no `v`.
 
 Pull requests never deploy. To deploy another branch, such as `2.x`, add it to the `push` filter. The [`update-consumer-eddy`](../updating/README.mdx) skill keeps your branches in that filter when it updates the scaffold.
 
@@ -24,7 +24,9 @@ flowchart TB
   push["Push to a branch<br/>or a tag"] --> test["Test workflow"]
   test -->|passes| deploy["Deploy workflow"]
   deploy --> kind{"Tag or branch?"}
-  kind -->|tag| tag["Push the tag alone"]
+  kind -->|tag| version{"Version on the<br/>default branch?"}
+  version -->|yes| tag["Push the tag alone"]
+  version -->|no| fail["Fail with an error"]
   kind -->|branch| tip{"Still the tip<br/>of the branch?"}
   tip -->|yes| branch["Push the branch alone"]
   tip -->|no| skip["Skip with a notice"]
@@ -41,6 +43,7 @@ To send a branch to a destination branch of another name, set the `DEPLOY_BRANCH
 
 CI deploys a tag only after the tag's own `Test` run passes. That keeps a tag that fails its tests off Drupal.org, where a tag can't be moved or deleted after a release uses it. CI leaves a tag off the destination in these cases:
 
+- **It isn't a version on the default branch.** The `Deploy` run fails for a tag such as `v1.2.3` or `nightly`, and for a tag on a commit that the repository's default branch doesn't hold. Tag the release commit on the default branch with a version, such as `1.2.3`.
 - **Its `Test` run fails.** Fix the code and release the fix under a new tag, such as `1.2.1` after a failed `1.2.0`. When the failure has nothing to do with the code, such as a flaky test, re-run the `Test` run instead.
 - **Deployment was off when its `Test` run passed.** The `DEPLOY_REMOTE` secret wasn't set yet, or `DEPLOY_PROCEED` wasn't `1`.
 - **Its deployment failed.** For example, the `DEPLOY_SSH_KEY` secret was missing, or the destination was unreachable.

@@ -18,6 +18,9 @@
 <!-- #;< DEV_RENOVATE -->
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
 <!-- #;> DEV_RENOVATE -->
+<!-- #;< DEV_AUDIT -->
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/YourNamespace/your_extension/badge)](https://scorecard.dev/viewer/?uri=github.com/YourNamespace/your_extension)
+<!-- #;> DEV_AUDIT -->
 
 ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)
@@ -44,7 +47,11 @@
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests. Maintainers release new versions as [RELEASING.md](RELEASING.md) describes.
+
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 ---
 _This repository was created using the [Eddy](https://github.com/drevops/eddy) project template_

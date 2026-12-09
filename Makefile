@@ -190,7 +190,7 @@ lint:
 	@#;> DEV_NODEJS_LINT
 	@#;< DEV_CSPELL
 	$(call title,Running CSpell)
-	[ -d node_modules ] || npm install --no-audit --no-fund
+	[ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
 	npm run lint-spell
 	@#;> DEV_CSPELL
 

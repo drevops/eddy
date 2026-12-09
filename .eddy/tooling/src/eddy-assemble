@@ -435,7 +435,7 @@ if (is_file($build_dir . '/package-lock.json') && !is_file('.skip_npm_build')) {
   // Suppress the dependency install noise, but show the build output - the
   // build is the project's own and its output is meaningful.
   if (!is_dir($build_dir . '/node_modules')) {
-    passthru_or_fail($nvm . 'npm --prefix ' . $build_dir . ' ci');
+    passthru_or_fail($nvm . 'npm --prefix ' . $build_dir . ' ci --ignore-scripts');
   }
 
   passthru_verbose_or_fail($nvm . 'npm --prefix ' . $build_dir . ' run build');

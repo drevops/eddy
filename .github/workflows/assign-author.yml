@@ -9,8 +9,7 @@ on:
       - reopened
       - synchronize
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   assign-author:

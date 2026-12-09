@@ -345,7 +345,12 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 <!-- #;< DRUPAL_12 -->
   - Drupal 12 on PHP 8.5
 <!-- #;> DRUPAL_12 -->
-- **Automated deployment**: Mirror to Drupal.org after CI passes
+- **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
+<!-- #;< DEV_AUDIT -->
+- **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
+<!-- #;> DEV_AUDIT -->
+- **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
+- **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
 
 ## Important Notes
 
