@@ -1,4 +1,4 @@
-@@ -17,9 +17,7 @@
+@@ -18,9 +18,7 @@
  
  ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
  ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)

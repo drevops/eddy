@@ -14,6 +14,7 @@
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/force_crystal/force_crystal)
 ![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-orange.svg)
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/force_crystal/force_crystal/badge)](https://scorecard.dev/viewer/?uri=github.com/force_crystal/force_crystal)
 
 ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)
@@ -33,7 +34,11 @@
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests. Maintainers release new versions as [RELEASING.md](RELEASING.md) describes.
+
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 ---
 _This repository was created using the [Eddy](https://github.com/drevops/eddy) project template_

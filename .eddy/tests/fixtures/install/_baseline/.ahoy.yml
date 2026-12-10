@@ -64,7 +64,7 @@ commands:
       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint)
       popd >/dev/null || exit 1
       ahoy title "Running CSpell"
-      [ -d node_modules ] || npm install --no-audit --no-fund
+      [ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
       npm run lint-spell
 
   lint-fix:

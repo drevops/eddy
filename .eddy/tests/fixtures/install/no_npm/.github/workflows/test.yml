@@ -1,4 +1,4 @@
-@@ -44,19 +44,6 @@
+@@ -43,19 +43,6 @@
          with:
            persist-credentials: false
  
@@ -18,7 +18,7 @@
        - name: Setup PHP
          uses: shivammathur/setup-php@__HASH__ # __VERSION__
          with:
-@@ -110,12 +97,6 @@
+@@ -109,12 +96,6 @@
          run: vendor/bin/twig-cs-fixer
          continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
  
@@ -31,7 +31,7 @@
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -180,7 +161,6 @@
+@@ -179,7 +160,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -39,7 +39,7 @@
        CI_IS_PHPUNIT_RUNNER: true
        CI_IS_SDC_RUNNER: true
  
-@@ -254,12 +234,6 @@
+@@ -253,12 +233,6 @@
          if: ${{ env.CI_IS_SDC_RUNNER == 'true' }}
          run: vendor/bin/eddy-lint-sdc
          continue-on-error: ${{ vars.CI_SDC_DEVEL_IGNORE_FAILURE == '1' }}

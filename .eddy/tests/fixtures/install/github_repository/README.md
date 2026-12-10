@@ -1,4 +1,4 @@
-@@ -7,11 +7,11 @@
+@@ -7,14 +7,14 @@
  
  <div align="center">
  
@@ -14,4 +14,8 @@
 +![GitHub release (latest by date)](https://img.shields.io/github/v/release/alexskrypnyk/force_crystal)
  ![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-orange.svg)
  ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
+-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/force_crystal/force_crystal/badge)](https://scorecard.dev/viewer/?uri=github.com/force_crystal/force_crystal)
++[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/alexskrypnyk/force_crystal/badge)](https://scorecard.dev/viewer/?uri=github.com/alexskrypnyk/force_crystal)
  
+ ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
+ ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)

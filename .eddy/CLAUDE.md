@@ -151,13 +151,13 @@ A new PHP version that a major supports needs a stage in the `Dockerfile` and an
 
 ## Workflow branches
 
-The scaffold builds from `main`, so the branch filters of `.github/workflows/test.yml` and `draft-release-notes.yml` list `main`. A generated project builds from the branch it releases from on Drupal.org instead, so `process_workflow_branches()` in `install.php` replaces every `- main` line in those 2 files:
+The scaffold builds from `main`, so the branch filters of `.github/workflows/test.yml`, `draft-release-notes.yml` and `audit.yml` list `main`. A generated project builds from the branch it releases from on Drupal.org instead, so `process_workflow_branches()` in `install.php` replaces every `- main` line in those 3 files:
 
 - When `INSTALL_BRANCHES` lists any branches, the project gets those. `install.php` reads the variable directly rather than through a prompt, so an unattended run without it never waits for input.
 - Otherwise, when `HEAD` holds a project copy of `test.yml`, as it does when `install.php` runs again in the root of an existing project, the project keeps that copy's `push` branches.
 - Otherwise the project gets `1.x`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
 
-The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to both renders. A branch filter that a release adds to those 2 files then names the project's branches, and the 3-way merge leaves the filters the project has as they are.
+The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to both renders. A branch filter that a release adds to those 3 files then names the project's branches, and the 3-way merge leaves the filters the project has as they are.
 
 Keep `main` the only branch in those filters: a second branch there ships to every generated project. A new workflow that filters on branches needs a `set_workflow_branches()` call in `process_workflow_branches()`, or it ships `main` to every project: `InstallProcessTest` fails until the branch filters of every shipped workflow hold the branches the installer sets.
 
@@ -193,7 +193,7 @@ The `export-subst` line sits in the `META` block at the end of `.gitattributes`,
 
 ## Release archive
 
-`scaffold_paths()` in `install.php` lists the paths that only the template has, such as `.eddy`, the `eddy-*.yml` workflows and `RELEASING.md`. `process_internal()` deletes them from every project, and the walks of `get_files()` skip them.
+`scaffold_paths()` in `install.php` lists the paths that only the template has, such as `.eddy`, the `eddy-*.yml` workflows and `RELEASING.md`. `process_internal()` deletes them from every project, and the walks of `get_files()` skip them. Then it renames `RELEASING.dist.md` and `SECURITY.dist.md` to `RELEASING.md` and `SECURITY.md`, so a project gets its own release guide and security policy.
 
 The `META` block of `.gitattributes` marks each of them `export-ignore`, so `git archive` leaves them out. That covers the `eddy-<version>.tar.gz` release asset, the GitHub archive of a tag or a commit and **Download ZIP**, so every download holds only the files a project keeps. A clone and a repository created with **Use this template** still hold the scaffold, which is why the walks skip it too.
 
@@ -214,7 +214,7 @@ Releases are immutable, so `eddy-release.yml` attaches every asset to Release Dr
 3. `eddy-release-create-github-release` holds the only token that writes releases, and no secret. It checks that the tag still points to the commit the build job used, moves the draft to the tag, uploads the 5 files and publishes the release.
 4. `eddy-release-verify-github-release` reads the published release. It checks the signature and the attestations again, that `releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer, and that the installer installs from the release.
 
-Release Drafter sets its draft's tag back to its own guess, so `draft-release-notes.yml` and the publish job share the `release-drafter` concurrency group with `queue: max`, and never run at once. [`RELEASING.md`](../RELEASING.md) is the maintainer guide to cutting a release, the signing key and the repository settings the flow relies on. `process_internal()` removes it from generated projects.
+Release Drafter sets its draft's tag back to its own guess, so `draft-release-notes.yml` and the publish job share the `release-drafter` concurrency group with `queue: max`, and never run at once. [`RELEASING.md`](../RELEASING.md) is the maintainer guide to cutting a release, the signing key and the repository settings the flow relies on. `process_internal()` replaces it with the project guide of `RELEASING.dist.md` in generated projects.
 
 The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FEC8 E532 2FD0 EC15 511E` and expires on 2028-11-09. Its public half lives on keys.openpgp.org, confirmed for `alex+eddy@drevops.com`, and the repository holds no copy, so a change to the repository can't replace the key that verifiers trust. `verify-release.php` fetches the key by `SIGNING_KEY_URL`, which names the pinned fingerprint. `VerifyReleaseTest` fails until `SIGNING_KEY_FINGERPRINT` and the fingerprint on this page, in `README.md`, `RELEASING.md` and `.eddy/docs/content/installation.mdx` agree. `RELEASING.md` shows how to publish, store, extend and replace the key.
 
@@ -428,7 +428,9 @@ A manual run of `eddy-mirror-tooling.yml` on `main` mirrors the commit first, th
 
 `.github/workflows/eddy-audit.yml` uploads OpenSSF Scorecard, CodeQL (`actions` and `javascript-typescript`) and Semgrep (`p/php` on `install.php` and `.eddy/installer`) results to code scanning. Scorecard runs on pushes to `main`, weekly and on branch protection changes, but not on pull requests, since most of its checks rate repository settings.
 
-The `eddy-*` workflows install npm packages with `npm ci --ignore-scripts`. `renovate.json` holds every new version back for 7 days, and never automerges npm `dependencies` or lock file maintenance, which moves them within their ranges. It ships to generated projects, so `RenovateConfigTest` pins that policy.
+`.github/workflows/audit.yml` is the code scanning workflow of a generated project, which the `audit` tool adds. Its jobs carry a `github.repository != 'drevops/eddy'` condition, so they skip in this repository, and `process_internal()` removes the condition from every project. Its job names differ from those of `eddy-audit.yml`, so the skipped jobs report no check that the ruleset on `main` requires.
+
+The `eddy-*` workflows install npm packages with `npm ci --ignore-scripts`. So do the shipped workflows, `eddy-assemble` and the `lint` command of the wrappers, and the root `.npmrc` sets `ignore-scripts=true` for any other install in a project. `renovate.json` holds every new version back for 7 days, and never automerges npm `dependencies` or lock file maintenance, which moves them within their ranges. It ships to generated projects, so `RenovateConfigTest` pins that policy.
 
 `.github/workflows/deploy.yml` deploys `main` and release tags to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination) the way it deploys a generated project to Drupal.org. The `DEPLOY_BRANCH` repository variable sends `main` to `5.x` there, and the `DEPLOY_PROCEED` secret set to `1` lets the push through.
 

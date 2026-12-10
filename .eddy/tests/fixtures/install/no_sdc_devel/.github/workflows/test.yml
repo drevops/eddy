@@ -1,4 +1,4 @@
-@@ -182,7 +182,6 @@
+@@ -181,7 +181,6 @@
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
        CI_IS_JEST_RUNNER: true
        CI_IS_PHPUNIT_RUNNER: true
@@ -6,7 +6,7 @@
  
      steps:
        - name: Checkout code
-@@ -249,11 +248,6 @@
+@@ -248,11 +247,6 @@
  
        - name: Provision site
          run: vendor/bin/eddy-provision

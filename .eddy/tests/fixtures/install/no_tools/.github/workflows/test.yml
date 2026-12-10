@@ -1,4 +1,4 @@
-@@ -44,19 +44,6 @@
+@@ -43,19 +43,6 @@
          with:
            persist-credentials: false
  
@@ -18,7 +18,7 @@
        - name: Setup PHP
          uses: shivammathur/setup-php@__HASH__ # __VERSION__
          with:
-@@ -90,32 +77,6 @@
+@@ -89,32 +76,6 @@
          env:
            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
  
@@ -51,7 +51,7 @@
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -165,12 +126,6 @@
+@@ -164,12 +125,6 @@
              php-bound: max
              stability: canary
  
@@ -64,7 +64,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -180,9 +135,6 @@
+@@ -179,9 +134,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -74,7 +74,7 @@
  
      steps:
        - name: Checkout code
-@@ -249,51 +201,3 @@
+@@ -248,51 +200,3 @@
  
        - name: Provision site
          run: vendor/bin/eddy-provision

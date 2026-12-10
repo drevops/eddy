@@ -86,6 +86,7 @@
         "renovatebot",
         "ruleset",
         "sarif",
+        "semgrep",
         "shivammathur",
         "simpletest",
         "skrypnyk",

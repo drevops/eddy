@@ -274,6 +274,7 @@ function tool_options(): array {
     'phpunit' => 'PHPUnit',
     'functional_javascript' => 'FunctionalJavascript tests',
     'renovate' => 'Renovate',
+    'audit' => 'Code scanning',
   ];
 }
 
@@ -573,7 +574,7 @@ Environment variables (to pre-fill prompts):
                           only the ones to keep to drop the rest. One or more
                           of: phpcs, phpstan, rector, twigcs, sdc_devel,
                           eslint, stylelint, cspell, jest, phpunit,
-                          functional_javascript, renovate.
+                          functional_javascript, renovate, audit.
   INSTALL_EXAMPLES        Keep example lifecycle scripts: true or false. They
                           are removed by default.
   INSTALL_DEVCONTAINER    Add a dev container: true or false. It is left out
@@ -1469,6 +1470,10 @@ function process_internal(string $extension_name, string $extension_machine_name
   // Restore the update skill URL.
   replace_string_content($update_skill_url_token, $update_skill_url);
 
+  // The template audits itself with 'eddy-audit.yml', so the jobs of the
+  // shipped 'audit.yml' skip in the template repository only.
+  replace_string_content("github.repository != 'drevops/eddy' && ", '');
+
   remove_string_content('# Uncomment the lines below in your project.');
   uncomment_line('.gitattributes', 'AGENTS.md');
   uncomment_line('.gitattributes', 'CLAUDE.md');
@@ -1482,6 +1487,7 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', '.gitattributes');
   uncomment_line('.gitattributes', '.github');
   uncomment_line('.gitattributes', '.gitignore');
+  uncomment_line('.gitattributes', '.npmrc');
   uncomment_line('.gitattributes', '.prettierignore');
   uncomment_line('.gitattributes', '.prettierrc.json');
   uncomment_line('.gitattributes', '.skip_npm_build');
@@ -1532,6 +1538,11 @@ function process_internal(string $extension_name, string $extension_machine_name
     }
   }
 
+  // The template's own copies are scaffold paths, so the project's copies take
+  // their names only after the removal above.
+  @rename('RELEASING.dist.md', 'RELEASING.md');
+  @rename('SECURITY.dist.md', 'SECURITY.md');
+
   remove_tokens_with_content('META');
   remove_special_comments();
 
@@ -1571,6 +1582,7 @@ function process_workflow_branches(array $branches): array {
 
   set_workflow_branches('.github/workflows/test.yml', $branches);
   set_workflow_branches('.github/workflows/draft-release-notes.yml', $branches);
+  set_workflow_branches('.github/workflows/audit.yml', $branches);
 
   return $branches;
 }
@@ -2068,6 +2080,15 @@ function tool_specs(): array {
       'composer_allow_plugins' => [],
       'composer_extra' => [],
       'cspell_words' => ['renovatebot'],
+    ],
+    'audit' => [
+      'token' => 'DEV_AUDIT',
+      'files' => ['.github/workflows/audit.yml'],
+      'dirs' => [],
+      'composer_dev' => [],
+      'composer_allow_plugins' => [],
+      'composer_extra' => [],
+      'cspell_words' => ['sarif', 'semgrep'],
     ],
   ];
 }
@@ -2692,9 +2713,9 @@ function run_installer(string $dir, array $args): int {
  * rebuilt from the survivors (or removed when none remain).
  *
  * Without any tool from 'npm_specs()' nothing runs npm, so 'package.json',
- * 'package-lock.json' and the '#;< DEV_NPM' blocks go instead, along with the
- * npm configuration of 'renovate.json'. The 'DEBUG' note in 'AGENTS.md' stops
- * naming npm.
+ * 'package-lock.json', '.npmrc' and the '#;< DEV_NPM' blocks go instead, along
+ * with the npm configuration of 'renovate.json'. The 'DEBUG' note in
+ * 'AGENTS.md' stops naming npm.
  *
  * @param array<string> $tools_remove
  *   The machine names of the tools to remove.
@@ -2712,6 +2733,7 @@ function remove_npm(array $tools_remove): void {
     replace_string_content('(Composer, npm, Drush)', '(Composer, Drush)');
     @unlink('package.json');
     @unlink('package-lock.json');
+    @unlink('.npmrc');
     remove_renovate_manager('npm');
 
     return;

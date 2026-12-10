@@ -7,8 +7,7 @@ on:
     types:
       - completed
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   deploy:
@@ -81,29 +80,42 @@ jobs:
           # Optional repository variable with the host keys of a remote other
           # than Drupal.org and GitHub.
           DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The checkout keeps no credentials, and a private repository needs
+          # them to fetch.
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+
+          # The branches can move after the checkout, so they are fetched again.
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="${AUTH_HEADER}" \
+            git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+
           # A tag push reports the tag name as the head branch. A branch can
           # share a name with an unrelated tag, so match the tags on the
           # commit that triggered the run rather than the name alone.
           if git tag --points-at "${HEAD_SHA}" | grep -Fxq "${HEAD_BRANCH}"; then
+            # A tag can point at any commit, so only a version tag on the
+            # default branch is deployed.
+            if [[ ! "${HEAD_BRANCH}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag '${HEAD_BRANCH}' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "${HEAD_SHA}" "refs/remotes/origin/${DEFAULT_BRANCH}" 2>/dev/null; then
+              echo "::error::Tag '${HEAD_BRANCH}' is not on the default branch '${DEFAULT_BRANCH}', so it is not deployed."
+              exit 1
+            fi
+
             # Pushing the tagged commit to a branch rewinds the branch when the
             # tag is behind its tip, so only the tag is deployed.
             DEPLOY_BRANCH='' DEPLOY_TAG="${HEAD_BRANCH}" vendor/bin/eddy-deploy
             exit 0
           fi
 
-          # The checkout keeps no credentials, and a private repository needs
-          # them to fetch.
-          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
-
           # Runs finish out of order and can be re-run, so deploying a commit
           # that is no longer the branch tip would rewind the remote branch.
-          # The branch can also move after the checkout, so it is fetched again.
-          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="${AUTH_HEADER}" \
-            git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
           HEAD_BRANCH_TIP="$(git rev-parse --verify --quiet "refs/remotes/origin/${HEAD_BRANCH}" || true)"
           if [ "${HEAD_BRANCH_TIP}" != "${HEAD_SHA}" ]; then
             echo "::notice::Skip deployment because ${HEAD_SHA} is no longer the tip of ${HEAD_BRANCH}."

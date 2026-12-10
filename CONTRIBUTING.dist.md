@@ -300,7 +300,7 @@ npm run lint
 #;> DEV_NODEJS_LINT
 #;< DEV_CSPELL
 cd ..
-npm install
+npm ci --ignore-scripts
 npm run lint-spell
 #;> DEV_CSPELL
 ```
@@ -587,3 +587,24 @@ php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
 ```
 <!-- #;> DEV_PHPUNIT -->
+
+## Repository settings
+
+Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
+
+| Setting | Value |
+|---|---|
+| Immutable releases | On |
+| Secret scanning | On |
+| Push protection | On |
+| Dependabot alerts | On |
+| Private vulnerability reporting | On |
+| Default workflow token | Read-only |
+| Default branch ruleset | Pull requests and required checks, with no deletion and no force push |
+| `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
+
+Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
+<!-- #;< DEV_AUDIT -->
+
+The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.
+<!-- #;> DEV_AUDIT -->

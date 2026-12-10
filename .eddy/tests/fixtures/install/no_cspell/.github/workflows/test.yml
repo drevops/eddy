@@ -1,4 +1,4 @@
-@@ -53,10 +53,6 @@
+@@ -52,10 +52,6 @@
        - name: Install Node.js dependencies
          run: npm ci --ignore-scripts
  

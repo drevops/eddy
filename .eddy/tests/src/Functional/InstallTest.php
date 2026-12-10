@@ -187,55 +187,61 @@ final class InstallTest extends FunctionalTestCase {
 
     yield 'no_php_lint' => [
       [
-        'tools' => 'sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
+        'tools' => 'sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_javascript_lint' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,cspell,jest,phpunit,functional_javascript,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,cspell,jest,phpunit,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_cspell' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,jest,phpunit,functional_javascript,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,jest,phpunit,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_sdc_devel' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_jest' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,phpunit,functional_javascript,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,phpunit,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_npm' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,phpunit,functional_javascript,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,phpunit,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_functional_javascript' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,renovate,audit',
       ],
     ];
 
     yield 'no_phpunit' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,functional_javascript,renovate',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,functional_javascript,renovate,audit',
       ],
     ];
 
     yield 'no_renovate' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript',
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,audit',
+      ],
+    ];
+
+    yield 'no_audit' => [
+      [
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
       ],
     ];
 
@@ -546,7 +552,7 @@ final class InstallTest extends FunctionalTestCase {
       'type' => 'module',
       'drupal_version' => '10,11',
       'command_wrapper' => 'ahoy',
-      'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
+      'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit',
       'examples' => 'false',
       'devcontainer' => 'false',
       'remove_self' => 'true',

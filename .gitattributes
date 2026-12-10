@@ -26,6 +26,7 @@
 # .prettierrc.json   export-ignore
 #;> DEV_ESLINT
 #;< DEV_NPM
+# .npmrc             export-ignore
 # .skip_npm_build    export-ignore
 #;> DEV_NPM
 #;< DEV_STYLELINT

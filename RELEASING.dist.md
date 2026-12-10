@@ -1,0 +1,55 @@
+# Release Your Extension
+
+Follow this page to release a new version of Your Extension. It's for maintainers who push tags and publish releases on GitHub.
+
+## How a release works
+
+A release starts from a version tag that a maintainer pushes from the default branch. 3 workflows take part:
+
+| Workflow | File | Runs on | Does |
+|---|---|---|---|
+| `Draft release notes` | `draft-release-notes.yml` | Every push to a branch in its `push` filter, which must include the default branch | Keeps a draft release with notes for the merged pull requests |
+| `Test` | `test.yml` | The pushed tag | Lints and tests the tagged commit |
+| `Deploy` | `deploy.yml` | `Test` passing on the tag | Checks that the tag is a version on the default branch, then pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
+
+A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc.1`, with no `v`. A release attaches no files. With immutable releases on, a published release and its tag can't change, so a fix ships as a new version.
+
+## Before you begin
+
+Make sure you have the following:
+
+- The maintain or admin role on the repository. The `tags` ruleset lets only those roles create a version tag.
+- The repository settings in [Repository settings](CONTRIBUTING.md#repository-settings).
+- Deployment set up, as [Deployment secrets and variables](#deployment-secrets-and-variables) describes. Without the `DEPLOY_REMOTE` secret, the `Deploy` run skips the push.
+
+## Release a version
+
+1. On an up-to-date default branch, tag the commit and push the tag:
+
+   ```bash
+   git tag 1.2.3
+   git push origin 1.2.3
+   ```
+
+2. On the **Actions** tab, confirm that the `Test` and `Deploy` runs for the tag pass. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
+3. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
+4. Click **Publish release**.
+5. On Drupal.org, open the project's page and add a release for the tag.
+
+Push 1 version tag at a time, and push the tag before you publish the draft. Publishing a draft whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
+
+## Deployment secrets and variables
+
+`deploy.yml` reads these secrets and variables from **Settings > Secrets and variables > Actions**:
+
+| Name | Kind | Required | Value |
+|---|---|---|---|
+| `DEPLOY_SSH_KEY` | Secret | Yes | The private SSH key that can push to the destination repository |
+| `DEPLOY_REMOTE` | Secret | Yes | The destination repository, such as `git@git.drupal.org:project/your_extension.git` |
+| `DEPLOY_USER_NAME` | Secret | Yes | The git user name on the CI runner |
+| `DEPLOY_USER_EMAIL` | Secret | Yes | The git email address on the CI runner |
+| `DEPLOY_PROCEED` | Secret | Yes | `1` turns the push on. Any other value stops the run before the push |
+| `DEPLOY_BRANCH` | Variable | No | The destination branch that every deployed branch pushes to. Tags deploy as tags |
+| `DEPLOY_SSH_KNOWN_HOSTS` | Variable | No | The SSH host keys of a destination other than `git.drupal.org` and `github.com` |
+
+[Set up deployment](https://eddy.drevops.com/deployment/setup) shows how to create the SSH key and test the deployment before you turn it on.
