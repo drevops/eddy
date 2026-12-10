@@ -55,9 +55,14 @@ curl -fsSL https://eddy.drevops.com/install > install.php && php install.php
 
 The directory counts as empty while it holds only `install.php` and hidden entries such as `.git`, so an empty repository you've cloned works too. Create your GitHub repository without a README or a license file, because either one makes the directory non-empty. In a directory with other files, the installer works on the copy of Eddy already there when the directory holds `your_extension.info.yml` (see [Install from a download](#install-from-a-download)). Otherwise, it stops and changes nothing.
 
+<details>
+<summary>How the installer checks the template</summary>
+
 The installer verifies the template before it expands it. Each release includes the template as `eddy-<version>.tar.gz`, and the installer of the release holds the SHA-256 checksum of that file. The installer stops on an archive with another checksum and leaves the directory as it was. When an installation in an empty directory fails or you cancel it, the installer removes the template it expanded, so the next run downloads it again.
 
 To install from another archive, such as a fork's, set the `INSTALL_TEMPLATE_ARCHIVE` environment variable to its URL or path. Set `INSTALL_TEMPLATE_ARCHIVE_SHA256` to its SHA-256 checksum, or the installer warns that the archive isn't verified. The installer reads both only in an empty directory. The archive is a `.tar.gz` file with the files in 1 top-level directory, the layout that GitHub builds.
+
+</details>
 
 ![php install.php asking about the extension in a terminal, then installing it](../../assets/install.svg)
 
@@ -84,17 +89,7 @@ Every answer can come from an environment variable instead, which helps in scrip
 
 ### Verify the installer
 
-`install.php` runs on your machine with your permissions, so check it before you run it. `https://eddy.drevops.com/install` redirects to the `install.php` attached to the latest release on GitHub. Each release attaches 5 files:
-
-- `install.php`, the installer of that release
-- `eddy-<version>.tar.gz`, the template that the installer downloads
-- `SHA256SUMS`, the SHA-256 checksums of those 2 files
-- `SHA256SUMS.asc`, a GPG signature of `SHA256SUMS`
-- `eddy-<version>.intoto.jsonl`, the build attestations of `install.php`, the template and `SHA256SUMS`
-
-GitHub Actions signs each attestation and ties the file to the commit and the workflow run that built it. Every file goes on the release before it's published, and GitHub then locks the files of the release.
-
-To verify the installer with the [GitHub CLI](https://cli.github.com), then run it:
+`install.php` runs on your machine with your permissions, so check it before you run it. To verify the installer with the [GitHub CLI](https://cli.github.com), then run it:
 
 1. In a new, empty directory, download the installer of the latest release:
 
@@ -115,6 +110,9 @@ To verify the installer with the [GitHub CLI](https://cli.github.com), then run 
    ```bash
    php install.php
    ```
+
+<details>
+<summary>Verify the installer with GPG</summary>
 
 To verify the installer with GPG in place of step 2, run the following commands in the directory that holds `install.php`:
 
@@ -140,11 +138,33 @@ Confirm that `gpg --verify` reports a good signature from the key with this fing
 
 Leave `SHA256SUMS` and `SHA256SUMS.asc` in the directory. The installer ignores both files when it checks that the directory is empty, and deletes them after the installation succeeds.
 
+</details>
+
+<details>
+<summary>The files of a release</summary>
+
+`https://eddy.drevops.com/install` redirects to the `install.php` attached to the latest release on GitHub. Each release attaches 5 files:
+
+- `install.php`, the installer of that release
+- `eddy-<version>.tar.gz`, the template that the installer downloads
+- `SHA256SUMS`, the SHA-256 checksums of those 2 files
+- `SHA256SUMS.asc`, a GPG signature of `SHA256SUMS`
+- `eddy-<version>.intoto.jsonl`, the build attestations of `install.php`, the template and `SHA256SUMS`
+
+GitHub Actions signs each attestation and ties the file to the commit and the workflow run that built it. Every file goes on the release before it's published, and GitHub then locks the files of the release.
+
 `/install` serves the latest release, which is never a pre-release. To install or verify a pre-release or an earlier release, such as `5.1.0`, download its files from `https://github.com/drevops/eddy/releases/download/5.1.0/`, with its version in place of `5.1.0`.
+
+</details>
+
+<details>
+<summary>What each check trusts</summary>
 
 The attestation check trusts the `drevops/eddy` repository, so anyone who controls the repository or the maintainer's account can rebuild the attestation. The GPG check fetches the key from keys.openpgp.org by its fingerprint, so a change to the repository can't replace the key. Record the fingerprint on your first download and compare it on every later one.
 
 `install.php` embeds the [Prompty](https://github.com/AlexSkrypnyk/prompty) prompt library as minified code that's too long to review in a diff. On every pull request, CI compares that code with the signed Prompty release that its `// @embed-start` marker names. The check fails when 1 byte differs.
+
+</details>
 
 ### Install from a download
 
