@@ -565,7 +565,7 @@ The skill can't read a secret's value, so also push when the user confirms the s
 
 ### Check where DEPLOY_PROCEED is set
 
-Run this for every project whose merged `.github/workflows/deploy.yml` reads `vars.DEPLOY_PROCEED`. Run both lists from the check above, unless it just ran them. When either list still holds `DEPLOY_PROCEED`, the workflow reads the secret as a fallback until Eddy 5.8.0, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
+Run this for every project whose merged `.github/workflows/deploy.yml` reads `vars.DEPLOY_PROCEED`. Run both lists from the check above, unless it just ran them. When either list still holds `DEPLOY_PROCEED`, the workflow reads the secret as a fallback until Eddy 6.1.0, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
 
 ### Open the pull request
 

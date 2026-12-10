@@ -48,7 +48,7 @@ jobs:
       # An empty variable means DEPLOY_PROCEED holds the secret.
       - name: Report DEPLOY_PROCEED secret
         if: ${{ vars.DEPLOY_PROCEED == '' && env.DEPLOY_PROCEED != '' }}
-        run: echo "::warning::DEPLOY_PROCEED is set as a secret, which Eddy 5.8.0 stops reading. Create a DEPLOY_PROCEED repository variable with the same value, then delete the secret. GitHub masks the value of the secret in this log until it is deleted."
+        run: echo "::warning::DEPLOY_PROCEED is set as a secret, which Eddy 6.1.0 stops reading. Create a DEPLOY_PROCEED repository variable with the same value, then delete the secret. GitHub masks the value of the secret in this log until it is deleted. See https://eddy.drevops.com/deployment#move-deploy_proceed-to-a-variable"
 
       - name: Report missing deployment configuration
         if: ${{ env.DEPLOY_REMOTE == '' }}
