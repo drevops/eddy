@@ -48,8 +48,10 @@ Push 1 version tag at a time, and push the tag before you publish the draft. Pub
 | `DEPLOY_REMOTE` | Secret | Yes | The destination repository, such as `git@git.drupal.org:project/your_extension.git` |
 | `DEPLOY_USER_NAME` | Secret | Yes | The git user name on the CI runner |
 | `DEPLOY_USER_EMAIL` | Secret | Yes | The git email address on the CI runner |
-| `DEPLOY_PROCEED` | Secret | Yes | `1` turns the push on. Any other value stops the run before the push |
+| `DEPLOY_PROCEED` | Variable | Yes | `1` turns the push on. Any other value stops the run before the push |
 | `DEPLOY_BRANCH` | Variable | No | The destination branch that every deployed branch pushes to. Tags deploy as tags |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Variable | No | The SSH host keys of a destination other than `git.drupal.org` and `github.com` |
+
+When the `DEPLOY_PROCEED` variable isn't set, `deploy.yml` reads a `DEPLOY_PROCEED` secret and the `Deploy` run shows a warning. Eddy 5.8.0 stops reading the secret. Create the variable with the secret's value, then delete the secret. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`.
 
 [Set up deployment](https://eddy.drevops.com/deployment/setup) shows how to create the SSH key and test the deployment before you turn it on.

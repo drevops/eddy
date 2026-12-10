@@ -38,14 +38,14 @@ CI deploys a tag only after the tag's own `Test` run passes. That keeps a tag th
 
 - **It isn't a version on the default branch.** The `Deploy` run fails for a tag such as `v1.2.3` or `nightly`, and for a tag on a commit that the repository's default branch doesn't hold. Tag the release commit on the default branch with a version, such as `1.2.3`.
 - **Its `Test` run fails.** Fix the code and release the fix under a new tag, such as `1.2.1` after a failed `1.2.0`. When the failure has nothing to do with the code, such as a flaky test, re-run the `Test` run instead.
-- **Deployment was off when its `Test` run passed.** The `DEPLOY_REMOTE` secret wasn't set yet, or `DEPLOY_PROCEED` wasn't `1`.
+- **Deployment was off when its `Test` run passed.** The `DEPLOY_REMOTE` secret wasn't set yet, or the `DEPLOY_PROCEED` variable wasn't `1`.
 - **Its deployment failed.** For example, the `DEPLOY_SSH_KEY` secret was missing, or the destination was unreachable.
 - **It came in a push of more than 3 tags.** GitHub [creates no push event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push) for the tags of such a push, so no `Test` run starts. Push tags 3 at a time at most.
 - **A workflow created it with `GITHUB_TOKEN`.** GitHub starts no workflow run for an event that `GITHUB_TOKEN` causes, so no `Test` run starts. To give each tag a `Test` run, create the tags with a [GitHub App installation token or a personal access token](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) instead.
 
 To deploy a tag that CI left off, pick the fix that matches the tag:
 
-- **Its `Test` run is 30 days old or less:** re-run that run from the **Actions** tab of your repository. When the re-run passes, a new `Deploy` run pushes the tag. GitHub lets you [re-run a workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) up to 30 days after it first ran. The `Deploy` run reads the secrets when it starts, so re-running `Test` also deploys a tag whose `Test` run passed while deployment was off.
+- **Its `Test` run is 30 days old or less:** re-run that run from the **Actions** tab of your repository. When the re-run passes, a new `Deploy` run pushes the tag. GitHub lets you [re-run a workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) up to 30 days after it first ran. The `Deploy` run reads the secrets and variables when it starts, so re-running `Test` also deploys a tag whose `Test` run passed while deployment was off.
 - **It has no `Test` run to re-run, and its commit passed `Test`,** for example when it deployed as the tip of its branch: push the tag to the destination yourself.
 - **Otherwise:** release the commit under a new tag, which gets a `Test` run of its own.
 
@@ -89,12 +89,22 @@ When a host replaces its key, pushes to it fail until the trusted keys change:
 
 ## Turn on deployment
 
-CI pushes with an SSH key and needs 5 repository secrets. Follow [Set up deployment](setup.mdx) to create the key and the secrets. CI also reads the optional `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` variables.
+CI pushes with an SSH key and needs 4 repository secrets and the `DEPLOY_PROCEED` repository variable. Follow [Set up deployment](setup.mdx) to create the key, the secrets and the variable. CI also reads the optional `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` variables.
 
-The `Deploy` workflow checks the secrets in this order:
+The `Deploy` workflow checks its settings in this order:
 
 1. Without `DEPLOY_REMOTE`, it reports a notice and skips its other steps, so the run passes.
 2. Without `DEPLOY_SSH_KEY`, `DEPLOY_USER_NAME` or `DEPLOY_USER_EMAIL`, it fails.
-3. Without the `DEPLOY_PROCEED` secret set to `1`, it stops before the push and passes, so you can test the earlier steps first. It prints "Skip deployment because DEPLOY_PROCEED is not set to 1."
+3. Without the `DEPLOY_PROCEED` variable set to `1`, it stops before the push and passes, so you can test the earlier steps first. It prints "Skip deployment because DEPLOY_PROCEED is not set to 1."
 
-With all 5 secrets set, the workflow pushes.
+With the 4 secrets and the variable set, the workflow pushes.
+
+### Move `DEPLOY_PROCEED` to a variable
+
+When the `DEPLOY_PROCEED` variable isn't set, the `Deploy` workflow reads a `DEPLOY_PROCEED` secret instead, and its run shows a warning. Eddy 5.8.0 stops reading the secret. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`, such as `2026***29` for a date.
+
+To move the value to a variable:
+
+1. Under **Settings > Secrets and variables > Actions > Variables**, add a `DEPLOY_PROCEED` repository variable with the value of the secret.
+2. On the **Secrets** tab of the same page, delete the `DEPLOY_PROCEED` secret. The log stays masked until the secret is gone.
+3. Confirm that the next `Deploy` run shows no warning about `DEPLOY_PROCEED`.
