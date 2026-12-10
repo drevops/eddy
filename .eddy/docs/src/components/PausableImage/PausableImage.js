@@ -22,7 +22,7 @@ const PausableImage = (props) => {
   // The wrapper renders before the SVG loads, so the image isn't remounted
   // and restarted when the button appears.
   return (
-    <span className={styles.pausableImage}>
+    <span className={stillSrc ? `${styles.pausableImage} ${styles.terminal}` : styles.pausableImage}>
       <Img {...props} src={paused && stillSrc ? stillSrc : src} />
       {stillSrc && (
         <button type="button" className="button button--secondary button--sm" onClick={() => setPaused(!paused)}>

@@ -321,18 +321,17 @@
   font-size: 0.85rem;
 }
 
-/* The background matches the terminal of the demo SVGs, so a demo that hasn't
-   painted yet shows as an empty terminal rather than a blank card. The demos
-   draw text up to their edges, so the padding insets it from the rounded
-   corners. */
-.media img {
+/* Every stop shows a terminal demo, so the frame is drawn before the SVG
+   loads, and a demo that hasn't painted yet shows as an empty terminal. The
+   'stations' class outranks the frame that PausableImage draws. */
+.stations .media img {
   box-sizing: border-box;
   display: block;
   width: 100%;
   height: auto;
-  padding: clamp(0.75rem, 2.5vw, 1.4rem) clamp(0.9rem, 3vw, 1.6rem);
+  padding: var(--eddy-terminal-padding);
   border-radius: 18px;
-  background: #282c34;
+  background: var(--eddy-terminal-background);
   box-shadow: 0 24px 60px -28px rgba(6, 26, 51, 0.7);
 }
 

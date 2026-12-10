@@ -52,6 +52,7 @@ describe('PausableImage', () => {
 
     expect(global.fetch).toHaveBeenCalledWith('/assets/images/demo.svg');
     expect(screen.getByRole('img', { name: 'Demo' })).toHaveAttribute('src', '/assets/images/demo.svg');
+    expect(screen.getByRole('img', { name: 'Demo' }).parentElement).not.toHaveClass('terminal');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
@@ -64,8 +65,11 @@ describe('PausableImage', () => {
     const image = screen.getByRole('img', { name: 'Demo' });
 
     expect(image.parentElement).toHaveClass('pausableImage');
+    expect(image.parentElement).not.toHaveClass('terminal');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Pause animation' }));
+
+    expect(image.parentElement).toHaveClass('pausableImage', 'terminal');
 
     expect(image).toHaveAttribute('src', 'blob:still');
     expect(URL.createObjectURL.mock.calls[0][0].type).toBe('image/svg+xml');

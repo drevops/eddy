@@ -44,6 +44,10 @@
   --eddy-water-link: #075b82;
   --eddy-water-surface: rgba(255, 255, 255, 0.72);
   --eddy-water-on-ink: #f2f9fc;
+  /* The recorded terminal demos draw text up to their edges on this
+     background, so the padding insets the text from the frame. */
+  --eddy-terminal-background: #282c34;
+  --eddy-terminal-padding: clamp(0.75rem, 2.5vw, 1.4rem) clamp(0.9rem, 3vw, 1.6rem);
 }
 
 /* The dark-mode shades step from a lighter blue that keeps links readable on

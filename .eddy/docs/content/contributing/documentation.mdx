@@ -100,7 +100,7 @@ The theme and components handle these parts, so a page needs no extra markup for
 
 - Links in page text are underlined, because color alone doesn't set a link apart from the text around it.
 - Text meets the WCAG AA contrast minimums that axe checks: 4.5:1, or 3:1 for large text. The light-mode blue is `#006c99`, a darker shade of the `#009cde` logo blue. The logo blue reaches only about 3:1 on white. The code block colors live in `src/codeThemes.js`, and a unit test checks every token color of both themes against 4.5:1.
-- An animated SVG added with Markdown image syntax gets a **Pause animation** button. It starts paused when the reader's system is set to reduce motion.
+- An animated SVG added with Markdown image syntax gets a **Pause animation** button. It starts paused when the reader's system is set to reduce motion. It also gets the padded, dark frame of a terminal window. A static SVG, such as a diagram, gets neither.
 - A table wider than the page takes keyboard focus, so it scrolls with <kbd>←</kbd> and <kbd>→</kbd>.
 - The mobile menu moves keyboard focus inside when it opens and keeps it there while it's open. It closes on <kbd>Esc</kbd> and returns focus to its toggle.
 - The search box gets the ARIA attributes that its autocomplete widget leaves out. Its clear button gets a label and a target of 24 by 24 pixels.
