@@ -131,7 +131,9 @@ jobs:
             fi
             digests[${php}]="${digest}"
 
-            if ! verified="$(gh attestation verify "oci://${image}" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main --format json)"; then
+            # Every later check reads this digest, which a moved tag can't
+            # change.
+            if ! verified="$(gh attestation verify "oci://${IMAGE_PREFIX}${php}@${digest}" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main --format json)"; then
               echo "::error::${image} has no attestation from a run of 'eddy-publish-devcontainer.yml' on main."
               exit 1
             fi

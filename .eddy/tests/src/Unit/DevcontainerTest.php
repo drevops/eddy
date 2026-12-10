@@ -211,6 +211,18 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertIsString($environment);
     $this->assertStringContainsString("inputs.version != '' && 'devcontainer-release'", $environment, 'The push job of a release run must wait for the approval of the devcontainer-release environment.');
 
+    $push_steps = (array) self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'steps');
+    $recheck = array_values(array_filter($push_steps, static fn(mixed $step): bool => is_array($step) && ($step['id'] ?? NULL) === 'version'));
+    $this->assertCount(1, $recheck, 'The push job must check the version again after the approval.');
+    $recheck_run = self::value($recheck[0], 'run');
+    $this->assertIsString($recheck_run);
+    $this->assertStringContainsString('gh release list', $recheck_run, 'The push job must stop on a version that was published while it waited.');
+    $this->assertStringContainsString('/tags/list', $recheck_run, "The push job must keep 'latest' on a newer image.");
+
+    $group = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'concurrency', 'group');
+    $this->assertIsString($group);
+    $this->assertStringContainsString("inputs.version != ''", $group, 'Release runs must tag each image one after another.');
+
     $release = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-release.yml'));
     $this->assertSame(['tags' => ['[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+-*']], self::value($release, 'on', 'push'));
     $this->assertSame('eddy-release-check-tag-and-tooling', self::value($release, 'jobs', 'eddy-release-build-installer', 'needs'), 'The images must be checked before the installer is built.');
@@ -218,6 +230,7 @@ final class DevcontainerTest extends UnitTestCase {
     $run = self::value(self::releaseImageCheck(), 'run');
     $this->assertIsString($run);
     $this->assertStringContainsString('--signer-workflow "${signer}" --source-ref refs/heads/main', $run, 'The release must verify the provenance of each image.');
+    $this->assertStringContainsString('gh attestation verify "oci://${IMAGE_PREFIX}${php}@${digest}"', $run, 'The release must verify the digest it read, which a moved tag cannot change.');
     $this->assertStringContainsString('signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"', $run);
     $this->assertStringContainsString(':.eddy/devcontainer', $run, 'The release must check that the images come from the definition of the tag.');
   }

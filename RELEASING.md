@@ -154,7 +154,7 @@ To release the tooling:
 
 ## Release the devcontainer images
 
-A project installed from a release names the devcontainer image of the release's version, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0`. `Eddy - Publish devcontainer` releases the images of every PHP version under the version you enter. It stops when the version isn't a version, or when a published Eddy release already has it. The images take `latest` too when the version is the newest release without a suffix.
+A project installed from a release names the devcontainer image of the release's version, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0`. `Eddy - Publish devcontainer` releases the images of every PHP version under the version you enter. It stops when the version isn't a version, or when a published Eddy release already has it. The images take `latest` too when the version has no suffix and is newer than every Eddy tag and every released image.
 
 To release the images:
 
@@ -191,7 +191,7 @@ The installer is served from its release, so it has no run of its own. The fix d
 
 `Deploy prod site` of `Eddy - Deploy site` checks that the version is a tag on `main` and fails when the built site holds `/install`. It deploys to the `github-pages` environment.
 
-`Eddy - Publish devcontainer` pushes the images that a project installed with a devcontainer names, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. A release run first checks that it runs on `main` and that no published Eddy release has the version. Then it lints the `Dockerfile` and builds the image of each PHP version on an amd64 and an arm64 runner. It tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5. After you approve the `devcontainer-release` environment, it tags each image with the version and attests it. It adds `latest` when the version is the newest release without a suffix. Each image is built in the run, so it passes every test before it gets a tag. The images go out without provenance or SBOM manifests, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
+`Eddy - Publish devcontainer` pushes the images that a project installed with a devcontainer names, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. A release run first checks that it runs on `main` and that no published Eddy release has the version. Then it lints the `Dockerfile` and builds the image of each PHP version on an amd64 and an arm64 runner. It tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5. After you approve the `devcontainer-release` environment, it checks again that no Eddy release has published the version. Then it tags each image with the version and attests it. It adds `latest` when the version has no suffix and is newer than every Eddy tag and every version tag of the image. Each image is built in the run, so it passes every test before it gets a tag. The images go out without provenance or SBOM manifests, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
 
 ## Verify an installer
 

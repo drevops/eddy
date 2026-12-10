@@ -332,7 +332,9 @@ jobs:
           name: digest-php${{ matrix.php }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
-          retention-days: 1
+          # The push job of a release run waits for its approval, which GitHub
+          # holds for up to 30 days.
+          retention-days: ${{ inputs.version != '' && 30 || 1 }}
 
   # Joins the 2 architectures of each PHP version under the tags of the run.
   # It builds nothing, so only images that passed every test get a tag.
@@ -351,7 +353,15 @@ jobs:
     # images. A push to 'main' runs in no environment.
     environment: ${{ inputs.version != '' && 'devcontainer-release' || '' }}
 
+    # Release runs tag each image one after another, so 2 of them can't both
+    # take 'latest'. A push to 'main' only tags 'canary' and waits for none.
+    concurrency:
+      group: ${{ inputs.version != '' && format('eddy-publish-devcontainer-release-php{0}', matrix.php) || format('eddy-publish-devcontainer-canary-php{0}-{1}', matrix.php, github.run_id) }}
+      cancel-in-progress: false
+      queue: max
+
     permissions:
+      contents: read # Read the published releases.
       packages: write # Push the multi-architecture manifest.
       id-token: write # Sign the image attestation.
       attestations: write # Record the image attestation.
@@ -365,6 +375,40 @@ jobs:
         env:
           PHP: ${{ matrix.php }}
         run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
+
+      # The approval can come long after 'Check version' ran. An Eddy release
+      # published in between keeps the images that its release checked, and
+      # an image of a newer version released in between keeps 'latest'.
+      - name: Check the version again
+        id: version
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ needs.eddy-publish-devcontainer-check-version.outputs.latest }}
+          PHP: ${{ matrix.php }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if ! published="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"; then
+            echo "::error::Could not list the releases of ${GITHUB_REPOSITORY}."
+            exit 1
+          fi
+          if grep -qxF "${RELEASE_VERSION}" <<< "${published}"; then
+            echo "::error::Eddy ${RELEASE_VERSION} was published while this run waited, so its images can't change. Release a new version."
+            exit 1
+          fi
+
+          latest="${LATEST}"
+          if [ "${latest}" = true ]; then
+            repository="${IMAGE#ghcr.io/}"
+            token="$(curl -fsS --retry 3 "https://ghcr.io/token?scope=repository:${repository}:pull" | jq -r .token)"
+            tags="$(curl -fsS --retry 3 -H "Authorization: Bearer ${token}" "https://ghcr.io/v2/${repository}/tags/list?n=10000" | jq -r '.tags[]?')"
+            highest="$(printf '%s\n%s\n' "${tags}" "${RELEASE_VERSION}" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+            if [ "${highest}" != "${RELEASE_VERSION}" ]; then
+              echo "::notice::${IMAGE}:${highest} is newer than ${RELEASE_VERSION}, so 'latest' stays on it."
+              latest=false
+            fi
+          fi
+          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
 
       - name: Download the digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -402,7 +446,7 @@ jobs:
             org.opencontainers.image.vendor=DrevOps
           tags: |
             type=raw,value=${{ inputs.version || 'canary' }}
-            type=raw,value=latest,enable=${{ needs.eddy-publish-devcontainer-check-version.outputs.latest == 'true' }}
+            type=raw,value=latest,enable=${{ steps.version.outputs.latest == 'true' }}
 
       - name: Join the architectures under the tags
         working-directory: ${{ runner.temp }}/digests

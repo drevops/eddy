@@ -194,10 +194,10 @@ The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a re
 
    It prints the digest in quotes, such as `"sha256:3f1c..."`. Call it `DIGEST`, without the quotes. When the image doesn't exist, stop and tell the maintainer to release the images first.
 
-2. Read the Eddy commit the image was built from:
+2. Read the Eddy commit that the image of `DIGEST` was built from:
 
    ```bash
-   gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-publish-devcontainer.yml --source-ref refs/heads/main --format json --jq '.[0].verificationResult.signature.certificate.sourceRepositoryDigest'
+   gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3@DIGEST --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-publish-devcontainer.yml --source-ref refs/heads/main --format json --jq '.[0].verificationResult.signature.certificate.sourceRepositoryDigest'
    ```
 
    Call it `IMAGE_SHA`.
