@@ -39,8 +39,6 @@ jobs:
       DEPLOY_USER_NAME: ${{ secrets.DEPLOY_USER_NAME }}
       DEPLOY_USER_EMAIL: ${{ secrets.DEPLOY_USER_EMAIL }}
       DEPLOY_REMOTE: ${{ secrets.DEPLOY_REMOTE }}
-      # GitHub masks a secret's value throughout the log, and a value of 1
-      # masks every 1, so the switch is read from a variable.
       DEPLOY_PROCEED: ${{ vars.DEPLOY_PROCEED || secrets.DEPLOY_PROCEED }}
 
     # Deployment is optional, so its steps run only when DEPLOY_REMOTE is set.
