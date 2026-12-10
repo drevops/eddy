@@ -148,7 +148,7 @@ jobs:
 
   # 1 leg for each PHP version and architecture, each on a runner of that
   # architecture: under emulation the build takes far longer.
-  eddy-publish-devcontainer-build:
+  eddy-publish-devcontainer-build-image:
     name: Build image (PHP ${{ matrix.php }}, ${{ matrix.arch }})
 
     needs: eddy-publish-devcontainer-lint-dockerfile
@@ -341,7 +341,7 @@ jobs:
 
     needs:
       - eddy-publish-devcontainer-check-version
-      - eddy-publish-devcontainer-build
+      - eddy-publish-devcontainer-build-image
 
     if: github.repository == 'drevops/eddy' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.version != ''))
 

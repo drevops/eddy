@@ -179,11 +179,11 @@ final class DevcontainerTest extends UnitTestCase {
 
     $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
 
-    foreach (['eddy-publish-devcontainer-build', 'eddy-publish-devcontainer-push-image'] as $job) {
+    foreach (['eddy-publish-devcontainer-build-image', 'eddy-publish-devcontainer-push-image'] as $job) {
       $this->assertSame($php_versions, self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'php'), sprintf('The %s job must cover every PHP version that a Drupal major supports.', $job));
     }
 
-    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build', 'strategy', 'matrix', 'arch'));
+    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build-image', 'strategy', 'matrix', 'arch'));
 
     $step = self::releaseImageCheck();
     $this->assertSame(self::IMAGE_PREFIX, self::value($step, 'env', 'IMAGE_PREFIX'), 'The release must check the images that the dev container names.');
@@ -205,7 +205,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $check = 'eddy-publish-devcontainer-check-version';
     $this->assertSame($check, self::value($workflow, 'jobs', 'eddy-publish-devcontainer-lint-dockerfile', 'needs'), 'The version must be checked before the builds start.');
-    $this->assertSame([$check, 'eddy-publish-devcontainer-build'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'needs'));
+    $this->assertSame([$check, 'eddy-publish-devcontainer-build-image'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'needs'));
 
     $environment = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'environment');
     $this->assertIsString($environment);
@@ -238,7 +238,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
-    foreach (['eddy-publish-devcontainer-build' => 'labels', 'eddy-publish-devcontainer-push-image' => 'annotations'] as $job => $input) {
+    foreach (['eddy-publish-devcontainer-build-image' => 'labels', 'eddy-publish-devcontainer-push-image' => 'annotations'] as $job => $input) {
       $steps = array_values(array_filter((array) self::value($workflow, 'jobs', $job, 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['id'] ?? NULL) === 'meta'));
       $this->assertCount(1, $steps, sprintf('The %s job must have 1 metadata step.', $job));
       $lines = self::value($steps[0], 'with', $input);
@@ -261,7 +261,7 @@ final class DevcontainerTest extends UnitTestCase {
    */
   public function testWorkflowTestsEveryProjectImage(): void {
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
-    $include = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build', 'strategy', 'matrix', 'include');
+    $include = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build-image', 'strategy', 'matrix', 'include');
     $this->assertIsArray($include);
 
     $tested = [];

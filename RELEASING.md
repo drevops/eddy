@@ -30,7 +30,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
  eddy-publish-devcontainer.yml
  "Eddy - Publish devcontainer"     eddy-publish-devcontainer-check-version .. Check version
                                    eddy-publish-devcontainer-lint-dockerfile  Lint Dockerfile
-                                   eddy-publish-devcontainer-build .......... Build image (PHP <php>, <arch>)
+                                   eddy-publish-devcontainer-build-image .... Build image (PHP <php>, <arch>)
                                    eddy-publish-devcontainer-push-image ..... Push image (<php>) ──> ghcr.io :canary
                                      (a pull request runs only lint, build and test)
 
@@ -48,7 +48,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
  eddy-publish-devcontainer.yml
  "Eddy - Publish devcontainer"     eddy-publish-devcontainer-check-version .. Check version
                                    eddy-publish-devcontainer-lint-dockerfile  Lint Dockerfile
-                                   eddy-publish-devcontainer-build .......... Build image (PHP <php>, <arch>)
+                                   eddy-publish-devcontainer-build-image .... Build image (PHP <php>, <arch>)
                                    eddy-publish-devcontainer-push-image ..... Push image (<php>)
                                      [YOU APPROVE: devcontainer-release] ──> ghcr.io :5.4.0, :latest
 
