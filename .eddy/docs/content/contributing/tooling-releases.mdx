@@ -35,7 +35,14 @@ Each run of the workflow adds 1 commit to the mirror branch, with the subject of
 
 ## Release the package
 
-The `Eddy - Mirror tooling` workflow, `.github/workflows/eddy-mirror-tooling.yml`, creates every release. Its mirror job first pushes the Eddy commit you run it on to the mirror, and the run releases that mirror commit. Its build job checks and attests the release, its create-release job creates the GitHub release after your approval, and its verify job checks the published release. The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
+The `Eddy - Mirror tooling` workflow, `.github/workflows/eddy-mirror-tooling.yml`, creates every release in 4 jobs:
+
+- The mirror job pushes the Eddy commit you run it on to the mirror, and the run releases that mirror commit.
+- The build job checks and attests the release.
+- The create-release job creates the GitHub release after your approval.
+- The verify job checks the published release.
+
+The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
 
 Follow 2 rules for every release:
 
@@ -62,7 +69,7 @@ To add the notes to a release:
 1. From a clone of Eddy, ask Claude Code to follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`. Claude Code lists only the skills in `.claude/skills/` as slash commands, so give it the path. The skill writes the notes to `.artifacts/release-notes-tooling-<version>.md`.
 2. On the release's page in `drevops/eddy-tooling`, click **Edit**, replace the notes with the contents of that file, and click **Update release**.
 
-The skill lists the commits that changed `.eddy/tooling/` between the release and the highest published release lower than it. It describes each commit from its subject, or from its pull request, its issue or its diff when the subject isn't enough. It takes the newest release while that release holds the default notes, which end with a `<!-- release-tooling:default-notes -->` marker. To pick a version before you release, ask the skill for the changes since the newest release, and it suggests a version from them.
+Without a version, the skill takes the newest release while it holds the default notes, which end with a `<!-- release-tooling:default-notes -->` marker. It lists the commits that changed `.eddy/tooling/` between the release and the highest published release lower than it. It describes each commit from its subject, or from its pull request, its issue or its diff when the subject isn't enough. To pick a version before you release, ask the skill for the changes since the newest release, and it suggests a version from them.
 
 Generated projects accept every patch release within their `~` constraint. A project picks up a patch release when it installs the tooling from scratch, such as after `vendor/` is removed.
 
@@ -71,7 +78,7 @@ Generated projects accept every patch release within their `~` constraint. A pro
 The fix depends on the job that failed:
 
 - After the mirror job or the build job fails, the mirror holds no release. Fix the cause, then run the workflow again with the same version.
-- After the create-release job fails, open the run and click **Re-run failed jobs**. The release can be published even though the job failed, and a new run then stops in its build job because the tag exists. The re-run reuses a draft that targets the same commit. It passes when the release is already published with the same `SHA256SUMS`.
+- After the create-release job fails, open the run and click **Re-run failed jobs**. Don't start a new run: the job can fail after it published the release, and a new run then stops in its build job because the tag exists. The re-run reuses a draft that targets the same commit, and passes when the release is already published with the same `SHA256SUMS`.
 - After the verify job fails, the release stays published and takes no new assets. Fix the cause on `main` and release a new version.
 
 The verify job warns when Packagist doesn't list the version within 5 minutes. Check the [package page](https://packagist.org/packages/drevops/eddy-tooling), and update the package there when its GitHub hook missed the tag.
@@ -116,7 +123,7 @@ The following table lists what each control stops:
 | A tag that came from elsewhere passes as a release | The build provenance names `eddy-mirror-tooling.yml` on `main` of `drevops/eddy`, and GitHub signs a release attestation of the tag and its assets. |
 | Packagist serves another commit for the version | The verify job compares the commit that Packagist lists with the tag. |
 
-A push to `main` mirrors with no approval, so code that reaches `main` can use the App, which can create a tag. Code review guards `main`. A push to a branch whose name contains `eddy-tooling` runs that branch's own copy of the workflow, which nobody has reviewed. That job waits for your approval before it gets the App token.
+Code review guards `main`. A push to `main` mirrors with no approval, so code that reaches `main` can use the App, which can create a tag. A push to a branch whose name contains `eddy-tooling` runs that branch's own copy of the workflow, which nobody has reviewed. That job waits for your approval before it gets the App token.
 
 ### Set up the release
 
