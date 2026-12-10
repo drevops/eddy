@@ -14,7 +14,7 @@ Eddy doesn't need a container: the build runs on the PHP, Composer and Node.js o
 
 The installer asks "Add a dev container", which defaults to no. With yes, the project gets `.devcontainer/devcontainer.json`. To add the file to a project you've already installed, ask the update skill to turn the dev container on (see [Updating](../updating/README.mdx)). The update skill keeps the file in every later update.
 
-Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64, with the PHP version in its name. The file names the image of the lowest PHP version that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run. Its tag is the Eddy release that your project came from. So a Drupal 10 and 11 project installed from Eddy 5.3.0 starts `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0`.
+Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64, with the PHP version in its name. The file uses the image of the lowest PHP version that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run. Its tag is the Eddy release that your project came from. So a Drupal 10 and 11 project installed from Eddy 5.3.0 starts `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0`.
 
 Each image has these tags:
 
@@ -24,7 +24,7 @@ Each image has these tags:
 | `latest`                   | The image of the latest release that isn't a pre-release            |
 | `canary`                   | The image built from the latest commit on the `main` branch of Eddy |
 
-A project installed from a clone of Eddy names the release that the clone names. To try the next release before it ships, put `canary` in `.devcontainer/devcontainer.json` by hand. [Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version.
+A project installed from a clone of Eddy keeps the tag of the clone's own file. To try the next release before it ships, put `canary` in `.devcontainer/devcontainer.json` by hand. [Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version.
 
 ## Start the container
 
@@ -100,7 +100,7 @@ gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 --rep
 
 ## The build directory
 
-`build` sits on a Docker volume rather than in your workspace, and so does the Rector cache in `build/.rector`. A volume is faster than a workspace that Docker Desktop shares from your machine, and file locks work on it (see [Traps](#traps)). `assemble` empties the volume in place of removing it. `reset` leaves the empty directory behind.
+`build` sits on a Docker volume outside your workspace, and so does the Rector cache in `build/.rector`. A volume is faster than a workspace that Docker Desktop shares from your machine, and file locks work on it (see [Traps](#traps)). `assemble` empties the volume in place of removing it. `reset` leaves the empty directory behind.
 
 Docker creates the directory in your workspace for the volume. On a Linux machine, root owns that empty `build` directory outside the container, so remove it with `sudo` if you need to.
 
@@ -108,9 +108,9 @@ Docker creates the directory in your workspace for the volume. On a Linux machin
 
 A container avoids 3 traps that a development environment of your own can fall into:
 
-- **A PHP without `sodium`.** A PHP that a version manager such as mise or asdf compiles can leave out the `sodium` extension. `composer require` then fails on any package that requires `ext-sodium`, such as `lcobucci/jwt`, which Simple OAuth uses. The image has `sodium`. On your machine, install a PHP with it, rather than ignoring the platform requirement.
-- **`flock()` does nothing on a shared workspace.** On a workspace that Docker Desktop shares from your machine, `flock()` returns at once for a second process while the first still holds the lock. Rector's parallel workers then build the same cache files at once, and `lint` fails with errors such as `Unable to create file` or `rename(...): No such file or directory` in `build/.rector`. The dev container keeps `build` on a volume, where locks work. In a container of your own, do the same.
-- **Git reports changes in a clean tree.** A workspace that Docker Desktop shares doesn't keep the file stat data that git compares, so a rebase can stop on "Your local changes would be overwritten" while `git status` is clean. The image sets `core.checkStat` to `minimal` for every repository. In a container of your own, run `git config core.checkStat minimal` in the project.
+- **A PHP without `sodium`.** A PHP that a version manager such as mise or asdf compiles can leave out the `sodium` extension. `composer require` then fails on any package that requires `ext-sodium`, such as `lcobucci/jwt`, which Simple OAuth uses. The image has `sodium`. On your machine, install a PHP with it, and don't ignore the platform requirement.
+- **`flock()` does nothing on a shared workspace.** On a workspace that Docker Desktop shares from your machine, `flock()` returns immediately for a second process while the first still holds the lock. Rector's parallel workers then build the same cache files together, and `lint` fails with errors such as `Unable to create file` or `rename(...): No such file or directory` in `build/.rector`. The dev container keeps `build` on a volume, where locks work. In a container of your own, do the same.
+- **Git reports changes in a clean tree.** A workspace that Docker Desktop shares doesn't keep the file stat data that git compares. A rebase can then stop on "Your local changes would be overwritten" while `git status` is clean. The image sets `core.checkStat` to `minimal` for every repository. In a container of your own, run `git config core.checkStat minimal` in the project.
 
 A GitHub runner bind-mounts a normal Linux directory, where locks and stat data both work, so CI can't reproduce the last 2 traps.
 

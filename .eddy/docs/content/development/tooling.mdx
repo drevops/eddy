@@ -56,7 +56,7 @@ The package installs the following commands into `vendor/bin`:
 | `eddy-stop`          | Stops the webserver.                                                                                                    |
 | `eddy-provision`     | Installs Drupal on the assembled site and enables the extension.                                                        |
 | `eddy-login`         | Prints a one-time login link without opening it in a browser, and draws it as a QR code when `LOGIN_QRCODE` is on.       |
-| `eddy-lint-sdc`      | Validates the extension's Single Directory Components with `drupal/sdc_devel`, and fails on findings at or above `SDC_DEVEL_FAIL_LEVEL`. |
+| `eddy-lint-sdc`      | Validates the extension's Single Directory Components with `drupal/sdc_devel`, and fails on findings at `SDC_DEVEL_FAIL_LEVEL` or worse. |
 | `eddy-deploy`        | Mirrors the extension to a remote git repository, such as Drupal.org. CI runs it.                                       |
 | `eddy-browser-start` | Starts the WebDriver backend for FunctionalJavascript tests. When neither your shell nor `.env` sets `WEBDRIVER_PORT`, discovers a free port from 4444 to 4543 and writes it to `.env`. |
 | `eddy-browser-stop`  | Stops the WebDriver backend.                                                                                            |
@@ -106,7 +106,7 @@ It needs `drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, which t
 The command works as follows:
 
 - It prints every finding with its severity, component, line and message. A finding in a Twig line also shows that line.
-- It fails when a finding is at or above `SDC_DEVEL_FAIL_LEVEL`, which defaults to `warning`. So Emergency, Alert, Critical, Error and Warning findings fail, and Notice, Info and Debug findings only print. A severity it doesn't recognize also fails.
+- It fails on a finding at `SDC_DEVEL_FAIL_LEVEL` or worse. With the default, `warning`, Emergency, Alert, Critical, Error and Warning findings fail, and Notice, Info and Debug findings only print. A severity it doesn't recognize also fails.
 - It fails with a hint to run `provision` when the `sdc_devel` module isn't enabled. `provision` enables the module whenever the build installs it.
 - It exits with code `0` without running Drush when your extension has no `components` directory.
 - It fails without running Drush when the build has no symlink to your `components` directory, and asks you to run `assemble`, `start` and `provision`.
