@@ -35,7 +35,7 @@ To get a clean site without reassembling the codebase, run `provision` on its ow
 
 ## The database
 
-The site keeps its data in an SQLite file at `/tmp/site_<extension>.sqlite`, where `<extension>` is your extension's machine name. On Windows, the file is `build/site_<extension>.sqlite`, so `assemble` and `reset` remove it with the build. Each provision starts the database from scratch. To look inside the file, open it with [DB Browser for SQLite](https://sqlitebrowser.org/).
+The site keeps its data in an SQLite file at `/tmp/site_<extension>.sqlite`, where `<extension>` is your extension's machine name. Each provision starts the database from scratch. On Windows, the file is `build/site_<extension>.sqlite`, so `assemble` and `reset` remove it with the build. To look inside the file, open it with [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ## Run Drush
 
@@ -68,6 +68,6 @@ Ahoy passes the arguments through as they are. `make` reads its command line fir
   none={`vendor/bin/eddy-login`}
 />
 
-A one-time link stops working after it's opened. Drush 12 and 13 open the link in your browser unless `uli` gets `--no-browser`. `login` passes that option on those versions, so the link it prints still works. Drush 14 never opens a browser and rejects the option. When you run `drush uli` yourself on Drush 12 or 13, add `--no-browser` too.
+When you run `drush uli` yourself on Drush 12 or 13, add `--no-browser`. Without it, Drush opens the link in your browser, and a one-time link stops working after it's opened. `login` adds the option on those versions for you. Drush 14 never opens a browser and rejects the option.
 
-To have `login` also draw the link as a QR code, set `LOGIN_QRCODE=1` in `.env` or your shell. The QR code helps you open the site on a phone over a [public tunnel](tunnel.mdx). The link that `provision` prints has no QR code. To turn the QR code off, set `LOGIN_QRCODE=0` or remove the variable (see [switches](environment-variables.mdx#where-values-come-from)). The QR code needs [`qrencode`](https://fukuchi.org/works/qrencode/) on `PATH`, and without it `login` prints the link and then fails.
+To open the site on a phone over a [public tunnel](tunnel.mdx), have `login` also draw the link as a QR code. Install [`qrencode`](https://fukuchi.org/works/qrencode/) on `PATH`, then set `LOGIN_QRCODE=1` in `.env` or your shell. Without `qrencode`, `login` prints the link and then fails. To turn the QR code off, set `LOGIN_QRCODE=0` or remove the variable (see [switches](environment-variables.mdx#where-values-come-from)). The link that `provision` prints has no QR code.

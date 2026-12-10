@@ -71,17 +71,18 @@ To reinstall the website on the codebase you already have, run `provision` on it
     - `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` and `.stylelintrc.js`, for the JavaScript and CSS linters
     - `phpunit.xml`, or `phpunit.d10.xml` in its place in a Drupal 10 build
     - `jest.config.js`, `package.json` and `package-lock.json`, for Jest and npm
-14. Creates your extension's directory in the site: `build/web/modules/custom/<your_extension>` for a module or `build/web/themes/custom/<your_extension>` for a theme. The directory holds a symlink to every top-level file and directory of your project, apart from `build`, `vendor` and the names that start with a dot. A file you add inside a linked directory, such as `css`, reaches the site straight away. A top-level file or directory you add later, such as a theme's first `components` or `templates` directory, has no symlink until you run `build` again. `build` ends with `provision`, which [reinstalls the site](provisioning.mdx#the-database) in a fresh database.
+14. Creates your extension's directory in the site: `build/web/modules/custom/<your_extension>` for a module or `build/web/themes/custom/<your_extension>` for a theme. It symlinks every top-level file and directory of your project into that directory, apart from `build`, `vendor` and the names that start with a dot.
+
+    A file you add inside a linked directory, such as `css`, reaches the site straight away. A new top-level file or directory, such as a theme's first `components` or `templates` directory, reaches it only after you run `build` again. `build` ends with `provision`, which [reinstalls the site](provisioning.mdx#the-database) in a fresh database.
 15. Runs `npm ci --ignore-scripts` and `npm run build` in `build` when your project has a `package-lock.json` and no `.skip_npm_build` file (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
 16. Runs your `scripts/assemble-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
 
 ## Other commands along the way
 
-These commands help you look at the build and clear it away:
+To summarize the environment or start over, run `info` or `reset`:
 
 - `info` (alias `describe`) prints a read-only summary of the environment. It shows the versions of Drupal, PHP and the tools, plus the webserver host and port with the source of each. It also shows the site URL, the XDebug state, the build directory, the database path and the install profile. With FunctionalJavascript tests, it adds the WebDriver port.
-- `reset` (aliases `delete` and `destroy`) stops the project's webserver and browser. Then it removes the `build`, `.logs` and `vendor` directories from the project root. Removing `vendor` is also how a local checkout picks up a newer patch release of the [tooling](tooling.mdx). Outside Windows, `reset` keeps the [database](provisioning.mdx#the-database) file, and the next `provision` reinstalls the site in it.
-To summarize the environment or start over, run the following commands:
+- `reset` (aliases `delete` and `destroy`) stops the project's webserver and browser. Then it removes the `build`, `.logs` and `vendor` directories from the project root. Outside Windows, `reset` keeps the [database](provisioning.mdx#the-database) file, and the next `provision` reinstalls the site in it. To pick up a newer patch release of the [tooling](tooling.mdx) in a local checkout, run `reset` to remove `vendor`.
 
 <CommandTabs
   make={`make info     # Summarize the environment

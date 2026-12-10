@@ -58,9 +58,7 @@ To keep a version for every build, add a line such as `DRUPAL_VERSION=11.1.0` to
 
 After you change the version, [build the site](building.mdx) again. You don't need `reset` first, because `assemble` rebuilds the codebase from scratch on every run.
 
-The build picks the newest release that the value allows. A value with 3 numbers keeps its major and minor, so `11.1.0` and `11.1.5` both build the newest 11.1.x release. A value with 1 or 2 numbers keeps only its major. The build can't pin an exact patch release.
-
-A pre-release is an alpha, a beta or a release candidate. A stability flag of `@stable`, `@rc`, `@beta` or `@alpha` lets pre-releases down to that stability qualify, as in `11@beta`. The build rejects `@dev` and stops with "No Drupal release matches", because a development branch isn't a release.
+The build picks the newest release that the value allows, so it can't pin an exact patch release (see [What a version resolves to](#what-a-version-resolves-to)).
 
 ## The default version
 
@@ -89,6 +87,10 @@ Before it touches the `build` directory, the build checks its own PHP against th
 To resolve for another PHP version on purpose, set `config.platform.php` in `composer.dev.json` or in your extension's `composer.json`. The build uses that version and checks it against the requirement too. When `composer.dev.json` and `composer.json` both set it, `composer.dev.json` wins.
 
 ### What a version resolves to
+
+A value with 3 numbers keeps its major and minor, so `11.1.0` and `11.1.5` both build the newest 11.1.x release. A value with 1 or 2 numbers keeps only its major.
+
+A pre-release is an alpha, a beta or a release candidate. A stability flag of `@stable`, `@rc`, `@beta` or `@alpha` sets the least stable release that qualifies, as in `11@beta`. The build rejects `@dev`, because a development branch isn't a release.
 
 The following table shows the core release that each kind of value builds:
 

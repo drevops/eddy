@@ -43,13 +43,13 @@ To check where the port came from, run `info`:
   none={`vendor/bin/eddy-info`}
 />
 
-`info` is read-only, so it never picks or saves a port. Its `Webserver port` line ends with the port's source, such as `8002 (.env)`.
-
-Under `make` and Ahoy, a port from `.env` reaches `info` as an environment variable, like a port from your shell. So `info` labels the port by comparing it with `.env`:
+`info` is read-only, so it never picks or saves a port. Its `Webserver port` line ends with 1 of these sources, such as `8002 (.env)`:
 
 - `(env)` - your shell sets the port, and `.env` holds a different one or none.
 - `(.env)` - the port is the one in `.env`, even when your shell sets the same port.
 - `(default)` - neither sets the port, so `info` shows 8000, the first port that `start` tries.
+
+`make` and Ahoy pass a port from `.env` as an environment variable too, so `info` compares the port with `.env` to pick `(env)` or `(.env)`.
 
 To switch from a port in your shell to the one in `.env`:
 
@@ -68,24 +68,24 @@ To have `start` pick a port again, delete the `WEBSERVER_PORT` line from `.env`.
 
 :::note A port from your shell isn't saved
 
-A `WEBSERVER_PORT` in your shell wins over the one in `.env`. `make` and Ahoy keep the shell value when they load `.env`. `start` doesn't save it to `.env`, so commands without the prefix use the port in `.env`. While that server runs, prefix every command the same way.
+While a server runs on a port from your shell, prefix every command with the same `WEBSERVER_PORT`. `start` doesn't save a port from your shell to `.env`, so a command without the prefix uses the port in `.env`. `make` and Ahoy keep the shell value when they load `.env`.
 
 :::
 
 ## Projects that share a machine
 
-Another project can record the same port as yours. Each command that stops a webserver stops only the project's own: the server of `build/web`, recognized by its command line. These commands are `stop`, `assemble` and `reset`, plus `start` before it restarts the server. Where they can't read command lines, such as on a system without `ps`, they stop every process that listens on the port.
+Another project can record the same port as yours. When another process holds your port, `start` fails and prints the process ID and command line of each process on the port. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
 
-When another process holds the port, `stop`, `assemble` and `reset` leave it running. `start` fails and prints the process ID and command line of each process on the port. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
+`stop`, `assemble` and `reset` stop only your project's server and leave another process on the port running. `start` does the same before it restarts a running server. They recognize your server by its command line, which serves `build/web`. Where they can't read command lines, such as on a system without `ps`, they stop every process that listens on the port.
 
 ## Startup timeout
 
-After it launches the server, `start` waits up to `WEBSERVER_WAIT_TIMEOUT` seconds for the server to accept connections. The timeout defaults to 5 and takes a whole number of 1 or more. On any other value, `start` stops with an error. To give a slow machine more time, raise the timeout in `.env`:
+To give a slow machine more time to start the server, raise `WEBSERVER_WAIT_TIMEOUT` in `.env`:
 
 ```bash title=".env"
 WEBSERVER_WAIT_TIMEOUT=15
 ```
 
-When the server doesn't accept connections in time, `start` fails and prints the server's log. After the server accepts connections, `start` requests the front page to check that it can serve the site. It waits up to 5 seconds for the answer, whatever `WEBSERVER_WAIT_TIMEOUT` holds. It fails unless the status is `200` or `302`.
+`start` waits up to that many seconds for the server to accept connections. The timeout defaults to 5 and takes a whole number of 1 or more. On any other value, `start` stops with an error. When the server doesn't accept connections in time, `start` fails and prints the server's log. After the server accepts connections, `start` requests the front page to check that it can serve the site. It waits up to 5 seconds for the answer, whatever `WEBSERVER_WAIT_TIMEOUT` holds. It fails unless the status is `200` or `302`.
 
 Last, `start` opens the [public tunnel](tunnel.mdx) when `CLOUDFLARE_TUNNEL` turns it on, and runs your `scripts/start-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).

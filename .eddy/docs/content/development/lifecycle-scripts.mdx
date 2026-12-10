@@ -6,7 +6,7 @@ description: Add your own steps to the assemble, start, provision and stop phase
 
 # Lifecycle scripts
 
-`assemble`, `start`, `provision` and `stop` run your own shell scripts from the `scripts/` directory of your project during their phase. `build` runs `assemble`, `start` and `provision` in that order (see [Build the site](building.mdx)). Put project-specific steps in these scripts, such as importing extra configuration after the site is installed. They're your own files, so a [tooling](tooling.mdx) or [scaffold](../updating/README.mdx) update leaves them alone. This page covers when each script runs and how to write one.
+To add a project-specific step to a command, such as importing extra configuration after the site is installed, put a shell script in the `scripts/` directory of your project. `assemble`, `start`, `provision` and `stop` each run the scripts of their phase, and `build` runs the first 3 in that order (see [Build the site](building.mdx)). A [tooling](tooling.mdx) or [scaffold](../updating/README.mdx) update leaves these scripts alone. This page covers when each script runs and how to write one.
 
 ## When each script runs
 
@@ -19,7 +19,11 @@ The following table lists the scripts of each phase and when they run:
 | `scripts/provision-*.sh`    | At the end of `provision`, after the site is installed, the extension is enabled and the caches are warmed.               |
 | `scripts/stop-*.sh`         | During `stop` and `reset`, before the webserver stops. `assemble` runs them too when the webserver of an earlier build still runs. `reset` hides the output of these scripts and ignores their failures. |
 
-The scripts of a phase run from the project root and inherit the environment variables of the command that runs them. They run in lexicographic order of their filenames, so `provision-10-users.sh` runs before `provision-2-content.sh`. To order scripts by number, pad the numbers with leading zeros, such as `provision-02-content.sh`. Apart from `reset`, a script that exits with a non-zero code fails the command that runs it. The later scripts of that phase don't run.
+Each script of a phase:
+
+- Runs from the project root, with the environment variables of the command that runs it.
+- Runs in the lexicographic order of its filename, so `provision-10-users.sh` runs before `provision-2-content.sh`. To order scripts by number, pad the numbers with leading zeros, such as `provision-02-content.sh`.
+- Fails its command on an exit code other than 0, and the later scripts of that phase don't run. `reset` ignores the failure.
 
 The command runs each script as an executable file. Give each script a shebang line, and make it executable:
 
@@ -27,7 +31,7 @@ The command runs each script as an executable file. Give each script a shebang l
 chmod +x scripts/provision-site-name.sh
 ```
 
-A script without the executable bit fails with "Permission denied", and the command that runs it fails too. Git records the bit when you commit the script, so CI and other checkouts get it. On Windows, the command runs each script with the `bash` on your `PATH`, such as the one that Git for Windows installs.
+Without the executable bit, the script fails with "Permission denied", and so does its command. Git records the bit when you commit the script, so CI and other checkouts get it. On Windows, the command runs each script with the `bash` on your `PATH`, such as the one that Git for Windows installs.
 
 ## An example
 
@@ -43,7 +47,10 @@ set -eu
 build/vendor/bin/drush -l "$(vendor/bin/eddy-info site-url)" config:set system.site name "My Extension demo" -y
 ```
 
-When a `start-*.sh` script launches a process, such as a tunnel of your own, stop that process from a `stop-*.sh` script. `stop` runs the stop scripts while the webserver is still up. `start` and `debug` skip the stop scripts when they restart a running webserver, then run the `start-*.sh` scripts again. So have a start script check whether its process already runs.
+When a `start-*.sh` script launches a process, such as a tunnel of your own:
+
+- Stop the process from a `stop-*.sh` script. `stop` runs the stop scripts while the webserver is still up.
+- Have the start script check whether its process already runs. `start` and `debug` skip the stop scripts when they restart a running webserver, then run the `start-*.sh` scripts again.
 
 ## The example scripts
 
