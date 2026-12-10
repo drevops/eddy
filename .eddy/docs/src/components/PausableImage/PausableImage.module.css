@@ -23,3 +23,12 @@
 .terminal button {
   margin-top: 0.75rem;
 }
+
+.fullSize {
+  display: block;
+  cursor: zoom-in;
+}
+
+.fullSize img {
+  display: block;
+}

@@ -144,6 +144,13 @@ html[data-theme='dark'] {
   max-width: 72ch;
 }
 
+/* The opening paragraphs of a page that introduces a section. */
+.markdown .eddy-intro p {
+  color: var(--ifm-color-emphasis-900);
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
 /* Color alone doesn't set a link apart from the text around it. */
 .markdown {
   --ifm-link-decoration: underline;
@@ -175,9 +182,11 @@ html[data-theme='dark'] {
 }
 
 /* A Markdown image with the GitHub color mode suffix shows in that mode
-   only. */
+   only, and so does the link that PausableImage wraps around it. */
 [data-theme='light'] img[src$='#gh-dark-mode-only'],
-[data-theme='dark'] img[src$='#gh-light-mode-only'] {
+[data-theme='dark'] img[src$='#gh-light-mode-only'],
+[data-theme='light'] a:has(> img[src$='#gh-dark-mode-only']),
+[data-theme='dark'] a:has(> img[src$='#gh-light-mode-only']) {
   display: none;
 }
 

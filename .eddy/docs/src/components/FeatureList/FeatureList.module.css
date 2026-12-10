@@ -1,0 +1,60 @@
+.featureList {
+  margin: 1.75rem 0 2rem;
+  border-top: 1px solid var(--ifm-color-emphasis-300);
+}
+
+/* The heading sits in a narrow column beside the body, so the list scans
+   down 1 column of names. The heading spans every row the body takes. */
+.feature {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+  column-gap: 2rem;
+  padding: 1.25rem 0 1.1rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.feature > * {
+  grid-column: 2;
+}
+
+.feature > h3 {
+  grid-row: 1 / span 20;
+  grid-column: 1;
+  margin: 0.1rem 0 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.feature > p {
+  margin: 0 0 0.5rem;
+}
+
+.feature > p:last-child {
+  margin-bottom: 0;
+}
+
+.feature > ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--ifm-color-emphasis-800);
+  font-size: 0.94rem;
+}
+
+.feature > ul > li + li {
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 768px) {
+  .feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feature > h3 {
+    grid-row: auto;
+    margin-bottom: 0.4rem;
+  }
+
+  .feature > * {
+    grid-column: 1;
+  }
+}

@@ -2,16 +2,22 @@
 title: Introduction
 slug: /introduction
 sidebar_position: 1
+toc_max_heading_level: 2
 description: Eddy is a template for maintaining a contributed Drupal module or theme on GitHub, with CI, a local Drupal site, coding standards checks and mirroring to Drupal.org.
 ---
 
 import CommandTabs from '@site/src/components/CommandTabs';
+import FeatureList, { Feature } from '@site/src/components/FeatureList';
 
 # Eddy
+
+<div className="eddy-intro">
 
 Eddy is a template for maintaining a contributed Drupal module or theme on GitHub. An extension started from it gets CI on GitHub Actions, a local Drupal site, coding standards checks and mirroring to [Drupal.org](https://www.drupal.org).
 
 You write the extension, and Eddy provides the rest. Your machine builds the site with the same commands that CI runs, so a run that passes locally is likely to pass in CI too.
+
+</div>
 
 :::info Building a website?
 
@@ -21,14 +27,95 @@ To build a Drupal website, use [Vortex](https://www.vortextemplate.com). The 2 t
 
 ## What you get
 
-- ⚙️ **[CI on GitHub Actions](continuous-integration/README.mdx)** - PHP `8.3` to `8.5` and Drupal `stable` on 10, 11 and 12, plus `legacy` and `canary` tiers on 11 and 12. [The version matrix](continuous-integration/README.mdx#the-version-matrix) explains the tiers. Code coverage comes from [pcov](https://github.com/krakjoe/pcov), and goes to [codecov.io](https://codecov.io) when you add a `CODECOV_TOKEN` repository secret. With 1 override, the setup works with [Drupal.org GitLab CI](continuous-integration/drupal-ci.mdx) too.
-- 💻 **[Local development](development/README.mdx)** - a site built from [drupal/recommended-project](https://www.drupal.org/docs/develop/using-composer/starting-a-site-using-drupal-composer-project-templates) on your host's PHP. The same [tooling](development/tooling.mdx) commands build it locally and in CI, and you run them through `make`, [Ahoy](https://github.com/ahoy-cli/ahoy) or directly. The build sets up a module or a theme and applies your [patches](development/dependencies.mdx#patch-dependencies). It also adds the development dependencies from `composer.dev.json` and the extensions you `suggest`. An optional [dev container](development/dev-container.mdx) runs the same build in Codespaces, DevPod or VS Code.
-- 🧹 **[Coding standards](development/coding-standards.mdx)** - PHPCS with the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards, PHPStan with [PHPStan Drupal](https://github.com/mglaman/phpstan-drupal), [Drupal Rector](https://github.com/palantirnet/drupal-rector), [Twig CS Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer), [SDC Devel](https://www.drupal.org/project/sdc_devel), [ESLint](https://eslint.org/), [Stylelint](https://stylelint.io/), [CSpell](https://cspell.org/) and [Prettier](https://prettier.io/).
-- 🧪 **[Tests](testing/README.mdx)** - PHPUnit Unit, Kernel, Functional and FunctionalJavascript tests, in a local Chrome or a Selenium container, and JavaScript tests with [Jest](https://jestjs.io/).
-- 🚚 **[Deployment](deployment/README.mdx)** - mirroring of the code and its tags to Drupal.org or another git remote after CI passes. The destination branch can differ from the source branch.
-- 🤖 **[Renovate](updating/renovate.mdx)** - grouped pull requests that keep npm packages, GitHub Actions and Docker images up to date. You update the Composer constraints in `composer.json` by hand.
-- 🔒 **[Security](continuous-integration/code-scanning.mdx)** - OpenSSF Scorecard, CodeQL and Semgrep code scanning. The workflows grant each job only the access it needs. Renovate waits 7 days after each release, and npm installs run no install scripts.
-- 📝 **Docs for your extension** - `README.md`, `CONTRIBUTING.md`, `RELEASING.md` and `SECURITY.md` templates.
+<FeatureList>
+
+<Feature>
+
+### [CI on GitHub Actions](continuous-integration/README.mdx)
+
+Lint and tests on PHP `8.3` to `8.5` and Drupal 10, 11 and 12.
+
+- Drupal `stable` on every major, plus `legacy` and `canary` tiers on 11 and 12. [The version matrix](continuous-integration/README.mdx#the-version-matrix) explains the tiers.
+- Code coverage from [pcov](https://github.com/krakjoe/pcov), sent to [codecov.io](https://codecov.io) when you add a `CODECOV_TOKEN` repository secret.
+- Works with [Drupal.org GitLab CI](continuous-integration/drupal-ci.mdx) too, with 1 override.
+
+</Feature>
+
+<Feature>
+
+### [Local development](development/README.mdx)
+
+A site built from [drupal/recommended-project](https://www.drupal.org/docs/develop/using-composer/starting-a-site-using-drupal-composer-project-templates) on your host's PHP, by the same [tooling](development/tooling.mdx) commands that CI runs.
+
+- Run the commands through `make`, [Ahoy](https://github.com/ahoy-cli/ahoy) or directly.
+- The build sets up a module or a theme and applies your [patches](development/dependencies.mdx#patch-dependencies). It adds the development dependencies from `composer.dev.json` and the extensions you `suggest`.
+- An optional [dev container](development/dev-container.mdx) runs the same build in Codespaces, DevPod or VS Code.
+
+</Feature>
+
+<Feature>
+
+### [Coding standards](development/coding-standards.mdx)
+
+Linters for PHP, Twig, JavaScript, CSS and spelling, set up for Drupal.
+
+- PHP: PHPCS with the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards, PHPStan with [PHPStan Drupal](https://github.com/mglaman/phpstan-drupal) and [Drupal Rector](https://github.com/palantirnet/drupal-rector).
+- Templates and components: [Twig CS Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) and [SDC Devel](https://www.drupal.org/project/sdc_devel).
+- Front end and text: [ESLint](https://eslint.org/), [Stylelint](https://stylelint.io/), [CSpell](https://cspell.org/) and [Prettier](https://prettier.io/).
+
+</Feature>
+
+<Feature>
+
+### [Tests](testing/README.mdx)
+
+PHPUnit Unit, Kernel, Functional and FunctionalJavascript tests, and JavaScript tests with [Jest](https://jestjs.io/).
+
+- FunctionalJavascript tests run in a local Chrome or a Selenium container.
+
+</Feature>
+
+<Feature>
+
+### [Deployment](deployment/README.mdx)
+
+After CI passes, CI mirrors the code and its tags to Drupal.org or another git remote.
+
+- The destination branch can differ from the source branch.
+
+</Feature>
+
+<Feature>
+
+### [Renovate](updating/renovate.mdx)
+
+Grouped pull requests that keep npm packages, GitHub Actions and Docker images up to date.
+
+- You update the Composer constraints in `composer.json` by hand.
+
+</Feature>
+
+<Feature>
+
+### [Security](continuous-integration/code-scanning.mdx)
+
+OpenSSF Scorecard, CodeQL and Semgrep code scanning.
+
+- The workflows grant each job only the access it needs.
+- Renovate waits 7 days after each release.
+- npm installs run no install scripts.
+
+</Feature>
+
+<Feature>
+
+### Docs for your extension
+
+`README.md`, `CONTRIBUTING.md`, `RELEASING.md` and `SECURITY.md` templates.
+
+</Feature>
+
+</FeatureList>
 
 Eddy tests itself the way it tests a project created from it, and deploys to [drevops/eddy_destination](https://github.com/drevops/eddy_destination) as a working example.
 

@@ -60,7 +60,7 @@ Every page follows these conventions:
   ![The steps that build runs](/img/diagrams/build-dark.svg#gh-dark-mode-only)
   ```
 
-  A unit test fails when a diagram is missing either export, or a page that shows both.
+  Each diagram links to its full size SVG, so a reader on a phone can open it and zoom in. A unit test fails when a diagram is missing either export, or a page that shows both.
 - **Spelling.** CSpell checks the pages and the site's README in US English, with the words in `.eddy/docs/cspell.json`. It skips fenced code and `CommandTabs` blocks. Add a word the docs use in several places to that file. Add a word only 1 page uses to that page, as a `{/* cspell:ignore word */}` comment anywhere in it. 1 comment can list several words separated by spaces. CSpell doesn't check the words of the home page in `src/pages/index.js`.
 
 ## The home page
