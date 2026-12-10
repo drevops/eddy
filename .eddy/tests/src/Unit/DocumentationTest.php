@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use AlexSkrypnyk\PhpunitHelpers\Traits\ProcessTrait;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -53,6 +54,7 @@ use PHPUnit\Framework\Attributes\Group;
 final class DocumentationTest extends UnitTestCase {
 
   use CiJobsTrait;
+  use ProcessTrait;
 
   /**
    * Variables that the shell or the SSH agent set, not the project.
@@ -402,7 +404,8 @@ final class DocumentationTest extends UnitTestCase {
   #[DataProvider('dataProviderDirectPhpunitRunExportsSiteUrl')]
   public function testDirectPhpunitRunExportsSiteUrl(string $block): void {
     $this->assertStringContainsString('export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"', $block, 'A direct PHPUnit run in CONTRIBUTING.dist.md does not read the port that start picked, so its Functional tests request the port 8000 of phpunit.xml.');
-    $this->assertStringContainsString('export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"', $block, 'A direct PHPUnit run in CONTRIBUTING.dist.md does not export SIMPLETEST_BASE_URL, so its Functional tests request the port 8000 of phpunit.xml.');
+    $this->assertStringContainsString('webserver_host="$(vendor/bin/eddy-info webserver-host)"', $block, 'A direct PHPUnit run in CONTRIBUTING.dist.md does not read the host that start serves on, so its Functional tests request localhost.');
+    $this->assertStringContainsString('export SIMPLETEST_BASE_URL=', $block, 'A direct PHPUnit run in CONTRIBUTING.dist.md does not export SIMPLETEST_BASE_URL, so its Functional tests request the port 8000 of phpunit.xml.');
   }
 
   public static function dataProviderDirectPhpunitRunExportsSiteUrl(): \Iterator {
@@ -413,6 +416,57 @@ final class DocumentationTest extends UnitTestCase {
 
     foreach ($blocks as $index => $block) {
       yield 'block ' . ($index + 1) => ['block' => $block];
+    }
+  }
+
+  #[DataProvider('dataProviderNoWrapperRunSiteUrl')]
+  #[Group('posix')]
+  public function testNoWrapperRunSiteUrl(string $path, string $block, string $host, string $expected): void {
+    $lines = array_filter(explode("\n", $block), static fn(string $line): bool => preg_match('/WEBSERVER_PORT|webserver_host|SIMPLETEST_BASE_URL/', $line) === 1);
+
+    File::dump(self::$sut . '/vendor/bin/eddy-info', implode("\n", [
+      '#!/bin/sh',
+      'case "$1" in',
+      sprintf("  webserver-host) printf '%%s\\n' '%s' ;;", $host),
+      "  webserver-port) printf '%s\\n' '8123' ;;",
+      'esac',
+      '',
+    ]));
+    chmod(self::$sut . '/vendor/bin/eddy-info', 0755);
+
+    $this->processCwd = self::$sut;
+    $this->processRun('sh', ['-c', implode("\n", $lines) . "\nprintf '%s' \"\$SIMPLETEST_BASE_URL\"\n"], [], ['WEBSERVER_HOST' => FALSE, 'WEBSERVER_PORT' => FALSE, 'SIMPLETEST_BASE_URL' => FALSE]);
+    $this->assertProcessSuccessful();
+
+    $this->assertSame($expected, $this->processGet()->getOutput(), sprintf('A run in %s exports a SIMPLETEST_BASE_URL that differs from the URL the command wrappers build for WEBSERVER_HOST=%s.', $path, $host));
+  }
+
+  public static function dataProviderNoWrapperRunSiteUrl(): \Iterator {
+    $sources = [
+      'CONTRIBUTING.dist.md' => '/```bash\n(.*?)```/s',
+      '.eddy/docs/content/testing/README.mdx' => '/none=\{`(.*?)`\}/s',
+      '.eddy/docs/content/testing/functional-javascript.mdx' => '/none=\{`(.*?)`\}/s',
+    ];
+
+    $hosts = [
+      'localhost' => 'http://localhost:8123',
+      '127.0.0.2' => 'http://127.0.0.2:8123',
+      '0.0.0.0' => 'http://127.0.0.1:8123',
+    ];
+
+    foreach ($sources as $path => $pattern) {
+      preg_match_all($pattern, File::read(self::rootDir() . '/' . $path), $matches);
+      // A template literal of a docs page escapes '$' and '\'.
+      $blocks = array_map(static fn(string $block): string => strtr($block, ['\\\\' => '\\', '\\$' => '$']), $matches[1]);
+      $blocks = array_values(array_filter($blocks, static fn(string $block): bool => str_contains($block, 'export SIMPLETEST_BASE_URL')));
+
+      self::assertNotSame([], $blocks, sprintf('%s has no command block that exports SIMPLETEST_BASE_URL.', $path));
+
+      foreach ($blocks as $index => $block) {
+        foreach ($hosts as $host => $expected) {
+          yield sprintf('%s block %d, %s', $path, $index + 1, $host) => ['path' => $path, 'block' => $block, 'host' => $host, 'expected' => $expected];
+        }
+      }
     }
   }
 

@@ -21,7 +21,9 @@ export WEBDRIVER_PORT="$(vendor/bin/eddy-info webdriver-port)"
 export WEBDRIVER_BACKEND="$(vendor/bin/eddy-info webdriver-backend)"
 export WEBDRIVER_HOST="$(vendor/bin/eddy-info webdriver-host)"
 export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:\${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://\${webserver_host}:\${WEBSERVER_PORT}"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit
 npm test`}
@@ -58,7 +60,9 @@ ahoy test-functional              # Run Functional tests
 ahoy test-functional-javascript   # Run FunctionalJavascript tests
 ahoy test-javascript              # Run JavaScript unit tests (Jest)`}
   none={`export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:\${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://\${webserver_host}:\${WEBSERVER_PORT}"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit --testsuite unit
 php -d pcov.directory=.. vendor/bin/phpunit --testsuite kernel
