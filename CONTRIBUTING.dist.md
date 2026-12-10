@@ -397,7 +397,9 @@ export WEBDRIVER_HOST="$(vendor/bin/eddy-info webdriver-host)"
 #;> DEV_FUNCTIONAL_JAVASCRIPT
 #;< DEV_PHPUNIT
 export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://${webserver_host}:${WEBSERVER_PORT}"
 export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 #;> DEV_PHPUNIT
 cd build
@@ -441,7 +443,9 @@ ahoy test-functional-javascript   # Run FunctionalJavascript tests
 
 ```bash
 export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://${webserver_host}:${WEBSERVER_PORT}"
 export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit --testsuite unit
@@ -485,7 +489,9 @@ export WEBDRIVER_PORT="$(vendor/bin/eddy-info webdriver-port)"
 export WEBDRIVER_BACKEND="$(vendor/bin/eddy-info webdriver-backend)"
 export WEBDRIVER_HOST="$(vendor/bin/eddy-info webdriver-host)"
 export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://${webserver_host}:${WEBSERVER_PORT}"
 export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit --testsuite functional-javascript
@@ -528,7 +534,9 @@ WEBDRIVER_BACKEND=selenium vendor/bin/eddy-browser-start
 export WEBDRIVER_PORT="$(vendor/bin/eddy-info webdriver-port)"
 export WEBDRIVER_HOST="$(vendor/bin/eddy-info webdriver-host)"
 export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://${webserver_host}:${WEBSERVER_PORT}"
 export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 cd build
 WEBDRIVER_BACKEND=selenium php -d pcov.directory=.. vendor/bin/phpunit \
@@ -573,12 +581,14 @@ ahoy test-unit -- --filter=MyUnitTest::testSomething
 <!-- #;> DEV_AHOY -->
 <!-- #;< DEV_COMMAND_WRAPPER -->
 
-To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The `start` command can pick another port, so export the URL of that port before `cd build`:
+To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The site can run on another host or port, so export its URL before `cd build`:
 <!-- #;> DEV_COMMAND_WRAPPER -->
 
 ```bash
 export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
-export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+webserver_host="$(vendor/bin/eddy-info webserver-host)"
+if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+export SIMPLETEST_BASE_URL="http://${webserver_host}:${WEBSERVER_PORT}"
 export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit \
