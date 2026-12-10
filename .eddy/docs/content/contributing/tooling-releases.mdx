@@ -35,7 +35,7 @@ Each run of the workflow adds 1 commit to the mirror branch, with the subject of
 
 ## Release the package
 
-The `Eddy - Mirror tooling` workflow, `.github/workflows/eddy-mirror-tooling.yml`, creates every release. You run it from the **Actions** tab on Eddy's `main`. Its mirror job first pushes the Eddy commit you run it on to the mirror, and the run releases that mirror commit. Its build job checks and attests the release, its create-release job creates the GitHub release after your approval, and its verify job checks the published release. The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
+The `Eddy - Mirror tooling` workflow, `.github/workflows/eddy-mirror-tooling.yml`, creates every release. Its mirror job first pushes the Eddy commit you run it on to the mirror, and the run releases that mirror commit. Its build job checks and attests the release, its create-release job creates the GitHub release after your approval, and its verify job checks the published release. The release starts with default notes: its source commit and workflow run, a link to the tooling changes, the provenance check and the changelog link. You [replace them with the full notes](#add-the-release-notes) later.
 
 Follow 2 rules for every release:
 

@@ -8,7 +8,7 @@ description: How the bundled Renovate configuration keeps npm packages, GitHub A
 
 Eddy includes `renovate.json`, a configuration for [Renovate](https://docs.renovatebot.com/). With it, Renovate updates the GitHub Actions and Docker images in `.github/workflows/*.yml`, and the npm packages in `package.json` within their major versions. This page covers what Renovate does with this configuration and what it leaves to you.
 
-Your extension gets `renovate.json` when you keep Renovate in the installer. To turn Renovate on, install the [Renovate GitHub app](https://github.com/apps/renovate) on your repository. An extension with none of ESLint, Stylelint, CSpell and Jest has no `package.json`. In that extension, `renovate.json` enables only the GitHub Actions manager, with no npm package rules or lock file maintenance.
+Your extension gets `renovate.json` when you keep Renovate in the installer. To turn Renovate on, install the [Renovate GitHub app](https://github.com/apps/renovate) on your repository. An extension with none of ESLint, Stylelint, CSpell and Jest has no `package.json`. In that extension, `renovate.json` leaves out the npm manager, its package rules and lock file maintenance.
 
 To add Renovate to an extension that left it out in the installer:
 

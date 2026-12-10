@@ -101,7 +101,6 @@ The theme and components handle these parts, so a page needs no extra markup for
 - Links in page text are underlined, because color alone doesn't set a link apart from the text around it.
 - Text meets the WCAG AA contrast minimums that axe checks: 4.5:1, or 3:1 for large text. The light-mode blue is `#006c99`, a darker shade of the `#009cde` logo blue. The logo blue reaches only about 3:1 on white. The code block colors live in `src/codeThemes.js`, and a unit test checks every token color of both themes against 4.5:1.
 - An animated SVG added with Markdown image syntax gets a **Pause animation** button. It starts paused when the reader's system is set to reduce motion.
-- The demos on the home page use the same component, so they get the same button and start paused the same way.
 - A table wider than the page takes keyboard focus, so it scrolls with <kbd>←</kbd> and <kbd>→</kbd>.
 - The mobile menu moves keyboard focus inside when it opens and keeps it there while it's open. It closes on <kbd>Esc</kbd> and returns focus to its toggle.
 - The search box gets the ARIA attributes that its autocomplete widget leaves out. Its clear button gets a label and a target of 24 by 24 pixels.
@@ -119,10 +118,11 @@ Automated checks miss some problems, so every page also needs these from its aut
 The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. Its `eddy-test-site` job runs these steps in order:
 
 1. Installs the dependencies
-2. Builds the site
-3. Runs `npm test`
-4. Uploads the coverage of `src/` to [Codecov](https://codecov.io), when the `CODECOV_TOKEN` repository secret is set or the pull request comes from a fork
-5. Runs `npm run test:accessibility`
+2. Audits the dependencies, without failing on an advisory
+3. Builds the site
+4. Runs `npm test`
+5. Uploads the coverage of `src/` to [Codecov](https://codecov.io), when the `CODECOV_TOKEN` repository secret is set or the pull request comes from a fork
+6. Runs `npm run test:accessibility`
 
 The job fails on any of these:
 
@@ -166,7 +166,7 @@ The `eddy-deploy-site-prod` job of `.github/workflows/eddy-deploy-site.yml` depl
 - On a version tag push, with the tag as the version. A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, and its commit must be on `main`. Any other tag fails the run before the build.
 - On a manual run of `Eddy - Deploy site` from **Actions**, with the version you enter, which is required. The version must be a tag on `main`, such as `5.0.0`. Any other version fails the run before the build. The run builds the site of the branch you run it from.
 
-The workflow runs only in `drevops/eddy`, and a newer run cancels 1 that's still in progress. The repository's GitHub Pages source must be **GitHub Actions**. The `github-pages` environment must let the tag or the branch you run from deploy.
+The job runs only in `drevops/eddy`, and a newer run cancels 1 that's still in progress. The repository's GitHub Pages source must be **GitHub Actions**. The `github-pages` environment must let the tag or the branch you run from deploy.
 
 The workflow reads the site URL and base path from the GitHub Pages settings, so a custom domain needs no change to the code. The published site links to the address it was built for, so run the workflow again after you change the domain. Only a release build turns on Google Analytics, the release in the footer and indexing by search engines.
 

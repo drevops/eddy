@@ -44,8 +44,6 @@ ahoy lint    # or: make lint
 ahoy test    # or: make test
 ```
 
-The PHPUnit suite in `.eddy/tests/` that validates the scaffold runs separately, as [Scaffold tests](scaffold-tests.mdx) shows.
-
 ## Submit a change
 
 A pull request merges after it passes the checks that the ruleset on `main` requires. To submit a change:
@@ -57,8 +55,9 @@ A pull request merges after it passes the checks that the ruleset on `main` requ
 
 The ruleset on `main` requires these checks:
 
-- The `lint-*` and `test-php-*` jobs of the `Test` workflow, `test.yml`
+- The `Lint Drupal *` and `Test Drupal *` jobs of the `Test` workflow, `test.yml`
 - The `Test tooling (<os>, <group>, <backend>)`, `Test embedded Prompty`, `Test site` and `Test workflows` jobs of the `Eddy - Test` workflow, `eddy-test.yml`
+- `Deploy dev site` of `eddy-deploy-site.yml` and `Assign author` of `assign-author.yml`
 - The `Audit code with CodeQL and Semgrep` job of the `Audit` workflow, `audit.yml`
 - `CodeQL` and `Semgrep OSS`, the code scanning results of `audit-code`
 - `codecov/patch` and `codecov/project`, the Codecov coverage checks

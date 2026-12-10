@@ -18,7 +18,7 @@ This page covers running the suite, what each group of tests needs and regenerat
 
 ## Run the self-tests
 
-Run the suite's commands from the repository root, except `composer update-snapshots`, which runs from `.eddy/tests`. To install the suite's dependencies, run the following command once:
+Run the suite's commands from the repository root. To install the suite's dependencies, run the following command once:
 
 ```bash
 composer --working-dir=.eddy/tests install
@@ -45,7 +45,7 @@ The following table lists the commands of the suite:
 composer --working-dir=.eddy/tests test -- --filter=AssembleTest --group=p2
 ```
 
-The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` to Codecov when the `CODECOV_TOKEN` secret is set.
+The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` to Codecov when the `CODECOV_TOKEN` secret is set or the pull request comes from a fork.
 
 The suite writes Clover, where the `phpunit.xml` of a generated project writes Cobertura. Cobertura leaves out code outside functions, and most of every tooling command sits outside functions.
 
@@ -61,11 +61,11 @@ Tests are tagged `p0` to `p5` so CI can run them as parallel jobs, and the test 
 | `p1`  | `InstallTest`, the snapshot test of `install.php` and of its download into an empty directory.                         | PHP, `git` and `tar`.                         |
 | `p2`  | `AssembleTest` (the codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer).     | The build setup.                              |
 | `p3`  | `AhoyTest`, plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets.                 | The build setup, Ahoy and a WebDriver backend. |
-| `p4`  | `MakeTest`, plus `GeneratedProjectTest`, which generates a theme and a module that each bundle an extension of the other type, then builds, lints and tests them through `make`, and `HiddenProjectPathTest`, which runs the unit tests with coverage in a project below a hidden directory. | The build setup, `make` and a WebDriver backend. |
+| `p4`  | `MakeTest`, `GeneratedProjectTest` and `HiddenProjectPathTest`. `GeneratedProjectTest` builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. `HiddenProjectPathTest` runs the unit tests with coverage in a project inside a hidden directory. | The build setup, `make` and a WebDriver backend. |
 | `p5`  | `XdebugTest`, the XDebug toggle through both wrappers.                                                                 | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
 | `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-publish-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |
 
-Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. CI also upgrades SQLite for every group except `p0`. `p5` is the only group that loads the xdebug extension in place of pcov.
+Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. On Linux and macOS, CI also upgrades SQLite for every group except `p0`. `p5` is the only group that loads the xdebug extension in place of pcov.
 
 Only `p0` collects coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
@@ -98,7 +98,5 @@ The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to
 - `eddy-test-embed` verifies the Prompty release that the `@embed-start` marker of `install.php` names, by its attestation and its GPG signature. Then it checks the embedded code against that release, and checks that a changed copy fails.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
 - `eddy-test-workflows` lints the workflows with yamllint and actionlint, and checks them for security issues with Zizmor.
-
-`install.php` deletes every `.github/workflows/eddy-*.yml` from generated projects (see [What lives where](README.mdx#what-lives-where)).
 
 {/* cspell:ignore ignorecontent */}
