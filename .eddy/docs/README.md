@@ -1,6 +1,6 @@
 # Eddy documentation
 
-The source of the Eddy documentation site, built with [Docusaurus](https://docusaurus.io/). The pages live in `content/`, and the home page in `src/pages/index.js`.
+The Eddy docs site is a [Docusaurus](https://docusaurus.io/) project. Its pages live in `content/`, and its home page in `src/pages/index.js`. Run these commands from this directory:
 
 ```bash
 npm install                  # Install the dependencies
@@ -11,4 +11,4 @@ npm run test:accessibility   # Check the built site for accessibility issues
 npm run export-diagrams      # Export the diagrams to SVG
 ```
 
-See [Documentation](content/contributing/documentation.mdx) for how the site is built, checked and published.
+[Documentation](content/contributing/documentation.mdx) covers building, checking and publishing the site.
