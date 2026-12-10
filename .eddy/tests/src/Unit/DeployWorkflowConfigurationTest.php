@@ -89,11 +89,7 @@ final class DeployWorkflowConfigurationTest extends UnitTestCase {
 
   #[DataProvider('dataProviderProceedSecretRemovalIsDocumented')]
   public function testProceedSecretRemovalIsDocumented(string $file): void {
-    $script = self::deployChild(self::deployStep(self::PROCEED_SECRET_STEP), 'run');
-    $this->assertIsString($script);
-    $this->assertSame(1, preg_match('/Eddy (\d+\.\d+\.\d+) stops reading/', $script, $matches));
-
-    $this->assertStringContainsString('Eddy ' . $matches[1], File::read(self::rootDir() . '/' . $file), sprintf('%s must name the release that stops reading the DEPLOY_PROCEED secret, as the deploy workflow does.', $file));
+    $this->assertStringContainsString('Eddy ' . self::proceedSecretRemovalRelease(), File::read(self::rootDir() . '/' . $file), sprintf('%s must name the release that stops reading the DEPLOY_PROCEED secret, as the deploy workflow does.', $file));
   }
 
   public static function dataProviderProceedSecretRemovalIsDocumented(): \Iterator {
@@ -101,6 +97,22 @@ final class DeployWorkflowConfigurationTest extends UnitTestCase {
     yield 'deployment page' => ['.eddy/docs/content/deployment/README.mdx'];
     yield 'environment variables page' => ['.eddy/docs/content/development/environment-variables.mdx'];
     yield 'update skill' => ['.eddy/skills/update-consumer-eddy/SKILL.md'];
+  }
+
+  /**
+   * Read the release that the DEPLOY_PROCEED secret warning names.
+   *
+   * @return string
+   *   The release, such as 5.8.0.
+   */
+  protected static function proceedSecretRemovalRelease(): string {
+    $script = self::deployChild(self::deployStep(self::PROCEED_SECRET_STEP), 'run');
+
+    if (!is_string($script) || preg_match('/Eddy (\d+\.\d+\.\d+) stops reading/', $script, $matches) !== 1) {
+      self::fail(sprintf('The "%s" step names no release that stops reading the secret.', self::PROCEED_SECRET_STEP));
+    }
+
+    return $matches[1];
   }
 
 }
