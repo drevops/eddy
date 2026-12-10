@@ -187,7 +187,7 @@ The root `package.json` holds the linters and the test runner that projects with
 The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a release, never `canary`. `install.php` renders the image of each project's PHP version from it, with the template's tag. `Eddy - Release` checks the images under that tag, and the digest when the template pins one:
 
 - A minor or a major version, such as `5.5.0` or `5.5.0-rc.1`, names images of its own. The template must name `VERSION`.
-- A patch version, such as `5.4.2`, can keep the images of an earlier release of its minor, such as `5.4.0`. Those images must be built from the `.eddy/devcontainer/` of the tag. The template must name `VERSION` or an earlier `X.Y.N` release of the minor with no suffix.
+- A patch version, such as `5.4.2`, can keep the images of an earlier release of its minor, such as `5.4.0`. Those images must be built from the `.eddy/devcontainer/` of the tag. The template must name `VERSION` or an earlier published `X.Y.N` release of the minor with no suffix.
 
 For a patch version, check the images that the template names first:
 

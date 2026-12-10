@@ -149,6 +149,14 @@ jobs:
           source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/devcontainer")"
           declare -A digests
 
+          # 'eddy-publish-devcontainer.yml' refuses only the version of a
+          # published release, so the images of any other version can be
+          # pushed again under the projects that name them.
+          if [ "${IMAGE_TAG}" != "${RELEASE_VERSION}" ] && [ "$(gh release view "${IMAGE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft 2>/dev/null)" != false ]; then
+            echo "::error::${IMAGE_TAG}, which .devcontainer/devcontainer.json names, is not a published Eddy release. Release the images of ${RELEASE_VERSION} and name them in .devcontainer/devcontainer.json."
+            exit 1
+          fi
+
           for php in ${PHP_VERSIONS}; do
             image="${IMAGE_PREFIX}${php}:${IMAGE_TAG}"
 

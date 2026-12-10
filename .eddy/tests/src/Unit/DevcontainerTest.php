@@ -292,6 +292,7 @@ final class DevcontainerTest extends UnitTestCase {
     $run = self::value($image_step, 'run');
     $this->assertIsString($run);
     $this->assertStringContainsString('image="${IMAGE_PREFIX}${php}:${IMAGE_TAG}"', $run, 'The release must check the images of the tag that the template names.');
+    $this->assertStringContainsString('gh release view "${IMAGE_TAG}"', $run, 'A reused tag must belong to a published release, whose images the image release refuses to push again.');
     $this->assertStringContainsString('--signer-workflow "${signer}" --source-ref refs/heads/main', $run, 'The release must verify the provenance of each image.');
     $this->assertStringContainsString('gh attestation verify "oci://${IMAGE_PREFIX}${php}@${digest}"', $run, 'The release must verify the digest it read, which a moved tag cannot change.');
     $this->assertStringContainsString('signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"', $run);
