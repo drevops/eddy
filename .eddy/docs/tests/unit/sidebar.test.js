@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { OVERVIEW_LABEL, sidebarItemsGenerator, withOverviews } from '../../src/sidebar';
+
+const CONTENT_DIR = path.join(__dirname, '..', '..', 'content');
 
 const doc = (id) => ({ type: 'doc', id });
 
@@ -61,5 +65,21 @@ describe('sidebarItemsGenerator', () => {
 
     expect(defaultSidebarItemsGenerator).toHaveBeenCalledWith(args);
     expect(items).toEqual([category('Deployment', [overview('deployment/README'), doc('deployment/setup')])]);
+  });
+});
+
+// A 'sidebar_label' in the front matter of a doc replaces the label of its
+// sidebar item, so a folder's README would show it in place of "Overview".
+describe('folder index pages', () => {
+  const indexes = fs.readdirSync(CONTENT_DIR, { recursive: true }).map((file) => file.split(path.sep).join('/')).filter((file) => file.endsWith('/README.mdx'));
+
+  test('exist', () => {
+    expect(indexes.length).toBeGreaterThan(0);
+  });
+
+  test.each(indexes)('%s leaves the sidebar label to the sidebar', (file) => {
+    const frontMatter = fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+
+    expect(frontMatter).not.toMatch(/^sidebar_label:/m);
   });
 });

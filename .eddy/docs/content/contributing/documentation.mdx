@@ -36,7 +36,7 @@ npx playwright install chromium
 
 Every page follows these conventions:
 
-- **1 topic per page.** The sidebar follows the folder tree of `content/`, ordered by the `sidebar_position` in each page's front matter. A folder's `README.mdx` is its index page.
+- **1 topic per page.** The sidebar follows the folder tree of `content/`, ordered by the `sidebar_position` in each page's front matter. A folder's `README.mdx` is its index page, served at the folder's URL, such as `/development`. In the sidebar, a click on the folder's entry expands it, and the README is its first item, **Overview**. The README's `title` names the entry. For a shorter name, set `label` in a `_category_.yml` file beside the README. Leave `sidebar_label` out of a README, because it replaces **Overview**.
 - **Link by file.** Link to another page by its relative path, such as `[Webserver](../development/webserver.mdx#how-the-port-is-picked)`. The build checks every link and anchor, and fails on a broken one.
 - **Commands for every setup.** A generated project has Make, Ahoy, both or neither, so show commands with the `CommandTabs` component. Its `make`, `ahoy` and `none` props fill the **Make**, **Ahoy** and **No wrapper** tabs, in that order. A prop can hold several commands, 1 per line:
 
