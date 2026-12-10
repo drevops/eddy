@@ -15,8 +15,8 @@ The workflow runs 3 scanners:
 | Scanner | Checks | Runs on |
 |---|---|---|
 | [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to your branches, every Monday and every change to the branch protection rules |
-| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches and pull requests that target them |
-| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches and pull requests that target them |
+| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches, pull requests that target them and every Monday |
+| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches, pull requests that target them and every Monday |
 
 Scorecard skips pull requests, because most of its checks rate repository settings that a pull request can't change. It also skips forks, which can't publish its results. Scorecard publishes each result to the Scorecard API, so the badge in your `README.md` shows the latest score.
 

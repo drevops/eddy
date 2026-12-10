@@ -36,7 +36,7 @@ Make sure you have the following:
    - `DEPLOY_USER_NAME` - the git user name on the CI runner, such as your name on Drupal.org. The deployment fails without it. The deployment makes no commits of its own, so this name appears in no commit on Drupal.org.
    - `DEPLOY_USER_EMAIL` - the git email address on the runner, such as your email address on Drupal.org. The deployment fails without it too.
 
-7. Optional: To push every deployed branch to 1 branch of the `DEPLOY_REMOTE` repository, add a repository variable named `DEPLOY_BRANCH`, set to that branch's name, such as `1.x`. Add it under **Settings > Secrets and variables > Actions > Variables**, since it isn't a secret. Set it only when 1 branch deploys, because several branches would replace each other's code in that 1 destination branch. Without `DEPLOY_BRANCH`, each branch deploys to the branch of the same name. Tags deploy as tags either way.
+7. Optional: To push every deployed branch to 1 branch of the `DEPLOY_REMOTE` repository, add a repository variable named `DEPLOY_BRANCH` that holds the branch's name, such as `1.x`. Add it under **Settings > Secrets and variables > Actions > Variables**, since it isn't a secret. Set it only when 1 branch deploys, because several branches would replace each other's code in that 1 destination branch. Without `DEPLOY_BRANCH`, each branch deploys to the branch of the same name. Tags deploy as tags either way.
 
 Confirm that the **Actions** secrets of your repository list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`. You add `DEPLOY_PROCEED`, the secret that turns the push on, after the test in the next section.
 

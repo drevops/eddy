@@ -33,7 +33,7 @@ CI_IS_JEST_RUNNER: ${{ matrix.name == 'test-php-max-d11-stable' }}
 
 A sharded tool often gives runner 0 the tests that no other runner picks up. To give another tool a runner of its own, take the last runner, so runner 0 keeps running those tests.
 
-GitHub names each status check after the leg's `name`. So when you add or rename runners, change the required checks in your [branch protection](branch-protection.mdx) rules too.
+GitHub names each status check after the job's label, which the leg's matrix values fill in. So when you add runners or change their values, change the required checks in your [branch protection](branch-protection.mdx) rules too.
 
 ## Allow a CI step to fail
 

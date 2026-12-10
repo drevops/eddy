@@ -6,7 +6,7 @@ description: How Eddy mirrors your extension and its tags to Drupal.org, or any 
 
 # Deployment
 
-After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. You develop on GitHub, and CI does the pushing to Drupal.org for you. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on.
+After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. You develop on GitHub, and CI does the pushing to Drupal.org. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on.
 
 Eddy deploys itself to [drevops/eddy_destination](https://github.com/drevops/eddy_destination) the same way, so that repository shows a destination at work.
 
@@ -79,7 +79,7 @@ When Drupal.org or GitHub replaces a host key, pushes fail until a tooling relea
 
 ## Turn on deployment
 
-CI pushes with an SSH key. It reads its settings from repository secrets and the optional `DEPLOY_BRANCH` variable. The `Deploy` workflow checks the secrets in this order:
+CI pushes with an SSH key. It reads repository secrets and the optional `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` variables. The `Deploy` workflow checks the secrets in this order:
 
 1. Without `DEPLOY_REMOTE`, it reports a notice and skips its other steps, so the run passes.
 2. Without `DEPLOY_SSH_KEY`, `DEPLOY_USER_NAME` or `DEPLOY_USER_EMAIL`, it fails.
