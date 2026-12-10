@@ -11,7 +11,7 @@ This guide is for maintainers of a Drupal module or theme created from a 4.x rel
 
 5.x is a bigger step than a usual update. After `4.19.0`, the last 4.x release, the template became Eddy and moved to [`drevops/eddy`](https://github.com/drevops/eddy). The scripts in `.devtools/` became the `drevops/eddy-tooling` Composer package, and CircleCI support went away. The upgrade rewrites most of your build and CI files at once, and a few of the changes need decisions only you can make.
 
-From 4.15.0, the `AGENTS.md` of a 4.x project holds the URL of the update skill on the `1.x` branch of the old repository, `AlexSkrypnyk/drupal_extension_scaffold`. Earlier releases have no update skill at all. The repository has no `1.x` branch, so the URL returns 404 and a 4.x project can't update itself. In [Upgrade with Claude Code](#upgrade-with-claude-code), you fetch the new skill once by hand. The steps in [Upgrade by hand](#upgrade-by-hand) use no skill.
+A 4.x project can't update itself. Fetch the new skill once by hand, as [Upgrade with Claude Code](#upgrade-with-claude-code) shows, or follow [Upgrade by hand](#upgrade-by-hand), which uses no skill. From 4.15.0, the `AGENTS.md` of a 4.x project holds the URL of the update skill on the `1.x` branch of the old repository, `AlexSkrypnyk/drupal_extension_scaffold`. That repository has no `1.x` branch, so the URL returns 404. Earlier releases have no update skill at all.
 
 ## Before you start
 
@@ -19,12 +19,12 @@ Prepare the following before you upgrade:
 
 - Find the 4.x release your project is on, since several of the following steps depend on it. `git log -i --grep=scaffold --format='%h %s'` lists your scaffold update commits. The subject of the newest one names the release, such as `Updated scaffold to 4.18.0.`
 - Commit or stash your work in progress. The upgrade changes most of the files in the project root. The update skill starts only on a clean working tree, apart from untracked files in `.claude/` and `.idea/`.
-- Find the edits you made to `.devtools/` and to the `scripts/*-cloudflared.sh` hooks. A project created from or updated to 4.18.0 or 4.19.0 can have those hooks. The upgrade deletes `.devtools/` and the hooks, so each edit has to move (see [`.devtools/` is a package now](#devtools-is-a-package-now)).
+- Find the edits you made to `.devtools/` and to the `scripts/*-cloudflared.sh` hooks, which a project created from or updated to 4.18.0 or 4.19.0 can have. The upgrade deletes both, so each edit has to move (see [`.devtools/` is a package now](#devtools-is-a-package-now)).
 
-  `git log -p -- .devtools 'scripts/*-cloudflared.sh'` shows every change to those files, template updates included, so look for the commits that are yours. When your edits went in with the template update commits, the log can't separate them. The update skill separates them when it can read your project's release and that release is 4.14.0 or later. Each file you changed then comes up as a modify/delete conflict, and the pull request lists the file.
+  Run `git log -p -- .devtools 'scripts/*-cloudflared.sh'` and look for the commits that are yours, since it shows template updates too. An edit committed together with a template update can't be told apart in that log. The update skill finds those edits when your project's release is 4.14.0 or later and the skill can read it. Each file you changed then comes up as a modify/delete conflict, and the pull request lists the file.
 - If your project runs on CircleCI, keep its project settings at hand. Its deployment settings move to GitHub Actions (see [CircleCI is gone](#circleci-is-gone)).
-- Check the PHP versions your CI tests. The `drevops/eddy-tooling` package that replaces `.devtools/` requires PHP 8.3 or newer. Composer can't install it on an older PHP, so a job such as Drupal 10 on PHP 8.2 fails at "Install the tooling". Raising those jobs to PHP 8.3 leaves the older PHP untested, so decide before you start whether your extension still supports it. The update skill's pull request lists the jobs that run a PHP older than 8.3.
-- On a release from 4.15.0 to 4.18.0 that deploys from GitHub Actions, set the `DEPLOY_PROCEED` secret to `0` before you start, so the upgrade pull request's test runs don't deploy your default branch to your Drupal.org repository (see [Deployment](#deployment)). Set it back to `1` right before you merge. When the update skill finds a `DEPLOY_REMOTE` secret, it waits to push the upgrade branch until you confirm that `DEPLOY_PROCEED` is `0` or tell it to push anyway. Its pull request then lists what's left to do around the merge.
+- Decide whether your extension still supports a PHP older than 8.3. The `drevops/eddy-tooling` package that replaces `.devtools/` requires PHP 8.3 or newer. A CI job on an older PHP, such as Drupal 10 on PHP 8.2, fails at "Install the tooling". Raising such a job to PHP 8.3 leaves the older PHP untested. The update skill's pull request lists the jobs that run a PHP older than 8.3.
+- On a release from 4.15.0 to 4.18.0 that deploys from GitHub Actions, set the `DEPLOY_PROCEED` secret to `0` before you start. Otherwise the upgrade pull request's test runs deploy your default branch to your Drupal.org repository (see [Deployment](#deployment)). Set it back to `1` right before you merge. When the update skill finds a `DEPLOY_REMOTE` secret, it waits to push the upgrade branch until you confirm that `DEPLOY_PROCEED` is `0` or tell it to push anyway. Its pull request then lists what's left to do around the merge.
 
 ## Upgrade with Claude Code
 
@@ -34,13 +34,11 @@ The skill reads the release your project is on from your last scaffold update co
 
 A 4.x project can't fetch the skill, so fetch it once yourself, from the project root:
 
-1. Delete the old skill directory:
+1. Delete the old skill directory. The `curl -sSL` command in the `AGENTS.md` of 4.15.0 to 4.19.0 saves the 404 page there as the skill:
 
    ```bash
    rm -rf .claude/skills/update-consumer-drupal-extension-scaffold
    ```
-
-   The `AGENTS.md` of 4.15.0 to 4.19.0 gives a `curl -sSL` command for the download, which saves the 404 page as the skill.
 
 2. Download the new skill:
 
@@ -58,7 +56,7 @@ A 4.x project can't fetch the skill, so fetch it once yourself, from the project
 
    On its first run, the skill might add a few command permissions to `.claude/settings.local.json` and ask you to restart Claude Code. Run it again after the restart. When Claude Code blocks the write to that file, as in auto mode, the skill prints the permissions for you to add yourself. It carries on when the session runs commands without asking anyway.
 
-   Without a tag, the skill reads the 10 most recently published releases on GitHub. It skips drafts and the releases marked as pre-releases, then upgrades to the highest version left. Only that mark makes a release a pre-release here, so an alpha or a release candidate published without it counts as a regular release. On the [releases page](https://github.com/drevops/eddy/releases), the skill's choice is the highest version without a "Pre-release" label. To upgrade to a particular release, name its tag after the command: `/update-consumer-eddy <tag>`.
+   To upgrade to a particular release, name its tag after the command: `/update-consumer-eddy <tag>`. Without a tag, the skill upgrades to the highest version without a "Pre-release" label on the [releases page](https://github.com/drevops/eddy/releases). It reads the 10 most recently published releases on GitHub and skips drafts and the releases marked as pre-releases. An alpha or a release candidate published without that mark counts as a regular release.
 
    To add Drupal 12 as well, ask for it in the same request, such as `/update-consumer-eddy add Drupal 12` (see [Drupal 12](#drupal-12)).
 
@@ -79,7 +77,8 @@ The upgrade rewrites `AGENTS.md`, so from then on "update Eddy" works the way it
 Follow the manual steps in [Update your extension](README.mdx#update-by-hand), with these differences for a 4.x project:
 
 - The installer is `install.php`. In 4.x, it was `init.php`, apart from `init.sh` in 4.8.0 to 4.11.x. It asks no question about a CI provider or the Cloudflare hooks. It reads pre-filled answers from `INSTALL_*` variables, where 4.19.0 read `DEX_*` and 4.14.0 to 4.18.0 read `PROMPTY_*`. Earlier releases took them as positional arguments. `php install.php --help` lists the variables.
-- Skip the comparison that finds the template files the new release dropped, since it needs an install of the release your project is on. Instead, before you copy the new files in, delete whichever of these your project has: `.devtools/`, `.circleci/`, `phpmd.xml`, `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh`, `scripts/stop-cloudflared.sh` and `.claude/skills/update-consumer-drupal-extension-scaffold/`. A project with `phpmd.xml`, which 4.4.0 to 4.11.x shipped, also has a `phpmd/phpmd` entry to remove from `composer.dev.json`. Nothing reads its `CI_PHPMD_IGNORE_FAILURE` repository variable, so delete that variable too if it exists.
+- Before you copy the new files in, delete whichever of these your project has: `.devtools/`, `.circleci/`, `phpmd.xml`, `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh`, `scripts/stop-cloudflared.sh` and `.claude/skills/update-consumer-drupal-extension-scaffold/`. This replaces the comparison that finds the template files the new release dropped, which needs an install of the release your project is on.
+- With `phpmd.xml`, which 4.4.0 to 4.11.x shipped, also remove the `phpmd/phpmd` entry from `composer.dev.json`. Delete the `CI_PHPMD_IGNORE_FAILURE` repository variable too if it exists, because nothing reads it.
 - `scripts/` holds your own hooks, but take `scripts/eddy-tooling` from the release. It's the installer of the tooling package, which 5.x adds.
 - Merge the new `composer.dev.json` into yours, so your own dependencies and patches survive. [`.devtools/` is a package now](#devtools-is-a-package-now) lists the entries 5.x adds.
 
@@ -138,7 +137,7 @@ The build changed in 3 ways you might notice:
 
 - It applies the patches you declare. From 4.14.0 to 4.19.0, the build didn't install `cweagans/composer-patches`. Unless your project required the plugin itself, Composer silently skipped every patch in `composer.json` and `composer.dev.json`. In 5.x the patches apply, and a patch that no longer applies fails the build (see [Patch dependencies](../development/dependencies.mdx#patch-dependencies)).
 - It pins Drupal core to 1 exact release, and resolves every other dependency with `minimum-stability: dev` and `prefer-stable: true` (see [How versions are resolved](../development/drupal-versions.mdx#how-versions-are-resolved)). `DRUPAL_VERSION` takes values such as `11`, `11.1.0` or `11@beta`, but not `@dev`, because a development branch isn't a release.
-- `assemble` stops a webserver still running from an earlier build after its checks pass, where 4.x ran `stop` first. So a failed check leaves your site running. After `assemble` on its own, run `start` (see [What `assemble` does](../development/building.mdx#what-assemble-does)).
+- After `assemble` on its own, run `start` (see [What `assemble` does](../development/building.mdx#what-assemble-does)). `assemble` stops a webserver still running from an earlier build after its checks pass, where 4.x ran `stop` first. A failed check leaves your site running.
 
 `start` and `stop` changed too. From 4.12.0, they stopped whatever listened on the project's port, and from 4.8.0 to 4.11.x, every PHP process. In 5.x, they stop only the webserver that serves the project's own `build/web`. The server of another project that recorded the same port keeps running, and `start` fails and names that server (see [Projects that share a machine](../development/webserver.mdx#projects-that-share-a-machine)). `browser-stop` treats the WebDriver backend the same way, so it leaves the browser of another project running.
 
@@ -202,8 +201,8 @@ What to do:
 
 - If your release process relied on a tag push to update a branch, push the branch as well.
 - GitHub starts no test run for a push of more than 3 tags, or for a tag that a workflow creates with `GITHUB_TOKEN`. Those tags don't deploy. Push tags 3 at a time at most, and deploy a tag that missed its deployment as [Tags that don't deploy](../deployment/README.mdx#tags-that-dont-deploy) describes.
-- On a release from 4.15.0 to 4.18.0, the upgrade pull request still deploys the 4.x way described in this section. GitHub runs a `workflow_run` workflow, such as `Deploy`, from the copy on your default branch, so the 4.x `deploy.yml` runs until you merge. To skip that, set the `DEPLOY_PROCEED` secret to `0` before you start, and back to `1` right before you merge.
-- On a release from 4.15.0 to 4.18.0, each pull request that deployed left a branch of the same name in your Drupal.org repository. After you've merged, delete those branches with `git push <remote> --delete <branch>`, where `<remote>` is your Drupal.org repository. Keep the branches you release from, such as `1.x`, and the branch that `DEPLOY_BRANCH` names.
+- On a release from 4.15.0 to 4.18.0, set the `DEPLOY_PROCEED` secret to `0` before you start, and back to `1` right before you merge. Until you merge, the upgrade pull request still deploys the 4.x way described in this section. GitHub runs a `workflow_run` workflow, such as `Deploy`, from the copy on your default branch, so the 4.x `deploy.yml` runs until then.
+- On a release from 4.15.0 to 4.18.0, each pull request that deployed left a branch of the same name in your Drupal.org repository. After you've merged, delete those branches with `git push <remote> --delete <branch>`, where `<remote>` is your Drupal.org repository. Keep the branch that `DEPLOY_BRANCH` names and the branches you release from, such as `1.x`.
 - On a release from 4.15.0 to 4.17.0, also delete every branch named after a release tag from your Drupal.org repository. Those releases created 1 for each tag they deployed.
 
 [Deployment](../deployment/README.mdx) describes the 5.x behavior in full.
@@ -225,7 +224,7 @@ What to do, if your project has FunctionalJavascript tests: bring their base cla
   - Add the 5.x copy's `getMinkDriverArgs()`.
   - In `CONTRIBUTING.md`, replace `<MachineName>FunctionalJavascriptTestBase` with the name of your class.
 
-  Until you make them, `ahoy test` and `make test` send the local Chrome to an address that doesn't reach the webserver. Every FunctionalJavascript test then fails in `setUp()`, such as with `net::ERR_NAME_NOT_RESOLVED` on a Mac. CI keeps passing anyway. The 5.x `test.yml` runs the browser in a Selenium container, which is what the class was written for. So a green pull request doesn't prove the class works.
+  A green pull request doesn't prove the class works. The 5.x `test.yml` runs the browser in a Selenium container, which is what the class was written for, so CI passes without these changes. Locally, until you make them, `ahoy test` and `make test` send the local Chrome to an address that doesn't reach the webserver. Every FunctionalJavascript test then fails in `setUp()`, such as with `net::ERR_NAME_NOT_RESOLVED` on a Mac.
 
 - If it has one, as in a project created from 4.18.0 or 4.19.0, make 3 changes to it:
   - Declare `string|false` as its return type.
@@ -240,22 +239,22 @@ A project created before 4.13.0 never had the class. If yours has FunctionalJava
 
 5.x can test your extension on Drupal 12 next to Drupal 10 and 11. It's opt-in: the upgrade keeps the Drupal majors your CI tests today. To add Drupal 12, select `12` when `install.php` asks for the Drupal versions, or ask for it when you run the update skill, such as `/update-consumer-eddy add Drupal 12`. After you're on 5.x, the skill can add it later the same way, even when there's no newer release to update to.
 
-Drupal 12 brings 5 CI jobs and a README badge, plus a PHP 8.5 badge if you don't test Drupal 11. [Branch protection](../continuous-integration/branch-protection.mdx) lists the jobs. It also needs 3 changes in your own code, which no template merge makes. When you add Drupal 12 with the update skill, the skill makes them after its template merge. Each is a commit of its own, so review them in the pull request. Otherwise, make them yourself:
+Drupal 12 brings 5 CI jobs and a README badge, plus a PHP 8.5 badge if you don't test Drupal 11. [Branch protection](../continuous-integration/branch-protection.mdx) lists the jobs. Drupal 12 also needs 3 changes in your own code, which no template merge makes. When you add Drupal 12 with the update skill, the skill makes them after its template merge. Review them in the pull request, where each is a commit of its own. Otherwise, make them yourself:
 
 - Add `^12` to `core_version_requirement` in every `*.info.yml` your project has, including those of submodules such as an example module. Without `^12`, every Drupal 12 Functional and FunctionalJavascript test that enables such a submodule fails at install.
 - Declare `string|false` as the return type of every `getMinkDriverArgs()` override, such as the one in the base class of your FunctionalJavascript tests (see [FunctionalJavascript tests](#functionaljavascript-tests)). Drupal 12 declares that type on the parent method, so an override without it is a fatal error. Drupal 10 and 11 accept the typed override too.
 - Give your tests the PHPUnit attributes that Drupal 12 needs. Pair `@group` with `#[Group]` and `@dataProvider` with `#[DataProvider]`, the way the example tests do. Drupal 10 runs PHPUnit 9.6, which reads only the annotations, and Drupal 12 runs PHPUnit 12, which reads only the attributes. `@covers` and `@coversDefaultClass` only narrow code coverage, so the example tests leave them without an attribute. Kernel, Functional and FunctionalJavascript test classes also need `#[RunTestsInSeparateProcesses]`, which Drupal 12 requires and the example tests have carried since 4.18.0.
 
-Drupal 12 requires PHP 8.5, and CI runs every Drupal 12 job on it. Adding Drupal 12 leaves `extra.eddy.drupal-version` on the newest major you test that has a stable release. So a plain `ahoy build` keeps working on the PHP you have. To build Drupal 12 locally on PHP 8.5, run `DRUPAL_VERSION=12 ahoy build`. On an older PHP, the build stops before it changes anything and names the PHP version the release needs.
+To build Drupal 12 locally on PHP 8.5, run `DRUPAL_VERSION=12 ahoy build`. Drupal 12 requires PHP 8.5, and CI runs every Drupal 12 job on it. On an older PHP, the build stops before it changes anything and names the PHP version the release needs. A plain `ahoy build` keeps working on the PHP you have, because adding Drupal 12 leaves `extra.eddy.drupal-version` on the newest major you test that has a stable release.
 
 Your own tests can run into more of what changed in Drupal 12. A contrib module that adds Drupal 12 next to 10 and 11 is most likely to meet these breaks. Each fix works on all 3 majors:
 
-- **Update path dumps.** The only database dumps that Drupal 12 ships in `core/modules/system/tests/fixtures/update/` are `drupal-11.3.0.bare.standard.php.gz` and `drupal-11.3.0.filled.standard.php.gz`. Drupal 10.6 and 11.0 to 11.3 don't have the 11.3.0 dumps. Drupal 11.4 has them next to the `drupal-10.3.0.*` ones that Drupal 12 dropped. For an update path test on every major, set `$databaseDumpFiles` to the 11.3.0 dump when its file exists, and to the 10.3.0 dump otherwise.
-- **Typed `KernelTestBase` properties.** Drupal 12 declares `$strictConfigSchema` as `bool`, along with properties such as `$container` and `$siteDirectory` that Drupal 10 and 11 leave untyped. PHP rejects a redeclaration whose type differs from the parent's, so no redeclaration works on all 3 majors. Set the value in `setUp()` before `parent::setUp()` instead, such as `$this->strictConfigSchema = FALSE;`.
+- **Update path dumps.** For an update path test on every major, set `$databaseDumpFiles` to the 11.3.0 dump when its file exists, and to the 10.3.0 dump otherwise. The only database dumps that Drupal 12 ships in `core/modules/system/tests/fixtures/update/` are `drupal-11.3.0.bare.standard.php.gz` and `drupal-11.3.0.filled.standard.php.gz`. Drupal 10.6 and 11.0 to 11.3 don't have the 11.3.0 dumps. Drupal 11.4 has them next to the `drupal-10.3.0.*` ones that Drupal 12 dropped.
+- **Typed `KernelTestBase` properties.** Set the value in `setUp()` before `parent::setUp()` in place of a redeclared property, such as `$this->strictConfigSchema = FALSE;`. Drupal 12 declares `$strictConfigSchema` as `bool`, along with properties such as `$container` and `$siteDirectory` that Drupal 10 and 11 leave untyped. PHP rejects a redeclaration whose type differs from the parent's, so no redeclaration works on all 3 majors.
 - **`text_with_summary`.** The field type, its `text_textarea_with_summary` widget and its `text_summary_or_trimmed` formatter moved from core to the contrib [`drupal/text_with_summary`](https://www.drupal.org/project/text_with_summary) module, and `node_add_body_field()` is gone. That module supports only Drupal 11.5 and 12, so a module that needs it on Drupal 12 can't require it on Drupal 10. When only your tests use the field type, a [lifecycle script](../development/lifecycle-scripts.mdx) can add the contrib module to the builds whose core doesn't have it.
-- **Traits in `#[CoversClass]`.** PHPUnit 12 rejects a trait named in `#[CoversClass]` with a warning that it "is not a valid target for code coverage". With the template's `failOnWarning="true"`, PHPUnit turns that warning into a failed job, even when every test passes. Name a trait with `#[CoversTrait]` instead. PHPUnit 11 has that attribute, and PHPUnit 10.5 skips attributes whose classes it lacks. PHPUnit 9 ignores attributes.
-- **The `filter` module in Kernel tests.** `TextItemBase::applyDefaultValue()` gets the fallback text format from the `filter` module. So a Kernel test that creates an entity with a text field needs `filter` in `$modules`, because Kernel tests don't enable dependencies. Core's `11.5.x` branch has the same change, so the Drupal 11 `canary` job runs into it after an 11.5 beta or release candidate is out.
-- **Mocks without expectations.** Drupal 12 builds run PHPUnit 12.5, which reports a notice for every mock object a test creates without an expectation. `expects($this->any())` doesn't count as an expectation. The template's `phpunit.xml` only reports the notices, so a module with hundreds of such mocks gets hundreds of notices in every run. Drupal 12 core's own `phpunit.xml.dist` fails the run on them. Create test doubles that only return values with `createStub()`, which every PHPUnit version that Drupal 10 to 12 runs provides. A test class that keeps such mocks on purpose can opt out with `#[AllowMockObjectsWithoutExpectations]`, which older PHPUnit versions ignore.
+- **Traits in `#[CoversClass]`.** Name a trait with `#[CoversTrait]` in place of `#[CoversClass]`. PHPUnit 12 rejects a trait named in `#[CoversClass]` with a warning that it "is not a valid target for code coverage". With the template's `failOnWarning="true"`, PHPUnit turns that warning into a failed job, even when every test passes. PHPUnit 11 has `#[CoversTrait]`, and PHPUnit 10.5 skips attributes whose classes it lacks. PHPUnit 9 ignores attributes.
+- **The `filter` module in Kernel tests.** Add `filter` to the `$modules` of a Kernel test that creates an entity with a text field. `TextItemBase::applyDefaultValue()` gets the fallback text format from the `filter` module, and Kernel tests don't enable dependencies. Core's `11.5.x` branch has the same change, so the Drupal 11 `canary` job runs into it after an 11.5 beta or release candidate is out.
+- **Mocks without expectations.** Create test doubles that only return values with `createStub()`, which every PHPUnit version that Drupal 10 to 12 runs provides. Drupal 12 builds run PHPUnit 12.5, which reports a notice for every mock object a test creates without an expectation. `expects($this->any())` doesn't count as an expectation. The template's `phpunit.xml` only reports the notices, so a module with hundreds of such mocks gets hundreds of notices in every run. Drupal 12 core's own `phpunit.xml.dist` fails the run on them. A test class that keeps such mocks on purpose can opt out with `#[AllowMockObjectsWithoutExpectations]`, which older PHPUnit versions ignore.
 
 Check that the dependencies in your `composer.json` support Drupal 12 too, and add the new jobs to your branch protection rules or ruleset (see [Branch protection](../continuous-integration/branch-protection.mdx)). [Continuous integration](../continuous-integration/README.mdx#drupal-12) explains how the Drupal 12 jobs follow Drupal releases.
 
@@ -287,7 +286,11 @@ The rest of the template changed too, and an upgrade merges these files like any
   - When you keep the dev container, it adds the `devcontainer` manager and turns off major updates of the Eddy dev container image.
 
   Without the npm tools, it loses the npm manager, its package rules and the lock file maintenance.
-- `.cspell.json` adds `isig` and `cweagans`, which `composer.dev.json` contains. It drops `killall` and `pkill`, which nothing in 5.x uses. It also drops the `ignorePaths` that pointed into `.scaffold/`, and the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests. It swaps `autologout` for `linkit`, the example module the template's `composer.json` suggests, so keep `autologout` if your project still uses that word. Merge it with your own words.
+- `.cspell.json` changed in these ways, so merge it with your own words:
+  - It adds `isig` and `cweagans`, which `composer.dev.json` contains.
+  - It drops `killall` and `pkill`, which nothing in 5.x uses, and the `ignorePaths` that pointed into `.scaffold/`.
+  - It drops the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests.
+  - It swaps `autologout` for `linkit`, the example module the template's `composer.json` suggests. Keep `autologout` if your project still uses that word.
 - `AGENTS.md` describes the tooling commands, `vendor/` and `scripts/eddy-tooling` in place of `.devtools/`, drops CircleCI and carries the new "Updating the scaffold" section.
 - `CONTRIBUTING.md` documents only the command wrappers you keep, or the `vendor/bin/eddy-*` commands when you keep neither. Carry your own notes over from the old copy.
 - `README.md` drops the CircleCI badge, and shows Drupal badges only for the majors you test and PHP badges only for the PHP versions they support. It states the license as GPL-2.0-or-later instead of reading it from GitHub, and credits Eddy.
@@ -307,4 +310,4 @@ Run these checks before you merge the upgrade pull request:
 
 After you merge it, confirm that the next `Deploy` run reaches your Drupal.org repository, or reports a notice that says why it didn't. On a release from 4.15.0 to 4.18.0, also delete the branches that pull requests left in your Drupal.org repository. On 4.15.0 to 4.17.0, delete the branches named after release tags too (see [Deployment](#deployment)).
 
-{/* cspell:ignore autologout killall pkill isig phpmd Behaviour */}
+{/* cspell:ignore autologout killall pkill isig phpmd minimumReleaseAgeBehaviour */}

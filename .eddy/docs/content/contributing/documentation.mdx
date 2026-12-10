@@ -6,7 +6,7 @@ description: Work on these docs locally, follow their conventions and see how th
 
 # Documentation
 
-These docs live in `.eddy/docs`, a [Docusaurus](https://docusaurus.io/) site with its pages in `content/`. `install.php` removes the docs from a generated project, together with the rest of `.eddy`. This page is for people who edit the docs. It covers running the site locally, the conventions the pages follow and how the site is checked, previewed and published.
+Follow this page to edit these docs: run the site locally, follow the page conventions and see how the site is checked, previewed and published. The docs live in `.eddy/docs`, a [Docusaurus](https://docusaurus.io/) site with its pages in `content/`. `install.php` removes them from a generated project, together with the rest of `.eddy`.
 
 ## Run the site locally
 
@@ -20,6 +20,7 @@ npm run serve                # Serve the built site
 npm test                     # Run the unit tests with coverage and the spell check
 npm run spellcheck           # Run only the spell check
 npm run test:accessibility   # Check the built site for accessibility issues
+npm run export-diagrams      # Export the diagrams to SVG
 ```
 
 `npm start` serves the site at `http://localhost:3000/`. `npm start` and `npm run build` first copy 2 sets of files from `.eddy/assets`: the social preview card to `static/img/social-card.png` and the 4 animated demos to `static/img/demos`. Git ignores both copies.
@@ -36,7 +37,10 @@ npx playwright install chromium
 
 Every page follows these conventions:
 
-- **1 topic per page.** The sidebar follows the folder tree of `content/`, ordered by the `sidebar_position` in each page's front matter. A folder's `README.mdx` is its index page.
+- **1 topic per page.** The sidebar follows the folder tree of `content/`, ordered by the `sidebar_position` in each page's front matter. A folder's `README.mdx` is its index page, served at the folder's URL, such as `/development`. In the sidebar, a click on the folder's entry expands it, and the README is its first item, **Overview**. In a README:
+  - Name the folder's entry with `title`. For a shorter name, set `label` in a `_category_.yml` file beside the README.
+  - Set `pagination_label` to the entry's name, so the **Previous** and **Next** links of the pages around it name the folder.
+  - Leave out `sidebar_label`, because it replaces **Overview**.
 - **Link by file.** Link to another page by its relative path, such as `[Webserver](../development/webserver.mdx#how-the-port-is-picked)`. The build checks every link and anchor, and fails on a broken one.
 - **Commands for every setup.** A generated project has Make, Ahoy, both or neither, so show commands with the `CommandTabs` component. Its `make`, `ahoy` and `none` props fill the **Make**, **Ahoy** and **No wrapper** tabs, in that order. A prop can hold several commands, 1 per line:
 
@@ -52,7 +56,14 @@ Every page follows these conventions:
 
   When a setup has no equivalent command, leave out its prop or leave the prop empty, and `CommandTabs` drops that tab. A first-time reader sees the first tab. After that, every tab set on the site opens on the reader's last choice. A shared link carries that choice in its `command-wrapper` query parameter. A `language` prop, `bash` by default, sets the highlighting of the commands.
 - **Images.** The animated demos stay in `.eddy/assets`. Pages import them by relative path, such as `![Building the site](../../../assets/build.svg)`, so the build fails when one goes missing. Put any other image in `static/img`: git ignores only the copies that the build makes there.
-- **Diagrams.** A `mermaid` code block renders as a [Mermaid](https://mermaid.js.org/) diagram.
+- **Diagrams.** Draw each diagram as a [draw.io](https://www.drawio.com/) file in `diagrams/`. Its boxes carry a white icon from [Simple Icons](https://simpleicons.org/) or [Lucide](https://lucide.dev/) on a colored circle. Run `npm run export-diagrams` to export every diagram to a light and a dark SVG in `static/img/diagrams/`, and commit both. The export needs the draw.io desktop app. When `drawio` isn't on your `PATH`, set `DRAWIO` to the app's binary, such as `/Applications/draw.io.app/Contents/MacOS/draw.io` on macOS. Show both SVGs with the same alt text, each with the suffix of its color mode:
+
+  ```md
+  ![The steps that build runs](/img/diagrams/build-light.svg#gh-light-mode-only)
+  ![The steps that build runs](/img/diagrams/build-dark.svg#gh-dark-mode-only)
+  ```
+
+  The site links each diagram to its full size SVG, so a reader on a phone can open it and zoom in. A unit test fails when a diagram is missing either export, or a page that shows both.
 - **Spelling.** CSpell checks the pages and the site's README in US English, with the words in `.eddy/docs/cspell.json`. It skips fenced code and `CommandTabs` blocks. Add a word the docs use in several places to that file. Add a word only 1 page uses to that page, as a `{/* cspell:ignore word */}` comment anywhere in it. 1 comment can list several words separated by spaces. CSpell doesn't check the words of the home page in `src/pages/index.js`.
 
 ## The home page
@@ -92,11 +103,11 @@ The theme and components handle these parts, so a page needs no extra markup for
 
 - Links in page text are underlined, because color alone doesn't set a link apart from the text around it.
 - Text meets the WCAG AA contrast minimums that axe checks: 4.5:1, or 3:1 for large text. The light-mode blue is `#006c99`, a darker shade of the `#009cde` logo blue. The logo blue reaches only about 3:1 on white. The code block colors live in `src/codeThemes.js`, and a unit test checks every token color of both themes against 4.5:1.
-- An animated SVG added with Markdown image syntax gets a **Pause animation** button. It starts paused when the reader's system is set to reduce motion.
-- The demos on the home page use the same component, so they get the same button and start paused the same way.
+- An animated SVG added with Markdown image syntax gets a **Pause animation** button. It starts paused when the reader's system is set to reduce motion. It also gets the padded, dark frame of a terminal window. A static SVG, such as a diagram, gets neither.
 - A table wider than the page takes keyboard focus, so it scrolls with <kbd>←</kbd> and <kbd>→</kbd>.
 - The mobile menu moves keyboard focus inside when it opens and keeps it there while it's open. It closes on <kbd>Esc</kbd> and returns focus to its toggle.
 - The search box gets the ARIA attributes that its autocomplete widget leaves out. Its clear button gets a label and a target of 24 by 24 pixels.
+- A search result page opens each collapsed `<details>` block that holds a highlighted term, so every match shows.
 
 The fixes for the mobile menu and the search box live in `src/theme/` and `src/css/custom.css`, so check them when Docusaurus or the search plugin changes its markup.
 
@@ -111,10 +122,11 @@ Automated checks miss some problems, so every page also needs these from its aut
 The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. Its `eddy-test-site` job runs these steps in order:
 
 1. Installs the dependencies
-2. Builds the site
-3. Runs `npm test`
-4. Uploads the coverage of `src/` to [Codecov](https://codecov.io), when the `CODECOV_TOKEN` repository secret is set or the pull request comes from a fork
-5. Runs `npm run test:accessibility`
+2. Audits the dependencies, without failing on an advisory
+3. Builds the site
+4. Runs `npm test`
+5. Uploads the coverage of `src/` to [Codecov](https://codecov.io), when the `CODECOV_TOKEN` repository secret is set or the pull request comes from a fork
+6. Runs `npm run test:accessibility`
 
 The job fails on any of these:
 
@@ -158,13 +170,13 @@ The `eddy-deploy-site-prod` job of `.github/workflows/eddy-deploy-site.yml` depl
 - On a version tag push, with the tag as the version. A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, and its commit must be on `main`. Any other tag fails the run before the build.
 - On a manual run of `Eddy - Deploy site` from **Actions**, with the version you enter, which is required. The version must be a tag on `main`, such as `5.0.0`. Any other version fails the run before the build. The run builds the site of the branch you run it from.
 
-The workflow runs only in `drevops/eddy`, and a newer run cancels 1 that's still in progress. The repository's GitHub Pages source must be **GitHub Actions**. The `github-pages` environment must let the tag or the branch you run from deploy.
+Set the repository's GitHub Pages source to **GitHub Actions**, and let the `github-pages` environment deploy the tag or the branch you run from. The job runs only in `drevops/eddy`, and a newer run cancels 1 that's still in progress.
 
-The workflow reads the site URL and base path from the GitHub Pages settings, so a custom domain needs no change to the code. The published site links to the address it was built for, so run the workflow again after you change the domain. Only a release build turns on Google Analytics, the release in the footer and indexing by search engines.
+After you change the domain, run the workflow again, because the published site links to the address it was built for. The workflow reads the site URL and base path from the GitHub Pages settings, so a custom domain needs no change to the code. Only a release build turns on Google Analytics, the release in the footer and indexing by search engines.
 
 ## The installer
 
-A development build, such as a local build, the development site or a preview, serves the root `install.php` at `/install`. `src/installer.js` writes the file after the build, with the `git describe` output of its commit in place of the version placeholder, so its installer installs that commit. A release build serves no installer, and the prod site job fails when the build holds `/install`. On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release.
+On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release. A release build serves no installer, and the prod site job fails when the build holds `/install`. A development build, such as a local build, the development site or a preview, serves the root `install.php` at `/install`. `src/installer.js` writes that file after the build, with the `git describe` output of its commit in place of the version placeholder, so its installer installs that commit.
 
 `.github/workflows/eddy-release.yml` builds that installer when you push a version tag. It stamps `install.php` with the version and with the URL and SHA-256 checksum of the template archive, through `scripts/stamp-installer.mjs` and `stampInstaller()` from `src/installer.js`. Then it signs and attests the files, attaches them to the draft release and publishes the release. [`RELEASING.md`](https://github.com/drevops/eddy/blob/main/RELEASING.md) covers each step and how to release a version.
 

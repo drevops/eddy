@@ -16,6 +16,7 @@ module.exports = {
   },
   collectCoverageFrom: [
     'src/*.js',
+    'src/*.mjs',
     'src/components/**/*.{js,jsx}',
     'src/pages/**/*.{js,jsx}',
     'src/theme/**/*.{js,jsx}',
@@ -23,7 +24,7 @@ module.exports = {
     '!src/**/*.spec.{js,jsx}'
   ],
   transform: {
-    '^.+\\.(js|jsx)$': ['babel-jest', {
+    '^.+\\.(js|jsx|mjs)$': ['babel-jest', {
       presets: [
         ['@babel/preset-env', { targets: { node: 'current' } }],
         ['@babel/preset-react', { runtime: 'automatic' }]

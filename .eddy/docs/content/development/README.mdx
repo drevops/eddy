@@ -1,5 +1,6 @@
 ---
 title: Development
+pagination_label: Development
 sidebar_position: 3
 description: The local development environment of an Eddy extension and the commands that drive it.
 ---
@@ -37,9 +38,9 @@ Run each command through the wrapper you kept, such as `make build` or `ahoy bui
 | `browser-start`              | Starts the browser for FunctionalJavascript tests.                                                 | None                              |
 | `browser-stop`               | Stops that browser.                                                                                | None                              |
 | `reset`                      | Stops the webserver and the browser, and removes `build`, `.logs` and `vendor`.                    | `delete`, `destroy`               |
-| `tooling`                    | Installs the [tooling package](tooling.mdx) into `vendor`. Make has this command and runs it before the commands that need it. Ahoy installs the package before every command apart from `reset`. | None                              |
+| `tooling`                    | Installs the [tooling package](tooling.mdx) into `vendor`. Only Make has this command, and runs it before the commands that need it. Ahoy installs the package before every command apart from `reset`. | None                              |
 
-The installer removes the commands of each tool you dropped, so a project without PHPUnit has no suite commands. `lint`, `lint-fix` and `test` stay and run the tools you kept. A bare `make` runs `build`, so run `make help` to list the `make` commands. A bare `ahoy` lists the Ahoy ones.
+To list your project's commands, run `make help` or a bare `ahoy`. A bare `make` runs `build`. The installer removes the commands of each tool you dropped, so a project without PHPUnit has no suite commands. `lint`, `lint-fix` and `test` stay and run the tools you kept.
 
 Without a wrapper, the [tooling commands](tooling.mdx) cover `assemble`, `start`, `stop`, `provision`, `info`, `login`, `lint-sdc`, `browser-start` and `browser-stop`. The `CONTRIBUTING.md` of your extension lists the commands for the rest.
 

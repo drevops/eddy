@@ -44,6 +44,10 @@
   --eddy-water-link: #075b82;
   --eddy-water-surface: rgba(255, 255, 255, 0.72);
   --eddy-water-on-ink: #f2f9fc;
+  /* The recorded terminal demos draw text up to their edges on this
+     background, so the padding insets the text from the frame. */
+  --eddy-terminal-background: #282c34;
+  --eddy-terminal-padding: clamp(0.75rem, 2.5vw, 1.4rem) clamp(0.9rem, 3vw, 1.6rem);
 }
 
 /* The dark-mode shades step from a lighter blue that keeps links readable on
@@ -140,6 +144,13 @@ html[data-theme='dark'] {
   max-width: 72ch;
 }
 
+/* The opening paragraphs of a page that introduces a section. */
+.markdown .eddy-intro p {
+  color: var(--ifm-color-emphasis-900);
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
 /* Color alone doesn't set a link apart from the text around it. */
 .markdown {
   --ifm-link-decoration: underline;
@@ -170,14 +181,17 @@ html[data-theme='dark'] {
   color: var(--ifm-footer-link-hover-color);
 }
 
+/* A Markdown image with the GitHub color mode suffix shows in that mode
+   only, and so does the link that PausableImage wraps around it. */
+[data-theme='light'] img[src$='#gh-dark-mode-only'],
+[data-theme='dark'] img[src$='#gh-light-mode-only'],
+[data-theme='light'] a:has(> img[src$='#gh-dark-mode-only']),
+[data-theme='dark'] a:has(> img[src$='#gh-light-mode-only']) {
+  display: none;
+}
+
 /* WCAG 2.5.8 minimum target size. */
 .navbar__search [class*='searchClearButton_'] {
   min-width: 24px;
   min-height: 24px;
-}
-
-/* Mermaid colors the label text with an ID selector, which only !important
-   outranks. */
-[data-theme='dark'] .docusaurus-mermaid-container .edgeLabel {
-  color: var(--ifm-color-white) !important;
 }

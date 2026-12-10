@@ -8,7 +8,7 @@ description: How the bundled Renovate configuration keeps npm packages, GitHub A
 
 Eddy includes `renovate.json`, a configuration for [Renovate](https://docs.renovatebot.com/). With it, Renovate updates the GitHub Actions and Docker images in `.github/workflows/*.yml`, and the npm packages in `package.json` within their major versions. This page covers what Renovate does with this configuration and what it leaves to you.
 
-Your extension gets `renovate.json` when you keep Renovate in the installer. To turn Renovate on, install the [Renovate GitHub app](https://github.com/apps/renovate) on your repository. An extension with none of ESLint, Stylelint, CSpell and Jest has no `package.json`. In that extension, `renovate.json` enables only the GitHub Actions manager, with no npm package rules or lock file maintenance.
+To turn Renovate on, install the [Renovate GitHub app](https://github.com/apps/renovate) on your repository. Your extension already has `renovate.json` when you kept Renovate in the installer. An extension without any of ESLint, Stylelint, CSpell and Jest has no `package.json`, so its `renovate.json` leaves out the npm manager, its package rules and lock file maintenance.
 
 To add Renovate to an extension that left it out in the installer:
 
@@ -22,28 +22,35 @@ To add Renovate to an extension that left it out in the installer:
    - The 3 `packageRules` that match `npm`
    - The `lockFileMaintenance` block
 4. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers` and the `packageRules` entry that matches it.
-5. Add a `renovate.json export-ignore` line to `.gitattributes`. With that line, the release archives that Drupal.org packages leave the file out.
+5. Add a `renovate.json export-ignore` line to `.gitattributes`, so the release archives that Drupal.org packages leave the file out.
 6. Install the Renovate GitHub app on your repository.
 
 ## What it does
 
 With this configuration, Renovate works like this:
 
-- Renovate offers a new version 7 days after its release, so a compromised release has time to be found and pulled first. It passes the same wait to npm when it rebuilds `package-lock.json`. A security fix that a GitHub vulnerability alert raises skips the wait. So does an image from a registry other than Docker Hub, such as the dev container image, because Renovate reads image release dates from Docker Hub only.
+- Renovate waits 7 days after a release before it offers the new version, so a compromised release has time to be found and pulled first. Renovate applies the same wait to npm when it rebuilds `package-lock.json`. 2 kinds of update skip the wait:
+  - A security fix that a GitHub vulnerability alert raises
+  - An image from a registry other than Docker Hub, such as the dev container image. Renovate reads image release dates from Docker Hub only.
 - Minor, patch and digest updates share 1 pull request on the `deps/all` branch. The exception is the packages in the `dependencies` of `package.json`, which share 1 on `deps/runtime`. Major updates of GitHub Actions and Docker images share another on `deps/major-all`.
-- Renovate turns on GitHub's auto-merge for each pull request, so GitHub merges it after its checks pass. The `deps/runtime` and `deps/lock-file-maintenance` pull requests are the exception: both can change the packages your extension ships, so they wait for you to merge them. Auto-merge needs **Allow auto-merge** turned on in the repository's **Settings > General**. It waits only for the checks that [branch protection](../continuous-integration/branch-protection.mdx) requires, so set up branch protection before you rely on it.
+- Renovate turns on GitHub's auto-merge for each pull request apart from `deps/runtime` and `deps/lock-file-maintenance`, so GitHub merges it after its checks pass. Those 2 wait for you to merge them, because both can change the packages your extension ships. To use auto-merge, turn on **Allow auto-merge** in the repository's **Settings > General**. Auto-merge waits only for the checks that [branch protection](../continuous-integration/branch-protection.mdx) requires, so set up branch protection before you rely on it.
 - GitHub Actions and Docker images are pinned to SHA digests.
 - Version ranges in `package.json` are bumped to the newest minor or patch release, such as `^1.2` to `^1.3`.
-- Every week, Renovate rebuilds `package-lock.json` from scratch. When the result differs, it opens a pull request from the `deps/lock-file-maintenance` branch to your default branch. That pull request moves the dependencies of your npm packages to the newest releases their ranges allow. Between those pull requests, the lock file keeps each of those dependencies at its version while that version still fits.
+- Every week, Renovate rebuilds `package-lock.json` from scratch. When the result differs, it opens a pull request from the `deps/lock-file-maintenance` branch to your default branch. That pull request moves the dependencies of your npm packages to the newest releases their ranges allow. Between those pull requests, each of those dependencies stays at its locked version while that version still fits.
 - A Dependency Dashboard issue tracks pending updates and detected problems.
 
 ## What it leaves to you
 
-The configuration enables only Renovate's npm, GitHub Actions and dev container managers. The GitHub Actions manager also covers the Docker images that the workflows use. The dev container manager updates any features that you add to `.devcontainer/devcontainer.json`. It also moves the image tag to each later Eddy release with the same major version, pinned to a SHA digest. The PHP version is part of the image name, so it stays on the one that your Drupal majors set (see [Dev container](../development/dev-container.mdx)). An extension without the dev container has no dev container manager in `renovate.json`. Update these dependencies by hand:
+Update these dependencies by hand:
 
 - The Composer packages in `composer.json`, keeping them compatible with Drupal.org packaging
 - Major versions of npm packages
 - The `node` and `yarn` versions of `package.json`, such as `engines.node`
+
+In your extension, the configuration enables only Renovate's npm, GitHub Actions and dev container managers:
+
+- The GitHub Actions manager also updates the Docker images that the workflows use.
+- The dev container manager updates any features that you add to `.devcontainer/devcontainer.json`. It also moves the image tag to each later Eddy release with the same major version, pinned to a SHA digest. The PHP version is part of the image name, so the image stays on the PHP version that your Drupal majors set (see [Dev container](../development/dev-container.mdx)). An extension without the dev container has no dev container manager in `renovate.json`.
 
 Every `assemble` resolves the ranges in `composer.dev.json` to their newest releases, so the packages listed there stay current without Renovate (see [How versions are resolved](../development/drupal-versions.mdx#how-versions-are-resolved)).
 

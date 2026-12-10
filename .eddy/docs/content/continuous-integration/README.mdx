@@ -1,5 +1,6 @@
 ---
 title: Continuous integration
+pagination_label: Continuous integration
 sidebar_position: 5
 description: The GitHub Actions workflows of an Eddy extension and the PHP and Drupal versions its jobs test.
 ---
@@ -22,13 +23,23 @@ Your extension gets the following workflows. In the table, your branches are the
 
 Every workflow grants its token no access at the top and gives each job only the access it needs. Every action is pinned to a full commit SHA, and every checkout keeps no credentials.
 
-The installer sets the branch filters of `test.yml`, `draft-release-notes.yml` and `audit.yml` from its `INSTALL_BRANCHES` environment variable, such as `1.x,2.x`. Without the variable, it keeps the `push` branches of your committed `test.yml`, or sets them to `1.x`. See [What the installer changes](../installation.mdx#what-the-installer-changes) for the full rule. To build another branch later, such as `2.x`, add it to the `push` branches of the 3 files and to the `pull_request` branches of `test.yml` and `audit.yml`.
+To build another branch, such as `2.x`, add it to these branch filters:
+
+- The `push` branches of `test.yml`, `draft-release-notes.yml` and `audit.yml`
+- The `pull_request` branches of `test.yml` and `audit.yml`
+
+The installer sets these filters from its `INSTALL_BRANCHES` environment variable, such as `1.x,2.x`. Without the variable, it keeps the `push` branches of your committed `test.yml`, or sets them to `1.x`. See [What the installer changes](../installation.mdx#what-the-installer-changes) for the full rule.
 
 ## What each job runs
 
-A `lint` job assembles the codebase and runs every [linter](../development/coding-standards.mdx) you kept. A `test` job assembles the codebase, starts the webserver and provisions the site. With SDC Devel, it then validates your [Single Directory Components](../development/coding-standards.mdx#single-directory-components). Last, it runs the [tests](../testing/README.mdx) and uploads the browser output and the coverage reports as workflow artifacts.
+A `lint` job assembles the codebase and runs every [linter](../development/coding-standards.mdx) you kept. A `test` job runs these steps:
 
-Builds resolve without a lock file, so each job caches Composer downloads under a key that changes every month. The cache stays warm, and each month's cache also stores the newer releases.
+1. Assembles the codebase, starts the webserver and provisions the site.
+2. With SDC Devel, validates your [Single Directory Components](../development/coding-standards.mdx#single-directory-components).
+3. Runs the [tests](../testing/README.mdx).
+4. Uploads the browser output and the coverage reports as workflow artifacts.
+
+Each job caches Composer downloads under a key that changes every month. Builds resolve without a lock file, so the monthly key keeps the cache warm while it picks up newer releases.
 
 ## The version matrix
 
@@ -47,7 +58,7 @@ CI tests a selection of PHP and Drupal pairs. 10 jobs cover the lowest and highe
 | `Test Drupal 12 legacy, PHP 8.5 min`      | `8.5` | `12.0.0`  | Newest patch of the oldest tested Drupal 12 minor |
 | `Test Drupal 12 canary, PHP 8.5 max`      | `8.5` | `12@beta` | Next Drupal 12 minor pre-release                  |
 
-The supported PHP versions are the ones Eddy tests each major on, from PHP 8.3, the floor of the tooling. The `lint` jobs run 1 per Drupal major:
+The supported PHP versions are the ones Eddy tests each major on, starting at PHP 8.3, the lowest PHP that the tooling runs on. The `lint` jobs run 1 per Drupal major:
 
 | Job                       | PHP   | Drupal |
 |---------------------------|-------|--------|
@@ -57,14 +68,25 @@ The supported PHP versions are the ones Eddy tests each major on, from PHP 8.3, 
 
 Your extension gets only the jobs of the Drupal majors you selected in the installer. A `test` job's label gives its Drupal major, its release tier (`stable`, `legacy` or `canary`), its PHP version and its PHP bound (`min` or `max`). A `lint` job's label gives its Drupal major and PHP version. The `drupal-version` value of a job's matrix entry in `test.yml` gives the exact Drupal constraint it builds.
 
-- **Drupal versions float.** `stable` builds the newest stable release of the major. `canary` builds the newest release at beta stability or higher. That's the next minor's beta or release candidate when there is one, and the current stable release otherwise. `legacy` pins an older minor and floats its patch. `11.1.0` builds the newest 11.1.x release, and `12.0.0` the newest 12.0.x. CI builds new releases with no change to `test.yml`.
-- **PHP versions are pinned bounds.** Each job sets an explicit PHP version. So `max` changes when a newer PHP is added, and `min` only when support for an old PHP is dropped. A [scaffold update](../updating/README.mdx) refreshes the PHP versions and the `legacy` pins.
+Drupal versions float: each job builds the newest release that its constraint allows, so CI builds new releases with no change to `test.yml`. The release tiers set those constraints:
+
+- `stable` builds the newest stable release of the major.
+- `canary` builds the newest release at beta stability or higher: the next minor's beta or release candidate when there is one, and the current stable release otherwise.
+- `legacy` pins an older minor and floats its patch. `11.1.0` builds the newest 11.1.x release, and `12.0.0` the newest 12.0.x.
+
+PHP versions are pinned bounds: each job sets an explicit PHP version. `max` changes when a newer PHP is added, and `min` only when support for an old PHP is dropped. A [scaffold update](../updating/README.mdx) refreshes the PHP versions and the `legacy` pins.
 
 ## Drupal 12
 
-Drupal 12 requires PHP 8.5, so Eddy tests Drupal 12 on PHP 8.5 alone. Its lowest and highest supported PHP are the same, so `Test Drupal 12 stable, PHP 8.5 min` and `Test Drupal 12 stable, PHP 8.5 max` run the same versions. The jobs use the same kinds of values as the Drupal 11 jobs (`12`, `12.0.0` and `12@beta`) and follow Drupal 12's releases on their own.
+Drupal 12 requires PHP 8.5, so Eddy tests Drupal 12 on PHP 8.5 alone. `Test Drupal 12 stable, PHP 8.5 min` and `Test Drupal 12 stable, PHP 8.5 max` therefore run the same versions.
 
-Until Drupal 12 has a stable release, every Drupal 12 job builds its newest pre-release. After 12.0.0 ships, all of them build that release. Then `canary` moves on to the 12.1 pre-releases, and `legacy` stays on the 12.0.x patches. To build Drupal 12 locally, see [Drupal versions](../development/drupal-versions.mdx#drupal-12).
+The Drupal 12 jobs use the same kinds of values as the Drupal 11 jobs (`12`, `12.0.0` and `12@beta`) and follow Drupal 12's releases on their own:
+
+- Until Drupal 12 has a stable release, every Drupal 12 job builds its newest pre-release.
+- After 12.0.0 ships, all of them build that release.
+- After that, `canary` moves on to the 12.1 pre-releases, and `legacy` stays on the 12.0.x patches.
+
+To build Drupal 12 locally, see [Drupal versions](../development/drupal-versions.mdx#drupal-12).
 
 ## Next steps
 

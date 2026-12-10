@@ -15,13 +15,18 @@ The workflow runs 3 scanners:
 | Scanner | Checks | Runs on |
 |---|---|---|
 | [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to your branches, every Monday and every change to the branch protection rules |
-| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches and pull requests that target them |
-| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches and pull requests that target them |
+| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches, pull requests that target them and every Monday |
+| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches, pull requests that target them and every Monday |
 
-Scorecard skips pull requests, because most of its checks rate repository settings that a pull request can't change. It also skips forks, which can't publish its results. Scorecard publishes each result to the Scorecard API, so the badge in your `README.md` shows the latest score.
+Scorecard publishes each result to the Scorecard API, so the badge in your `README.md` shows the latest score. It skips 2 kinds of run:
+
+- Pull requests, because most of its checks rate repository settings that a pull request can't change.
+- Runs in a fork, which can't publish its results.
 
 The installer sets the branch filters of `audit.yml` with those of `test.yml` (see [The workflows](README.mdx#the-workflows)).
 
 ## Private repositories
 
-A public repository has code scanning at no cost. On a private repository, the uploads need [GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security), and the `Audit` jobs fail without it. To leave the scanners out, clear **Code scanning** in the Tools list of the installer, or delete `.github/workflows/audit.yml` and the Scorecard badge in `README.md`.
+On a private repository, the `Audit` jobs fail unless the repository has [GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security), which their uploads need. A public repository has code scanning at no cost.
+
+To leave the scanners out, clear **Code scanning** in the Tools list of the installer. In a project you've already installed, delete `.github/workflows/audit.yml` and the Scorecard badge in `README.md`.

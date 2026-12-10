@@ -8,7 +8,12 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Public tunnel
 
-A remote development environment runs the PHP webserver on the `localhost` of a remote machine, which your own browser can't reach. Codespaces, DevPod, a remote Docker host and an SSH dev box all work this way. VS Code and Codespaces forward the port of a [dev container](dev-container.mdx) for you, so there you need the tunnel only to share the site or to open it on a phone. The Dev Containers CLI forwards no ports, so it needs the tunnel to reach the site. The [tooling](tooling.mdx) can expose the webserver through a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), a public `*.trycloudflare.com` HTTPS URL that needs no account, DNS or configuration. This page covers turning the tunnel on, what it changes and opening the site on a phone.
+Turn on the public tunnel to reach your development site from a browser on another machine, such as your phone. The [tooling](tooling.mdx) exposes the webserver through a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), with a public `*.trycloudflare.com` HTTPS URL. The tunnel needs no account, DNS or configuration.
+
+You need the tunnel in a remote development environment, such as Codespaces, DevPod, a remote Docker host or an SSH dev box. There, the webserver listens on the `localhost` of a remote machine, which your own browser can't reach. In a [dev container](dev-container.mdx):
+
+- VS Code and Codespaces forward the webserver's port. Use the tunnel only to share the site or to open it on a phone.
+- The Dev Containers CLI forwards no ports, so it needs the tunnel to reach the site.
 
 :::warning Anyone with the URL can reach the site
 
@@ -40,7 +45,11 @@ vendor/bin/eddy-provision`}
 
 Confirm that the tunnel is up: `provision` prints a `*.trycloudflare.com` address as the site URL, and `info` prints the same address.
 
-The tunnel stays off for an empty value and for `0`, `false`, `no` and `off`, in any letter case. Any other value, such as `1`, turns it on. A value in your shell wins over `.env`. An empty shell value counts as unset, so `.env` decides. To override a `.env` that turns the tunnel on, set `0`, `false`, `no` or `off` in your shell. For a single command, prefix it, such as `CLOUDFLARE_TUNNEL=0 make start`.
+`CLOUDFLARE_TUNNEL` takes these values:
+
+- An empty value, `0`, `false`, `no` or `off`, in any letter case, keeps the tunnel off. Any other value, such as `1`, turns it on.
+- A non-empty value in your shell wins over `.env`. An empty shell value counts as unset, so `.env` decides.
+- To override a `.env` that turns the tunnel on, set `0`, `false`, `no` or `off` in your shell. For a single command, prefix it, such as `CLOUDFLARE_TUNNEL=0 make start`.
 
 ## What happens
 
@@ -49,9 +58,10 @@ The tunnel changes what these commands do:
 - `start` starts a tunnel and writes its URL to `.env` as `TUNNEL_URL`. It reuses a running tunnel that forwards to the same port and whose URL still answers. Without `cloudflared`, or when no URL appears within 30 seconds, `start` carries on without the tunnel and says so.
 - `provision` adds the reverse-proxy and trusted-host settings that Drupal needs behind the tunnel to `settings.php`.
 - `start`, `provision`, `info`, `drush` and `login` use the tunnel URL as the site URL.
-- `stop` closes the tunnel and removes its URL from `.env`, even while `CLOUDFLARE_TUNNEL` is off. It leaves `CLOUDFLARE_TUNNEL` as it is. `reset` closes it too, and so does `assemble` when it stops a running webserver.
+- `stop` closes the tunnel and removes its URL from `.env`, even while `CLOUDFLARE_TUNNEL` is off. It leaves `CLOUDFLARE_TUNNEL` as it is.
+- `reset` closes the tunnel too, and so does `assemble` when it stops a running webserver.
 
-After you turn `CLOUDFLARE_TUNNEL` off, a running tunnel stays up, and the site public, until the next `stop`. To close the tunnel, run the following command:
+To close the tunnel, run `stop`. Turning `CLOUDFLARE_TUNNEL` off leaves a running tunnel up, and the site public, until the next `stop`:
 
 <CommandTabs
   make={`make stop`}
@@ -63,14 +73,16 @@ When a tunnel doesn't come up, read `.logs/cloudflared.log` in the project root,
 
 ## Bring your own tunnel
 
-The commands treat any `TUNNEL_URL` in `.env` as the site URL, whichever tool wrote it. To use a different tunnel, such as ngrok, start it from a [lifecycle script](lifecycle-scripts.mdx) like `scripts/start-ngrok.sh` and write its URL to `.env`. Keep `CLOUDFLARE_TUNNEL` off. With it on, `provision` adds trusted-host settings that accept only the Cloudflare and local hosts. 2 things work only with the Cloudflare tunnel:
+The commands use any `TUNNEL_URL` in `.env` as the site URL, whichever tool wrote it. To use a different tunnel, such as ngrok:
 
-- `provision` adds its `settings.php` entries for a Cloudflare tunnel only. Behind another tunnel, add the settings that tunnel needs to `settings.php` yourself, such as `reverse_proxy`, so Drupal detects HTTPS.
-- `stop` removes only a `*.trycloudflare.com` URL from `.env`, so remove your tunnel's URL from a `stop-*.sh` script.
+1. Leave `CLOUDFLARE_TUNNEL` off. With it on, `provision` adds trusted-host settings that accept only the Cloudflare and local hosts.
+2. Start your tunnel from a [lifecycle script](lifecycle-scripts.mdx), such as `scripts/start-ngrok.sh`. Have the script write the tunnel's URL to `.env` as `TUNNEL_URL`.
+3. Add the settings your tunnel needs to `settings.php` yourself, such as `reverse_proxy`, so Drupal detects HTTPS. `provision` adds its `settings.php` entries for a Cloudflare tunnel only.
+4. Remove your tunnel's URL from `.env` in a `stop-*.sh` script. `stop` removes only a `*.trycloudflare.com` URL.
 
 ## Open the site on a phone
 
-`vendor/bin/eddy-qrcode <url>` draws any URL as a QR code in the terminal, so you can open the URL by scanning the code with a phone. It needs [`qrencode`](https://fukuchi.org/works/qrencode/) on `PATH`. To draw the site URL, run the following command:
+`vendor/bin/eddy-qrcode <url>` draws any URL as a QR code in the terminal, which you scan with a phone to open the URL. It needs [`qrencode`](https://fukuchi.org/works/qrencode/) on `PATH`. To draw the site URL, run the following command:
 
 ```bash
 vendor/bin/eddy-qrcode "$(vendor/bin/eddy-info site-url)"

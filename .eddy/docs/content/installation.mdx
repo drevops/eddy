@@ -8,7 +8,7 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Installation
 
-Follow this page to create a Drupal module or theme from Eddy, starting in an empty directory. The [overview](#overview) then takes your extension through its first build, its checks and its first deployment to Drupal.org.
+Start here to create a Drupal module or theme from Eddy. You need an empty directory and a few minutes. The [overview](#overview) lists every step, from the first build to the first deployment to Drupal.org.
 
 ## Before you start
 
@@ -23,7 +23,7 @@ Make sure your machine has the following:
 - On Windows, Bash on `PATH`, such as the one that Git for Windows installs. Ahoy, `make` and the [lifecycle scripts](development/lifecycle-scripts.mdx) run their commands with it.
 - Google Chrome with a matching chromedriver, or with Node.js to download one, when you keep FunctionalJavascript tests. Docker replaces both after you set `WEBDRIVER_BACKEND=selenium` (see [FunctionalJavascript tests](testing/functional-javascript.mdx)).
 
-The installer itself needs only PHP, curl and tar: you download it with curl, and it expands the template with tar. The other tools build, check and test the site. To publish your extension, you also need a GitHub account and push access to your project's repository on Drupal.org.
+The installer itself needs only PHP, curl and tar. The other tools build, check and test the site. To publish your extension, you also need a GitHub account and push access to your project's repository on Drupal.org.
 
 ## Overview
 
@@ -37,9 +37,11 @@ The installer itself needs only PHP, curl and tar: you download it with curl, an
 8. [Configure branch protection](continuous-integration/branch-protection.mdx).
 9. [Set up deployment](deployment/setup.mdx) to Drupal.org.
 
-:::tip Starting from GitHub instead
+:::tip Starting from GitHub's Use this template
 
-Eddy is a GitHub template, so you can also create your repository with **Use this template**, clone it and run the installer in the clone. The installer then takes the repository for the README badges from the clone's `origin` remote. A clone doesn't record the Eddy release it came from. Without that record, the first [update](updating/README.mdx) can't tell your changes from the template's, so every difference comes up for a decision.
+You can also click **Use this template** on GitHub, clone the new repository and run the installer in the clone. The README badges then point at that repository.
+
+Prefer the download, though. A clone doesn't record which Eddy release it came from, so your first [update](updating/README.mdx) asks you about every line that differs from the new release.
 
 :::
 
@@ -51,15 +53,29 @@ Download the installer into a new, empty directory and run it there:
 curl -fsSL https://eddy.drevops.com/install > install.php && php install.php
 ```
 
-`https://eddy.drevops.com/install` serves the installer of the latest Eddy release. The installer downloads that release and expands it into the directory. Then it asks about your extension, renames and rewrites the template's files to match and removes what you didn't select. It shows the result of each step as it runs. At the end, it deletes itself unless you answer no to **Remove this script**, and lists your next steps. `php install.php --version` prints the release it installs.
+The installer then runs these steps and reports each one as it goes:
 
-The directory counts as empty while it holds only `install.php` and hidden entries such as `.git`, so an empty repository you've cloned works too. Create your GitHub repository without a README or a license file, because either one makes the directory non-empty. In a directory with other files, the installer works on the copy of Eddy already there when the directory holds `your_extension.info.yml` (see [Install from a download](#install-from-a-download)). Otherwise, it stops and changes nothing.
+1. Downloads the latest Eddy release and unpacks it into the directory.
+2. Asks about your extension. The [questions](#the-questions) follow.
+3. Renames and rewrites the template's files to match your answers, and removes what you didn't pick.
+4. Deletes itself, unless you answer no to **Remove this script**, and lists your next steps.
+
+`php install.php --version` prints the release it installs.
+
+A clone of an empty GitHub repository counts as an empty directory, since the installer ignores `install.php` and hidden entries such as `.git`. So create the repository without a README or a license file. In a directory with other files, the installer stops and changes nothing, unless the directory holds a copy of Eddy, which it recognizes by `your_extension.info.yml` (see [Install from a download](#install-from-a-download)).
+
+<details>
+<summary>How the installer checks the template</summary>
 
 The installer verifies the template before it expands it. Each release includes the template as `eddy-<version>.tar.gz`, and the installer of the release holds the SHA-256 checksum of that file. The installer stops on an archive with another checksum and leaves the directory as it was. When an installation in an empty directory fails or you cancel it, the installer removes the template it expanded, so the next run downloads it again.
 
 To install from another archive, such as a fork's, set the `INSTALL_TEMPLATE_ARCHIVE` environment variable to its URL or path. Set `INSTALL_TEMPLATE_ARCHIVE_SHA256` to its SHA-256 checksum, or the installer warns that the archive isn't verified. The installer reads both only in an empty directory. The archive is a `.tar.gz` file with the files in 1 top-level directory, the layout that GitHub builds.
 
+</details>
+
 ![php install.php asking about the extension in a terminal, then installing it](../../assets/install.svg)
+
+### The questions
 
 The installer asks the following questions:
 
@@ -78,23 +94,13 @@ The installer asks the following questions:
 
 :::tip Skip the prompts
 
-Every answer can come from an environment variable instead, which helps in scripts and for AI agents. `php install.php --help` lists the variables. Without a terminal, such as in CI, each question without its variable takes the default from the preceding table. The list includes `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`, which no question asks for. Set a variable in front of `php install.php`, such as `INSTALL_BRANCHES=1.x,2.x php install.php`.
+To script the installer or hand it to an AI agent, set the answers as environment variables in front of the command, such as `INSTALL_BRANCHES=1.x,2.x php install.php`. `php install.php --help` lists every variable, including 4 that no question asks for: `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`. Without a terminal, such as in CI, a question with no variable takes its default from the table.
 
 :::
 
 ### Verify the installer
 
-`install.php` runs on your machine with your permissions, so check it before you run it. `https://eddy.drevops.com/install` redirects to the `install.php` attached to the latest release on GitHub. Each release attaches 5 files:
-
-- `install.php`, the installer of that release
-- `eddy-<version>.tar.gz`, the template that the installer downloads
-- `SHA256SUMS`, the SHA-256 checksums of those 2 files
-- `SHA256SUMS.asc`, a GPG signature of `SHA256SUMS`
-- `eddy-<version>.intoto.jsonl`, the build attestations of `install.php`, the template and `SHA256SUMS`
-
-GitHub Actions signs each attestation and ties the file to the commit and the workflow run that built it. Every file goes on the release before it's published, and GitHub then locks the files of the release.
-
-To verify the installer with the [GitHub CLI](https://cli.github.com), then run it:
+`install.php` runs on your machine with your permissions, so check it before you run it. To verify the installer with the [GitHub CLI](https://cli.github.com), then run it:
 
 1. In a new, empty directory, download the installer of the latest release:
 
@@ -115,6 +121,9 @@ To verify the installer with the [GitHub CLI](https://cli.github.com), then run 
    ```bash
    php install.php
    ```
+
+<details>
+<summary>Verify the installer with GPG</summary>
 
 To verify the installer with GPG in place of step 2, run the following commands in the directory that holds `install.php`:
 
@@ -140,15 +149,37 @@ Confirm that `gpg --verify` reports a good signature from the key with this fing
 
 Leave `SHA256SUMS` and `SHA256SUMS.asc` in the directory. The installer ignores both files when it checks that the directory is empty, and deletes them after the installation succeeds.
 
+</details>
+
+<details>
+<summary>The files of a release</summary>
+
+`https://eddy.drevops.com/install` redirects to the `install.php` attached to the latest release on GitHub. Each release attaches 5 files:
+
+- `install.php`, the installer of that release
+- `eddy-<version>.tar.gz`, the template that the installer downloads
+- `SHA256SUMS`, the SHA-256 checksums of those 2 files
+- `SHA256SUMS.asc`, a GPG signature of `SHA256SUMS`
+- `eddy-<version>.intoto.jsonl`, the build attestations of `install.php`, the template and `SHA256SUMS`
+
+GitHub Actions signs each attestation and ties the file to the commit and the workflow run that built it. Every file goes on the release before it's published, and GitHub then locks the files of the release.
+
 `/install` serves the latest release, which is never a pre-release. To install or verify a pre-release or an earlier release, such as `5.1.0`, download its files from `https://github.com/drevops/eddy/releases/download/5.1.0/`, with its version in place of `5.1.0`.
+
+</details>
+
+<details>
+<summary>What each check trusts</summary>
 
 The attestation check trusts the `drevops/eddy` repository, so anyone who controls the repository or the maintainer's account can rebuild the attestation. The GPG check fetches the key from keys.openpgp.org by its fingerprint, so a change to the repository can't replace the key. Record the fingerprint on your first download and compare it on every later one.
 
 `install.php` embeds the [Prompty](https://github.com/AlexSkrypnyk/prompty) prompt library as minified code that's too long to review in a diff. On every pull request, CI compares that code with the signed Prompty release that its `// @embed-start` marker names. The check fails when 1 byte differs.
 
+</details>
+
 ### Install from a download
 
-The installer also works on a copy of Eddy that you download yourself. That copy can be any release, such as the [latest release](https://github.com/drevops/eddy/releases/latest), or the current code from **Code > Download ZIP** on GitHub. Expand the download into a new directory, then run the installer there to rewrite the files in place:
+To install a release of your choice, download its source code from its release page, such as the [latest release](https://github.com/drevops/eddy/releases/latest). For the current code, use **Code > Download ZIP** on GitHub. Expand the download into a new directory, and run the installer there. It rewrites the files of the download in place:
 
 ```bash
 php install.php
@@ -162,14 +193,14 @@ To try changes that aren't released, run the installer of the `main` branch from
 curl -fsSL https://drevops-eddy-docs.netlify.app/install > install.php && php install.php
 ```
 
-The development installer has no attestation and no signature. It also has no checksum for the template, so it warns that the template isn't verified.
+The development installer has no attestation, no signature and no checksum for the template. It warns that the template isn't verified.
 
 ## What the installer changes
 
-The installer works on the directory in place:
+The installer rewrites the template in its directory. It makes these changes:
 
-- It renames the `your_extension.*` files, classes and tests after your machine name and replaces the placeholders inside them.
-- It keeps only what your extension type uses. A theme drops these parts of the example module:
+- Renames the `your_extension.*` files, classes and tests after your machine name, and replaces the placeholders inside them.
+- Keeps only the parts that your extension type uses. A theme drops these parts of the example module:
 
   - The `.module`, `.install`, routing, services and menu links files
   - The service class and the settings form with its configuration schema
@@ -183,35 +214,33 @@ The installer works on the directory in place:
   - FunctionalJavascript tests that run with the theme as the default theme
 
   A module drops the `.theme` file and its Unit test.
-- It points the linter and test configurations at the custom directory of your extension's type only, `web/modules/custom` or `web/themes/custom`. To ship an extension of the other type with yours, see [Bundled extensions](development/bundled-extensions.mdx).
-- It removes what you didn't select:
+- Points the linter and test configurations at 1 custom directory: `web/modules/custom` for a module or `web/themes/custom` for a theme. To ship an extension of the other type with yours, see [Bundled extensions](development/bundled-extensions.mdx).
+- Removes what you didn't select:
 
   - A Drupal major: its CI jobs, its README badge and its part of `core_version_requirement`. Without Drupal 10, `phpunit.d10.xml` goes too.
-  - A tool: its configuration and its CI steps. Dropping PHPUnit drops FunctionalJavascript tests too, since they run on PHPUnit.
+  - A tool: its configuration and its CI steps. Dropping PHPUnit also drops the FunctionalJavascript tests, which run on PHPUnit.
   - A command wrapper: its file and its command permission in `.claude/settings.json`.
   - The example lifecycle scripts, unless you keep them.
 
-  The README keeps a badge for each PHP version your selected majors support, so a Drupal 10-only extension has no PHP 8.5 badge.
-- It turns `README.dist.md`, `CONTRIBUTING.dist.md`, `RELEASING.dist.md` and `SECURITY.dist.md` into your `README.md`, `CONTRIBUTING.md`, `RELEASING.md` and `SECURITY.md`, and downloads a placeholder `logo.png` with your extension name on it.
-- It deletes Eddy's own files: `.eddy/`, `MIGRATION.md`, its own `RELEASING.md` and `SECURITY.md`, `LICENSE.txt`, `logo.svg`, `.github/CODEOWNERS`, the `.github/workflows/eddy-*.yml` workflows and the Claude Code skills that maintain Eddy. `scripts/eddy-tooling` stays, because it installs the commands that your project runs. Drupal.org adds `LICENSE.txt` to every release it packages and [asks projects not to commit one](https://www.drupal.org/node/1663716). GitHub reads a license only from a license file, so the README's license badge states GPL-2.0-or-later itself.
-- It uncomments the `export-ignore` lines of `.gitattributes`, so the release archives that Drupal.org packages leave out the development files, such as `composer.dev.json`, `scripts` and `tests`.
-- It sets the branch filters of the workflows from the first of these that applies:
+  The README gets a PHP badge for each PHP version that your selected majors support. A Drupal 10-only extension has no PHP 8.5 badge.
+- Turns `README.dist.md`, `CONTRIBUTING.dist.md`, `RELEASING.dist.md` and `SECURITY.dist.md` into your `README.md`, `CONTRIBUTING.md`, `RELEASING.md` and `SECURITY.md`. It also downloads a placeholder `logo.png` with your extension name on it.
+- Deletes Eddy's own files: `.eddy/`, `MIGRATION.md`, Eddy's `RELEASING.md` and `SECURITY.md`, `LICENSE.txt`, `logo.svg`, `.github/CODEOWNERS` and the `.github/workflows/eddy-*.yml` workflows. It keeps `scripts/eddy-tooling`, which installs the commands that your project runs.
+
+  Drupal.org adds `LICENSE.txt` to every release it packages and [asks projects not to commit one](https://www.drupal.org/node/1663716). GitHub reads a license only from a license file, so the README's license badge states GPL-2.0-or-later itself.
+- Uncomments the `export-ignore` lines of `.gitattributes`. The release archives that Drupal.org packages then leave out the development files, such as `composer.dev.json`, `scripts` and `tests`.
+- Sets the branches that the workflows run on, from the first of these that applies:
 
   1. The branches in `INSTALL_BRANCHES`, such as `1.x,2.x`
   2. The `push` branches of the `.github/workflows/test.yml` that your project commits, when you run the installer on a copy of Eddy in the root of an existing project
   3. `1.x`
 
-  A repository created with **Use this template** commits the template's own `test.yml`, which doesn't count. Such a repository gets `1.x` unless you set `INSTALL_BRANCHES`. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
-- It sets `extra.eddy.drupal-version` in `composer.dev.json` to the Drupal major that a local build uses by default.
-- It records the Eddy release you installed as `extra.eddy.version` in `composer.dev.json`, so a later [update](updating/README.mdx) can tell your changes from the template's. A branch download or the development version records its commit instead, such as `5.0.0-3-g1a2b3c4`. A clone records nothing.
+  In a repository created with **Use this template**, the installer skips item 2, because the committed `test.yml` is the template's own. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
+- Sets `extra.eddy.drupal-version` in `composer.dev.json` to the Drupal major that a local build uses by default.
+- Records the Eddy release you installed as `extra.eddy.version` in `composer.dev.json`. A later [update](updating/README.mdx) compares your project with that release to tell your changes from the template's. A branch download or the development version records its commit, such as `5.0.0-3-g1a2b3c4`. A clone records no version.
 
-The installer names your GitHub repository in the README badges. It takes the repository from the first of these that applies:
+The README badges name your GitHub repository. In the [overview](#overview), you create that repository after the install. So set `INSTALL_GITHUB_REPOSITORY` to its planned name when you run the installer, such as `INSTALL_GITHUB_REPOSITORY=owner/my_extension php install.php`. Otherwise, correct the badges in `README.md` before your first commit.
 
-1. `INSTALL_GITHUB_REPOSITORY`, such as `owner/my_extension`
-2. The GitHub `origin` remote, when you run the installer in the root of a clone
-3. Your machine name, as both the owner and the name
-
-The [overview](#overview) creates the repository after the install, so set `INSTALL_GITHUB_REPOSITORY` to its planned name when you run the installer. Otherwise, correct the badges in `README.md` before your first commit.
+Without `INSTALL_GITHUB_REPOSITORY`, the installer takes the repository from the GitHub `origin` remote when you run it in the root of a clone. Otherwise, it uses your machine name as both the owner and the repository name.
 
 ## Next steps
 
@@ -226,7 +255,7 @@ vendor/bin/eddy-start         # Start the PHP server
 vendor/bin/eddy-provision     # Provision the Drupal website`}
 />
 
-Confirm that the site works: `provision`, the last of these commands, prints the site URL and a one-time login link. The link logs you in as `admin`.
+Confirm that the site works: the build ends with the site URL and a one-time login link. The link logs you in as `admin`.
 
 Then work through the rest of the [overview](#overview): coding standards, tests, the GitHub repository, branch protection and deployment.
 

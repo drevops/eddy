@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import PausableImage from '../../../src/components/PausableImage';
+import { isColorModeImage } from '../../../src/components/PausableImage/PausableImage';
 
 const ANIMATED_SVG = '<svg><style>@keyframes i{0%{opacity:0}100%{opacity:1}}</style></svg>';
 const STATIC_SVG = '<svg><rect width="1" height="1"/></svg>';
@@ -31,6 +32,23 @@ describe('PausableImage', () => {
     setTimeout(resolve, 0);
   }));
 
+  test.each([
+    { mode: 'light', src: '/assets/images/deploy-light-1a2b.svg#gh-light-mode-only', href: '/assets/images/deploy-light-1a2b.svg' },
+    { mode: 'dark', src: '/assets/images/deploy-dark-1a2b.svg#gh-dark-mode-only', href: '/assets/images/deploy-dark-1a2b.svg' },
+  ])('links a $mode mode diagram to its full size file', async ({ src, href }) => {
+    render(<PausableImage src={src} alt="How CI deploys." />);
+    await settle();
+
+    const link = screen.getByRole('link', { name: 'How CI deploys. Opens the full size diagram.' });
+
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveClass('fullSize');
+    expect(link.querySelector('img')).toHaveAttribute('src', src);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   test('renders an image that is not an SVG as it is', async () => {
     render(<PausableImage src="/img/photo.png" alt="Photo" />);
     await settle();
@@ -52,6 +70,7 @@ describe('PausableImage', () => {
 
     expect(global.fetch).toHaveBeenCalledWith('/assets/images/demo.svg');
     expect(screen.getByRole('img', { name: 'Demo' })).toHaveAttribute('src', '/assets/images/demo.svg');
+    expect(screen.getByRole('img', { name: 'Demo' }).parentElement).not.toHaveClass('terminal');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
@@ -64,8 +83,11 @@ describe('PausableImage', () => {
     const image = screen.getByRole('img', { name: 'Demo' });
 
     expect(image.parentElement).toHaveClass('pausableImage');
+    expect(image.parentElement).not.toHaveClass('terminal');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Pause animation' }));
+
+    expect(image.parentElement).toHaveClass('pausableImage', 'terminal');
 
     expect(image).toHaveAttribute('src', 'blob:still');
     expect(URL.createObjectURL.mock.calls[0][0].type).toBe('image/svg+xml');
@@ -106,5 +128,17 @@ describe('PausableImage', () => {
 
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  });
+});
+
+describe('isColorModeImage', () => {
+  test.each([
+    { src: '/img/build-light.svg#gh-light-mode-only', expected: true },
+    { src: '/img/build-dark.svg#gh-dark-mode-only', expected: true },
+    { src: '/img/build.svg', expected: false },
+    { src: '/img/build.svg#gh-light-mode-only-x', expected: false },
+    { src: undefined, expected: false },
+  ])('returns $expected for $src', ({ src, expected }) => {
+    expect(isColorModeImage(src)).toBe(expected);
   });
 });

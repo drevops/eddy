@@ -3,6 +3,7 @@
 
 import {darkCodeTheme, lightCodeTheme} from './src/codeThemes.js';
 import installer from './src/installer.js';
+import {sidebarItemsGenerator} from './src/sidebar.js';
 
 // The release workflow sets the version. Other builds, such as the Netlify
 // development site and pull request previews, send no analytics and are not
@@ -47,6 +48,7 @@ const config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: './sidebars.js',
+          sidebarItemsGenerator,
           path: 'content',
           editUrl: 'https://github.com/drevops/eddy/edit/main/.eddy/docs/',
         },
@@ -64,7 +66,6 @@ const config = {
   plugins: [[installer, {release: isRelease}]],
 
   markdown: {
-    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'throw',
     },
@@ -87,7 +88,6 @@ const config = {
         forceIgnoreNoIndex: true,
       }),
     ],
-    '@docusaurus/theme-mermaid',
   ],
 
   themeConfig:
@@ -169,9 +169,6 @@ const config = {
         theme: lightCodeTheme,
         darkTheme: darkCodeTheme,
         additionalLanguages: ['bash', 'json', 'php'],
-      },
-      mermaid: {
-        theme: {light: 'neutral', dark: 'dark'},
       },
       colorMode: {
         defaultMode: 'light',

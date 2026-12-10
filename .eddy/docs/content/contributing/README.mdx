@@ -1,5 +1,6 @@
 ---
 title: Contributing
+pagination_label: Contributing
 sidebar_position: 8
 description: Work on Eddy itself - how the repository is laid out and how to build and test it.
 ---
@@ -17,7 +18,7 @@ The project root holds a working Drupal module, the demo extension. The rest of 
 - `install.php` - the one-off interactive installer that renames, rewrites and prunes the template files for a new project. In an empty directory, it downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
 - `scripts/eddy-tooling` - installs the `drevops/eddy-tooling` package into `vendor/`. The package's commands build, provision and deploy the extension. Generated projects get the package from Packagist. This repository installs `.eddy/tooling` as a symlink, so an edit there applies to the next command without a release.
 - `.eddy/` - everything used to develop and test the scaffold itself, including the source of the tooling package. `install.php` removes it from generated projects.
-- `.github/workflows/eddy-*.yml` - the workflows that test Eddy and publish the tooling and these docs. `install.php` deletes every `.github/workflows/eddy-*.yml` from generated projects, so give the prefix and the `.yml` extension only to a workflow that stays in Eddy.
+- `.github/workflows/eddy-*.yml` - the workflows that test Eddy and publish the tooling and these docs. Name a workflow `eddy-*.yml` only when it stays in Eddy, because `install.php` deletes every such file from generated projects.
 
 The `.eddy/` directory holds these parts:
 
@@ -26,11 +27,16 @@ The `.eddy/` directory holds these parts:
 - `.eddy/docs/` - the source of these docs (see [Documentation](documentation.mdx)).
 - `.eddy/installer/` - `verify-release.php`, which `eddy-release.yml` runs to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
-- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves, on a push to `main` or to a branch whose name contains `eddy-tooling`. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)).
-- `.eddy/skills/` - the Claude Code skills. Generated projects fetch `update-consumer-eddy` to update themselves, and `create-eddy-tooling-release-notes` writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes). `prepare-eddy-release` updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release. Put a new skill for maintaining Eddy here too. `install.php` leaves `.claude/skills/` to a project's own skills, so a skill tracked there ships to every generated project. `InstallHelpersTest` fails while git tracks a file in `.claude/skills/`.
+- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)).
+- `.eddy/skills/` - the Claude Code skills:
+  - `update-consumer-eddy` - generated projects fetch it to update themselves.
+  - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
+  - `prepare-eddy-release` - updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
+
+  Put a new skill for maintaining Eddy here too. `install.php` leaves `.claude/skills/` to a project's own skills, so a skill tracked there ships to every generated project. `InstallHelpersTest` fails while git tracks a file in `.claude/skills/`.
 - `.eddy/CLAUDE.md` - the [maintenance reference](#the-maintenance-reference).
 
-`README.md`, `CONTRIBUTING.md`, `MIGRATION.md`, `RELEASING.md`, `SECURITY.md`, `LICENSE.txt`, `logo.svg` and `.github/CODEOWNERS` belong to Eddy itself. A generated project gets its own `README.md` and `CONTRIBUTING.md`, rendered from `README.dist.md` and `CONTRIBUTING.dist.md`, so keep consumer-facing notes in those templates.
+Put notes for generated projects in `README.dist.md` and `CONTRIBUTING.dist.md`, which become a generated project's own `README.md` and `CONTRIBUTING.md`. `README.md`, `CONTRIBUTING.md`, `MIGRATION.md`, `RELEASING.md`, `SECURITY.md`, `LICENSE.txt`, `logo.svg` and `.github/CODEOWNERS` belong to Eddy itself.
 
 ## Build and test the demo extension
 
@@ -44,21 +50,23 @@ ahoy lint    # or: make lint
 ahoy test    # or: make test
 ```
 
-The PHPUnit suite in `.eddy/tests/` that validates the scaffold runs separately, as [Scaffold tests](scaffold-tests.mdx) shows.
-
 ## Submit a change
 
 A pull request merges after it passes the checks that the ruleset on `main` requires. To submit a change:
 
 1. Create a branch, or fork the repository when you can't push to it.
-2. Add tests with every new feature and every bug fix. PHPUnit tests for the demo extension go in `tests/src/`, and scaffold tests for `install.php` and the tooling go in `.eddy/tests/`. Jest tests for these docs go in `.eddy/docs/tests/unit/`.
+2. Add tests with every new feature and every bug fix:
+   - PHPUnit tests for the demo extension go in `tests/src/`.
+   - Scaffold tests for `install.php` and the tooling go in `.eddy/tests/`.
+   - Jest tests for these docs go in `.eddy/docs/tests/unit/`.
 3. Run `ahoy lint` and `ahoy test`, or `make lint` and `make test`. Then run the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.
 4. Open a pull request against `main`.
 
 The ruleset on `main` requires these checks:
 
-- The `lint-*` and `test-php-*` jobs of the `Test` workflow, `test.yml`
+- The `Lint Drupal *` and `Test Drupal *` jobs of the `Test` workflow, `test.yml`
 - The `Test tooling (<os>, <group>, <backend>)`, `Test embedded Prompty`, `Test site` and `Test workflows` jobs of the `Eddy - Test` workflow, `eddy-test.yml`
+- `Deploy dev site` of `eddy-deploy-site.yml` and `Assign author` of `assign-author.yml`
 - The `Audit code with CodeQL and Semgrep` job of the `Audit` workflow, `audit.yml`
 - `CodeQL` and `Semgrep OSS`, the code scanning results of `audit-code`
 - `codecov/patch` and `codecov/project`, the Codecov coverage checks

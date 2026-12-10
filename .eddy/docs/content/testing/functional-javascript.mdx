@@ -35,9 +35,9 @@ cd ..
 vendor/bin/eddy-browser-stop`}
 />
 
-With Make or Ahoy, `test` and `test-functional-javascript` start the browser before the tests and leave it running, so the next run reuses it. When the browser can't start, those commands stop before any test runs. The last command in each list stops the browser.
+The last command in each tab stops the browser. With Make or Ahoy, `test` and `test-functional-javascript` start the browser and leave it running for the next run. When the browser can't start, those commands stop before any test runs.
 
-The tests need a `chromedriver` that matches the major version of your Chrome. `browser-start`, the step that starts the browser, uses the one on your `PATH` when it matches. Otherwise it fetches a matching one into `.chromedriver` with `npx @puppeteer/browsers`, which needs Node.js. Tests that extend the generated [base class](#webdriver-ports) run Chrome headless, so they work without a display, such as on a CI runner.
+The tests need a `chromedriver` that matches the major version of your Chrome. `browser-start`, the step that starts the browser, uses the one on your `PATH` when it matches. Otherwise it fetches a matching one into `.chromedriver` with `npx @puppeteer/browsers`, so it needs Node.js.
 
 ## Run the browser in Docker
 
@@ -66,33 +66,42 @@ cd ..
 vendor/bin/eddy-browser-stop`}
 />
 
-The browser reaches the webserver at `localhost` with the default backend, and at `host.docker.internal` (macOS) or `172.17.0.1` (other systems) from the Selenium container. To use a different address, set `WEBDRIVER_HOST`.
+The browser reaches the webserver at an address that depends on the backend:
 
-While `WEBDRIVER_HOST` is unset, `vendor/bin/eddy-info webdriver-host` prints an empty line, so the no-wrapper commands export an empty value. The [base class](#webdriver-ports) of your tests then picks the address for the backend that the test command names. Before each test, the base class builds `SIMPLETEST_BASE_URL` from that address and `WEBSERVER_PORT`. The `SIMPLETEST_BASE_URL` that the no-wrapper commands export reaches only tests that don't extend the base class.
+- The default backend uses `localhost`.
+- The Selenium container uses `host.docker.internal` on macOS and `172.17.0.1` on other systems.
 
-You can switch `WEBDRIVER_BACKEND` between runs without a `browser-stop` first, because `browser-start` replaces the project's own browser of the other backend (see [Projects that share a machine](#projects-that-share-a-machine)).
+To use a different address, set `WEBDRIVER_HOST`. While it's unset, `vendor/bin/eddy-info webdriver-host` prints an empty line, and the no-wrapper commands export that empty value. The [base class](#webdriver-ports) of your tests then picks the address for the backend that the test command names. Before each test, it builds `SIMPLETEST_BASE_URL` from that address and `WEBSERVER_PORT`. The `SIMPLETEST_BASE_URL` that the no-wrapper commands export reaches only tests that don't extend the base class.
+
+To switch `WEBDRIVER_BACKEND` between runs, run the tests with the new value. `browser-start` replaces the project's own browser of the other backend, so you don't need `browser-stop` first (see [Projects that share a machine](#projects-that-share-a-machine)).
 
 ## WebDriver ports
 
-Each project records its own WebDriver port, whichever backend it uses. `browser-start` claims the first free port from 4444 and saves it in `.env`, so several projects can run these tests at the same time. 2 projects can still record the same port, such as when one claims it while the other's browser is stopped. See [Projects that share a machine](#projects-that-share-a-machine) for what happens then.
+Each project records its own WebDriver port, whichever backend it uses. `browser-start` claims the first free port from 4444 and saves it in `.env`, so several projects can run these tests at the same time. 2 projects can still record the same port, such as when 1 claims it while the other's browser is stopped (see [Projects that share a machine](#projects-that-share-a-machine)).
 
-To pin a specific port, set `WEBDRIVER_PORT` in `.env`, such as `WEBDRIVER_PORT=4450`. A value in your shell wins over the one in `.env`. While either one sets the port, `browser-start` skips the search for a free port.
+To pin a port, set `WEBDRIVER_PORT` in `.env`, such as `WEBDRIVER_PORT=4450`. `browser-start` then skips the search for a free port. A value in your shell wins over the one in `.env`.
 
-Tests reach the claimed port through the base class that the installer generates, so extend `YourExtensionFunctionalJavascriptTestBase` in place of `WebDriverTestBase`. The installer names the class after your extension's machine name. For `my_extension`, it's `MyExtensionFunctionalJavascriptTestBase` in `tests/src/FunctionalJavascript`, in the `Drupal\Tests\my_extension\FunctionalJavascript` namespace. The base class also points the browser at the webserver address for the backend, and runs Chrome headless with the default backend. A test that extends `WebDriverTestBase` directly keeps the default endpoint from `phpunit.xml`, unless it exports its own `MINK_DRIVER_ARGS_WEBDRIVER`.
+Extend the base class that the installer generates, `YourExtensionFunctionalJavascriptTestBase`, in place of `WebDriverTestBase`. The installer names it after your extension's machine name: for `my_extension`, it's `MyExtensionFunctionalJavascriptTestBase` in `tests/src/FunctionalJavascript`, in the `Drupal\Tests\my_extension\FunctionalJavascript` namespace. The base class does 3 things for your tests:
 
-The base class reads the backend, host and port from the environment, and `make` and Ahoy load them from `.env`. Without a command wrapper, the commands at the top of this page export the values that `eddy-info` resolves from your shell and `.env`. So a value set in `.env` reaches the tests in every setup. The no-wrapper Selenium commands in the preceding section pass `WEBDRIVER_BACKEND` to the 2 commands that need it, which selects the backend for that run only.
+- It connects to the claimed WebDriver port.
+- It points the browser at the webserver address for the backend.
+- It runs Chrome headless with the default backend, so the tests work without a display, such as on a CI runner.
+
+A test that extends `WebDriverTestBase` directly keeps the default endpoint from `phpunit.xml`, unless it exports its own `MINK_DRIVER_ARGS_WEBDRIVER`.
+
+A value you set in `.env` reaches the tests in every setup. The base class reads the backend, host and port from the environment, and `make` and Ahoy load them from `.env`. Without a command wrapper, the commands at the top of this page export the values that `eddy-info` resolves from your shell and `.env`. The no-wrapper Selenium commands in [Run the browser in Docker](#run-the-browser-in-docker) pass `WEBDRIVER_BACKEND` to the 2 commands that need it, so the backend applies to that run only.
 
 ## Projects that share a machine
 
 When something already holds the WebDriver port, `browser-start` acts as follows:
 
-- A browser of the selected backend that already accepts WebDriver sessions on the port gets reused, whichever project started it, since every session is independent.
+- A browser of the selected backend that already accepts WebDriver sessions on the port gets reused, whichever project started it. Every session is independent.
 - Any other browser that belongs to the project gets replaced, whichever backend it uses.
 - Any other holder, such as another project's browser of the other backend or another process, makes `browser-start` fail and name the holder.
 
 `browser-stop` and `reset` stop only the project's own browser, so another project's browser on the same port keeps running. A browser belongs to a project in these cases:
 
-- A chromedriver belongs to the project whose root is its working directory, which is where `browser-start` starts it. A chromedriver whose working directory can't be read counts as another project's.
-- A Selenium container belongs to the project whose root its `eddy.project` label holds, which `browser-start` sets when it starts the container. A container without the label counts as the project's own.
+- A chromedriver belongs to the project whose root is its working directory. `browser-start` starts it there. A chromedriver whose working directory can't be read counts as another project's.
+- A Selenium container belongs to the project whose root its `eddy.project` label holds. `browser-start` sets the label when it starts the container. A container without the label counts as the project's own.
 
 A stopped Selenium container holds no port, so it never blocks `browser-start`. The `selenium` backend replaces a stopped container, whichever project started it.

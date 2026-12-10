@@ -1,5 +1,22 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import SearchBar, { patchSearchMarkup } from '../../../src/theme/SearchBar';
+import SearchBar, { openMarkedDetails, patchSearchMarkup } from '../../../src/theme/SearchBar';
+
+// Draws a <details> block whose summary records each click and opens the
+// block, as the theme's Details component does.
+const detailsBlock = (html, open = false) => {
+  const details = document.createElement('details');
+  const clicks = [];
+
+  details.open = open;
+  details.innerHTML = `<summary>More</summary>${html}`;
+  details.querySelector('summary').addEventListener('click', (event) => {
+    event.preventDefault();
+    clicks.push(event);
+    details.open = true;
+  });
+
+  return { details, clicks };
+};
 
 describe('SearchBar', () => {
   afterEach(() => {
@@ -38,13 +55,84 @@ describe('SearchBar', () => {
     await waitFor(() => expect(input).toHaveAttribute('aria-controls', 'listbox-2'));
   });
 
-  test('stops watching the markup once removed', () => {
+  test('opens a collapsed block when the plugin highlights a term in it', async () => {
+    render(<SearchBar />);
+
+    const { details } = detailsBlock('<p>The signing key fingerprint</p>');
+
+    document.body.append(details);
+
+    const mark = document.createElement('mark');
+
+    mark.textContent = 'fingerprint';
+    details.querySelector('p').append(mark);
+
+    await waitFor(() => expect(details.open).toBe(true));
+
+    details.remove();
+  });
+
+  test('leaves collapsed blocks closed on other changes to the page', async () => {
+    render(<SearchBar />);
+
+    const { details, clicks } = detailsBlock('<p>The signing key</p>');
+
+    document.body.append(details);
+    details.querySelector('p').append(document.createElement('span'));
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(clicks).toHaveLength(0);
+
+    details.remove();
+  });
+
+  test('stops watching the markup and the page once removed', () => {
     const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect');
     const { unmount } = render(<SearchBar />);
 
     unmount();
 
-    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('openMarkedDetails', () => {
+  test.each([
+    { name: 'opens a closed block with a highlight', html: '<mark>key</mark>', open: false, expected: 1 },
+    { name: 'leaves an open block alone', html: '<mark>key</mark>', open: true, expected: 0 },
+    { name: 'leaves a closed block without a highlight alone', html: '<p>key</p>', open: false, expected: 0 },
+    { name: 'opens a block once for several highlights', html: '<mark>key</mark> and <mark>key</mark>', open: false, expected: 1 },
+  ])('$name', ({ html, open, expected }) => {
+    const root = document.createElement('div');
+    const { details, clicks } = detailsBlock(html, open);
+
+    root.append(details);
+    openMarkedDetails(root);
+
+    expect(clicks).toHaveLength(expected);
+  });
+
+  test('opens every closed block around a highlight', () => {
+    const root = document.createElement('div');
+    const inner = detailsBlock('<mark>key</mark>');
+    const outer = detailsBlock('');
+
+    outer.details.append(inner.details);
+    root.append(outer.details);
+    openMarkedDetails(root);
+
+    expect(inner.clicks).toHaveLength(1);
+    expect(outer.clicks).toHaveLength(1);
+  });
+
+  test('skips a block without a summary', () => {
+    const root = document.createElement('div');
+
+    root.innerHTML = '<details><mark>key</mark></details>';
+
+    expect(() => openMarkedDetails(root)).not.toThrow();
+    expect(root.querySelector('details').open).toBe(false);
   });
 });
 

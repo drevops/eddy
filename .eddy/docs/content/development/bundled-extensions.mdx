@@ -6,7 +6,7 @@ description: Ship a module with your theme or a theme with your module, for the 
 
 # Bundled extensions
 
-Your project is 1 extension, and it can bundle others. A theme can bring a module that provides its blocks, and a module can bring a theme for its tests. Either can carry extensions that only its tests use. The generated tool configurations name only the custom directory of your extension's type, so a bundled extension takes a few manual steps. This page covers where bundled extensions go, how to enable them on your site and in tests, and what the tooling checks.
+Your project is 1 extension, and it can bundle others. A theme can bring a module that provides its blocks, and a module can bring a theme for its tests. Either can carry extensions that only its tests use. Drupal and the linters find a bundled extension without any setup, and enabling it or running its tests takes a few manual steps. This page covers where bundled extensions go, how to enable them on your site and in tests, and what the tooling checks.
 
 ## Where they go
 
@@ -19,11 +19,11 @@ Put each bundled extension in a directory of its own. The following table lists 
 | `tests/modules/<name>/` | A module that only your tests use       | No           |
 | `tests/themes/<name>/`  | A theme that only your tests use        | No           |
 
-While you keep PHPUnit, `.gitattributes` keeps `tests/` out of the release archives that Drupal.org packages. A site that installs a release of yours then gets no test-only extensions. Without PHPUnit, the installer removes `tests/` and its `.gitattributes` entry. A `tests/` directory you add later ships in your releases until you add `tests export-ignore` to `.gitattributes`.
+With PHPUnit kept, `.gitattributes` keeps `tests/` out of the release archives that Drupal.org packages, so a site that installs a release of yours gets no test-only extensions. Without PHPUnit, the installer removes `tests/` and its `.gitattributes` entry. A `tests/` directory you add later then ships in your releases until you add `tests export-ignore` to `.gitattributes`.
 
 ## How Drupal finds them
 
-`assemble` assembles the site in the `build` directory. The paths on this page that start with `web/` are relative to `build`. `assemble` creates your extension's directory at `web/modules/custom/<your_extension>`, or `web/themes/custom/<your_extension>` for a theme. The directory holds a symlink to every top-level item of your project apart from `build`, `vendor` and hidden items, so a bundled extension arrives inside yours.
+`assemble` creates your extension's directory in `build`, at `web/modules/custom/<your_extension>` or, for a theme, `web/themes/custom/<your_extension>`. The paths on this page that start with `web/` are relative to `build`. The directory holds a symlink to every top-level item of your project apart from `build`, `vendor` and hidden items, so a bundled extension arrives inside yours.
 
 Drupal finds extensions at any depth under the site's `web/modules` and `web/themes` directories, and it reads each one's type from its own `.info.yml`. A module inside a theme's directory is found as a module, and a theme inside a module's directory as a theme.
 
@@ -32,12 +32,12 @@ Add no mapping of your own. A second symlink to the same module in `web/modules/
 A few limits apply:
 
 - Drupal skips hidden directories and directories named `src`, `lib`, `vendor`, `assets`, `css`, `files`, `images`, `js`, `misc`, `templates`, `includes`, `fixtures`, `Drupal` or `config`. The site's settings add `node_modules` and `bower_components` to that list. A bundled extension can't live in any of them.
-- Outside test runs, Drupal skips `tests/` directories, unless `$settings['extension_discovery_scan_tests']` is `TRUE`. A test-only extension exists for PHPUnit only. Put one that your development site needs too in your project's `modules/` or `themes/` directory.
-- Machine names are shared by the whole site, so give a bundled extension a name no other extension uses. Of 2 extensions of the same type that share 1 name, Drupal keeps 1 and drops the other with no warning. When a module and a theme share 1 name, the one that installs second fails.
+- Put an extension that your development site needs in your project's `modules/` or `themes/` directory. Outside test runs, Drupal skips `tests/` directories unless `$settings['extension_discovery_scan_tests']` is `TRUE`, so a test-only extension exists for PHPUnit only.
+- Give a bundled extension a machine name that no other extension on the site uses. Of 2 extensions of the same type that share 1 name, Drupal keeps 1 and drops the other with no warning. When a module and a theme share 1 name, the one that installs second fails.
 
 ## Enable a bundled extension on your site
 
-`provision` enables your extension, the `drupal/*` extensions in the `suggest` section of `composer.json` and the extensions of the install profile. A [`provision-*.sh` lifecycle script](lifecycle-scripts.mdx) in `scripts/` runs after that, so it can enable a bundled extension.
+To enable a bundled extension on your site, add a [`provision-*.sh` lifecycle script](lifecycle-scripts.mdx) to `scripts/`. `provision` enables your extension, the `drupal/*` extensions in the `suggest` section of `composer.json` and the extensions of the install profile, then runs the script.
 
 To enable a bundled module from a lifecycle script:
 
@@ -56,7 +56,7 @@ To enable a bundled module from a lifecycle script:
    For a bundled theme, use `theme:enable` in place of `pm:enable`.
 
 2. Make the script executable with `chmod +x scripts/provision-bundled.sh`.
-3. Run `provision` again with `make provision`, `ahoy provision` or `vendor/bin/eddy-provision`. The script runs at the end of every `provision`, including the one that `build` runs. `provision` reinstalls the site, so to keep the content you added, run `scripts/provision-bundled.sh` on its own from the project root.
+3. Run `provision` again with `make provision`, `ahoy provision` or `vendor/bin/eddy-provision`. The script runs at the end of every `provision`, including the one that `build` runs. `provision` reinstalls the site, so to keep the content you added, run `scripts/provision-bundled.sh` on its own from the project root instead.
 4. Confirm that the module is enabled. The following commands list the enabled modules, 1 per setup. The list includes `my_theme_blocks`:
 
    ```bash
@@ -92,10 +92,18 @@ A Functional test can also set `$defaultTheme` to a bundled theme.
 The tool configurations name only the custom directory of your extension's type, `web/modules/custom` or `web/themes/custom`. Everything you bundle sits under your extension inside that directory. The tools cover bundled extensions as follows:
 
 - PHPCS, PHPStan, Rector, Twig CS Fixer, ESLint and Stylelint check your bundled extensions along with your own code. CSpell checks the whole project apart from hidden paths.
-- PHPUnit runs the tests in your extension's `tests/src` only. To run a bundled extension's own tests, add their directories to the testsuites of `phpunit.xml`, such as `web/themes/custom/*/modules/*/tests/src/Unit`. When you target Drupal 10, add them to `phpunit.d10.xml` too. Also add the matching `tests` directory to the `<exclude>` of the coverage source, so the test classes don't count as uncovered code.
-- PHPUnit counts the `.php` files of a bundled extension toward coverage. It also counts the hook files of a bundled extension of your own type: `.module` and `.install` in a module, `.theme` in a theme. Other files, such as `.inc` files, don't count. For the hook files of the other type, add a `<directory suffix=".theme">`, `<directory suffix=".module">` or `<directory suffix=".install">` line to the coverage source.
-- Jest runs the `*.test.js` files in the `js/` directory of each extension directly inside the `dirs` of `jest.config.js`. To run a bundled extension's tests, add the directory that holds the extension, such as `web/themes/custom/my_theme/modules`, to `dirs`.
+- PHPUnit runs the tests in your extension's `tests/src` only.
+- PHPUnit counts the `.php` files of a bundled extension toward coverage. It also counts the hook files of a bundled extension of your own type: `.module` and `.install` in a module, `.theme` in a theme. Other files, such as `.inc` files, don't count.
+- Jest runs the `*.test.js` files in the `js/` directory of each extension directly inside the `dirs` of `jest.config.js`.
+
+To run a bundled extension's PHPUnit tests and measure its coverage:
+
+1. Add their directories to the testsuites of `phpunit.xml`, such as `web/themes/custom/*/modules/*/tests/src/Unit`. When you target Drupal 10, add them to `phpunit.d10.xml` too.
+2. Add the matching `tests` directory to the `<exclude>` of the coverage source, so the test classes don't count as uncovered code.
+3. For a bundled extension of the other type, add its hook files to the coverage source with a `<directory suffix=".theme">`, `<directory suffix=".module">` or `<directory suffix=".install">` line.
+
+To run a bundled extension's Jest tests, add the directory that holds the extension, such as `web/themes/custom/my_theme/modules`, to the `dirs` of `jest.config.js`.
 
 `assemble` copies these configuration files into `build`, so run `assemble` again after you edit one (see [Build the site](building.mdx)).
 
-The PHP and JavaScript tools check only the custom directory of your extension's type, and CSpell checks only your project. So an extension of the other type that `suggest` installs can't fail your checks.
+An extension of the other type that `suggest` installs can't fail your checks. The PHP and JavaScript tools check only the custom directory of your extension's type, and CSpell checks only your project.

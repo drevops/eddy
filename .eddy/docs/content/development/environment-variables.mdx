@@ -10,11 +10,11 @@ This page lists every environment variable that the Eddy commands, the tests and
 
 ## Where values come from
 
-The [tooling commands](tooling.mdx) read a variable from your shell first and from the project's `.env` file second. An empty value in your shell counts as unset. Git ignores `.env`, so it's the place for values that belong to your machine, such as the ports that `start` and `browser-start` save there.
+Put the values that belong to your machine in the project's `.env` file, which git ignores. `start` and `browser-start` save their ports there too. The [tooling commands](tooling.mdx) read a variable from your shell first and from `.env` second. An empty value in your shell counts as unset.
+
+To change a value for 1 command and leave `.env` as it is, prefix the command, such as `WEBSERVER_PORT=9000 make start`. `make` and Ahoy load `.env` into the environment of every command, and keep a variable that your shell sets to a non-empty value. A variable you export from your shell profile overrides the `.env` of every project.
 
 `XDEBUG`, `CLOUDFLARE_TUNNEL` and `LOGIN_QRCODE` are switches. Each one is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case, with or without surrounding spaces. Any other value, such as `1`, turns it on. To turn off a switch that `.env` turns on, set it to `0` in your shell.
-
-`make` and Ahoy load `.env` into the environment of every command, and keep a variable that your shell sets to a non-empty value. So a prefix such as `WEBSERVER_PORT=9000` changes a value for 1 command and leaves `.env` as it is. A variable you export from your shell profile overrides the `.env` of every project.
 
 A few variables and readers follow other rules:
 
@@ -99,7 +99,7 @@ The following table lists the deployment variables:
 | `DEPLOY_SSH_KNOWN_HOSTS`     | Variable      | The `known_hosts` entries of an SSH remote host other than `git.drupal.org` and `github.com`, 1 per line or joined by `\n`. See [SSH host keys](../deployment/README.mdx#ssh-host-keys). |
 | `DEPLOY_TAG`                 | Workflow      | The tag to deploy. The `Deploy` workflow sets it for a tag push, and `eddy-deploy` then pushes only that tag and ignores `DEPLOY_BRANCH`. Without it, `eddy-deploy` pushes the branch and no tags. |
 | `GIT_SSH_COMMAND`            | Your workflow | The command that git runs to reach an SSH remote. Defaults to `ssh`. `eddy-deploy` adds the options that turn on strict host key checking against its pinned host keys. |
-| `DEPLOY_SSH_KEY_FINGERPRINT` | Your workflow | Loads `~/.ssh/id_rsa_<fingerprint>` into the SSH agent before the push, starting an agent when `SSH_AGENT_PID` is empty. For a CI that installs keys by fingerprint. The `Deploy` workflow doesn't pass it, so set it in a workflow of your own. |
+| `DEPLOY_SSH_KEY_FINGERPRINT` | Your workflow | Loads `~/.ssh/id_rsa_<fingerprint>` into the SSH agent before the push, starting an agent when `SSH_AGENT_PID` is empty. For a CI that installs keys by fingerprint. |
 
 ## Continuous integration
 

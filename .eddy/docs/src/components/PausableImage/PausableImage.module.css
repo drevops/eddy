@@ -6,3 +6,29 @@
   display: block;
   margin-top: 0.5rem;
 }
+
+/* An animated SVG is a recorded terminal session, so it gets the frame of a
+   terminal window. A static SVG, such as a diagram, keeps its own look. */
+.terminal img {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--eddy-terminal-padding);
+  border-radius: 12px;
+  background: var(--eddy-terminal-background);
+  box-shadow: 0 16px 40px -24px rgba(6, 26, 51, 0.6);
+}
+
+.terminal button {
+  margin-top: 0.75rem;
+}
+
+.fullSize {
+  display: block;
+  cursor: zoom-in;
+}
+
+.fullSize img {
+  display: block;
+}
