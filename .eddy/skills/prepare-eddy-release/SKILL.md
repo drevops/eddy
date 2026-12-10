@@ -197,7 +197,7 @@ The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a re
 2. Read the Eddy commit the image was built from:
 
    ```bash
-   gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-build-devcontainer.yml --source-ref refs/heads/main --format json --jq '.[0].verificationResult.signature.certificate.sourceRepositoryDigest'
+   gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-publish-devcontainer.yml --source-ref refs/heads/main --format json --jq '.[0].verificationResult.signature.certificate.sourceRepositoryDigest'
    ```
 
    Call it `IMAGE_SHA`.
@@ -251,7 +251,7 @@ Open the pull request with the `/open-pr` skill. Its description lists:
 - Each new major left out, for the maintainer to decide.
 - The dev container image, its digest and the commit it was built from.
 
-CI builds every Drupal major with the new dependencies, and the `Eddy - Build devcontainer` workflow builds and tests the images under the new tag. After the pull request merges, push the tag as `RELEASING.md` describes.
+CI builds every Drupal major with the new dependencies, and the `Eddy - Publish devcontainer` workflow builds and tests the images under the new tag. After the pull request merges, push the tag as `RELEASING.md` describes.
 
 ## Command rules - CRITICAL
 

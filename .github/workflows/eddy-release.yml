@@ -109,7 +109,7 @@ jobs:
 
       # The installer of the release renders a '.devcontainer/devcontainer.json'
       # that names the images of the version, so a manual run of
-      # 'eddy-build-devcontainer.yml' releases them before the tag.
+      # 'eddy-publish-devcontainer.yml' releases them before the tag.
       - name: Check dev container images
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,7 +118,7 @@ jobs:
           # which 'DevcontainerTest' checks.
           PHP_VERSIONS: 8.3 8.4 8.5
         run: |
-          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-build-devcontainer.yml"
+          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"
           source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/devcontainer")"
           declare -A digests
 
@@ -126,13 +126,13 @@ jobs:
             image="${IMAGE_PREFIX}${php}:${RELEASE_VERSION}"
 
             if ! digest="$(docker buildx imagetools inspect "${image}" --format '{{json .Manifest.Digest}}' | jq -r .)"; then
-              echo "::error::${image} does not exist. Release the images with the 'Eddy - Build devcontainer' workflow first, as RELEASING.md describes."
+              echo "::error::${image} does not exist. Release the images with the 'Eddy - Publish devcontainer' workflow first, as RELEASING.md describes."
               exit 1
             fi
             digests[${php}]="${digest}"
 
             if ! verified="$(gh attestation verify "oci://${image}" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main --format json)"; then
-              echo "::error::${image} has no attestation from a run of 'eddy-build-devcontainer.yml' on main."
+              echo "::error::${image} has no attestation from a run of 'eddy-publish-devcontainer.yml' on main."
               exit 1
             fi
 

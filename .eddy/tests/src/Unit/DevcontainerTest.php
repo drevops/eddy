@@ -25,7 +25,7 @@ use function sort_php_versions;
  * The '.devcontainer/devcontainer.json' of a project names the image of a PHP
  * version, forwards the ports that 'start' picks from, installs the tooling and
  * keeps the build on a volume. The image comes from the Dockerfile in
- * '.eddy/devcontainer/', which the 'eddy-build-devcontainer.yml' workflow
+ * '.eddy/devcontainer/', which the 'eddy-publish-devcontainer.yml' workflow
  * builds for each PHP version and tests with its 'goss.yaml'. Each of these
  * files stays valid when another changes, so the test reads them together.
  *
@@ -173,17 +173,17 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public function testWorkflowBuildsEveryPhpVersion(): void {
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
     $this->assertSame(self::IMAGE_PREFIX, self::value($workflow, 'env', 'IMAGE_PREFIX'), 'The workflow must publish the images that the dev container names.');
 
     $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
 
-    foreach (['eddy-build-devcontainer-image', 'eddy-build-devcontainer-push-image'] as $job) {
+    foreach (['eddy-publish-devcontainer-build', 'eddy-publish-devcontainer-push-image'] as $job) {
       $this->assertSame($php_versions, self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'php'), sprintf('The %s job must cover every PHP version that a Drupal major supports.', $job));
     }
 
-    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-build-devcontainer-image', 'strategy', 'matrix', 'arch'));
+    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build', 'strategy', 'matrix', 'arch'));
 
     $step = self::releaseImageCheck();
     $this->assertSame(self::IMAGE_PREFIX, self::value($step, 'env', 'IMAGE_PREFIX'), 'The release must check the images that the dev container names.');
@@ -197,17 +197,17 @@ final class DevcontainerTest extends UnitTestCase {
    * could still be building when the installer that names it is published.
    */
   public function testWorkflowReleasesImagesBeforeTag(): void {
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
     $this->assertSame(['branches' => ['main']], self::value($workflow, 'on', 'push'), 'Only a push to main and a release run push images, never a tag.');
     $this->assertNotNull(self::value($workflow, 'on', 'workflow_dispatch', 'inputs', 'version'), 'A manual run must take the version to release.');
     $this->assertFalse(self::value($workflow, 'on', 'workflow_dispatch', 'inputs', 'version', 'required'), 'A manual run without a version builds and tests only.');
 
-    $check = 'eddy-build-devcontainer-check-version';
-    $this->assertSame($check, self::value($workflow, 'jobs', 'eddy-build-devcontainer-lint-dockerfile', 'needs'), 'The version must be checked before the builds start.');
-    $this->assertSame([$check, 'eddy-build-devcontainer-image'], self::value($workflow, 'jobs', 'eddy-build-devcontainer-push-image', 'needs'));
+    $check = 'eddy-publish-devcontainer-check-version';
+    $this->assertSame($check, self::value($workflow, 'jobs', 'eddy-publish-devcontainer-lint-dockerfile', 'needs'), 'The version must be checked before the builds start.');
+    $this->assertSame([$check, 'eddy-publish-devcontainer-build'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'needs'));
 
-    $environment = self::value($workflow, 'jobs', 'eddy-build-devcontainer-push-image', 'environment');
+    $environment = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'environment');
     $this->assertIsString($environment);
     $this->assertStringContainsString("inputs.version != '' && 'devcontainer-release'", $environment, 'The push job of a release run must wait for the approval of the devcontainer-release environment.');
 
@@ -218,7 +218,7 @@ final class DevcontainerTest extends UnitTestCase {
     $run = self::value(self::releaseImageCheck(), 'run');
     $this->assertIsString($run);
     $this->assertStringContainsString('--signer-workflow "${signer}" --source-ref refs/heads/main', $run, 'The release must verify the provenance of each image.');
-    $this->assertStringContainsString('signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-build-devcontainer.yml"', $run);
+    $this->assertStringContainsString('signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"', $run);
     $this->assertStringContainsString(':.eddy/devcontainer', $run, 'The release must check that the images come from the definition of the tag.');
   }
 
@@ -236,9 +236,9 @@ final class DevcontainerTest extends UnitTestCase {
     unset($labels['org.opencontainers.image.source']);
     ksort($labels);
 
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
-    foreach (['eddy-build-devcontainer-image' => 'labels', 'eddy-build-devcontainer-push-image' => 'annotations'] as $job => $input) {
+    foreach (['eddy-publish-devcontainer-build' => 'labels', 'eddy-publish-devcontainer-push-image' => 'annotations'] as $job => $input) {
       $steps = array_values(array_filter((array) self::value($workflow, 'jobs', $job, 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['id'] ?? NULL) === 'meta'));
       $this->assertCount(1, $steps, sprintf('The %s job must have 1 metadata step.', $job));
       $lines = self::value($steps[0], 'with', $input);
@@ -260,8 +260,8 @@ final class DevcontainerTest extends UnitTestCase {
    * Every image that a project can name gets a generated project tested in it.
    */
   public function testWorkflowTestsEveryProjectImage(): void {
-    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
-    $include = self::value($workflow, 'jobs', 'eddy-build-devcontainer-image', 'strategy', 'matrix', 'include');
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
+    $include = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build', 'strategy', 'matrix', 'include');
     $this->assertIsArray($include);
 
     $tested = [];
@@ -335,7 +335,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   public static function dataProviderRenovateTracksEveryVersion(): \Iterator {
     yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile'];
-    yield 'workflow' => ['.github/workflows/eddy-build-devcontainer.yml'];
+    yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml'];
     yield 'test workflow' => ['.github/workflows/eddy-test.yml'];
   }
 
