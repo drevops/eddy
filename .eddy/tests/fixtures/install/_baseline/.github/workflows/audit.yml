@@ -19,7 +19,7 @@ permissions: {}
 
 jobs:
   audit-repository:
-    name: Scan repository with OpenSSF Scorecard
+    name: Audit repository with OpenSSF Scorecard
 
     # Most Scorecard checks rate repository settings and history, which a pull
     # request does not change. A fork can't publish the results.
@@ -55,7 +55,7 @@ jobs:
           category: scorecard
 
   audit-code:
-    name: Scan code with CodeQL and Semgrep
+    name: Audit code with CodeQL and Semgrep
 
     if: github.event_name != 'branch_protection_rule'
 

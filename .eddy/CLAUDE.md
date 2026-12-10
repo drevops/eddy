@@ -159,7 +159,7 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 
 The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to both renders. A branch filter that a release adds to those 3 files then names the project's branches, and the 3-way merge leaves the filters the project has as they are.
 
-Keep `main` the only branch in those filters: a second branch there ships to every generated project. A new workflow that filters on branches needs a `set_workflow_branches()` call in `process_workflow_branches()`, or it ships `main` to every project: `InstallProcessTest` fails until the branch filters of every shipped workflow hold the branches the installer sets.
+Keep `main` the only branch in those filters: a second branch there ships to every generated project. The `feature/**` pull request filter of `audit.yml` sits in a `META` block, so it stays in the scaffold. A new workflow that filters on branches needs a `set_workflow_branches()` call in `process_workflow_branches()`, or it ships `main` to every project: `InstallProcessTest` fails until the branch filters of every shipped workflow hold the branches the installer sets.
 
 ## GitHub repository
 
@@ -426,9 +426,7 @@ A manual run of `eddy-mirror-tooling.yml` on `main` mirrors the commit first, th
 
 `.github/workflows/eddy-deploy-site.yml` deploys the dev site to Netlify on a push to `main` or a pull request, and the prod site to GitHub Pages on a version tag or a manual run (see [Documentation site](#documentation-site)).
 
-`.github/workflows/eddy-audit.yml` uploads OpenSSF Scorecard, CodeQL (`actions` and `javascript-typescript`) and Semgrep (`p/php` on `install.php` and `.eddy/installer`) results to code scanning. Scorecard runs on pushes to `main`, weekly and on branch protection changes, but not on pull requests, since most of its checks rate repository settings.
-
-`.github/workflows/audit.yml` is the code scanning workflow of a generated project, which the `audit` tool adds. Its jobs carry a `github.repository != 'drevops/eddy'` condition, so they skip in this repository, and `process_internal()` removes the condition from every project. Its job names differ from those of `eddy-audit.yml`, so the skipped jobs report no check that the ruleset on `main` requires.
+`.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL (`actions`, plus `javascript-typescript` when the repository holds JavaScript or TypeScript outside its dot-directories) and Semgrep (`p/php` on the whole repository) results to code scanning. Scorecard runs on pushes to `main`, weekly and on branch protection changes, but not on pull requests, since most of its checks rate repository settings. The same workflow audits the scaffold and ships to generated projects as the `audit` tool. A `META` block adds the CodeQL `paths` of the scaffold, since the JavaScript extractor skips `.eddy/docs` and `.eddy/assets` otherwise.
 
 The `eddy-*` workflows install npm packages with `npm ci --ignore-scripts`. So do the shipped workflows, `eddy-assemble` and the `lint` command of the wrappers, and the root `.npmrc` sets `ignore-scripts=true` for any other install in a project. `renovate.json` holds every new version back for 7 days, and never automerges npm `dependencies` or lock file maintenance, which moves them within their ranges. It ships to generated projects, so `RenovateConfigTest` pins that policy.
 
