@@ -8,7 +8,7 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Installation
 
-Follow this page to create a Drupal module or theme from Eddy, starting in an empty directory. Then follow the [overview](#overview) through your extension's first build, its checks and its first deployment to Drupal.org.
+Start here to create a Drupal module or theme from Eddy. You need an empty directory and a few minutes. The [overview](#overview) lists every step, from the first build to the first deployment to Drupal.org.
 
 ## Before you start
 
@@ -23,7 +23,7 @@ Make sure your machine has the following:
 - On Windows, Bash on `PATH`, such as the one that Git for Windows installs. Ahoy, `make` and the [lifecycle scripts](development/lifecycle-scripts.mdx) run their commands with it.
 - Google Chrome with a matching chromedriver, or with Node.js to download one, when you keep FunctionalJavascript tests. Docker replaces both after you set `WEBDRIVER_BACKEND=selenium` (see [FunctionalJavascript tests](testing/functional-javascript.mdx)).
 
-The installer itself needs only PHP, curl and tar: you download it with curl, and it expands the template with tar. The other tools build, check and test the site. To publish your extension, you also need a GitHub account and push access to your project's repository on Drupal.org.
+The installer itself needs only PHP, curl and tar. The other tools build, check and test the site. To publish your extension, you also need a GitHub account and push access to your project's repository on Drupal.org.
 
 ## Overview
 
@@ -37,9 +37,11 @@ The installer itself needs only PHP, curl and tar: you download it with curl, an
 8. [Configure branch protection](continuous-integration/branch-protection.mdx).
 9. [Set up deployment](deployment/setup.mdx) to Drupal.org.
 
-:::tip Starting from GitHub instead
+:::tip Starting from GitHub's Use this template
 
-Eddy is a GitHub template, so you can also create your repository with **Use this template**, clone it and run the installer in the clone. The installer then takes the repository for the README badges from the clone's `origin` remote. A clone doesn't record the Eddy release it came from. Without that record, the first [update](updating/README.mdx) can't tell your changes from the template's, so every difference comes up for a decision.
+You can also click **Use this template** on GitHub, clone the new repository and run the installer in the clone. The README badges then point at that repository.
+
+Prefer the download, though. A clone doesn't record which Eddy release it came from, so your first [update](updating/README.mdx) asks you about every line that differs from the new release.
 
 :::
 
@@ -51,9 +53,16 @@ Download the installer into a new, empty directory and run it there:
 curl -fsSL https://eddy.drevops.com/install > install.php && php install.php
 ```
 
-`https://eddy.drevops.com/install` serves the installer of the latest Eddy release. The installer downloads that release and expands it into the directory. Then it asks about your extension, renames and rewrites the template's files to match and removes what you didn't select. It shows the result of each step as it runs. At the end, it deletes itself unless you answer no to **Remove this script**, and lists your next steps. `php install.php --version` prints the release it installs.
+The installer then runs these steps and reports each one as it goes:
 
-The directory counts as empty while it holds only `install.php` and hidden entries such as `.git`, so an empty repository you've cloned works too. Create your GitHub repository without a README or a license file, because either one makes the directory non-empty. In a directory with other files, the installer works on the copy of Eddy already there when the directory holds `your_extension.info.yml` (see [Install from a download](#install-from-a-download)). Otherwise, it stops and changes nothing.
+1. Downloads the latest Eddy release and unpacks it into the directory.
+2. Asks about your extension. The [questions](#the-questions) follow.
+3. Renames and rewrites the template's files to match your answers, and removes what you didn't pick.
+4. Deletes itself, unless you answer no to **Remove this script**, and lists your next steps.
+
+`php install.php --version` prints the release it installs.
+
+A clone of an empty GitHub repository counts as an empty directory, since the installer ignores `install.php` and hidden entries such as `.git`. So create the repository without a README or a license file. In a directory with other files, the installer stops and changes nothing, unless the directory holds a copy of Eddy, which it recognizes by `your_extension.info.yml` (see [Install from a download](#install-from-a-download)).
 
 <details>
 <summary>How the installer checks the template</summary>
@@ -65,6 +74,8 @@ To install from another archive, such as a fork's, set the `INSTALL_TEMPLATE_ARC
 </details>
 
 ![php install.php asking about the extension in a terminal, then installing it](../../assets/install.svg)
+
+### The questions
 
 The installer asks the following questions:
 
@@ -83,7 +94,7 @@ The installer asks the following questions:
 
 :::tip Skip the prompts
 
-Every answer can come from an environment variable instead, which helps in scripts and for AI agents. `php install.php --help` lists the variables. Without a terminal, such as in CI, each question without its variable takes the default from the preceding table. The list includes `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`, which no question asks for. Set a variable in front of `php install.php`, such as `INSTALL_BRANCHES=1.x,2.x php install.php`.
+To script the installer or hand it to an AI agent, set the answers as environment variables in front of the command, such as `INSTALL_BRANCHES=1.x,2.x php install.php`. `php install.php --help` lists every variable, including 4 that no question asks for: `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`. Without a terminal, such as in CI, a question with no variable takes its default from the table.
 
 :::
 
