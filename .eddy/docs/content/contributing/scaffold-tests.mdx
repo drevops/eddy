@@ -69,7 +69,7 @@ Tests are tagged `p0` to `p5` so CI can run them as parallel jobs. The test of t
 
 Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. On Linux and macOS, CI also upgrades SQLite for every group except `p0`. `p5` is the only group that loads the xdebug extension in place of pcov.
 
-Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 2 sequences: `testEnvironment` runs the environment commands on a bare docroot, and `testWorkflow` builds, provisions, lints and tests the extension. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
+Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 2 sequences: `testEnvironment` runs the environment commands on a document root with no site, and `testWorkflow` builds, provisions, lints and tests the extension. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
 
 Only `p0` collects coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
