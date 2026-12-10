@@ -31,22 +31,8 @@ Confirm that the build worked: it ends with `PROVISION COMPLETE`, the site URL a
 
 `build` runs `assemble`, `start` and `provision` in turn. Each command ends by running your [lifecycle scripts](lifecycle-scripts.mdx) for its phase:
 
-```mermaid
-flowchart LR
-  subgraph assemble
-    direction TB
-    a1["Assemble the codebase"] --> a2["scripts/assemble-*.sh"]
-  end
-  subgraph start
-    direction TB
-    s1["Start the webserver"] --> s2["scripts/start-*.sh"]
-  end
-  subgraph provision
-    direction TB
-    p1["Install Drupal"] --> p2["scripts/provision-*.sh"]
-  end
-  assemble --> start --> provision
-```
+![assemble assembles the codebase, start starts the webserver and provision installs Drupal. Each phase then runs its scripts: scripts/assemble-*.sh, scripts/start-*.sh and scripts/provision-*.sh.](/img/diagrams/build-light.svg#gh-light-mode-only)
+![assemble assembles the codebase, start starts the webserver and provision installs Drupal. Each phase then runs its scripts: scripts/assemble-*.sh, scripts/start-*.sh and scripts/provision-*.sh.](/img/diagrams/build-dark.svg#gh-dark-mode-only)
 
 To run only part of the job, run the commands on their own:
 

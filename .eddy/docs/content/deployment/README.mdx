@@ -19,18 +19,8 @@ CI deploys each of these pushes after the `Test` run of that push passes:
 
 Pull requests never deploy. To deploy another branch, such as `2.x`, add it to the `push` filter. The [`update-consumer-eddy`](../updating/README.mdx) skill keeps your branches in that filter when it updates the scaffold.
 
-```mermaid
-flowchart TB
-  push["Push to a branch<br/>or a tag"] --> test["Test workflow"]
-  test -->|passes| deploy["Deploy workflow"]
-  deploy --> kind{"Tag or branch?"}
-  kind -->|tag| version{"Version on the<br/>default branch?"}
-  version -->|yes| tag["Push the tag alone"]
-  version -->|no| fail["Fail with an error"]
-  kind -->|branch| tip{"Still the tip<br/>of the branch?"}
-  tip -->|yes| branch["Push the branch alone"]
-  tip -->|no| skip["Skip with a notice"]
-```
+![A push to a branch or a tag runs the Test workflow, and the Deploy workflow runs after it passes. A tag that's a version on the default branch is pushed alone, and any other tag fails with an error. A branch whose tested commit is still its tip is pushed alone, and otherwise the push is skipped with a notice.](/img/diagrams/deploy-light.svg#gh-light-mode-only)
+![A push to a branch or a tag runs the Test workflow, and the Deploy workflow runs after it passes. A tag that's a version on the default branch is pushed alone, and any other tag fails with an error. A branch whose tested commit is still its tip is pushed alone, and otherwise the push is skipped with a notice.](/img/diagrams/deploy-dark.svg#gh-dark-mode-only)
 
 The 2 kinds of push deploy differently:
 

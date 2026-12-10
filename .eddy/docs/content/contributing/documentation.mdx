@@ -20,6 +20,7 @@ npm run serve                # Serve the built site
 npm test                     # Run the unit tests with coverage and the spell check
 npm run spellcheck           # Run only the spell check
 npm run test:accessibility   # Check the built site for accessibility issues
+npm run export-diagrams      # Export the diagrams to SVG
 ```
 
 `npm start` serves the site at `http://localhost:3000/`. `npm start` and `npm run build` first copy 2 sets of files from `.eddy/assets`: the social preview card to `static/img/social-card.png` and the 4 animated demos to `static/img/demos`. Git ignores both copies.
@@ -52,7 +53,14 @@ Every page follows these conventions:
 
   When a setup has no equivalent command, leave out its prop or leave the prop empty, and `CommandTabs` drops that tab. A first-time reader sees the first tab. After that, every tab set on the site opens on the reader's last choice. A shared link carries that choice in its `command-wrapper` query parameter. A `language` prop, `bash` by default, sets the highlighting of the commands.
 - **Images.** The animated demos stay in `.eddy/assets`. Pages import them by relative path, such as `![Building the site](../../../assets/build.svg)`, so the build fails when one goes missing. Put any other image in `static/img`: git ignores only the copies that the build makes there.
-- **Diagrams.** A `mermaid` code block renders as a [Mermaid](https://mermaid.js.org/) diagram.
+- **Diagrams.** Each diagram is a [draw.io](https://www.drawio.com/) file in `diagrams/`. Its boxes carry a white icon from [Simple Icons](https://simpleicons.org/) or [Lucide](https://lucide.dev/) on a colored circle. `npm run export-diagrams` exports every diagram to a light and a dark SVG in `static/img/diagrams/`, and git tracks both. The export needs the draw.io desktop app. When `drawio` isn't on your `PATH`, set `DRAWIO` to the app's binary, such as `/Applications/draw.io.app/Contents/MacOS/draw.io` on macOS. Show both SVGs with the same alt text, each with the suffix of its color mode:
+
+  ```md
+  ![The steps that build runs](/img/diagrams/build-light.svg#gh-light-mode-only)
+  ![The steps that build runs](/img/diagrams/build-dark.svg#gh-dark-mode-only)
+  ```
+
+  A unit test fails when a diagram is missing either export, or a page that shows both.
 - **Spelling.** CSpell checks the pages and the site's README in US English, with the words in `.eddy/docs/cspell.json`. It skips fenced code and `CommandTabs` blocks. Add a word the docs use in several places to that file. Add a word only 1 page uses to that page, as a `{/* cspell:ignore word */}` comment anywhere in it. 1 comment can list several words separated by spaces. CSpell doesn't check the words of the home page in `src/pages/index.js`.
 
 ## The home page

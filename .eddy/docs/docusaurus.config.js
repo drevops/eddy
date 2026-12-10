@@ -66,7 +66,6 @@ const config = {
   plugins: [[installer, {release: isRelease}]],
 
   markdown: {
-    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'throw',
     },
@@ -89,7 +88,6 @@ const config = {
         forceIgnoreNoIndex: true,
       }),
     ],
-    '@docusaurus/theme-mermaid',
   ],
 
   themeConfig:
@@ -171,9 +169,6 @@ const config = {
         theme: lightCodeTheme,
         darkTheme: darkCodeTheme,
         additionalLanguages: ['bash', 'json', 'php'],
-      },
-      mermaid: {
-        theme: {light: 'neutral', dark: 'dark'},
       },
       colorMode: {
         defaultMode: 'light',

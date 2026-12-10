@@ -170,14 +170,15 @@ html[data-theme='dark'] {
   color: var(--ifm-footer-link-hover-color);
 }
 
+/* A Markdown image with the GitHub color mode suffix shows in that mode
+   only. */
+[data-theme='light'] img[src$='#gh-dark-mode-only'],
+[data-theme='dark'] img[src$='#gh-light-mode-only'] {
+  display: none;
+}
+
 /* WCAG 2.5.8 minimum target size. */
 .navbar__search [class*='searchClearButton_'] {
   min-width: 24px;
   min-height: 24px;
-}
-
-/* Mermaid colors the label text with an ID selector, which only !important
-   outranks. */
-[data-theme='dark'] .docusaurus-mermaid-container .edgeLabel {
-  color: var(--ifm-color-white) !important;
 }

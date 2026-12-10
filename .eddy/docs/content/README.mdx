@@ -36,14 +36,8 @@ Eddy tests itself the way it tests a project created from it, and deploys to [dr
 
 Your repository holds the extension and a few configuration files. The commands that assemble, run and deploy it come from the [`drevops/eddy-tooling`](development/tooling.mdx) package, and both your machine and CI call them:
 
-```mermaid
-flowchart LR
-  you["You: make, ahoy<br/>or vendor/bin/eddy-*"] --> tooling["eddy-* commands<br/>(drevops/eddy-tooling)"]
-  ci["GitHub Actions:<br/>lint and test"] --> tooling
-  tooling --> site["build/<br/>Drupal site with<br/>your extension"]
-  ci -->|tests pass| deploy["Deploy workflow:<br/>eddy-deploy"]
-  deploy --> remote["Drupal.org<br/>repository"]
-```
+![You and GitHub Actions both run the eddy-* commands, which build the Drupal site in build/. After the tests pass, the deploy workflow pushes to your project's repository on Drupal.org.](/img/diagrams/overview-light.svg#gh-light-mode-only)
+![You and GitHub Actions both run the eddy-* commands, which build the Drupal site in build/. After the tests pass, the deploy workflow pushes to your project's repository on Drupal.org.](/img/diagrams/overview-dark.svg#gh-dark-mode-only)
 
 ## A quick look
 

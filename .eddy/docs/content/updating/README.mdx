@@ -29,14 +29,8 @@ curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
 
 The skill installs 2 releases in scratch directories: the release your project is on and the release it updates to. Both use the installer answers of your project. Then it merges the difference between them into your project:
 
-```mermaid
-flowchart LR
-  base["The release your<br/>project is on"] --> diff["Difference<br/>between releases"]
-  latest["The latest<br/>release"] --> diff
-  diff --> merge["3-way merge<br/>into your project"]
-  project["Your project"] --> merge
-  merge --> pr["Pull request"]
-```
+![The difference between the release your project is on and the release it updates to goes through a 3-way merge with your project, which ends in a pull request.](/img/diagrams/update-light.svg#gh-light-mode-only)
+![The difference between the release your project is on and the release it updates to goes through a 3-way merge with your project, which ends in a pull request.](/img/diagrams/update-dark.svg#gh-dark-mode-only)
 
 Only a line that both you and the release changed needs a decision. On such a line, the skill keeps your change and applies the release's change next to it. Then it builds, lints and tests the result, and opens a pull request that lists the conflicts it resolved by judgment. In a project without a [command wrapper](../development/README.mdx#commands-at-a-glance), the pull request's CI runs the lint and the tests instead.
 
