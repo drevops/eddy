@@ -84,7 +84,6 @@ final class DeployWorkflowConfigurationTest extends UnitTestCase {
     $this->assertStringContainsString('repository variable', $script);
     $this->assertStringContainsString('delete the secret', $script);
     $this->assertMatchesRegularExpression('/Eddy \d+\.\d+\.\d+ stops reading/', $script);
-    // A secret of 1 masks the digits of the release, and the link holds none.
     $this->assertStringContainsString('https://eddy.drevops.com/deployment#move-deploy_proceed-to-a-variable', $script);
     $this->assertStringContainsString('### Move `DEPLOY_PROCEED` to a variable', File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx'), 'The section that the warning links to must exist.');
   }
@@ -105,7 +104,7 @@ final class DeployWorkflowConfigurationTest extends UnitTestCase {
    * Read the release that the DEPLOY_PROCEED secret warning names.
    *
    * @return string
-   *   The release, such as 6.1.0.
+   *   The release, such as 5.7.0.
    */
   protected static function proceedSecretRemovalRelease(): string {
     $script = self::deployChild(self::deployStep(self::PROCEED_SECRET_STEP), 'run');

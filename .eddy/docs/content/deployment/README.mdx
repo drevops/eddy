@@ -101,7 +101,7 @@ With the 4 secrets and the variable set, the workflow pushes.
 
 ### Move `DEPLOY_PROCEED` to a variable
 
-When the `DEPLOY_PROCEED` variable isn't set, the `Deploy` workflow reads a `DEPLOY_PROCEED` secret instead, and its run shows a warning. Eddy 6.1.0 stops reading the secret. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`, such as `2026***29` for a date.
+When the `DEPLOY_PROCEED` variable isn't set, the `Deploy` workflow reads a `DEPLOY_PROCEED` secret instead, and its run shows a warning. Eddy 5.7.0 stops reading the secret. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`, such as `2026***29` for a date.
 
 To move the value to a variable:
 
