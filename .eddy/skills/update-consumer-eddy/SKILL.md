@@ -377,7 +377,7 @@ rm -rf .claude/skills/update-consumer-drupal-extension-scaffold
 
 The last directory holds the 4.x update skill, or the 404 page the 4.x `AGENTS.md` saved in its place. 5.x no longer ignores it by name, so a project that commits its own skills would commit it too.
 
-A change the project made in these files needs a new home: a `.devtools/` or Cloudflare hook change becomes a lifecycle script in `scripts/` or a patch for the `drevops/eddy-tooling` package in `composer.dev.json`, and CircleCI's deployment settings become GitHub Actions secrets. [The upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x) explains each. Do not move them here - list the changed files in the pull request description. With a base, Step 8's modify/delete conflicts name them. Without one, this lists the commits that touched them, template updates included:
+A change the project made in these files needs a new home: a `.devtools/` or Cloudflare hook change becomes a lifecycle script in `scripts/` or a patch for the `drevops/eddy-tooling` package in `composer.dev.json`, and CircleCI's deployment settings become GitHub Actions secrets and variables. [The upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x) explains each. Do not move them here - list the changed files in the pull request description. With a base, Step 8's modify/delete conflicts name them. Without one, this lists the commits that touched them, template updates included:
 
 ```bash
 git log --oneline -- .devtools .circleci 'scripts/*-cloudflared.sh'
@@ -544,13 +544,28 @@ Drupal 10 runs PHPUnit 9.6, which reads only doc-comment annotations such as `@c
 
 Run this when the installed version from Step 1 is 4.15.0 to 4.18.0, or when it's unknown and Step 9 ran. On those releases, `deploy.yml` deploys after every successful test run, a pull request's included: it pushes the default branch to a branch of the deploy remote named after the pull request's branch, or to the branch a 4.18.0 `DEPLOY_BRANCH` repository variable names. GitHub runs that workflow from the copy on the default branch, so this update's own pull request deploys the old way until it merges.
 
-List the repository's Actions secrets:
+List the repository's Actions secrets, then the organization secrets the repository can read:
 
 ```bash
 gh secret list
 ```
 
-When `DEPLOY_REMOTE` isn't in the list, the project doesn't deploy, so carry on. Otherwise, or when the command fails, stop before pushing. Ask the user to set the `DEPLOY_PROCEED` secret to `0` under **Settings** -> **Secrets and variables** -> **Actions** now, and back to `1` just before merging. The skill can't read a secret's value, so wait until the user confirms it's `0` or tells you to push anyway.
+```bash
+gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'
+```
+
+`gh` fills in `{owner}` and `{repo}` from the current repository. A name in either list counts as a secret below. When `DEPLOY_REMOTE` isn't a secret, the project doesn't deploy, so carry on. When `DEPLOY_REMOTE` is a secret but `DEPLOY_PROCEED` isn't, the old `deploy.yml` can't push, so carry on too. Otherwise, or when either command fails, stop before pushing.
+
+The old `deploy.yml` reads only the `DEPLOY_PROCEED` secret. What to ask the user depends on the merged `.github/workflows/deploy.yml`, which runs after the merge:
+
+- When it reads `vars.DEPLOY_PROCEED`, ask the user to add a `DEPLOY_PROCEED` variable set to `1` under **Settings** -> **Secrets and variables** -> **Actions** -> **Variables**. Then ask them to delete the repository secret, or to remove the repository from the access of the organization secret, which other repositories share. Run both lists again after the user replies, and push once `DEPLOY_PROCEED` is gone from both.
+- Otherwise, as for a named release older than the variable, ask the user to set the `DEPLOY_PROCEED` secret to `0` now, and back to `1` just before merging.
+
+The skill can't read a secret's value, so also push when the user confirms the secret is `0` or tells you to push anyway.
+
+### Check where DEPLOY_PROCEED is set
+
+Run this for every project whose merged `.github/workflows/deploy.yml` reads `vars.DEPLOY_PROCEED`. Run both lists from the check above, unless it just ran them. When either list still holds `DEPLOY_PROCEED`, the workflow reads the secret as a fallback until Eddy 5.7.0, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
 
 ### Open the pull request
 
@@ -558,9 +573,10 @@ Push the branch and open a pull request. Use the `/open-pr` skill or create the 
 
 Branch protection matches required checks by job label. When the merge changes the label of a job in `.github/workflows/`, list each old label with its new label in the description. Tell the user to require the new labels and drop the old ones before merging, because an old required check never reports and blocks the pull request.
 
-When the deployment check above found `DEPLOY_REMOTE`, end the description with what's left around the merge:
+When the `DEPLOY_PROCEED` check above found the secret, end the description with: just before merging, add a `DEPLOY_PROCEED` repository variable set to `1`, or `0` to keep deployment off. Then delete the repository secret, or remove the repository from the access of the organization secret. When the merged `deploy.yml` doesn't read the variable and the user set the secret to `0`, end it with: set the `DEPLOY_PROCEED` secret back to `1` just before merging.
 
-- Set `DEPLOY_PROCEED` back to `1` just before merging.
+When the deployment check above found `DEPLOY_REMOTE`, also end the description with what's left after the merge:
+
 - After merging, delete the branches that earlier pull requests left on the deploy remote. Each is named after a pull request's branch: `gh pr list --state all --limit 1000 --json headRefName --jq '.[].headRefName'` lists those names, and `git ls-remote --heads <deploy remote>` lists the remote's branches. Delete each match with `git push <deploy remote> --delete <branch>`, but keep the branches the project releases from, such as `1.x`, and the one `DEPLOY_BRANCH` names.
 
 ## Important notes
@@ -573,7 +589,7 @@ When the deployment check above found `DEPLOY_REMOTE`, end the description with 
 - After the merge, always verify branch references match the project.
 - A project created from a 4.x release keeps its build scripts in `.devtools/`. The release ships them as the `drevops/eddy-tooling` package instead, so Step 9 removes the directory - never restore `.devtools/` or merge changes into it. Customisations a project made there become a lifecycle hook in `scripts/` or a patch for the package in `composer.dev.json`.
 - A project created from 4.18.0 or 4.19.0 can carry the Cloudflare tunnel hooks `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh` and `scripts/stop-cloudflared.sh`. Later releases run the tunnel from the tooling package, so Step 9 removes the hooks, and a customisation made in them becomes a patch for the package in `composer.dev.json`.
-- A project on 4.15.0 to 4.18.0 that deploys from GitHub Actions deploys this update's pull request until it merges. Never push its branch until the user confirms `DEPLOY_PROCEED` is `0` or says to push anyway (Step 14).
+- A project on 4.15.0 to 4.18.0 that deploys from GitHub Actions deploys this update's pull request until it merges. Never push its branch while the `DEPLOY_PROCEED` secret exists, unless the user confirms it's `0` or says to push anyway (Step 14).
 - Run the full test suite before opening the PR to catch regressions.
 - Prefer `ahoy` or `Makefile` commands over running tools directly. For example, use `ahoy lint` instead of `composer lint`, `ahoy test` instead of `composer test`, `ahoy build` instead of running `vendor/bin/eddy-*` commands manually. Only fall back to direct commands when no `ahoy` or `Makefile` equivalent exists.
 

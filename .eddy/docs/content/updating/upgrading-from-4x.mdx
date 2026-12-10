@@ -24,7 +24,7 @@ Prepare the following before you upgrade:
   Run `git log -p -- .devtools 'scripts/*-cloudflared.sh'` and look for the commits that are yours, since it shows template updates too. An edit committed together with a template update can't be told apart in that log. The update skill finds those edits when your project's release is 4.14.0 or later and the skill can read it. Each file you changed then comes up as a modify/delete conflict, and the pull request lists the file.
 - If your project runs on CircleCI, keep its project settings at hand. Its deployment settings move to GitHub Actions (see [CircleCI is gone](#circleci-is-gone)).
 - Decide whether your extension still supports a PHP older than 8.3. The `drevops/eddy-tooling` package that replaces `.devtools/` requires PHP 8.3 or newer. A CI job on an older PHP, such as Drupal 10 on PHP 8.2, fails at "Install the tooling". Raising such a job to PHP 8.3 leaves the older PHP untested. The update skill's pull request lists the jobs that run a PHP older than 8.3.
-- On a release from 4.15.0 to 4.18.0 that deploys from GitHub Actions, set the `DEPLOY_PROCEED` secret to `0` before you start. Otherwise the upgrade pull request's test runs deploy your default branch to your Drupal.org repository (see [Deployment](#deployment)). Set it back to `1` right before you merge. When the update skill finds a `DEPLOY_REMOTE` secret, it waits to push the upgrade branch until you confirm that `DEPLOY_PROCEED` is `0` or tell it to push anyway. Its pull request then lists what's left to do around the merge.
+- On a release from 4.15.0 to 4.18.0 that deploys from GitHub Actions, move `DEPLOY_PROCEED` from a secret to a repository variable before you start. Otherwise the upgrade pull request's test runs deploy your default branch to your Drupal.org repository (see [Deployment](#deployment)). Add a `DEPLOY_PROCEED` variable set to `1`, then delete the `DEPLOY_PROCEED` secret. The 4.x `Deploy` workflow reads only the secret, so it stops deploying. The 5.x workflow reads the variable after you merge. When the update skill finds a `DEPLOY_REMOTE` secret, it pushes the upgrade branch only after the `DEPLOY_PROCEED` secret is gone. Confirm that the secret is `0`, or tell the skill to push anyway, to push sooner. Its pull request then lists what's left to do around the merge.
 
 ## Upgrade with Claude Code
 
@@ -165,8 +165,8 @@ What to do, if your project ran on CircleCI:
 - Delete `.circleci/`. The upgrade adds the GitHub Actions workflows.
 - Move the deployment settings to the repository's **Settings > Secrets and variables > Actions**, as [Set up deployment](../deployment/setup.mdx) describes:
   - The private deployment key becomes the `DEPLOY_SSH_KEY` secret. GitHub Actions doesn't need its fingerprint. Without a copy of the private key, generate a new key pair instead.
-  - `DEPLOY_REMOTE`, `DEPLOY_USER_NAME`, `DEPLOY_USER_EMAIL` and `DEPLOY_PROCEED` become secrets.
-  - `DEPLOY_BRANCH`, if you set it, becomes a repository variable.
+  - `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` become secrets.
+  - `DEPLOY_PROCEED` becomes a repository variable, and so does `DEPLOY_BRANCH`, if you set it.
   - `CODECOV_TOKEN`, if you upload coverage to Codecov, becomes a secret.
   - Each `CI_*_IGNORE_FAILURE` toggle you set becomes a repository variable (see [Allow a CI step to fail](../continuous-integration/configuration.mdx#allow-a-ci-step-to-fail)).
 - Check which branches deploy. GitHub Actions deploys tags and pushes to the branches in the `push` filter of `test.yml`. That filter lists `1.x` unless you change it, and a branch outside it stops deploying.
@@ -201,7 +201,7 @@ What to do:
 
 - If your release process relied on a tag push to update a branch, push the branch as well.
 - GitHub starts no test run for a push of more than 3 tags, or for a tag that a workflow creates with `GITHUB_TOKEN`. Those tags don't deploy. Push tags 3 at a time at most, and deploy a tag that missed its deployment as [Tags that don't deploy](../deployment/README.mdx#tags-that-dont-deploy) describes.
-- On a release from 4.15.0 to 4.18.0, set the `DEPLOY_PROCEED` secret to `0` before you start, and back to `1` right before you merge. Until you merge, the upgrade pull request still deploys the 4.x way described in this section. GitHub runs a `workflow_run` workflow, such as `Deploy`, from the copy on your default branch, so the 4.x `deploy.yml` runs until then.
+- On a release from 4.15.0 to 4.18.0, add a `DEPLOY_PROCEED` repository variable set to `1` and delete the `DEPLOY_PROCEED` secret before you start. Until you merge, the upgrade pull request still deploys the 4.x way described in this section. GitHub runs a `workflow_run` workflow, such as `Deploy`, from the copy on your default branch, so the 4.x `deploy.yml` runs until then. It reads only the secret, so without the secret it doesn't push. After you merge, the 5.x `deploy.yml` reads the variable.
 - On a release from 4.15.0 to 4.18.0, each pull request that deployed left a branch of the same name in your Drupal.org repository. After you've merged, delete those branches with `git push <remote> --delete <branch>`, where `<remote>` is your Drupal.org repository. Keep the branch that `DEPLOY_BRANCH` names and the branches you release from, such as `1.x`.
 - On a release from 4.15.0 to 4.17.0, also delete every branch named after a release tag from your Drupal.org repository. Those releases created 1 for each tag they deployed.
 
@@ -306,7 +306,7 @@ Run these checks before you merge the upgrade pull request:
 4. Check that every CI job passes on the pull request.
 5. Check that the branch filters in `.github/workflows/test.yml` and `.github/workflows/draft-release-notes.yml` list the branches you build from.
 6. Check that your branch protection rules or ruleset require the jobs that [Branch protection](../continuous-integration/branch-protection.mdx) lists for the Drupal majors you test, and no `ci/circleci: <job>` checks.
-7. If you set the `DEPLOY_PROCEED` secret to `0` for the upgrade, set it back to `1`.
+7. If you set the `DEPLOY_PROCEED` secret to `0` for the upgrade, add a `DEPLOY_PROCEED` repository variable set to `1` and delete the secret (see [Move `DEPLOY_PROCEED` to a variable](../deployment/README.mdx#move-deploy_proceed-to-a-variable)).
 
 After you merge it, confirm that the next `Deploy` run reaches your Drupal.org repository, or reports a notice that says why it didn't. On a release from 4.15.0 to 4.18.0, also delete the branches that pull requests left in your Drupal.org repository. On 4.15.0 to 4.17.0, delete the branches named after release tags too (see [Deployment](#deployment)).
 

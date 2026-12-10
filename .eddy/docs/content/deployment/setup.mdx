@@ -1,12 +1,12 @@
 ---
 title: Set up deployment
 sidebar_position: 1
-description: Create the SSH key and the repository secrets that let CI push your extension to Drupal.org.
+description: Create the SSH key, the repository secrets and the variable that let CI push your extension to Drupal.org.
 ---
 
 # Set up deployment
 
-CI pushes to your extension's Drupal.org repository with an SSH key. Follow this page to create the key and the repository secrets that turn [deployment](README.mdx) on. Use a dedicated key for each project, so you can revoke 1 key and keep the others.
+CI pushes to your extension's Drupal.org repository with an SSH key. Follow this page to create the key, the repository secrets and the variable that turn [deployment](README.mdx) on. Use a dedicated key for each project, so you can revoke 1 key and keep the others.
 
 ## Before you start
 
@@ -40,14 +40,14 @@ Make sure you have the following:
 
    Without `DEPLOY_BRANCH`, each branch deploys to the branch of the same name. Tags deploy as tags either way.
 
-Confirm that the **Actions** secrets of your repository list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`. You add `DEPLOY_PROCEED`, the secret that turns the push on, after the test in the next section.
+Confirm that the **Actions** secrets of your repository list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`. You add `DEPLOY_PROCEED`, the variable that turns the push on, after the test in the next section.
 
 ## Confirm that it works
 
-Until the `DEPLOY_PROCEED` secret is `1`, the `Deploy` job runs but stops before the push, so you can test it first:
+Until the `DEPLOY_PROCEED` variable is `1`, the `Deploy` job runs but stops before the push, so you can test it first:
 
 1. Push a commit to a branch that deploys, such as `1.x`. Confirm that the `Deploy` workflow, which starts after `Test` passes, ends with "Skip deployment because DEPLOY_PROCEED is not set to 1." That message means `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` are set. The job connects to `DEPLOY_REMOTE` only after the next step.
-2. Add the `DEPLOY_PROCEED` secret, set to `1`, in the same place as the other secrets.
+2. Add a `DEPLOY_PROCEED` repository variable, set to `1`, under **Settings > Secrets and variables > Actions > Variables**. Add it as a variable: GitHub masks a secret's value in the job log, and a secret of `1` turns every `1` in the log into `***`.
 3. Push another commit to the branch. Confirm that the commit appears in your Drupal.org repository after `Test` passes and the `Deploy` job pushes it.
 
 :::tip Other destinations
