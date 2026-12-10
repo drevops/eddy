@@ -8,11 +8,11 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Debug your extension
 
-This page covers 3 ways to find what went wrong. Step through the site's code with XDebug, watch the full output of a command or read the logs of the background processes.
+To find what went wrong, step through the site's code with XDebug, watch the full output of a command or read the logs of the background processes.
 
 ## Step-debug with XDebug
 
-`debug` starts or restarts the webserver with XDebug on. `start` restarts it with XDebug off while `XDEBUG` is off. The following commands turn XDebug on and off:
+Run `debug` to start or restart the webserver with XDebug on, and `start` to restart it with XDebug off:
 
 <CommandTabs
   make={`make debug      # Restart with XDebug enabled
@@ -23,26 +23,29 @@ ahoy start      # Restart without XDebug`}
 vendor/bin/eddy-start             # Restart without XDebug`}
 />
 
+While the `XDEBUG` variable is on in `.env` or your shell, `start` keeps XDebug on too. `XDEBUG` is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case, with or without surrounding spaces. Any other value turns XDebug on.
+
 To step-debug the site:
 
-1. Install the [XDebug](https://xdebug.org/docs/install) PHP extension on your host, and confirm that `php -v` mentions `with Xdebug`.
+1. Install the [XDebug](https://xdebug.org/docs/install) PHP extension on your host, and confirm that `php -v` mentions `with Xdebug`. With `XDEBUG` on and the extension missing, `start` stops with an error before it starts a server.
 2. Turn XDebug on with the preceding command marked `Restart with XDebug enabled`. Confirm that the `XDebug` line of `info` shows `enabled`.
 3. Start listening for debug connections in your IDE.
 4. Open a page of the site. The request starts a debug session in your IDE.
 5. When you're done, set `XDEBUG` to `0` or remove it, in `.env` and in your shell.
 6. Turn XDebug off with the preceding command marked `Restart without XDebug`.
 
-In `make` and Ahoy, `debug` has the aliases `debug-on`, `xdebug` and `xdebug-on`. `start` has the aliases `debug-off` and `xdebug-off`. `debug` leaves a webserver that already runs with XDebug as it is.
+Every request starts a debug session, because the server runs with `xdebug.mode=debug` and `xdebug.start_with_request=yes`. To skip debugging, stop listening in your IDE. A browser extension that sets the XDebug trigger has no effect here.
 
-The server runs with `xdebug.mode=debug` and `xdebug.start_with_request=yes`, so every request starts a debug session. A browser extension that sets the XDebug trigger has no effect here. To skip debugging, stop listening in your IDE.
+A few more details:
 
-`XDEBUG` is off while it's unset or empty, and for `0`, `false`, `no` and `off` in any letter case, with or without surrounding spaces. Any other value turns XDebug on. `debug` sets `XDEBUG` only for the server it starts and leaves `.env` as it is. When `XDEBUG` is on and the extension is missing, `start` stops with an error before it starts a server.
-
-Code coverage stays on [pcov](https://github.com/krakjoe/pcov), because the XDebug settings apply only to the webserver.
+- In `make` and Ahoy, `debug` has the aliases `debug-on`, `xdebug` and `xdebug-on`. `start` has the aliases `debug-off` and `xdebug-off`.
+- `debug` leaves a webserver that already runs with XDebug as it is.
+- `debug` sets `XDEBUG` only for the server it starts and leaves `.env` as it is.
+- The XDebug settings apply only to the webserver, so code coverage stays on [pcov](https://github.com/krakjoe/pcov).
 
 ## Command output
 
-The commands print their own progress as `[TASK]` and `[ OK ]` lines. They hide the output of the tools they run, such as Composer, `npm ci` and Drush, until a tool fails. Then the captured output of that tool appears. The output of your project's own commands always shows: `npm run build` and the [lifecycle scripts](lifecycle-scripts.mdx).
+The commands print their own progress as `[TASK]` and `[ OK ]` lines. The output of the tools they run, such as Composer, `npm ci` and Drush, stays hidden unless a tool fails, and then that tool's output appears. Your project's own commands always show their output: `npm run build` and the [lifecycle scripts](lifecycle-scripts.mdx).
 
 To stream the output of the tools as they run, set `DEBUG=1`:
 
@@ -55,7 +58,11 @@ vendor/bin/eddy-start
 vendor/bin/eddy-provision`}
 />
 
-`DEBUG` takes only `1`, from your shell or `.env`, and works for every command that runs these tools. Composer and npm then stream their full output. Drush streams its progress, and the results it prints stay captured. `scripts/eddy-tooling` streams its Composer output too, on the runs that install the package. Without a wrapper, `scripts/eddy-tooling` reads `DEBUG` from your shell only.
+`DEBUG=1` works from your shell or `.env`, for every command that runs these tools. Any other value changes nothing. With it, the output streams as follows:
+
+- Composer and npm stream their full output.
+- Drush streams its progress, and the results it prints stay captured.
+- `scripts/eddy-tooling` streams its Composer output on the runs that install the package. Without a wrapper, it reads `DEBUG` from your shell only.
 
 ## Logs
 
@@ -67,7 +74,9 @@ The processes that keep running after a command returns write their output to th
 | `.logs/chromedriver.log`     | The chromedriver that FunctionalJavascript tests drive.                                        |
 | `.logs/cloudflared.log`      | The [public tunnel](tunnel.mdx). Its process ID is in `.logs/cloudflared.pid`.                 |
 
-With the `selenium` backend, the browser's output stays in its Docker container. The container is named after the WebDriver port, such as `selenium-4444`. To read the output, run `docker logs selenium-4444`, with your own port in place of `4444`. `info` prints the port, and so does `vendor/bin/eddy-info webdriver-port` (see [`eddy-info` fields](tooling.mdx#eddy-info-fields)). When the download of a chromedriver fails, read `.chromedriver/install.log` for the details.
+When the download of a chromedriver fails, read `.chromedriver/install.log` for the details.
+
+With the `selenium` backend, the browser's output stays in its Docker container, `selenium-<port>`, where `<port>` is the WebDriver port. To read it, run `docker logs selenium-4444`, with your own port in place of `4444`. `info` prints the port, and so does `vendor/bin/eddy-info webdriver-port` (see [`eddy-info` fields](tooling.mdx#eddy-info-fields)).
 
 The test runs write their reports to `.logs` too:
 

@@ -8,13 +8,16 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Dev container
 
-Eddy doesn't need a container: the build runs on the PHP, Composer and Node.js of your machine. A [dev container](https://containers.dev) gives you the same environment without installing them, in GitHub Codespaces, DevPod, VS Code or any other tool that reads `.devcontainer/devcontainer.json`. It also keeps an AI agent that works on the extension away from your machine. This page covers turning it on, what the container has and the traps it avoids.
+A [dev container](https://containers.dev) runs your extension's build with PHP, Composer, Node.js and the other tools it needs, so you don't install them. Without one, the build runs on the tools of your machine. Start the container in GitHub Codespaces, DevPod, VS Code or any other tool that reads `.devcontainer/devcontainer.json`. A container also keeps an AI agent that works on the extension away from your machine.
 
 ## Turn on the dev container
 
-The installer asks "Add a dev container", which defaults to no. With yes, the project gets `.devcontainer/devcontainer.json`. To add the file to a project you've already installed, ask the update skill to turn the dev container on (see [Updating](../updating/README.mdx)). The update skill keeps the file in every later update.
+To add `.devcontainer/devcontainer.json` to a new project, answer yes to "Add a dev container" in the installer, which defaults to no. To add the file to a project you've already installed, ask the update skill to turn the dev container on (see [Updating](../updating/README.mdx)). The update skill keeps the file in every later update.
 
-Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64, with the PHP version in its name. The file uses the image of the lowest PHP version that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run. Its tag is the Eddy release that your project came from. So a Drupal 10 and 11 project installed from Eddy 5.3.0 starts `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0`.
+Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64. The file uses 1 of them, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0` in a Drupal 10 and 11 project installed from Eddy 5.3.0:
+
+- The PHP version in the name is the lowest that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run.
+- The tag is the Eddy release that your project came from.
 
 Each image has these tags:
 
@@ -24,7 +27,7 @@ Each image has these tags:
 | `latest`                   | The image of the latest release that isn't a pre-release            |
 | `canary`                   | The image built from the latest commit on the `main` branch of Eddy |
 
-A project installed from a clone of Eddy keeps the tag of the clone's own file. To try the next release before it ships, put `canary` in `.devcontainer/devcontainer.json` by hand. [Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version.
+[Renovate](../updating/renovate.mdx) moves a release tag to each later Eddy release with the same major version. To try the next release before it ships, put `canary` in `.devcontainer/devcontainer.json` by hand. A project installed from a clone of Eddy keeps the tag of the clone's own file.
 
 ## Start the container
 
@@ -39,7 +42,7 @@ Run each of these from the root of your project. The tool pulls the image and st
 
 Codespaces builds the container from the branch on GitHub, so commit and push `.devcontainer/devcontainer.json` to that branch first.
 
-After the tool creates the container, the container runs `scripts/eddy-tooling` to install the [tooling commands](tooling.mdx). VS Code can open the container before that command finishes. Wait for it to finish, then build the site as you would on your machine:
+After the tool creates the container, the container runs `scripts/eddy-tooling` to install the [tooling commands](tooling.mdx). VS Code can open the container before that command finishes, so wait for it. Then build the site as you would on your machine:
 
 <CommandTabs
   make={`make build`}
@@ -55,13 +58,15 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 
 Your container runs the image of your lowest PHP version, so a newer Drupal major can need another image. For example, a Drupal 10, 11 and 12 project runs the PHP 8.3 image. Drupal 12 needs PHP 8.5, so `assemble` stops with an error when you build Drupal 12 there.
 
-To build Drupal 12, start the PHP 8.5 image at the tag your current image has. With DevPod, start a separate workspace with an `--id` that no other workspace uses, shown here as `my-extension-php85`. DevPod saves the image of a workspace, so your project's own workspace keeps the image in `.devcontainer/devcontainer.json`:
+To build Drupal 12, start the PHP 8.5 image at the tag your current image has.
+
+With DevPod, start a separate workspace with an `--id` that no other workspace uses, such as `my-extension-php85`:
 
 ```bash
 devpod up . --id my-extension-php85 --ide none --devcontainer-image ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0
 ```
 
-Remove that workspace with `devpod delete my-extension-php85` after you finish with Drupal 12.
+DevPod saves the image of each workspace, so your project's own workspace keeps the image in `.devcontainer/devcontainer.json`. After you finish with Drupal 12, remove the separate workspace with `devpod delete my-extension-php85`.
 
 With the other tools, change the image in `.devcontainer/devcontainer.json` and rebuild the container. Change the image back before you commit, so the file keeps the PHP version of the `test-php-min-*` jobs.
 
@@ -78,13 +83,13 @@ With the other tools, change the image in `.devcontainer/devcontainer.json` and 
 
 Before Eddy publishes an image, CI checks each of these with [goss](https://github.com/goss-org/goss), and that Chromium answers a WebDriver session.
 
-An editor can pass the locale of your machine, such as `en_AU.UTF-8`, into a terminal. Bash warns when that locale is missing from the container, so the image has the `en_AU`, `en_CA`, `en_GB`, `en_IE`, `en_NZ` and `en_US` UTF-8 locales. The image also sets `LC_ALL` to `C.UTF-8`, so `perl` and `apt` print no warning for any locale. To stop the bash warning for another locale, add these commands to the `postCreateCommand` of your project, with your locale in place of `de_DE`:
+An editor can pass the locale of your machine, such as `en_AU.UTF-8`, into a terminal. Bash warns when the container lacks that locale. The image has the `en_AU`, `en_CA`, `en_GB`, `en_IE`, `en_NZ` and `en_US` UTF-8 locales. It also sets `LC_ALL` to `C.UTF-8`, so `perl` and `apt` print no warning for any locale. To stop the bash warning for another locale, add these commands to the `postCreateCommand` of your project, with your locale in place of `de_DE`:
 
 ```bash
 sudo sed -i 's/^# de_DE.UTF-8 UTF-8$/de_DE.UTF-8 UTF-8/' /etc/locale.gen && sudo locale-gen
 ```
 
-To add a PHP extension, run `sudo docker-php-ext-install` with its name. An extension that links to a system library needs that library's `-dev` package first. The image holds no package lists, so run `sudo apt-get update` before `sudo apt-get install`. The extension lasts until the container is removed, so add both commands to the `postCreateCommand` of your project to keep it.
+To add a PHP extension, run `sudo docker-php-ext-install` with its name. For an extension that links to a system library, install that library's `-dev` package first, with `sudo apt-get update` before `sudo apt-get install`: the image holds no package lists. An extension lasts only until the container is removed. To keep it, add the commands to the `postCreateCommand` of your project.
 
 ## Verify the image
 
@@ -96,13 +101,19 @@ gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 --rep
 
 ## Reach the site
 
-`start` picks a free port from 8000 to 8099 (see [Webserver](webserver.mdx)), so the file labels that whole range. VS Code and Codespaces forward each port when `start` listens on it, and offer to open it. To forward a port by hand, add it in their **Ports** view. The Dev Containers CLI forwards no ports, so with the CLI, set `CLOUDFLARE_TUNNEL=1` to reach the site (see [Public tunnel](tunnel.mdx)). The image sets `WEBSERVER_HOST=127.0.0.1`: `localhost` is `::1` in the container, and a forwarded port connects to `127.0.0.1`. The login links that `provision` and `login` print then open in your own browser.
+`start` picks a free port from 8000 to 8099 (see [Webserver](webserver.mdx)), and the file labels that whole range. How you reach the site depends on your tool:
+
+- VS Code and Codespaces forward each port when `start` listens on it, and offer to open it. To forward a port by hand, add it in their **Ports** view.
+- The Dev Containers CLI forwards no ports. Set `CLOUDFLARE_TUNNEL=1` to reach the site (see [Public tunnel](tunnel.mdx)).
+
+The image sets `WEBSERVER_HOST=127.0.0.1`, because `localhost` is `::1` in the container and a forwarded port connects to `127.0.0.1`. The login links that `provision` and `login` print then open in your own browser.
 
 ## The build directory
 
-`build` sits on a Docker volume outside your workspace, and so does the Rector cache in `build/.rector`. A volume is faster than a workspace that Docker Desktop shares from your machine, and file locks work on it (see [Traps](#traps)). `assemble` empties the volume in place of removing it. `reset` leaves the empty directory behind.
+The container keeps `build` on a Docker volume outside your workspace, with the Rector cache in `build/.rector`. A volume is faster than a workspace that Docker Desktop shares from your machine, and file locks work on it (see [Traps](#traps)). The volume changes 2 things:
 
-Docker creates the directory in your workspace for the volume. On a Linux machine, root owns that empty `build` directory outside the container, so remove it with `sudo` if you need to.
+- `assemble` empties `build` without removing the directory, and `reset` leaves the empty directory behind.
+- Docker creates an empty `build` directory in your workspace for the volume. On a Linux machine, root owns that directory outside the container, so remove it with `sudo` if you need to.
 
 ## Traps
 

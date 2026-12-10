@@ -8,7 +8,7 @@ import CommandTabs from '@site/src/components/CommandTabs';
 
 # Coding standards
 
-`lint` checks the codebase with every linter you kept in the installer, and `lint-fix` runs the ones that can fix what they find. Both stop at the first tool that fails. This page lists the tools, where they run and how to fix what they report.
+Run `lint` to check the codebase with every linter you kept in the installer, and `lint-fix` to run the ones that can fix what they find. Both stop at the first tool that fails. This page lists the tools, where they run and how to fix what they report.
 
 To check and fix the codebase, run the following commands:
 
@@ -32,7 +32,7 @@ npm run lint-spell`}
 
 ## The tools
 
-Locally, `lint` runs the tools in the order of the following table, while CI runs CSpell first (see [In CI](#in-ci)). The configuration files live in your project root, and CI reads the same files. So 1 edit changes a rule on your machine and in CI. The PHP and JavaScript tools read copies that [`assemble`](building.mdx#what-assemble-does) makes, as [Where they run](#where-they-run) explains.
+To change a rule on your machine and in CI, edit the tool's configuration file in your project root. Locally, `lint` runs the tools in the order of the following table. CI runs CSpell first (see [In CI](#in-ci)).
 
 | Tool                                                            | What it checks                                                                                  | Configuration                         | Fixes |
 |-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------|---------------------------------------|-------|
@@ -46,11 +46,16 @@ Locally, `lint` runs the tools in the order of the following table, while CI run
 
 ## Where they run
 
-The PHP and JavaScript tools run from the `build` directory, where the assembled site holds Drupal core and your dependencies. So run `assemble`, or [build the site](building.mdx), before you lint. ESLint and Stylelint check the extension through its directory in the site. They run only when the build installed the frontend dependencies. Otherwise `lint` and `lint-fix` skip them without a warning (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
+Run `assemble`, or [build the site](building.mdx), before you lint. The PHP and JavaScript tools run from the `build` directory, where the assembled site holds Drupal core and your dependencies.
 
-`assemble` copies the configuration files of the PHP and JavaScript tools into `build`, so an edit to one applies after the next `assemble`. Edit the files in your project root, since the next `assemble` replaces the copies in `build`.
+These tools read copies of their configuration files, which [`assemble`](building.mdx#what-assemble-does) makes in `build`. After you edit 1 of these files in your project root, run `assemble` again to refresh its copy.
 
-CSpell runs from the project root and reads `.cspell.json` in place. It installs the root `package.json` dependencies first when `node_modules` is missing. It checks every text file that git doesn't ignore. It skips hidden files and directories, such as `.github`. It also skips the paths in the `ignorePaths` of `.cspell.json`.
+ESLint and Stylelint check the extension through its directory in the site. They run only when the build installed the frontend dependencies, and `lint` and `lint-fix` skip them without a warning otherwise (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
+
+CSpell runs from the project root and reads `.cspell.json` in place. When `node_modules` is missing, `lint` installs the root `package.json` dependencies first. CSpell checks every text file that git doesn't ignore, apart from these:
+
+- Hidden files and directories, such as `.github`
+- The paths in the `ignorePaths` of `.cspell.json`
 
 ## Fix what the linters report
 
@@ -77,9 +82,9 @@ CSpell checks prose, code and inline code in Markdown, and skips fenced code blo
 
 ## Single Directory Components
 
-`lint-sdc` validates the `*.component.yml` definitions and Twig templates in your `components` directory with [SDC Devel](https://www.drupal.org/project/sdc_devel). It needs the provisioned site, so `lint` leaves it out. After you add a `components` directory, run `assemble`, `start` and `provision` again, so the build links the directory and Drupal finds the components. `assemble` stops the PHP server, and `start` brings the site back.
+`lint-sdc` validates the `*.component.yml` definitions and Twig templates in your `components` directory with [SDC Devel](https://www.drupal.org/project/sdc_devel). It needs the provisioned site, so `lint` leaves it out.
 
-To validate the components, run the following command:
+After you add a `components` directory, run `assemble`, `start` and `provision` again. `assemble` links the directory into the build and stops the PHP server, `start` brings the site back and `provision` reinstalls the site, so Drupal finds the components. Then validate the components with the following command:
 
 <CommandTabs
   make={`make lint-sdc`}
@@ -87,12 +92,12 @@ To validate the components, run the following command:
   none={`vendor/bin/eddy-lint-sdc`}
 />
 
-It prints every finding and fails on a Warning or a more severe finding. To fail on less severe findings too, or only on more severe ones, set `SDC_DEVEL_FAIL_LEVEL`, such as `SDC_DEVEL_FAIL_LEVEL=notice`. An extension without a `components` directory passes without any check. [`eddy-lint-sdc`](tooling.mdx#eddy-lint-sdc) covers the rest of its behavior.
+The command prints every finding and fails on a Warning or a more severe finding. To move that threshold, set `SDC_DEVEL_FAIL_LEVEL`, such as `SDC_DEVEL_FAIL_LEVEL=notice`. An extension without a `components` directory passes without any check. [`eddy-lint-sdc`](tooling.mdx#eddy-lint-sdc) covers the rest of its behavior.
 
-CI runs it in every `test` job, after the job provisions the site. Its ignore-failure variable is `CI_SDC_DEVEL_IGNORE_FAILURE`, and the job log shows every finding either way.
+CI runs `lint-sdc` in every `test` job, after the job provisions the site. Its ignore-failure variable is `CI_SDC_DEVEL_IGNORE_FAILURE`. The job log shows every finding either way.
 
 ## In CI
 
-CI runs the same tools in its `lint` jobs, 1 per Drupal major you test. Each tool runs in a step of its own, apart from ESLint and Stylelint, which share 1. CSpell runs first, then the others in the order of the table. A step that fails stops the job, so the steps after it don't run.
+CI runs the same tools in its `lint` jobs, 1 per Drupal major you test. CSpell runs first, then the others in the order of the table. Each tool has a step of its own, apart from ESLint and Stylelint, which share 1. A step that fails stops the job, and the steps after it don't run.
 
-To let a step fail without failing the job while you work through its findings, set the step's [ignore-failure variable](../continuous-integration/configuration.mdx#allow-a-ci-step-to-fail). It's a repository variable, so it covers that step in every `lint` job. The steps after it then still run.
+To let a step fail without failing the job, such as while you work through its findings, set the step's [ignore-failure variable](../continuous-integration/configuration.mdx#allow-a-ci-step-to-fail). It's a repository variable, so it covers that step in every `lint` job. The steps after it then still run.

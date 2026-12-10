@@ -6,13 +6,13 @@ description: The drevops/eddy-tooling package holds the commands that build, run
 
 # Tooling package
 
-The commands that assemble, start, provision and deploy your extension come from the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) Composer package, so fixes reach your project through a version constraint. The `make` and Ahoy commands and CI call them, and you can run them yourself as `vendor/bin/eddy-<command>` from the project root. This page covers how the package gets installed, what each command does and how to change one.
+The commands that assemble, start, provision and deploy your extension come from the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) Composer package. The `make` and Ahoy commands and CI call them, and you can run them yourself as `vendor/bin/eddy-<command>` from the project root. The package's version constraint decides which fixes reach your project. This page covers how the package gets installed, what each command does and how to change one.
 
 The package is published from the `.eddy/tooling` directory of Eddy, and its own repository is a read-only mirror. Report bugs and propose changes in [drevops/eddy](https://github.com/drevops/eddy/issues).
 
 ## How it's installed
 
-Your project's `composer.json` belongs to the extension, and the tooling assembles the Drupal site into `build` itself. So `scripts/eddy-tooling` installs the package into `vendor/`, with each command in `vendor/bin/eddy-*`. `make` and Ahoy run the installer before the commands that need it, and CI runs it as a step of its own. Without `make` or Ahoy, run it yourself first:
+`scripts/eddy-tooling` installs the package into `vendor/`, with each command in `vendor/bin/eddy-*`. The package stays out of your project's `composer.json`, which belongs to the extension, and the tooling assembles the Drupal site into `build` itself. `make` and Ahoy run the installer before the commands that need it, and CI runs it as a step of its own. Without `make` or Ahoy, run it yourself first:
 
 ```bash
 scripts/eddy-tooling
@@ -26,7 +26,7 @@ The version constraint lives in `composer.dev.json`:
 }
 ```
 
-Keep the `~` constraint. It accepts patch releases and holds the minor version, so CI picks up fixes on its own. A new minor version arrives only with the next [scaffold update](../updating/README.mdx). A scaffold update also raises the constraint whenever the new scaffold needs a newer release. The next run of the installer then replaces a release that lacks what the scaffold calls.
+Keep the `~` constraint, which accepts patch releases and holds the minor version. CI then picks up fixes on its own. A new minor version arrives only with the next [scaffold update](../updating/README.mdx), which raises the constraint whenever the new scaffold needs a newer release. The next run of the installer then replaces an installed release that lacks what the scaffold calls.
 
 The installer records what it installed in `vendor/eddy-tooling.json`, and runs Composer only in these cases:
 
@@ -35,9 +35,11 @@ The installer records what it installed in `vendor/eddy-tooling.json`, and runs 
 - `vendor/eddy-tooling.json` is missing, such as after [`reset`](building.mdx#other-commands-along-the-way) removes `vendor/`.
 - A command of the installed package is missing from `vendor/bin`.
 
-Otherwise it exits without running Composer, so running it before each command adds almost no time. A local checkout keeps its patch release until `vendor/` is removed. CI installs from scratch, so it takes the newest patch release on every run. To take the newest patch release locally and keep `vendor/`, delete `vendor/eddy-tooling.json`. The installer reinstalls the package the next time it runs.
+Otherwise it exits without running Composer and adds almost no time before each command.
 
-The package requires PHP 8.3 or newer, so every CI job and local build that installs it needs PHP 8.3 or newer too.
+A local checkout keeps its patch release until `vendor/` is removed. CI installs from scratch and takes the newest patch release on every run. To take the newest patch release locally and keep `vendor/`, delete `vendor/eddy-tooling.json`. The installer reinstalls the package on its next run.
+
+The package requires PHP 8.3 or newer, so every CI job and local build that installs it needs that PHP too.
 
 :::warning Leave `scripts/eddy-tooling` as it is
 
@@ -101,7 +103,12 @@ Apart from `webdriver-host`, a value that can't be resolved, such as the Drupal 
 
 `vendor/bin/eddy-lint-sdc` validates the components in your extension's `components` directory with the `sdc-devel:validate` Drush command of [`drupal/sdc_devel`](https://www.drupal.org/project/sdc_devel). That Drush command exits with code `0` whatever it finds, so `eddy-lint-sdc` reads its report and sets the exit code itself.
 
-It needs `drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, which the installer adds when you keep SDC Devel, and a provisioned site. A `components` directory you add later has no link in the build until you run `build` again. The `lint-sdc` command of `make` and Ahoy runs it.
+The `lint-sdc` command of `make` and Ahoy runs it. `eddy-lint-sdc` needs 2 things:
+
+- `drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, which the installer adds when you keep SDC Devel
+- A provisioned site
+
+A `components` directory you add later has no link in the build until you run `build` again.
 
 The command works as follows:
 
@@ -120,7 +127,9 @@ The commands print their own progress and hide the output of the tools they run,
 
 ## Patch the package
 
-The package is installed into `vendor/`, so an edit made there is lost on the next install. To change what a command does, declare a patch for the package in `composer.dev.json`, next to its version constraint:
+The package is installed into `vendor/`, so an edit made there is lost on the next install. To change what a command does, patch the package. Use a patch only when a [lifecycle script](lifecycle-scripts.mdx) can't do the job: a script adds a step to a phase, and a patch changes the command itself. A patch can also stop applying when a tooling release changes the lines it touches.
+
+Declare the patch in `composer.dev.json`, next to the package's version constraint:
 
 ```json
 "extra": {
@@ -132,9 +141,12 @@ The package is installed into `vendor/`, so an edit made there is lost on the ne
 }
 ```
 
-The installer reads patches for the package from `composer.dev.json` only, and applies them with [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches). A patch for the package in your extension's `composer.json` never reaches the tooling. Local patch paths are relative to the project root. The site build leaves out the package and its patch declarations, so it never applies them. The patch files still reach `build/patches` with the rest of the `patches` directory.
+The installer applies these patches with [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches). Follow these rules:
 
-Use a patch only when a [lifecycle script](lifecycle-scripts.mdx) can't do the job. A script adds a step to a phase, while a patch changes the command itself. A patch can also stop applying when a tooling release changes the lines it touches.
+- Declare the patch in `composer.dev.json` only. A patch for the package in your extension's `composer.json` never reaches the tooling.
+- Write a local patch path relative to the project root.
+
+The site build leaves out the package and its patch declarations, so it never applies these patches. The patch files still reach `build/patches` with the rest of the `patches` directory.
 
 ## How the package is tested
 
