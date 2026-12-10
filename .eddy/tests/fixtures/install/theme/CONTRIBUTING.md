@@ -7,7 +7,7 @@
  ahoy test-unit -- --group=wip
  ahoy test-unit -- --filter=MyUnitTest::testSomething
  ```
-@@ -241,7 +241,7 @@
+@@ -243,7 +243,7 @@
  export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
  cd build
  php -d pcov.directory=.. vendor/bin/phpunit \
