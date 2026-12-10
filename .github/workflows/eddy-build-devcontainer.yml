@@ -9,17 +9,17 @@ name: Eddy - Build devcontainer
 # also generate a module with the dev container and build, lint and test it
 # inside a container of that image.
 #
-# A push to 'main' pushes the images as 'canary', and a version tag as the
-# version, plus 'latest' when the version is the newest release without a
-# suffix. A pull request pushes nothing.
+# A push to 'main' pushes the images as 'canary'. A manual run on 'main' with
+# a version releases the images: it pushes them as the version, plus 'latest'
+# when the version is the newest release without a suffix, after the
+# 'devcontainer-release' environment is approved. The version tag of Eddy
+# comes after, and 'eddy-release.yml' stops unless the images exist under it.
+# A pull request, and a manual run without a version, push nothing.
 
 on:
   push:
     branches:
       - main
-    tags:
-      - '[0-9]+.[0-9]+.[0-9]+'
-      - '[0-9]+.[0-9]+.[0-9]+-*'
 
   pull_request:
     branches:
@@ -34,22 +34,100 @@ on:
       - 'install.php'
 
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release the images as, such as 5.4.0, with no 'v'. Leave it empty to build and test only.
+        required: false
+        type: string
 
 permissions: {}
 
+# A release run has a group of its own, so a later push to 'main' doesn't
+# replace it while it waits.
 concurrency:
-  group: eddy-build-devcontainer-${{ github.ref }}
+  group: eddy-build-devcontainer-${{ github.ref }}-${{ inputs.version }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
-  # Only a push to this repository pushes images, never a fork or a pull
-  # request.
-  PUSH_IMAGES: ${{ github.repository == 'drevops/eddy' && github.event_name == 'push' }}
+  # Only a push to 'main' of this repository, or a release run on it, pushes
+  # images, never a fork or a pull request.
+  PUSH_IMAGES: ${{ github.repository == 'drevops/eddy' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.version != '')) }}
 
 jobs:
+  # Checks the version of a release run before the builds start. Every other
+  # run passes through with no checks.
+  eddy-build-devcontainer-check-version:
+    name: Check version
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read the release tags and the releases.
+
+    outputs:
+      latest: ${{ steps.version.outputs.latest }}
+
+    steps:
+      - name: Checkout code
+        if: inputs.version != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A published version keeps the images that its release checked. Its
+      # tag alone doesn't count, so after 'eddy-release.yml' stops on missing
+      # images, they can be released under the pushed tag. A release older
+      # than the newest one, such as a patch of an earlier minor, leaves
+      # 'latest' on the newest release, and a pre-release never takes it.
+      - name: Check version
+        id: version
+        if: inputs.version != ''
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          [ "${GITHUB_REF}" = "refs/heads/${DEFAULT_BRANCH}" ] || { echo "::error::Release the images from '${DEFAULT_BRANCH}', not from '${GITHUB_REF}'."; exit 1; }
+          [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'${RELEASE_VERSION}' is not a version such as 5.4.0 or 5.4.0-rc.1."; exit 1; }
+
+          if ! published="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"; then
+            echo "::error::Could not list the releases of ${GITHUB_REPOSITORY}."
+            exit 1
+          fi
+          if grep -qxF "${RELEASE_VERSION}" <<< "${published}"; then
+            echo "::error::Eddy ${RELEASE_VERSION} is published, so its images can't change. Release a new version."
+            exit 1
+          fi
+          if [[ "${RELEASE_VERSION}" == *-* ]] && grep -qxF "${RELEASE_VERSION%%-*}" <<< "${published}"; then
+            echo "::error::Eddy ${RELEASE_VERSION%%-*} is published, so '${RELEASE_VERSION}' can't be a pre-release of it."
+            exit 1
+          fi
+
+          latest=false
+          if [[ "${RELEASE_VERSION}" != *-* ]]; then
+            highest="$(printf '%s\n%s\n' "$(git tag --list --merged "${GITHUB_SHA}")" "${RELEASE_VERSION}" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+            if [ "${highest}" = "${RELEASE_VERSION}" ]; then latest=true; fi
+          fi
+          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
+
+          # The reviewer of the push job reads what it releases from here.
+          tags="\`${RELEASE_VERSION}\`"
+          if [ "${latest}" = true ]; then tags="${tags}, \`latest\`"; fi
+          {
+            echo "## Dev container images ${RELEASE_VERSION}"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Source commit | [\`${GITHUB_SHA}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}) |"
+            echo "| Tags | ${tags} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
   eddy-build-devcontainer-lint-dockerfile:
     name: Lint Dockerfile
+
+    needs: eddy-build-devcontainer-check-version
 
     runs-on: ubuntu-26.04
 
@@ -261,14 +339,19 @@ jobs:
   eddy-build-devcontainer-push-image:
     name: Push image
 
-    needs: eddy-build-devcontainer-image
+    needs:
+      - eddy-build-devcontainer-check-version
+      - eddy-build-devcontainer-image
 
-    if: github.repository == 'drevops/eddy' && github.event_name == 'push'
+    if: github.repository == 'drevops/eddy' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.version != ''))
 
     runs-on: ubuntu-26.04
 
+    # The required reviewer of this environment approves every release of the
+    # images. A push to 'main' runs in no environment.
+    environment: ${{ inputs.version != '' && 'devcontainer-release' || '' }}
+
     permissions:
-      contents: read # Read the history to check the release tag.
       packages: write # Push the multi-architecture manifest.
       id-token: write # Sign the image attestation.
       attestations: write # Record the image attestation.
@@ -278,36 +361,6 @@ jobs:
         php: ['8.3', '8.4', '8.5']
 
     steps:
-      - name: Checkout code
-        if: github.ref_type == 'tag'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      # The release tag becomes the image tag.
-      - name: Check the release tag
-        if: github.ref_type == 'tag'
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '${GITHUB_REF_NAME}' is not a version."; exit 1; }
-          git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${GITHUB_REF_NAME}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
-
-      # A release older than the newest one, such as a patch of an earlier
-      # minor, leaves 'latest' on the newest release. A pre-release never
-      # matches, and neither does a tag off the default branch, which never
-      # pushes images.
-      - name: Check whether the release is the newest
-        id: newest
-        if: github.ref_type == 'tag'
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          newest="$(git tag --list --merged "origin/${DEFAULT_BRANCH}" --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
-          if [ "${newest}" = "${GITHUB_REF_NAME}" ]; then latest=true; else latest=false; fi
-          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
-
       - name: Set the image name
         env:
           PHP: ${{ matrix.php }}
@@ -331,7 +384,8 @@ jobs:
           password: ${{ github.token }}
 
       # GitHub Container Registry shows the annotations of the index, so they
-      # take the labels of the Dockerfile too.
+      # take the labels of the Dockerfile too. A release run tags the version,
+      # and a push to 'main' tags 'canary'.
       - name: Name the tags
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -347,9 +401,8 @@ jobs:
             org.opencontainers.image.licenses=GPL-2.0-or-later
             org.opencontainers.image.vendor=DrevOps
           tags: |
-            type=raw,value=canary,enable={{is_default_branch}}
-            type=ref,event=tag
-            type=raw,value=latest,enable=${{ steps.newest.outputs.latest == 'true' }}
+            type=raw,value=${{ inputs.version || 'canary' }}
+            type=raw,value=latest,enable=${{ needs.eddy-build-devcontainer-check-version.outputs.latest == 'true' }}
 
       - name: Join the architectures under the tags
         working-directory: ${{ runner.temp }}/digests

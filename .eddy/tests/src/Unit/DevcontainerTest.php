@@ -184,6 +184,42 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-build-devcontainer-image', 'strategy', 'matrix', 'arch'));
+
+    $step = self::releaseImageCheck();
+    $this->assertSame(self::IMAGE_PREFIX, self::value($step, 'env', 'IMAGE_PREFIX'), 'The release must check the images that the dev container names.');
+    $this->assertSame(implode(' ', $php_versions), self::value($step, 'env', 'PHP_VERSIONS'), 'The release must check the image of every PHP version that a Drupal major supports.');
+  }
+
+  /**
+   * The images of a version are released before its tag, which checks them.
+   *
+   * A tag push starts the release, so an image that the tag pushed itself
+   * could still be building when the installer that names it is published.
+   */
+  public function testWorkflowReleasesImagesBeforeTag(): void {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-build-devcontainer.yml'));
+
+    $this->assertSame(['branches' => ['main']], self::value($workflow, 'on', 'push'), 'Only a push to main and a release run push images, never a tag.');
+    $this->assertNotNull(self::value($workflow, 'on', 'workflow_dispatch', 'inputs', 'version'), 'A manual run must take the version to release.');
+    $this->assertFalse(self::value($workflow, 'on', 'workflow_dispatch', 'inputs', 'version', 'required'), 'A manual run without a version builds and tests only.');
+
+    $check = 'eddy-build-devcontainer-check-version';
+    $this->assertSame($check, self::value($workflow, 'jobs', 'eddy-build-devcontainer-lint-dockerfile', 'needs'), 'The version must be checked before the builds start.');
+    $this->assertSame([$check, 'eddy-build-devcontainer-image'], self::value($workflow, 'jobs', 'eddy-build-devcontainer-push-image', 'needs'));
+
+    $environment = self::value($workflow, 'jobs', 'eddy-build-devcontainer-push-image', 'environment');
+    $this->assertIsString($environment);
+    $this->assertStringContainsString("inputs.version != '' && 'devcontainer-release'", $environment, 'The push job of a release run must wait for the approval of the devcontainer-release environment.');
+
+    $release = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-release.yml'));
+    $this->assertSame(['tags' => ['[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+-*']], self::value($release, 'on', 'push'));
+    $this->assertSame('eddy-release-check-tag-and-tooling', self::value($release, 'jobs', 'eddy-release-build-installer', 'needs'), 'The images must be checked before the installer is built.');
+
+    $run = self::value(self::releaseImageCheck(), 'run');
+    $this->assertIsString($run);
+    $this->assertStringContainsString('--signer-workflow "${signer}" --source-ref refs/heads/main', $run, 'The release must verify the provenance of each image.');
+    $this->assertStringContainsString('signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-build-devcontainer.yml"', $run);
+    $this->assertStringContainsString(':.eddy/devcontainer', $run, 'The release must check that the images come from the definition of the tag.');
   }
 
   /**
@@ -543,6 +579,23 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     return $matches['tag'];
+  }
+
+  /**
+   * Read the step of the release workflow that checks the images.
+   *
+   * @return array<mixed>
+   *   The step.
+   */
+  protected static function releaseImageCheck(): array {
+    $release = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-release.yml'));
+    $steps = array_values(array_filter((array) self::value($release, 'jobs', 'eddy-release-check-tag-and-tooling', 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === 'Check dev container images'));
+
+    if (count($steps) !== 1 || !is_array($steps[0])) {
+      self::fail('The eddy-release-check-tag-and-tooling job must have 1 "Check dev container images" step.');
+    }
+
+    return $steps[0];
   }
 
   /**
