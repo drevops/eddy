@@ -63,11 +63,13 @@ Tests are tagged `p0` to `p5` so CI can run them as parallel jobs. The test of t
 | `p1`  | `InstallTest`, the snapshot test of `install.php` and of its download into an empty directory.                         | PHP, `git` and `tar`.                         |
 | `p2`  | `AssembleTest` (the codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer).     | The build setup.                              |
 | `p3`  | `AhoyTest`, plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets.                 | The build setup, Ahoy and a WebDriver backend. |
-| `p4`  | `MakeTest`, `GeneratedProjectTest` and `HiddenProjectPathTest`. `GeneratedProjectTest` builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. `HiddenProjectPathTest` runs the unit tests with coverage in a project inside a hidden directory. | The build setup, `make` and a WebDriver backend. |
-| `p5`  | `XdebugTest`, the XDebug toggle through both wrappers.                                                                 | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
+| `p4`  | `MakeTest`, `GeneratedProjectTest` and `HiddenProjectPathTest`. `GeneratedProjectTest` builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. `HiddenProjectPathTest` assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. | The build setup, `make` and a WebDriver backend. |
+| `p5`  | `XdebugTest`, which assembles once through Ahoy without the npm build, then toggles XDebug through both wrappers.      | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
 | `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-publish-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |
 
 Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. On Linux and macOS, CI also upgrades SQLite for every group except `p0`. `p5` is the only group that loads the xdebug extension in place of pcov.
+
+Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 2 sequences: `testEnvironment` runs the environment commands on a bare docroot, and `testWorkflow` builds, provisions, lints and tests the extension. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
 
 Only `p0` collects coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
