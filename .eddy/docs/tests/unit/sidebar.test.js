@@ -77,9 +77,19 @@ describe('folder index pages', () => {
     expect(indexes.length).toBeGreaterThan(0);
   });
 
-  test.each(indexes)('%s leaves the sidebar label to the sidebar', (file) => {
-    const frontMatter = fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  const frontMatter = (file) => fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
 
-    expect(frontMatter).not.toMatch(/^sidebar_label:/m);
+  test.each(indexes)('%s leaves the sidebar label to the sidebar', (file) => {
+    expect(frontMatter(file)).not.toMatch(/^sidebar_label:/m);
+  });
+
+  // The previous and next links of the neighboring pages would otherwise
+  // read "Overview", so they name the category instead.
+  test.each(indexes)('%s names its category in the pagination links', (file) => {
+    const categoryFile = path.join(CONTENT_DIR, path.dirname(file), '_category_.yml');
+    const categoryLabel = fs.existsSync(categoryFile) ? fs.readFileSync(categoryFile, 'utf8').match(/^label:\s*(.+?)\s*$/m)?.[1] : undefined;
+    const title = frontMatter(file).match(/^title:\s*(.+?)\s*$/m)?.[1];
+
+    expect(frontMatter(file)).toMatch(new RegExp(`^pagination_label: ${categoryLabel ?? title}$`, 'm'));
   });
 });
