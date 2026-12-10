@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  * Each project bundles extensions of the other type: 1 that ships with it and
  * 1 that only its tests use. The layout follows the bundled extensions guide.
  */
-#[Group('p4')]
+#[Group('p3')]
 final class GeneratedProjectTest extends ToolingTestCase {
 
   use ComposerHomeTrait;
