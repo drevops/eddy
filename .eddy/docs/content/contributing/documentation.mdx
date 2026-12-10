@@ -37,7 +37,7 @@ npx playwright install chromium
 
 Every page follows these conventions:
 
-- **1 topic per page.** The sidebar follows the folder tree of `content/`, ordered by the `sidebar_position` in each page's front matter. A folder's `README.mdx` is its index page, served at the folder's URL, such as `/development`. In the sidebar, a click on the folder's entry expands it, and the README is its first item, **Overview**. The README's `title` names the entry. For a shorter name, set `label` in a `_category_.yml` file beside the README. Leave `sidebar_label` out of a README, because it replaces **Overview**.
+- **1 topic per page.** The sidebar follows the folder tree of `content/`, ordered by the `sidebar_position` in each page's front matter. A folder's `README.mdx` is its index page, served at the folder's URL, such as `/development`. In the sidebar, a click on the folder's entry expands it, and the README is its first item, **Overview**. The README's `title` names the entry. For a shorter name, set `label` in a `_category_.yml` file beside the README. Leave `sidebar_label` out of a README, because it replaces **Overview**. Set the README's `pagination_label` to the entry's name, so the **Previous** and **Next** links of the pages around it name the folder.
 - **Link by file.** Link to another page by its relative path, such as `[Webserver](../development/webserver.mdx#how-the-port-is-picked)`. The build checks every link and anchor, and fails on a broken one.
 - **Commands for every setup.** A generated project has Make, Ahoy, both or neither, so show commands with the `CommandTabs` component. Its `make`, `ahoy` and `none` props fill the **Make**, **Ahoy** and **No wrapper** tabs, in that order. A prop can hold several commands, 1 per line:
 
@@ -104,6 +104,7 @@ The theme and components handle these parts, so a page needs no extra markup for
 - A table wider than the page takes keyboard focus, so it scrolls with <kbd>←</kbd> and <kbd>→</kbd>.
 - The mobile menu moves keyboard focus inside when it opens and keeps it there while it's open. It closes on <kbd>Esc</kbd> and returns focus to its toggle.
 - The search box gets the ARIA attributes that its autocomplete widget leaves out. Its clear button gets a label and a target of 24 by 24 pixels.
+- A search result page opens each collapsed `<details>` block that holds a highlighted term, so every match shows.
 
 The fixes for the mobile menu and the search box live in `src/theme/` and `src/css/custom.css`, so check them when Docusaurus or the search plugin changes its markup.
 

@@ -23,8 +23,38 @@ export const patchSearchMarkup = (root) => {
   });
 };
 
+// The plugin highlights the search terms of a result page with <mark>
+// elements. A collapsed <details> block hides its highlights, so each closed
+// block around one opens. A click on its summary keeps the theme's Details
+// component in step, which an 'open' attribute alone doesn't.
+export const openMarkedDetails = (root) => {
+  const closed = new Set();
+
+  root.querySelectorAll('details:not([open]) mark').forEach((mark) => {
+    for (let details = mark.closest('details:not([open])'); details; details = details.parentElement?.closest('details:not([open])')) {
+      closed.add(details);
+    }
+  });
+
+  closed.forEach((details) => details.querySelector(':scope > summary')?.click());
+};
+
+const addsMark = (mutation) => Array.from(mutation.addedNodes).some((node) => node.nodeName === 'MARK');
+
 const SearchBarWrapper = (props) => {
   const ref = useRef(null);
+
+  useEffect(() => {
+    const observer = new MutationObserver((mutations) => {
+      if (mutations.some(addsMark)) {
+        openMarkedDetails(document);
+      }
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const root = ref.current;
