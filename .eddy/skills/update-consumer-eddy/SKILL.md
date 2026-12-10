@@ -544,17 +544,28 @@ Drupal 10 runs PHPUnit 9.6, which reads only doc-comment annotations such as `@c
 
 Run this when the installed version from Step 1 is 4.15.0 to 4.18.0, or when it's unknown and Step 9 ran. On those releases, `deploy.yml` deploys after every successful test run, a pull request's included: it pushes the default branch to a branch of the deploy remote named after the pull request's branch, or to the branch a 4.18.0 `DEPLOY_BRANCH` repository variable names. GitHub runs that workflow from the copy on the default branch, so this update's own pull request deploys the old way until it merges.
 
-List the repository's Actions secrets:
+List the repository's Actions secrets, then the organization secrets the repository can read:
 
 ```bash
 gh secret list
 ```
 
-When `DEPLOY_REMOTE` isn't in the list, the project doesn't deploy, so carry on. When `DEPLOY_REMOTE` is listed but `DEPLOY_PROCEED` isn't, the old `deploy.yml` can't push, so carry on too. Otherwise, or when the command fails, stop before pushing. The old `deploy.yml` reads only the `DEPLOY_PROCEED` secret, and the release's reads the `DEPLOY_PROCEED` repository variable first. Ask the user to add a `DEPLOY_PROCEED` variable set to `1` under **Settings** -> **Secrets and variables** -> **Actions** -> **Variables**, then delete the `DEPLOY_PROCEED` secret. Run `gh secret list` again after the user replies, and push once `DEPLOY_PROCEED` is gone from it. The skill can't read a secret's value, so also push when the user confirms the secret is `0` or tells you to push anyway.
+```bash
+gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'
+```
+
+`gh` fills in `{owner}` and `{repo}` from the current repository. A name in either list counts as a secret below. When `DEPLOY_REMOTE` isn't a secret, the project doesn't deploy, so carry on. When `DEPLOY_REMOTE` is a secret but `DEPLOY_PROCEED` isn't, the old `deploy.yml` can't push, so carry on too. Otherwise, or when either command fails, stop before pushing.
+
+The old `deploy.yml` reads only the `DEPLOY_PROCEED` secret. What to ask the user depends on the merged `.github/workflows/deploy.yml`, which runs after the merge:
+
+- When it reads `vars.DEPLOY_PROCEED`, ask the user to add a `DEPLOY_PROCEED` variable set to `1` under **Settings** -> **Secrets and variables** -> **Actions** -> **Variables**. Then ask them to delete the repository secret, or to remove the repository from the access of the organization secret, which other repositories share. Run both lists again after the user replies, and push once `DEPLOY_PROCEED` is gone from both.
+- Otherwise, as for a named release older than the variable, ask the user to set the `DEPLOY_PROCEED` secret to `0` now, and back to `1` just before merging.
+
+The skill can't read a secret's value, so also push when the user confirms the secret is `0` or tells you to push anyway.
 
 ### Check where DEPLOY_PROCEED is set
 
-Run this for every project: run `gh secret list`, unless the check above just ran it. When the list still holds `DEPLOY_PROCEED`, the release's `deploy.yml` reads the secret as a fallback until Eddy 5.8.0, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
+Run this for every project whose merged `.github/workflows/deploy.yml` reads `vars.DEPLOY_PROCEED`. Run both lists from the check above, unless it just ran them. When either list still holds `DEPLOY_PROCEED`, the workflow reads the secret as a fallback until Eddy 5.8.0, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
 
 ### Open the pull request
 
@@ -562,7 +573,7 @@ Push the branch and open a pull request. Use the `/open-pr` skill or create the 
 
 Branch protection matches required checks by job label. When the merge changes the label of a job in `.github/workflows/`, list each old label with its new label in the description. Tell the user to require the new labels and drop the old ones before merging, because an old required check never reports and blocks the pull request.
 
-When the `DEPLOY_PROCEED` check above found the secret, end the description with: just before merging, add a `DEPLOY_PROCEED` repository variable with the secret's value, `1` to keep deploying, then delete the `DEPLOY_PROCEED` secret.
+When the `DEPLOY_PROCEED` check above found the secret, end the description with: just before merging, add a `DEPLOY_PROCEED` repository variable set to `1`, or `0` to keep deployment off. Then delete the repository secret, or remove the repository from the access of the organization secret. When the merged `deploy.yml` doesn't read the variable and the user set the secret to `0`, end it with: set the `DEPLOY_PROCEED` secret back to `1` just before merging.
 
 When the deployment check above found `DEPLOY_REMOTE`, also end the description with what's left after the merge:
 
