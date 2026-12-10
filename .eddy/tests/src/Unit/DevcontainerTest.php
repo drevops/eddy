@@ -591,7 +591,7 @@ final class DevcontainerTest extends UnitTestCase {
     $release = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-release.yml'));
     $steps = array_values(array_filter((array) self::value($release, 'jobs', 'eddy-release-check-tag-and-tooling', 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === 'Check dev container images'));
 
-    if (count($steps) !== 1 || !is_array($steps[0])) {
+    if (count($steps) !== 1) {
       self::fail('The eddy-release-check-tag-and-tooling job must have 1 "Check dev container images" step.');
     }
 
