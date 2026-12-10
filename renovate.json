@@ -64,7 +64,7 @@
     "customManagers": [
         {
             "customType": "regex",
-            "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/", "/^\\.github/workflows/eddy-build-devcontainer\\.yml$/", "/^\\.github/workflows/eddy-test\\.yml$/"],
+            "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/", "/^\\.github/workflows/eddy-publish-devcontainer\\.yml$/", "/^\\.github/workflows/eddy-test\\.yml$/"],
             "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:.*\\n)*?.*?(?:ENV|ARG|RUN)\\s+.*?version=(?<currentValue>[^\\s&]+)", "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z_]+_VERSION:\\s*(?<currentValue>\\S+)"]
         }
     ]

@@ -1,17 +1,16 @@
 name: Eddy - Release
 
-# Releases a version of Eddy from its pushed tag. Checks the tag and the
-# tooling release it depends on, then attaches 'install.php', the template
-# archive it downloads, 'SHA256SUMS', 'SHA256SUMS.asc' and the attestation
-# bundle to the draft release, publishes the release and checks the published
-# files. eddy.drevops.com/install redirects to the 'install.php' of the latest
-# release.
+# Releases a version of Eddy from its pushed tag. Checks the tag, and the
+# tooling release and the dev container images it depends on, then attaches
+# 'install.php', the template archive it downloads, 'SHA256SUMS',
+# 'SHA256SUMS.asc' and the attestation bundle to the draft release, publishes
+# the release and checks the published files. eddy.drevops.com/install
+# redirects to the 'install.php' of the latest release.
 #
 # An immutable release takes no assets once published, so every asset goes on
 # the draft before the release is published.
 #
 # The same tag starts 'eddy-deploy-site.yml', which deploys the site of the
-# version, 'eddy-build-devcontainer.yml', which pushes the images of the
 # version, and 'Test', after which 'deploy.yml' pushes the tag to
 # 'drevops/eddy_destination'.
 
@@ -41,6 +40,7 @@ jobs:
 
     permissions:
       contents: read # Read the tagged source and the tooling releases.
+      attestations: read # Read the attestations of the dev container images.
 
     steps:
       - name: Checkout code
@@ -106,6 +106,68 @@ jobs:
           signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml"
           gh attestation verify "${tooling_dir}/eddy-tooling-${tooling}.tar.gz" --bundle "${tooling_dir}/eddy-tooling-${tooling}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main
           echo "Tooling ${tooling} holds '.eddy/tooling/' of ${RELEASE_VERSION} and passes its provenance check."
+
+      # The installer of the release renders a '.devcontainer/devcontainer.json'
+      # that names the images of the version, so a manual run of
+      # 'eddy-publish-devcontainer.yml' releases them before the tag.
+      - name: Check dev container images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
+          # Every PHP version that a Drupal major supports in install.php,
+          # which 'DevcontainerTest' checks.
+          PHP_VERSIONS: 8.3 8.4 8.5
+        run: |
+          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"
+          source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/devcontainer")"
+          declare -A digests
+
+          for php in ${PHP_VERSIONS}; do
+            image="${IMAGE_PREFIX}${php}:${RELEASE_VERSION}"
+
+            if ! digest="$(docker buildx imagetools inspect "${image}" --format '{{json .Manifest.Digest}}' | jq -r .)"; then
+              echo "::error::${image} does not exist. Release the images with the 'Eddy - Publish devcontainer' workflow first, as RELEASING.md describes."
+              exit 1
+            fi
+            digests[${php}]="${digest}"
+
+            # Every later check reads this digest, which a moved tag can't
+            # change.
+            if ! verified="$(gh attestation verify "oci://${IMAGE_PREFIX}${php}@${digest}" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main --format json)"; then
+              echo "::error::${image} has no attestation from a run of 'eddy-publish-devcontainer.yml' on main."
+              exit 1
+            fi
+
+            # A change to '.eddy/devcontainer/' between the image release and
+            # the tag leaves the images out of step with the tag.
+            built=false
+            for sha in $(jq -r '.[].verificationResult.signature.certificate.sourceRepositoryDigest' <<< "${verified}" | sort -u); do
+              if [ "$(git rev-parse --verify --quiet "${sha}:.eddy/devcontainer")" = "${source_tree}" ]; then
+                built=true
+                break
+              fi
+            done
+            if [ "${built}" != true ]; then
+              echo "::error::${image} was not built from '.eddy/devcontainer/' of ${RELEASE_VERSION}. Release the images again from a 'main' that holds it, or release a new version."
+              exit 1
+            fi
+
+            echo "${image} is ${digest} and passes its provenance check."
+          done
+
+          # The template's own image, which a checkout of the tag starts.
+          template="$(grep -oE 'eddy-devcontainer-php[0-9.]+:[^"]+' .devcontainer/devcontainer.json)"
+          php="${template#eddy-devcontainer-php}"
+          php="${php%%:*}"
+          reference="${template#*:}"
+          if [ "${reference%%@*}" != "${RELEASE_VERSION}" ]; then
+            echo "::error::.devcontainer/devcontainer.json names the image tag '${reference%%@*}', not '${RELEASE_VERSION}'. Prepare the release with the 'prepare-eddy-release' skill first."
+            exit 1
+          fi
+          if [[ "${reference}" == *@* ]] && [ "${reference#*@}" != "${digests[${php}]:-}" ]; then
+            echo "::error::.devcontainer/devcontainer.json pins ${reference#*@}, not ${digests[${php}]:-no image}, the digest of ${IMAGE_PREFIX}${php}:${RELEASE_VERSION}."
+            exit 1
+          fi
 
   eddy-release-build-installer:
     name: Build and sign installer

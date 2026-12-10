@@ -1,4 +1,4 @@
-# Tests the dev container image with goss. The 'eddy-build-devcontainer.yml'
+# Tests the dev container image with goss. The 'eddy-publish-devcontainer.yml'
 # workflow runs it in a container of each image it builds:
 #
 #   dgoss run -e EXPECTED_PHP=8.3 ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 sleep infinity

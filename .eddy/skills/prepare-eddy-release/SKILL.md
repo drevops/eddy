@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release, and sets the dev container image tag in `.devcontainer/devcontainer.json` to the version being released. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
 user-invocable: true
 ---
 
@@ -14,11 +14,11 @@ The skill changes 3 things, each in a commit of its own:
 |---|---|
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `composer.dev.json`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
 | The other dependencies of the shipped root manifests | `composer.dev.json`, `package.json`, `package-lock.json` |
-| The dev container image tag, set to the version being released | `.devcontainer/devcontainer.json` |
+| The dev container image, pinned to the released images of the version | `.devcontainer/devcontainer.json` |
 
 It doesn't touch Eddy's own manifests in `.eddy/tests`, `.eddy/docs` and `.eddy/assets`, which Renovate keeps up to date.
 
-Run it from a clone of `drevops/eddy` with `git`, `composer`, `npm`, `curl`, `jq` and an authenticated GitHub CLI (`gh`).
+Run it from a clone of `drevops/eddy` with `git`, `composer`, `npm`, `curl`, `jq`, Docker with Buildx and an authenticated GitHub CLI (`gh`).
 
 ## Step 1: Pick the version
 
@@ -182,23 +182,47 @@ The root `package.json` holds the linters and the test runner that projects with
 
 7. Commit the change on its own, with a message such as `Updated the npm dependencies in 'package.json'.`.
 
-## Step 5: Set the dev container image tag
+## Step 5: Set the dev container image
 
-The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image at the tag of a release, never `canary`. `install.php` renders the image of each project's PHP version from it, and the release's `Eddy - Build devcontainer` run pushes the image under that tag. A checkout of `main` after the release then names an image that exists.
+The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a release, never `canary`. `install.php` renders the image of each project's PHP version from it. The images of `VERSION` are released before this pull request, as the "Release the devcontainer images" section of `RELEASING.md` describes, so the template pins the digest of the image it names. `Eddy - Release` stops unless the template names `VERSION`, and the digest when it pins one.
 
-1. Set the tag of the `image` line to `VERSION`, and drop any `@sha256:` digest after it:
+1. Read the digest of the PHP 8.3 image of the version:
 
-   ```json
-   "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION",
+   ```bash
+   docker buildx imagetools inspect ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION --format '{{json .Manifest.Digest}}'
    ```
 
-2. Run the dev container tests:
+   It prints the digest in quotes, such as `"sha256:3f1c..."`. Call it `DIGEST`, without the quotes. When the image doesn't exist, stop and tell the maintainer to release the images first.
+
+2. Read the Eddy commit that the image of `DIGEST` was built from:
+
+   ```bash
+   gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3@DIGEST --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-publish-devcontainer.yml --source-ref refs/heads/main --format json --jq '.[0].verificationResult.signature.certificate.sourceRepositoryDigest'
+   ```
+
+   Call it `IMAGE_SHA`.
+
+3. List the changes to the image definition on `main` that the image doesn't hold:
+
+   ```bash
+   git log --oneline IMAGE_SHA..origin/main -- .eddy/devcontainer/
+   ```
+
+   When the list isn't empty, stop and tell the maintainer. `Eddy - Release` stops on a tag whose `.eddy/devcontainer/` differs from the image's, so the images need releasing again from the current `main`.
+
+4. Set the `image` line to `VERSION` and `DIGEST`:
+
+   ```json
+   "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION@DIGEST",
+   ```
+
+5. Run the dev container tests:
 
    ```bash
    composer --working-dir=.eddy/tests test -- --filter=DevcontainerTest
    ```
 
-3. Commit the change on its own, with a message such as `Set the dev container image tag to '5.4.0'.`.
+6. Commit the change on its own, with a message such as `Set the dev container image to '5.4.0'.`.
 
 ## Step 6: Regenerate the snapshots
 
@@ -225,9 +249,9 @@ Open the pull request with the `/open-pr` skill. Its description lists:
 - The tooling release the constraint now names, and any tooling change on `main` left out of it.
 - Each dependency update, with the old and the new constraint.
 - Each new major left out, for the maintainer to decide.
-- The dev container image tag.
+- The dev container image, its digest and the commit it was built from.
 
-CI builds every Drupal major with the new dependencies, and the `Eddy - Build devcontainer` workflow builds the images under the new tag. After the pull request merges, release the version as `RELEASING.md` describes.
+CI builds every Drupal major with the new dependencies, and the `Eddy - Publish devcontainer` workflow builds and tests the images under the new tag. After the pull request merges, push the tag as `RELEASING.md` describes.
 
 ## Command rules - CRITICAL
 
