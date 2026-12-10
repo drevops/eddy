@@ -8,7 +8,7 @@ A release creates a version: a git tag and a GitHub release, which can't change 
 
 ## How it fits together
 
-Every push to `main` mirrors the tooling, deploys the dev site and builds the devcontainer images. You release Eddy in 3 steps: release the tooling, merge the release preparation, then push the version tag. Outside a release, you can release the tooling or deploy the site from the **Actions** tab.
+Every push to `main` mirrors the tooling, deploys the dev site and builds the devcontainer images. You release Eddy in 4 steps: release the tooling, release the devcontainer images, merge the release preparation, then push the version tag. Outside a release, you can release the tooling, build the devcontainer images or deploy the site from the **Actions** tab.
 
 ```
  FILE / WORKFLOW LABEL               JOB ID                                     JOB LABEL
@@ -33,7 +33,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
                                    eddy-build-devcontainer-push-image ....... Push image (<php>) ──> ghcr.io :canary
                                      (a pull request runs only lint, build and test)
 
- ══ B. RELEASE EDDY: 3 steps, by you ════════════════════════════════════════════════════════
+ ══ B. RELEASE EDDY: 4 steps, by you ════════════════════════════════════════════════════════
 
  1. Actions > "Eddy - Mirror tooling" > Run workflow (version required)
  eddy-mirror-tooling.yml
@@ -43,12 +43,21 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
                                      [YOU APPROVE: tooling-release], App ──> drevops/eddy-tooling 1.3.0
                                    eddy-mirror-tooling-verify-github-release  Verify GitHub release
 
- 2. Merge the prepare-eddy-release pull request ("~1.3.0")
+ 2. Actions > "Eddy - Build devcontainer" > Run workflow (main, version 5.4.0)
+ eddy-build-devcontainer.yml
+ "Eddy - Build devcontainer"       eddy-build-devcontainer-check-version .... Check version
+                                   eddy-build-devcontainer-lint-dockerfile .. Lint Dockerfile
+                                   eddy-build-devcontainer-image ............ Build and test image (PHP <php>, <arch>)
+                                   eddy-build-devcontainer-push-image ....... Push image (<php>)
+                                     [YOU APPROVE: devcontainer-release] ──> ghcr.io :5.4.0, :latest
 
- 3. git push origin 5.4.0  ──┬───────────────────────────────────────────────────────────────
+ 3. Merge the prepare-eddy-release pull request ("~1.3.0", ":5.4.0@sha256:...")
+
+ 4. git push origin 5.4.0  ──┬───────────────────────────────────────────────────────────────
                              │
  eddy-release.yml            ▼
  "Eddy - Release"                  eddy-release-check-tag-and-tooling ....... Check tag and tooling
+                                     + ghcr.io :5.4.0 of every PHP version, attested, from the tag
                                    eddy-release-build-installer ............. Build and sign installer
                                      [YOU APPROVE: installer-signing], GPG key
                                    eddy-release-create-github-release ....... Create GitHub release
@@ -59,15 +68,16 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
  "Eddy - Deploy site"              eddy-deploy-site-prod .................... Deploy prod site
                                      ──> eddy.drevops.com, footer 5.4.0
                              │
- eddy-build-devcontainer.yml ▼  (same tag push)                              ──> ghcr.io :5.4.0
-                             │
  test.yml "Test" ────────────▼─ passes ──> deploy.yml "Deploy" ──> drevops/eddy_destination
 
- ══ C. AD HOC: Actions > Run workflow (version required) ════════════════════════════════════
+ ══ C. AD HOC: Actions > Run workflow ═══════════════════════════════════════════════════════
 
- "Eddy - Mirror tooling"   a new tooling version, the same as B.1
+ "Eddy - Mirror tooling"   a new tooling version, the same as B.1 (version required)
+ "Eddy - Build devcontainer"
+                           with a version: the images of a version, the same as B.2
+                           with no version: lint, build and test only, on any branch
  "Eddy - Deploy site"      runs eddy-deploy-site-prod: the site of main, footer = the version
-                           you enter (a tag on main)
+                           you enter (a tag on main, version required)
  installer                 no ad hoc run, because it's served from a release
                            - run failed before the release was published: Re-run failed jobs
                              on the tag's "Eddy - Release" run (the draft is still open)
@@ -80,7 +90,7 @@ The following table lists the workflows in the **Actions** tab that take part:
 |---|---|---|---|
 | `Eddy - Mirror tooling` | `eddy-mirror-tooling.yml` | A push to `main` or to a branch whose name contains `eddy-tooling`, or a manual run on `main` | A push mirrors `.eddy/tooling/` to the branch of the same name in `drevops/eddy-tooling`. A manual run on `main` mirrors the commit, then creates a GitHub release of that mirror commit. Both write through the `DrevOps Eddy Publisher` App |
 | `Eddy - Deploy site` | `eddy-deploy-site.yml` | A push to `main`, a pull request, a version tag or a manual run | Deploys the dev site to Netlify, or the prod site to [eddy.drevops.com](https://eddy.drevops.com) |
-| `Eddy - Build devcontainer` | `eddy-build-devcontainer.yml` | A push to `main`, a version tag or a pull request | Builds and tests the devcontainer images, then pushes them as `canary` or as the version |
+| `Eddy - Build devcontainer` | `eddy-build-devcontainer.yml` | A push to `main`, a pull request or a manual run | Builds and tests the devcontainer images. A push to `main` pushes them as `canary`, and a manual run on `main` with a version pushes them as the version |
 | `Eddy - Release` | `eddy-release.yml` | A pushed version tag | Checks the tag and the tooling, builds and signs the installer, then creates the GitHub release |
 | `Draft release notes` | `draft-release-notes.yml` | A push to `main` | Keeps a draft release with the merged pull requests, through Release Drafter |
 | `Deploy` | `deploy.yml` | `Test` passing on a tag | Pushes the tag to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination) |
@@ -93,12 +103,14 @@ Make sure you have the following:
 - A `main` with every change of the release merged and every required check passing.
 - The signing key in the `installer-signing` environment, as [Store the signing key](#store-the-signing-key) describes.
 - The `DrevOps Eddy Publisher` App key in the `tooling-mirror-main`, `tooling-mirror-branch` and `tooling-release` environments, as [Set up the release](https://eddy.drevops.com/contributing/tooling-releases#set-up-the-release) describes.
+- The `devcontainer-release` environment, with the settings that [Environments](#environments) lists.
 
 ## Release Eddy
 
-A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, with no `v`. A published release is immutable, so it takes no new assets. Follow 4 rules for every release:
+A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, with no `v`. A published release is immutable, so it takes no new assets. Follow 5 rules for every release:
 
 - Release the tooling first. For a minor or major version, `Eddy - Release` fails unless the newest tooling release that the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check.
+- Release the devcontainer images before the tag. `Eddy - Release` fails unless the image of every PHP version exists under the version and passes its provenance check. Each image must come from `.eddy/devcontainer/` of the tag, so merge no change to that directory between the 2 releases.
 - Release only by pushing the tag. The **Publish release** button publishes the draft without the installer, and the only fix is a new version.
 - Push the tag from `main`. `Eddy - Release` stops on a tag whose commit isn't on `main`.
 - Push 1 version tag at a time. Every release starts from the same Release Drafter draft.
@@ -106,18 +118,19 @@ A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc
 To release a version:
 
 1. Release the tooling, as [Release the tooling](#release-the-tooling) describes. For a patch version, skip this step when projects need no tooling change.
-2. Ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version, then merge the pull request it opens. The pull request raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the devcontainer image tag in `.devcontainer/devcontainer.json` to the version.
-3. Optional: On the **Releases** page, click **Edit** on the draft release and edit its notes. `Eddy - Release` sets the tag and the title to the version you push.
-4. On an up-to-date `main`, tag the commit and push the tag:
+2. Release the devcontainer images under the version, as [Release the devcontainer images](#release-the-devcontainer-images) describes.
+3. Ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version, then merge the pull request it opens. The pull request raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the devcontainer image in `.devcontainer/devcontainer.json` to the version and its digest.
+4. Optional: On the **Releases** page, click **Edit** on the draft release and edit its notes. `Eddy - Release` sets the tag and the title to the version you push.
+5. On an up-to-date `main`, tag the commit and push the tag:
 
    ```bash
    git tag 5.2.1
    git push origin 5.2.1
    ```
 
-5. On the **Actions** tab, open the `Eddy - Release` run for the tag. Click **Review deployments**, select `installer-signing` and click **Approve and deploy**, so `Build and sign installer` can read the signing key.
-6. Confirm that the `Eddy - Release`, `Eddy - Deploy site` and `Eddy - Build devcontainer` runs for the tag pass.
-7. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
+6. On the **Actions** tab, open the `Eddy - Release` run for the tag. Click **Review deployments**, select `installer-signing` and click **Approve and deploy**, so `Build and sign installer` can read the signing key.
+7. Confirm that the `Eddy - Release` and `Eddy - Deploy site` runs for the tag pass.
+8. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
    - `install.php`
    - `eddy-TAG.tar.gz`
    - `SHA256SUMS`
@@ -138,6 +151,18 @@ To release the tooling:
 
 [Tooling releases](https://eddy.drevops.com/contributing/tooling-releases#release-the-package) covers the version rules, the release notes and the checks the workflow makes.
 
+## Release the devcontainer images
+
+A project installed from a release names the devcontainer image of the release's version, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0`. `Eddy - Build devcontainer` releases the images of every PHP version under the version you enter. It stops when the version isn't a version, or when a published Eddy release already has it. The images take `latest` too when the version is the newest release without a suffix.
+
+To release the images:
+
+1. On the **Actions** tab, select `Eddy - Build devcontainer`, click **Run workflow**, keep the `main` branch, enter the version and click **Run workflow**.
+2. Open the run. After the images pass their tests, check the source commit and the tags in the summary of `Check version`, then approve the `devcontainer-release` deployment.
+3. Confirm that each `Push image` job passes.
+
+A run with no version builds and tests the images of any branch, and pushes nothing.
+
 ## Deploy the site
 
 Every push to `main` deploys the dev site to Netlify, and every version tag deploys the prod site to `eddy.drevops.com`. To deploy a site change between releases, run `Eddy - Deploy site` from the **Actions** tab with a version. The version is required and must be a tag on `main`, such as `5.2.1`. The footer shows it, and the run builds the site of the branch you run it from.
@@ -146,7 +171,7 @@ Every push to `main` deploys the dev site to Netlify, and every version tag depl
 
 The installer is served from its release, so it has no run of its own. The fix depends on the job that failed:
 
-- After `Check tag and tooling` fails, nothing is built. When the tooling release it names is missing, release the tooling, then click **Re-run failed jobs**. For any other cause, fix it on `main` and release a new version.
+- After `Check tag and tooling` fails, nothing is built. When the tooling release or the devcontainer images it names are missing, release them, then click **Re-run failed jobs**. For any other cause, fix it on `main` and release a new version.
 - After `Build and sign installer` or `Create GitHub release` fails before the release is published, the draft is still open. Click **Re-run failed jobs** on the tag's `Eddy - Release` run.
 - A re-run of `Create GitHub release` passes when the published release already holds the same `install.php`.
 - After the release is published, it's final and takes no new file. When `Verify GitHub release` fails, fix the cause on `main` and release a new version.
@@ -158,14 +183,14 @@ The installer is served from its release, so it has no run of its own. The fix d
 
 `Eddy - Release` runs 4 jobs. Only `Build and sign installer` reads the signing key, and only `Create GitHub release` writes to the repository:
 
-1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check.
+1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check. Then it checks that the devcontainer image of every PHP version exists under the version, with an attestation from a `main` run of `Eddy - Build devcontainer` whose `.eddy/devcontainer/` matches the tag's. `.devcontainer/devcontainer.json` must name the version, and the digest of its image when it pins one.
 2. `Build and sign installer` runs in the `installer-signing` environment. Its token reads the source and writes only the attestations. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps `install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
 3. `Create GitHub release` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
 4. `Verify GitHub release` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.
 
 `Deploy prod site` of `Eddy - Deploy site` checks that the version is a tag on `main` and fails when the built site holds `/install`. It deploys to the `github-pages` environment.
 
-`Eddy - Build devcontainer` pushes the images that a project installed with a devcontainer names, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. On the tag, it lints the `Dockerfile` and builds the image of each PHP version on an amd64 and an arm64 runner. It tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5. It checks that the tag is a version on `main`. Then it tags each image with the version, adds `latest` when the version is the newest release without a suffix, and attests the image. Each image is built again from the tag, so it passes every test before it gets a tag. The images go out without provenance or SBOM manifests, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
+`Eddy - Build devcontainer` pushes the images that a project installed with a devcontainer names, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.2.1`. A release run first checks that it runs on `main` and that no published Eddy release has the version. Then it lints the `Dockerfile` and builds the image of each PHP version on an amd64 and an arm64 runner. It tests each image with goss, and builds, lints and tests a generated project in the images of PHP 8.3 and 8.5. After you approve the `devcontainer-release` environment, it tags each image with the version and attests it. It adds `latest` when the version is the newest release without a suffix. Each image is built in the run, so it passes every test before it gets a tag. The images go out without provenance or SBOM manifests, so a package lists only the `canary`, `latest` and version tags. Each package of `ghcr.io/drevops/eddy-devcontainer-php<version>` must be public, so projects can pull its images.
 
 ## Verify an installer
 
@@ -281,6 +306,7 @@ Each job that holds a credential runs in an environment, in **Settings > Environ
 | `tooling-mirror-main` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | None | The `main` branch |
 | `tooling-mirror-branch` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns |
 | `tooling-release` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `main` branch |
+| `devcontainer-release` | None | You | The `main` branch |
 | `github-pages` | None | None | Tags of the **Tag** ref type, and the `main` branch |
 
 ## Repository settings
