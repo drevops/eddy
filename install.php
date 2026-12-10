@@ -835,7 +835,7 @@ function install_tools(array $settings): string {
  */
 function install_devcontainer(array $settings): string {
   if (!$settings['remove_devcontainer']) {
-    replace_devcontainer_image(array_map(strval(...), $settings['drupal_versions']), $settings['version']);
+    replace_devcontainer_image(array_map(strval(...), $settings['drupal_versions']));
     // 'install_extension()' writes the name after the bulk replacements of
     // 'process_internal()', which would rewrite a name that holds 'Your
     // Extension'.
@@ -855,15 +855,15 @@ function install_devcontainer(array $settings): string {
  * Point the dev container at the image of the selected majors.
  *
  * The template names the image of the lowest PHP version of every supported
- * major, at the tag of an Eddy release. A digest that Renovate pins after the
+ * major, at the tag of an Eddy release, which the project keeps. A patch
+ * release can name the images of an earlier release of its minor, so the tag
+ * is not always the template version. A digest that Renovate pins after the
  * tag belongs to that image only, so the rendered image has none.
  *
  * @param array<int|string> $majors
  *   The selected Drupal majors.
- * @param string|null $version
- *   The template version, such as '5.3.0', or NULL for none.
  */
-function replace_devcontainer_image(array $majors, ?string $version): void {
+function replace_devcontainer_image(array $majors): void {
   $file = '.devcontainer/devcontainer.json';
   $content = @file_get_contents($file);
 
@@ -871,7 +871,7 @@ function replace_devcontainer_image(array $majors, ?string $version): void {
     return;
   }
 
-  $content = (string) preg_replace_callback(DEVCONTAINER_IMAGE_PATTERN, static fn(array $matches): string => devcontainer_image($majors, devcontainer_tag($version, $matches['tag'])), $content);
+  $content = (string) preg_replace_callback(DEVCONTAINER_IMAGE_PATTERN, static fn(array $matches): string => devcontainer_image($majors, $matches['tag']), $content);
   file_put_contents($file, $content);
 }
 
@@ -1201,25 +1201,6 @@ function devcontainer_image(array $majors, string $tag): string {
   $versions = sort_php_versions(array_values(array_filter($versions, is_string(...))));
 
   return 'ghcr.io/drevops/eddy-devcontainer-php' . ($versions[0] ?? '') . ':' . $tag;
-}
-
-/**
- * Pick the tag of the image that the dev container of a project starts.
- *
- * The release of the template version publishes the image of that version. A
- * version that 'git describe' gives for a commit after a tag has no image, so
- * it gets the release that the template names, as no version does.
- *
- * @param string|null $version
- *   The template version, such as '5.3.0', or NULL for none.
- * @param string $template_tag
- *   The tag that the template names.
- *
- * @return string
- *   The tag.
- */
-function devcontainer_tag(?string $version, string $template_tag): string {
-  return $version === NULL || preg_match('/-\d+-g[0-9a-f]+$/', $version) === 1 ? $template_tag : $version;
 }
 
 /**

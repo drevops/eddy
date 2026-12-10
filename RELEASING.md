@@ -51,6 +51,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
                                    eddy-publish-devcontainer-build-image .... Build image (PHP <php>, <arch>)
                                    eddy-publish-devcontainer-push-image ..... Push image (<php>)
                                      [YOU APPROVE: devcontainer-release] ──> ghcr.io :5.4.0, :latest
+                                     (a patch version can skip it and keep the images of its minor)
 
  3. Merge the prepare-eddy-release pull request ("~1.3.0", ":5.4.0@sha256:...")
 
@@ -58,7 +59,8 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
                              │
  eddy-release.yml            ▼
  "Eddy - Release"                  eddy-release-check-tag-and-tooling ....... Check tag and tooling
-                                     + ghcr.io :5.4.0 of every PHP version, attested, from the tag
+                                     + ghcr.io images of every PHP version under the tag that
+                                       devcontainer.json names, attested, from the tag
                                    eddy-release-build-installer ............. Build and sign installer
                                      [YOU APPROVE: installer-signing], GPG key
                                    eddy-release-create-github-release ....... Create GitHub release
@@ -111,7 +113,7 @@ Make sure you have the following:
 A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, with no `v`. A published release is immutable, so it takes no new assets. Follow 5 rules for every release:
 
 - Release the tooling first. For a minor or major version, `Eddy - Release` fails unless the newest tooling release that the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check.
-- Release the devcontainer images before the tag. `Eddy - Release` fails unless the image of every PHP version exists under the version and passes its provenance check. Each image must come from `.eddy/devcontainer/` of the tag, so merge no change to that directory between the 2 releases.
+- Release the devcontainer images before the tag. `Eddy - Release` fails unless the image of every PHP version exists under the tag that `.devcontainer/devcontainer.json` names and passes its provenance check. A minor or major version names its own version there. A patch version can keep the images of an earlier release of its minor, such as `5.4.0` for `5.4.2`. Each image must come from `.eddy/devcontainer/` of the tag, so merge no change to that directory between the 2 releases.
 - Release only by pushing the tag. The **Publish release** button publishes the draft without the installer, and the only fix is a new version.
 - Push the tag from `main`. `Eddy - Release` stops on a tag whose commit isn't on `main`.
 - Push 1 version tag at a time. Every release starts from the same Release Drafter draft.
@@ -119,8 +121,8 @@ A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc
 To release a version:
 
 1. Release the tooling, as [Release the tooling](#release-the-tooling) describes. For a patch version, skip this step when projects need no tooling change.
-2. Release the devcontainer images under the version, as [Release the devcontainer images](#release-the-devcontainer-images) describes.
-3. Ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version, then merge the pull request it opens. The pull request raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the devcontainer image in `.devcontainer/devcontainer.json` to the version and its digest.
+2. Release the devcontainer images under the version, as [Release the devcontainer images](#release-the-devcontainer-images) describes. For a patch version, skip this step when `.eddy/devcontainer/` matches the images that `.devcontainer/devcontainer.json` names.
+3. Ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version, then merge the pull request it opens. The pull request raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the devcontainer image in `.devcontainer/devcontainer.json` to the version and its digest. For a patch version that keeps the images of its minor, the pull request keeps the image.
 4. Optional: On the **Releases** page, click **Edit** on the draft release and edit its notes. `Eddy - Release` sets the tag and the title to the version you push.
 5. On an up-to-date `main`, tag the commit and push the tag:
 
@@ -154,7 +156,7 @@ To release the tooling:
 
 ## Release the devcontainer images
 
-A project installed from a release names the devcontainer image of the release's version, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0`. `Eddy - Publish devcontainer` releases the images of every PHP version under the version you enter. It stops when the version isn't a version, or when a published Eddy release already has it. The images take `latest` too when the version has no suffix and is newer than every Eddy tag and every released image.
+A project installed from a release names the devcontainer image that the release's `.devcontainer/devcontainer.json` names, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0`. A minor or major version names its own version, and a patch version can name an earlier release of its minor. `Eddy - Publish devcontainer` releases the images of every PHP version under the version you enter. It stops when the version isn't a version, or when a published Eddy release already has it. The images take `latest` too when the version has no suffix and is newer than every Eddy tag and every released image.
 
 To release the images:
 
@@ -184,7 +186,7 @@ The installer is served from its release, so it has no run of its own. The fix d
 
 `Eddy - Release` runs 4 jobs. Only `Build and sign installer` reads the signing key, and only `Create GitHub release` writes to the repository:
 
-1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check. Then it checks that the devcontainer image of every PHP version exists under the version, with an attestation from a `main` run of `Eddy - Publish devcontainer` whose `.eddy/devcontainer/` matches the tag's. `.devcontainer/devcontainer.json` must name the version, and the digest of its image when it pins one.
+1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `composer.dev.json` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check. Then it reads the image tag that `.devcontainer/devcontainer.json` names. For a minor or major version, the tag must be the version. For a patch version, the tag can also be an earlier release of the same minor with no suffix. It checks that the devcontainer image of every PHP version exists under that tag, with an attestation from a `main` run of `Eddy - Publish devcontainer` whose `.eddy/devcontainer/` matches the tag's. `.devcontainer/devcontainer.json` must name the digest of its image when it pins one.
 2. `Build and sign installer` runs in the `installer-signing` environment. Its token reads the source and writes only the attestations. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps `install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
 3. `Create GitHub release` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
 4. `Verify GitHub release` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.

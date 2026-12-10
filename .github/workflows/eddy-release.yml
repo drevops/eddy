@@ -108,12 +108,39 @@ jobs:
           echo "Tooling ${tooling} holds '.eddy/tooling/' of ${RELEASE_VERSION} and passes its provenance check."
 
       # The installer of the release renders a '.devcontainer/devcontainer.json'
-      # that names the images of the version, so a manual run of
-      # 'eddy-publish-devcontainer.yml' releases them before the tag.
+      # that names the images of the template's tag. A patch version can keep
+      # the images of an earlier release of its minor, and the next step checks
+      # that they match the tag's '.eddy/devcontainer/'.
+      - name: Check dev container tag
+        id: devcontainer-tag
+        run: |
+          template="$(grep -oE 'eddy-devcontainer-php[0-9.]+:[^"]+' .devcontainer/devcontainer.json)"
+          reference="${template#*:}"
+          tag="${reference%%@*}"
+
+          [[ "${RELEASE_VERSION}" =~ ^([0-9]+\.[0-9]+)\.([0-9]+) ]] || { echo "::error::'${RELEASE_VERSION}' is not a version."; exit 1; }
+          minor="${BASH_REMATCH[1]}"
+          patch="${BASH_REMATCH[2]}"
+
+          if [ "${tag}" != "${RELEASE_VERSION}" ]; then
+            if [ "${patch}" = 0 ]; then
+              echo "::error::.devcontainer/devcontainer.json names the image tag '${tag}', not '${RELEASE_VERSION}'. A minor or major version releases images of its own, so release them and prepare the release with the 'prepare-eddy-release' skill first."
+              exit 1
+            fi
+            if [[ ! "${tag}" =~ ^${minor//./\\.}\.([0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${patch}" ]; then
+              echo "::error::.devcontainer/devcontainer.json names the image tag '${tag}', which isn't '${RELEASE_VERSION}' or an earlier ${minor}.x release. Prepare the release with the 'prepare-eddy-release' skill first."
+              exit 1
+            fi
+          fi
+
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "${RELEASE_VERSION} uses the dev container images of ${tag}."
+
       - name: Check dev container images
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
+          IMAGE_TAG: ${{ steps.devcontainer-tag.outputs.tag }}
           # Every PHP version that a Drupal major supports in install.php,
           # which 'DevcontainerTest' checks.
           PHP_VERSIONS: 8.3 8.4 8.5
@@ -123,7 +150,7 @@ jobs:
           declare -A digests
 
           for php in ${PHP_VERSIONS}; do
-            image="${IMAGE_PREFIX}${php}:${RELEASE_VERSION}"
+            image="${IMAGE_PREFIX}${php}:${IMAGE_TAG}"
 
             if ! digest="$(docker buildx imagetools inspect "${image}" --format '{{json .Manifest.Digest}}' | jq -r .)"; then
               echo "::error::${image} does not exist. Release the images with the 'Eddy - Publish devcontainer' workflow first, as RELEASING.md describes."
@@ -148,7 +175,7 @@ jobs:
               fi
             done
             if [ "${built}" != true ]; then
-              echo "::error::${image} was not built from '.eddy/devcontainer/' of ${RELEASE_VERSION}. Release the images again from a 'main' that holds it, or release a new version."
+              echo "::error::${image} was not built from '.eddy/devcontainer/' of ${RELEASE_VERSION}. Release the images of ${RELEASE_VERSION} from a 'main' that holds it and name them in .devcontainer/devcontainer.json, or release a new version."
               exit 1
             fi
 
@@ -160,12 +187,8 @@ jobs:
           php="${template#eddy-devcontainer-php}"
           php="${php%%:*}"
           reference="${template#*:}"
-          if [ "${reference%%@*}" != "${RELEASE_VERSION}" ]; then
-            echo "::error::.devcontainer/devcontainer.json names the image tag '${reference%%@*}', not '${RELEASE_VERSION}'. Prepare the release with the 'prepare-eddy-release' skill first."
-            exit 1
-          fi
           if [[ "${reference}" == *@* ]] && [ "${reference#*@}" != "${digests[${php}]:-}" ]; then
-            echo "::error::.devcontainer/devcontainer.json pins ${reference#*@}, not ${digests[${php}]:-no image}, the digest of ${IMAGE_PREFIX}${php}:${RELEASE_VERSION}."
+            echo "::error::.devcontainer/devcontainer.json pins ${reference#*@}, not ${digests[${php}]:-no image}, the digest of ${IMAGE_PREFIX}${php}:${IMAGE_TAG}."
             exit 1
           fi
 
