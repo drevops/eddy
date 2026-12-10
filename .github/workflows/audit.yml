@@ -13,13 +13,16 @@ on:
   pull_request:
     branches:
       - main
+      #;< META
+      - 'feature/**'
+      #;> META
   branch_protection_rule:
 
 permissions: {}
 
 jobs:
   audit-repository:
-    name: Scan repository with OpenSSF Scorecard
+    name: Audit repository with OpenSSF Scorecard
 
     # Most Scorecard checks rate repository settings and history, which a pull
     # request does not change. A fork can't publish the results.
@@ -55,7 +58,7 @@ jobs:
           category: scorecard
 
   audit-code:
-    name: Scan code with CodeQL and Semgrep
+    name: Audit code with CodeQL and Semgrep
 
     if: github.event_name != 'branch_protection_rule'
 
@@ -89,6 +92,19 @@ jobs:
         with:
           languages: ${{ steps.languages.outputs.languages }}
           build-mode: none
+          #;< META
+          # The JavaScript extractor skips dot-directories below its root, so
+          # the documentation site and the asset scripts under '.eddy' are
+          # listed as roots of their own.
+          config: |
+            paths:
+              - .github
+              - .eddy/docs
+              - .eddy/assets
+              - js
+              - jest.config.js
+              - .stylelintrc.js
+          #;> META
 
       - name: Scan code for vulnerabilities with CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
