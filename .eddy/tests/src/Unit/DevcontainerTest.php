@@ -222,7 +222,7 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'patch, minor that only looks alike' => ['5.4.2', $image . '514.0', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
     yield 'patch, images of a patch past the integer range' => ['5.4.2', $image . '5.4.9223372036854775808', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
     yield 'patch, images of a patch with a leading zero' => ['5.4.2', $image . '5.4.01', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
-    yield 'patch, canary' =>['5.4.2', $image . 'canary', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, canary' => ['5.4.2', $image . 'canary', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
   }
 
   public function testWorkflowBuildsEveryPhpVersion(): void {
