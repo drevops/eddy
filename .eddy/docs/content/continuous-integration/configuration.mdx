@@ -21,23 +21,26 @@ env:
   CI_IS_SDC_RUNNER: true
 ```
 
-The `test` job runs 3 tools: Jest, PHPUnit and SDC Devel. Each tool has a `CI_IS_<TOOL>_RUNNER` flag, and its steps run only on a runner where the flag is `true`. Every flag is `true`, so every tool runs on every runner and tests every PHP and Drupal pair. The linters run in the `lint` jobs, which have no flags.
+By default, every tool of the `test` job runs on every runner, so Jest, PHPUnit and SDC Devel each test every PHP and Drupal pair. A tool's steps run only on a runner where its `CI_IS_<TOOL>_RUNNER` flag is `true`. The linters run in the `lint` jobs, which have no flags.
 
-To run a tool on 1 runner only, replace its `true` with an expression that's true on that runner alone. The following flag compares the runner's `matrix.name` with the `name` of 1 matrix entry in `test.yml`, so Jest runs on that job only:
+To run a tool on 1 runner only, replace its `true` with an expression that's true on that runner alone. For example, the following flag runs Jest only on the job whose matrix entry in `test.yml` has the `name` `test-php-max-d11-stable`:
 
 ```yaml
 CI_IS_JEST_RUNNER: ${{ matrix.name == 'test-php-max-d11-stable' }}
 ```
 
-`CI_RUNNER_INDEX` holds the runner's position in the matrix, counting from 0. `CI_RUNNER_TOTAL` holds the number of runners. The shipped steps leave both unused. They're for a step of your own that splits 1 tool's tests across several runners, called sharding.
+To split 1 tool's tests across several runners, called sharding, use the other 2 variables in a step of your own. No shipped step uses them:
 
-A sharded tool often gives runner 0 the tests that no other runner picks up. To give another tool a runner of its own, take the last runner, so runner 0 keeps running those tests.
+- `CI_RUNNER_INDEX` holds the runner's position in the matrix, counting from 0.
+- `CI_RUNNER_TOTAL` holds the number of runners.
 
-GitHub names each status check after the job's label, which the leg's matrix values fill in. So when you add runners or change their values, change the required checks in your [branch protection](branch-protection.mdx) rules too.
+A sharded tool often gives runner 0 the tests that no other runner picks up. To give another tool a runner of its own, take the last runner and leave runner 0 to those tests.
+
+When you add runners or change their matrix values, change the required checks in your [branch protection](branch-protection.mdx) rules too. GitHub names each status check after the job's label, which the matrix values fill in.
 
 ## Allow a CI step to fail
 
-To let a lint or test step fail without failing its job, create the repository variable that the following table names for that step. Set it to `1` under **Settings > Secrets and variables > Actions > Variables**. With any other value, a failure of the step still fails the job.
+To let a lint or test step fail without failing its job, create the step's repository variable from the following table under **Settings > Secrets and variables > Actions > Variables**. Set it to `1`. With any other value, `true` included, a failure of the step still fails the job.
 
 The step still runs and reports what it finds, and the steps after it run too. That helps while you work through a backlog of findings from a tool you've added.
 
@@ -59,12 +62,12 @@ Your workflow has only the steps of the tools you kept, and so only their variab
 
 ## Upload coverage to Codecov
 
-Every test job that runs PHPUnit uploads its coverage reports as a workflow artifact. The upload to [Codecov](https://codecov.io) runs only when the `CODECOV_TOKEN` secret is set. To send the reports to Codecov too:
+Every test job that runs PHPUnit uploads its coverage reports as a workflow artifact. To also upload them to [Codecov](https://codecov.io), set the `CODECOV_TOKEN` secret:
 
 1. Copy the upload token from your repository's settings on Codecov.
 2. Add the token as the `CODECOV_TOKEN` secret under **Settings > Secrets and variables > Actions > Secrets**.
 
-A failed upload fails the job, so a broken upload shows up in CI.
+After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI.
 
 ## Deprecations on newer PHP
 

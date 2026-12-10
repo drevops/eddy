@@ -6,7 +6,7 @@ description: Require the CI jobs of every Drupal major you test before a pull re
 
 # Branch protection
 
-CI only protects your extension when a failing job can stop a merge. Set up [branch protection rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) or a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) in GitHub so that the tests must pass before a merge.
+Set up [branch protection rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) or a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) in GitHub so that the tests must pass before a merge. Without one, a failing CI job doesn't stop a merge.
 
 Require the jobs of every Drupal major you selected in the installer:
 
@@ -16,6 +16,8 @@ Require the jobs of every Drupal major you selected in the installer:
 | 11     | `Lint Drupal 11, PHP 8.5`, `Test Drupal 11 stable, PHP 8.3 min`, `Test Drupal 11 stable, PHP 8.5 max`, `Test Drupal 11 legacy, PHP 8.3 min`, `Test Drupal 11 canary, PHP 8.5 max` |
 | 12     | `Lint Drupal 12, PHP 8.5`, `Test Drupal 12 stable, PHP 8.5 min`, `Test Drupal 12 stable, PHP 8.5 max`, `Test Drupal 12 legacy, PHP 8.5 min`, `Test Drupal 12 canary, PHP 8.5 max` |
 
-GitHub names each status check after its job's label, so a job you relabel or [shard](configuration.mdx#distribute-tools-across-ci-runners) needs the same change in your rules. When you add a Drupal major later, add its jobs to your rules too.
+GitHub names each status check after its job's label, so update your rules when the jobs change:
 
-A required check that never reports blocks every merge, so remove the checks of a Drupal major you stop testing.
+- When you relabel or [shard](configuration.mdx#distribute-tools-across-ci-runners) a job, make the same change in your rules.
+- When you add a Drupal major, add its jobs.
+- When you stop testing a Drupal major, remove its jobs. A required check that never reports blocks every merge.
