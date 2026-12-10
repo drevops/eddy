@@ -428,7 +428,7 @@ A manual run of `eddy-mirror-tooling.yml` on `main` mirrors the commit first, th
 
 `.github/workflows/eddy-audit.yml` uploads OpenSSF Scorecard, CodeQL (`actions` and `javascript-typescript`) and Semgrep (`p/php` on `install.php` and `.eddy/installer`) results to code scanning. Scorecard runs on pushes to `main`, weekly and on branch protection changes, but not on pull requests, since most of its checks rate repository settings.
 
-`.github/workflows/audit.yml` is the code scanning workflow of a generated project, which the `audit` tool adds. Its jobs carry a `github.repository != 'drevops/eddy'` condition, so they skip in this repository, and `process_internal()` removes the condition from every project. Its job names differ from those of `eddy-audit.yml`, so the skipped jobs report no check that the ruleset on `main` requires.
+`.github/workflows/audit.yml` is the code scanning workflow of a generated project, which the `audit` tool adds. Projects get it as it stands, so it names nothing of the scaffold, and it runs here too, like `test.yml`. Its job names differ from those of `eddy-audit.yml`, so it reports no check that the ruleset on `main` requires. `AuditWorkflowTest` checks both.
 
 The `eddy-*` workflows install npm packages with `npm ci --ignore-scripts`. So do the shipped workflows, `eddy-assemble` and the `lint` command of the wrappers, and the root `.npmrc` sets `ignore-scripts=true` for any other install in a project. `renovate.json` holds every new version back for 7 days, and never automerges npm `dependencies` or lock file maintenance, which moves them within their ranges. It ships to generated projects, so `RenovateConfigTest` pins that policy.
 

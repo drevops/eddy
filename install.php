@@ -1470,10 +1470,6 @@ function process_internal(string $extension_name, string $extension_machine_name
   // Restore the update skill URL.
   replace_string_content($update_skill_url_token, $update_skill_url);
 
-  // The template audits itself with 'eddy-audit.yml', so the jobs of the
-  // shipped 'audit.yml' skip in the template repository only.
-  replace_string_content("github.repository != 'drevops/eddy' && ", '');
-
   remove_string_content('# Uncomment the lines below in your project.');
   uncomment_line('.gitattributes', 'AGENTS.md');
   uncomment_line('.gitattributes', 'CLAUDE.md');

@@ -23,7 +23,7 @@ jobs:
 
     # Most Scorecard checks rate repository settings and history, which a pull
     # request does not change. A fork can't publish the results.
-    if: github.repository != 'drevops/eddy' && github.event_name != 'pull_request' && github.event.repository.fork != true
+    if: github.event_name != 'pull_request' && github.event.repository.fork != true
 
     runs-on: ubuntu-26.04
 
@@ -57,7 +57,7 @@ jobs:
   audit-code:
     name: Scan code with CodeQL and Semgrep
 
-    if: github.repository != 'drevops/eddy' && github.event_name != 'branch_protection_rule'
+    if: github.event_name != 'branch_protection_rule'
 
     runs-on: ubuntu-26.04
 
