@@ -121,7 +121,7 @@ A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc
 To release a version:
 
 1. Release the tooling, as [Release the tooling](#release-the-tooling) describes. For a patch version, skip this step when projects need no tooling change.
-2. Release the devcontainer images under the version, as [Release the devcontainer images](#release-the-devcontainer-images) describes. For a patch version, skip this step when `.eddy/devcontainer/` matches the images that `.devcontainer/devcontainer.json` names.
+2. Release the devcontainer images under the version, as [Release the devcontainer images](#release-the-devcontainer-images) describes. For a patch version, skip this step when `.devcontainer/devcontainer.json` names an earlier published release of the minor whose images match `.eddy/devcontainer/`.
 3. Ask Claude Code to follow `.eddy/skills/prepare-eddy-release/SKILL.md` with the version, then merge the pull request it opens. The pull request raises the `drevops/eddy-tooling` constraint to the latest tooling release, updates the dependencies of `composer.dev.json` and the root `package.json`, and sets the devcontainer image in `.devcontainer/devcontainer.json` to the version and its digest. For a patch version that keeps the images of its minor, the pull request keeps the image.
 4. Optional: On the **Releases** page, click **Edit** on the draft release and edit its notes. `Eddy - Release` sets the tag and the title to the version you push.
 5. On an up-to-date `main`, tag the commit and push the tag:

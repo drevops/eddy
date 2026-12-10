@@ -191,10 +191,22 @@ The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a re
 
 For a patch version, check the images that the template names first:
 
-1. Read the tag and the digest of the `image` line of `.devcontainer/devcontainer.json`, such as `5.4.0` and `sha256:3f1c...`. When the tag belongs to another minor or has a suffix, skip to the release steps after this list.
-2. Read the Eddy commit that the image was built from, with the command of release step 2 and that digest.
-3. List the changes to `.eddy/devcontainer/` on `main` since that commit, with the command of release step 3.
-4. When the list is empty, the release keeps the images, so skip the rest of this step. Otherwise release the images of `VERSION` first, then follow the release steps.
+1. Read the tag and the digest of the `image` line of `.devcontainer/devcontainer.json`, such as `5.4.0` and `sha256:3f1c...`. Call the tag `TAG`. When `TAG` belongs to another minor, has a suffix or is later than `VERSION`, skip to the release steps after this list.
+2. Check that `TAG` is a published Eddy release. The command prints `false` for one, and fails for a missing release or a draft:
+
+   ```bash
+   gh release view TAG --repo drevops/eddy --json isDraft --jq .isDraft
+   ```
+
+   When it prints anything but `false`, skip to the release steps after this list.
+3. Read the Eddy commit that the image was built from, with the command of release step 2 and that digest.
+4. Compare `.eddy/devcontainer/` of that commit with `main`:
+
+   ```bash
+   git diff --stat IMAGE_SHA origin/main -- .eddy/devcontainer/
+   ```
+
+5. When the diff is empty, the release keeps the images, so skip the rest of this step. Otherwise release the images of `VERSION` first, then follow the release steps.
 
 The images of `VERSION` are released before this pull request, as the "Release the devcontainer images" section of `RELEASING.md` describes, so the template pins the digest of the image it names. To set the template to them:
 

@@ -127,7 +127,8 @@ jobs:
               echo "::error::.devcontainer/devcontainer.json names the image tag '${tag}', not '${RELEASE_VERSION}'. A minor or major version releases images of its own, so release them and prepare the release with the 'prepare-eddy-release' skill first."
               exit 1
             fi
-            if [[ ! "${tag}" =~ ^${minor//./\\.}\.([0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${patch}" ]; then
+            # 9 digits at most, so the comparison never overflows a bash integer.
+            if [[ ! "${tag}" =~ ^${minor//./\\.}\.(0|[1-9][0-9]{0,8})$ ]] || [ "${BASH_REMATCH[1]}" -gt "${patch}" ]; then
               echo "::error::.devcontainer/devcontainer.json names the image tag '${tag}', which isn't '${RELEASE_VERSION}' or an earlier ${minor}.x release. Prepare the release with the 'prepare-eddy-release' skill first."
               exit 1
             fi
