@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { THEMES, exportCommands, exportDiagrams, exportName, sources } from '../../src/diagrams';
+import { THEMES, exportCommands, exportDiagrams, exportName, sources } from '../../src/diagrams.mjs';
 
 const SITE_DIR = path.join(__dirname, '..', '..');
 
