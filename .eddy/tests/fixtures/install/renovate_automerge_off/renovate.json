@@ -4,5 +4,5 @@
 -    "automerge": true,
 +    "automerge": false,
      "rangeStrategy": "bump",
-     "minimumReleaseAge": "7 days",
+     "minimumReleaseAge": "3 days",
      "minimumReleaseAgePackageManagerSync": true,

@@ -1,5 +1,5 @@
 @@ -5,28 +5,14 @@
-     "minimumReleaseAge": "7 days",
+     "minimumReleaseAge": "3 days",
      "minimumReleaseAgePackageManagerSync": true,
      "internalChecksFilter": "strict",
 -    "lockFileMaintenance": {
