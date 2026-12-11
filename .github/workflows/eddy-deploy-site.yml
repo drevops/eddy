@@ -137,13 +137,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          version="${INPUT_VERSION:-${GITHUB_REF_NAME}}"
-          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'${version}' is not a version."; exit 1; }
-          sha="$(git rev-parse --verify --quiet "refs/tags/${version}^{commit}")" || { echo "::error::Version ${version} is not a tag of this repository."; exit 1; }
-          git merge-base --is-ancestor "${sha}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${version}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
-          echo "RELEASE_VERSION=${version}" >> "${GITHUB_ENV}"
-          echo "Version: ${version}"
+        run: .eddy/ci/check-release-tag.sh
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -156,11 +150,8 @@ jobs:
           DOCS_URL: ${{ steps.pages.outputs.origin }}
           DOCS_BASE_URL: ${{ steps.pages.outputs.base_path }}/
 
-      # A copy at '/install' would be the installer of this build, not of the
-      # latest release.
       - name: Check that the site holds no installer
-        run: |
-          [ ! -e .eddy/docs/build/install ] || { echo '::error::The prod build holds an installer at /install.'; exit 1; }
+        run: .eddy/ci/check-no-installer.sh
 
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
