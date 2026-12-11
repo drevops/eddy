@@ -60,7 +60,22 @@ When the port holds anything it doesn't reuse, `eddy-browser-start` replaces onl
 
 ## Tool defaults
 
-The package ships the standard dev dependencies in `composer.dev.json` and the configuration files of the PHP tools in `config/`: `phpcs.xml`, `phpstan.neon`, `rector.php`, `.twig-cs-fixer.php`, `phpunit.xml` and `phpunit.d10.xml`. A project uses them when its `composer.dev.json` lists its tools in `extra.eddy.tools`:
+The package ships the standard dev dependencies and the tool configuration files in `assets/`. `eddy-assemble` places them in `build/`, where the tools run:
+
+| Tool                                     | Files in `assets/`                                                    |
+|------------------------------------------|-----------------------------------------------------------------------|
+| Every tool                               | `composer.dev.json`                                                   |
+| PHPCS                                    | `phpcs.xml`                                                           |
+| PHPStan                                  | `phpstan.neon`                                                        |
+| Rector                                   | `rector.php`                                                          |
+| Twig CS Fixer                            | `.twig-cs-fixer.php`                                                  |
+| PHPUnit                                  | `phpunit.xml`, `phpunit.d10.xml`                                      |
+| ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| Stylelint                                | `.stylelintrc.js`                                                     |
+| Jest                                     | `jest.config.js`                                                      |
+| ESLint, Stylelint, CSpell and Jest       | `package.json`, `package-lock.json`                                   |
+
+A project uses them when its `composer.dev.json` lists its tools in `extra.eddy.tools`:
 
 ```json
 "extra": {
@@ -72,16 +87,18 @@ The package ships the standard dev dependencies in `composer.dev.json` and the c
 
 The names are the tool options of the Eddy installer: `phpcs`, `phpstan`, `rector`, `twigcs`, `sdc_devel`, `eslint`, `stylelint`, `cspell`, `jest`, `phpunit`, `functional_javascript`, `renovate` and `audit`. An unknown name fails the build, so a typo can't drop a tool. Without `extra.eddy.tools`, `eddy-assemble` builds from the project's own `composer.dev.json` and configuration files alone.
 
-With `extra.eddy.tools` set, `eddy-assemble` merges the package's `composer.dev.json` first and the project's over it. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added.
+With `extra.eddy.tools` set, `eddy-assemble` merges the package's `assets/composer.dev.json` first and the project's over it. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added.
 
 Each configuration file of a listed tool comes from the first of these files that exists:
 
 1. The project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
 2. The project's `<name>.<ext>`
-3. The package's `config/<name>.d<major>.<ext>`
-4. The package's `config/<name>.<ext>`
+3. The package's `assets/<name>.d<major>.<ext>`
+4. The package's `assets/<name>.<ext>`
 
-A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension type and the listed tools, and names each copy it uses in its output.
+A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension type and the listed tools, and names each copy it uses in its output. In `package.json`, the adaptation removes the packages and scripts of the npm tools that aren't listed.
+
+CSpell runs from the project root, so it reads the project's own `package.json`.
 
 To opt out, pick the level that matches what you want to change:
 
@@ -91,8 +108,6 @@ To opt out, pick the level that matches what you want to change:
 | A package             | Set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.             |
 | A configuration file  | Commit your own copy of the file to the project root.                                        |
 | Every default         | Remove `extra.eddy.tools`.                                                                   |
-
-The JavaScript tools and npm keep their configuration files in the project.
 
 ## Verbose output
 
