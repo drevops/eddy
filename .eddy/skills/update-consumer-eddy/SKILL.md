@@ -359,7 +359,7 @@ List any change it shows for the pull request description, as a change that belo
 git checkout FETCH_HEAD -- scripts/eddy-tooling
 ```
 
-Then move the project's own CSpell words, when the project keeps CSpell and its `.cspell.json` holds a `words` list. A release from 5.5.0 on keeps the words in `.cspell-project-words.txt`, the file that the CSpell job of the Drupal.org GitLab CI templates also reads, and its `.cspell.json` loads that file as the `project-words` dictionary:
+Then move the project's own CSpell words, when the project's `.cspell.json` holds a `words` list and the release's render holds `.cspell-project-words.txt`. Such a release keeps the words in that file, which the CSpell job of the Drupal.org GitLab CI templates also reads, and its `.cspell.json` loads the file as the `project-words` dictionary. An older release has no such file, so leave the `words` list as it is:
 
 1. List the project's own words: the `words` of `git show HEAD:.cspell.json` that the `words` of the base render's `.cspell.json` don't hold. Without a base, take every word.
 2. Add each of them to `.cspell-project-words.txt` in lowercase, 1 per line. When the project already had its own `.cspell-project-words.txt`, an `AA` conflict, keep every word of both sides.
