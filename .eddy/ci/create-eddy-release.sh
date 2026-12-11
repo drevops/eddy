@@ -30,10 +30,13 @@ state="$(release_state "${TAG}")"
 # A published release comes from an earlier run of this job or from the
 # Publish release button.
 if [ "${state}" = 'published' ]; then
-  if release_published_with "${TAG}" .release/install.php; then
+  published=0
+  release_published_with "${TAG}" .release/install.php || published=$?
+  if [ "${published}" = 0 ]; then
     echo "Release '${TAG}' is already published with this installer."
     exit 0
   fi
+  [ "${published}" != 2 ] || fail "Could not download the installer of the published release '${TAG}'. Re-run the job."
   fail "Release '${TAG}' is published without this installer, and an immutable release takes no new assets. Release a new version with a tag push, as RELEASING.md describes."
 fi
 

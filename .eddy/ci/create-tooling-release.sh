@@ -20,10 +20,13 @@ state="$(release_state "${RELEASE_VERSION}")"
 
 # A published release comes from an earlier run of this job.
 if [ "${state}" = 'published' ]; then
-  if release_published_with "${RELEASE_VERSION}" .release/SHA256SUMS; then
+  published=0
+  release_published_with "${RELEASE_VERSION}" .release/SHA256SUMS || published=$?
+  if [ "${published}" = 0 ]; then
     echo "Release '${RELEASE_VERSION}' is already published with these assets."
     exit 0
   fi
+  [ "${published}" != 2 ] || fail "Could not download the checksums of the published release '${RELEASE_VERSION}'. Re-run the job."
   fail "Release '${RELEASE_VERSION}' is published without these assets, and an immutable release takes no new assets. Release a new version."
 fi
 

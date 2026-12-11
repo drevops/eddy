@@ -301,7 +301,7 @@ Each script has a bats test of the same name in `.eddy/ci/tests/`, built on [bat
 | A single file   | `.eddy/ci/tests/node_modules/.bin/bats .eddy/ci/tests/check-release-tag.bats` |
 | ShellCheck      | `npm --prefix .eddy/ci/tests run lint`                                        |
 
-bats-helpers needs Bash 4 or newer, so on macOS install a current Bash with `brew install bash`. The `eddy-test-ci-scripts` job of `eddy-test.yml` runs ShellCheck and the suite.
+bats-helpers needs Bash 4 or newer, and the tests run `sha256sum`, so on macOS install both with `brew install bash coreutils`. The `eddy-test-ci-scripts` job of `eddy-test.yml` runs ShellCheck and the suite.
 
 ## Writing tests
 

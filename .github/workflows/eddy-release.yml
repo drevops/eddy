@@ -73,6 +73,7 @@ jobs:
 
       - name: Check dev container images
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
           IMAGE_TAG: ${{ steps.devcontainer-tag.outputs.tag }}

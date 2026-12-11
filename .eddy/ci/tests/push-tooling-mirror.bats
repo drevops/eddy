@@ -63,9 +63,25 @@ mock_remotes() {
   mock_spec_set_output "${spec}" '12345'
 }
 
+# Answer the lookup of BRANCH in the mirror with a status: 0 when the branch
+# exists, 2 when it doesn't, and any other value for a failed lookup.
+mock_ls_remote() {
+  local spec="$(mock_spec_add "${mock_git}")"
+
+  mock_spec_count "${spec}" 8
+  mock_spec_arg "${spec}" 1 equals '-c'
+  mock_spec_arg "${spec}" 2 equals "${HEADER}"
+  mock_spec_arg "${spec}" 3 equals 'ls-remote'
+  mock_spec_arg "${spec}" 4 equals '--quiet'
+  mock_spec_arg "${spec}" 5 equals '--exit-code'
+  mock_spec_arg "${spec}" 6 equals '--heads'
+  mock_spec_arg "${spec}" 7 equals "${MIRROR_URL}"
+  mock_spec_arg "${spec}" 8 equals "${BRANCH}"
+  mock_spec_set_status "${spec}" "${1}"
+}
+
 # Answer the clone of BRANCH. The clone comes from ORIGIN_DIR and keeps
-# MIRROR_URL as its remote, as a clone of the mirror does. A status other
-# than 0 leaves a partial clone behind instead.
+# MIRROR_URL as its remote, as a clone of the mirror does.
 mock_clone_branch() {
   local spec="$(mock_spec_add "${mock_git}")"
 
@@ -78,13 +94,6 @@ mock_clone_branch() {
   mock_spec_arg "${spec}" 7 equals '--single-branch'
   mock_spec_arg "${spec}" 8 equals "${MIRROR_URL}"
   mock_spec_arg "${spec}" 9 equals "${MIRROR_DIR}"
-
-  if [ "${1:-0}" != 0 ]; then
-    mock_spec_set_side_effect "${spec}" 'mkdir -p "${9}" && touch "${9}/partial"'
-    mock_spec_set_status "${spec}" "${1}"
-    return
-  fi
-
   mock_spec_set_side_effect "${spec}" '"${REAL_GIT}" clone --quiet --branch "${6}" --single-branch "${ORIGIN_DIR}" "${9}" && "${REAL_GIT}" -C "${9}" remote set-url origin "${8}"'
 }
 
@@ -129,6 +138,7 @@ mock_push() {
   fixture_mirror with-branch
   local parent="$(git -C "${ORIGIN_DIR}" rev-parse "${BRANCH}")"
   mock_remotes
+  mock_ls_remote 0
   mock_clone_branch
   mock_push
 
@@ -152,7 +162,7 @@ src/eddy-info'
   fixture_mirror
   local main_sha="$(git -C "${ORIGIN_DIR}" rev-parse main)"
   mock_remotes
-  mock_clone_branch 128
+  mock_ls_remote 2
   mock_clone_default
   mock_push
 
@@ -166,9 +176,25 @@ src/eddy-info'
   assert_equal "$(git rev-parse "${SHA}:.eddy/tooling")" "$(git -C "${ORIGIN_DIR}" rev-parse "${BRANCH}^{tree}")"
 }
 
+@test "Fails without starting a branch when the branches of the mirror can't be read" {
+  fixture_mirror with-branch
+  local parent="$(git -C "${ORIGIN_DIR}" rev-parse "${BRANCH}")"
+  mock_git="$(mock_command git)"
+  mock_set_forward "${mock_git}"
+  mock_ls_remote 128
+
+  run "${CI_DIR}/push-tooling-mirror.sh"
+
+  assert_failure
+  assert_output_contains '::error::Could not read the branches of drevops/eddy-tooling.'
+  assert_dir_not_exists "${MIRROR_DIR}"
+  assert_equal "${parent}" "$(git -C "${ORIGIN_DIR}" rev-parse "${BRANCH}")"
+}
+
 @test "Takes the subject of the source commit and names the source" {
   fixture_mirror with-branch
   mock_remotes
+  mock_ls_remote 0
   mock_clone_branch
   mock_push
 
@@ -183,6 +209,7 @@ Source: drevops/eddy@${SHA}" "$(git -C "${ORIGIN_DIR}" log -1 --format=%B "${BRA
 @test "Commits as the bot user of the App" {
   fixture_mirror with-branch
   mock_remotes
+  mock_ls_remote 0
   mock_clone_branch
   mock_push
 
@@ -196,6 +223,7 @@ Source: drevops/eddy@${SHA}" "$(git -C "${ORIGIN_DIR}" log -1 --format=%B "${BRA
 @test "Adds a commit when the directory is unchanged" {
   fixture_mirror with-branch
   mock_remotes
+  mock_ls_remote 0
   mock_clone_branch
   mock_push
 
@@ -213,6 +241,7 @@ Source: drevops/eddy@${SHA}" "$(git -C "${ORIGIN_DIR}" log -1 --format=%B "${BRA
 @test "Passes the token in a header and never in the remote URL" {
   fixture_mirror with-branch
   mock_remotes
+  mock_ls_remote 0
   mock_clone_branch
   mock_push
 
@@ -227,13 +256,14 @@ Source: drevops/eddy@${SHA}" "$(git -C "${ORIGIN_DIR}" log -1 --format=%B "${BRA
 
   run mock_log_print
   assert_output_not_contains 'ghs_secret'
-  assert_equal 2 "$(grep -c 'extraheader' <<<"${output}")"
+  assert_equal 3 "$(grep -c 'extraheader' <<<"${output}")"
 }
 
 @test "Fails without a commit SHA when the push fails" {
   fixture_mirror with-branch
   local parent="$(git -C "${ORIGIN_DIR}" rev-parse "${BRANCH}")"
   mock_remotes
+  mock_ls_remote 0
   mock_clone_branch
   mock_push 1
 

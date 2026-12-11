@@ -75,7 +75,7 @@ Only `p0` collects coverage in CI. The other groups run the tooling and `install
 
 The `eddy-*` workflow steps with complex logic, such as the release and version checks, run it from scripts in `.eddy/ci/`. `.eddy/ci/lib.sh` holds the functions that 2 or more scripts use. Each script has a bats test file of the same name in `.eddy/ci/tests/`, which mocks `gh`, `docker`, `curl` and the other commands that reach the network with [bats-helpers](https://github.com/drevops/bats-helpers). The tests run `git` for real on temporary repositories.
 
-The tests need Bash 4 or newer, `git`, `jq` and ShellCheck. macOS ships Bash 3.2, so install a current one with `brew install bash`. To install bats and bats-helpers, run the following command once:
+The tests need Bash 4 or newer, `git`, `jq`, `sha256sum` and ShellCheck. macOS ships Bash 3.2 and no `sha256sum`, so install both with `brew install bash coreutils`. To install bats and bats-helpers, run the following command once:
 
 ```bash
 npm --prefix .eddy/ci/tests ci

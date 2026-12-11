@@ -285,9 +285,23 @@ latest_flag() {
   respond 1 "${GITHUB_SHA}"
   respond_state 2 published
   respond 3 '' 1
+  mock_set_side_effect "${mock_gh}" "echo 'no assets match the file pattern' >&2" 3
 
   run "${CI_DIR}/create-eddy-release.sh"
 
   assert_failure
   assert_output_contains "::error::Release '5.4.0' is published without this installer"
+}
+
+@test "Fails with a download error when the published installer can't be downloaded" {
+  respond 1 "${GITHUB_SHA}"
+  respond_state 2 published
+  respond 3 '' 1
+  mock_set_side_effect "${mock_gh}" "echo 'HTTP 502: Bad Gateway' >&2" 3
+
+  run "${CI_DIR}/create-eddy-release.sh"
+
+  assert_failure
+  assert_output_contains "::error::Could not download the installer of the published release '5.4.0'. Re-run the job."
+  assert_output_not_contains 'is published without this installer'
 }

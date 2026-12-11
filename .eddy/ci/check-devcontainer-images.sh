@@ -7,8 +7,8 @@
 # and come from the '.eddy/devcontainer/' of the release commit. The template
 # must pin the digest of its own image when it pins one.
 #
-# Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, IMAGE_PREFIX,
-# IMAGE_TAG, PHP_VERSIONS, RELEASE_VERSION.
+# Environment: GH_REPO, GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA,
+# IMAGE_PREFIX, IMAGE_TAG, PHP_VERSIONS, RELEASE_VERSION, RUNNER_TEMP.
 
 set -euo pipefail
 
@@ -22,8 +22,11 @@ declare -A digests
 # 'eddy-publish-devcontainer.yml' refuses only the version of a published
 # release, so the images of any other version can be pushed again under the
 # projects that name them.
-if [ "${IMAGE_TAG}" != "${RELEASE_VERSION}" ] && [ "$(gh release view "${IMAGE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft 2>/dev/null)" != false ]; then
-  fail "${IMAGE_TAG}, which .devcontainer/devcontainer.json names, is not a published Eddy release. Release the images of ${RELEASE_VERSION} and name them in .devcontainer/devcontainer.json."
+if [ "${IMAGE_TAG}" != "${RELEASE_VERSION}" ]; then
+  state="$(release_state "${IMAGE_TAG}")"
+  if [ "${state}" != 'published' ]; then
+    fail "${IMAGE_TAG}, which .devcontainer/devcontainer.json names, is not a published Eddy release. Release the images of ${RELEASE_VERSION} and name them in .devcontainer/devcontainer.json."
+  fi
 fi
 
 for php in ${PHP_VERSIONS}; do

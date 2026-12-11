@@ -18,12 +18,24 @@ git_auth() {
   git -c "http.https://github.com/.extraheader=${auth}" "$@"
 }
 
-# A branch the mirror does not have yet starts without history.
-if ! git_auth clone --quiet --branch "${BRANCH}" --single-branch "${MIRROR_URL}" "${work_dir}"; then
-  rm -rf "${work_dir}"
-  git_auth clone --quiet "${MIRROR_URL}" "${work_dir}"
-  git -C "${work_dir}" checkout --quiet --orphan "${BRANCH}"
-fi
+# A branch the mirror does not have yet starts without history. 'ls-remote'
+# exits with 2 only for a missing branch, so any other failure stops here.
+branch_exists=0
+git_auth ls-remote --quiet --exit-code --heads "${MIRROR_URL}" "${BRANCH}" >/dev/null || branch_exists=$?
+
+case "${branch_exists}" in
+  0)
+    git_auth clone --quiet --branch "${BRANCH}" --single-branch "${MIRROR_URL}" "${work_dir}"
+    ;;
+  2)
+    git_auth clone --quiet "${MIRROR_URL}" "${work_dir}"
+    git -C "${work_dir}" checkout --quiet --orphan "${BRANCH}"
+    ;;
+  *)
+    echo "::error::Could not read the branches of ${MIRROR_REPO}."
+    exit 1
+    ;;
+esac
 
 find "${work_dir}" -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
 cp -R "${SOURCE_DIR}/." "${work_dir}/"

@@ -60,18 +60,23 @@ release_state() {
 }
 
 # Exit with 0 when the published release of a tag in GH_REPO holds the same
-# copy of a local asset. An immutable release takes no new assets, so any
-# other published release fails.
+# copy of a local asset, with 1 when it holds another copy or none, and with 2
+# when the asset can't be downloaded.
 release_published_with() {
   local tag="${1}"
   local asset="${2}"
+  local name
   local published_dir="${RUNNER_TEMP}/published"
 
+  name="$(basename "${asset}")"
   mkdir -p "${published_dir}"
 
-  if gh release download "${tag}" --dir "${published_dir}" --pattern "$(basename "${asset}")" 2>/dev/null && cmp -s "${published_dir}/$(basename "${asset}")" "${asset}"; then
-    return 0
+  if ! gh release download "${tag}" --dir "${published_dir}" --pattern "${name}" 2>"${RUNNER_TEMP}/release-download.log"; then
+    # A release without the asset fails the download with this message.
+    grep -q 'no assets match' "${RUNNER_TEMP}/release-download.log" && return 1
+    cat "${RUNNER_TEMP}/release-download.log" >&2
+    return 2
   fi
 
-  return 1
+  cmp -s "${published_dir}/${name}" "${asset}"
 }

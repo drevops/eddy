@@ -94,10 +94,18 @@ mock_download() {
   mock_spec_arg "${spec}" 3 equals "${RELEASE_VERSION}"
   mock_spec_arg "${spec}" 7 equals 'SHA256SUMS'
 
-  if [ -z "${1}" ]; then
-    mock_spec_set_status "${spec}" 1
-    return
-  fi
+  case "${1}" in
+    '')
+      mock_spec_set_status "${spec}" 1
+      mock_spec_set_side_effect "${spec}" "echo 'no assets match the file pattern' >&2"
+      return
+      ;;
+    error)
+      mock_spec_set_status "${spec}" 1
+      mock_spec_set_side_effect "${spec}" "echo 'HTTP 502: Bad Gateway' >&2"
+      return
+      ;;
+  esac
 
   printf '%s' "${1}" >"${BATS_TEST_TMPDIR}/published-SHA256SUMS"
   mock_spec_set_side_effect "${spec}" 'cp "${BATS_TEST_TMPDIR}/published-SHA256SUMS" "${5}/SHA256SUMS"'
@@ -257,6 +265,17 @@ gh attestation verify eddy-tooling-1.11.0.tar.gz --bundle eddy-tooling-1.11.0.in
 
   assert_failure
   assert_output_contains "::error::Release '1.3.0' is published without these assets, and an immutable release takes no new assets. Release a new version."
+}
+
+@test "Fails with a download error when the published checksums can't be downloaded" {
+  mock_state published
+  mock_download error
+
+  run "${CI_DIR}/create-tooling-release.sh"
+
+  assert_failure
+  assert_output_contains "::error::Could not download the checksums of the published release '1.3.0'. Re-run the job."
+  assert_output_not_contains 'is published without these assets'
 }
 
 @test "Fails when the release can't be read" {

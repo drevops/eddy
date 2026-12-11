@@ -45,19 +45,27 @@ mock_attestations() {
   done
 }
 
-# Answer 'gh release view' for IMAGE_TAG with the value of '.isDraft', or fail
-# the call when the value is empty.
+# Answer 'gh release view' for IMAGE_TAG with the release state: 'published',
+# 'draft', 'none' for a missing release, or 'error' for a failed lookup.
 mock_release() {
   local spec="$(mock_spec_add "${mock_gh}")"
 
   mock_spec_arg "${spec}" 1 equals 'release'
   mock_spec_arg "${spec}" 3 equals "${IMAGE_TAG}"
 
-  if [ -z "${1}" ]; then
-    mock_spec_set_status "${spec}" 1
-  else
-    mock_spec_set_output "${spec}" "${1}"
-  fi
+  case "${1}" in
+    none)
+      mock_spec_set_status "${spec}" 1
+      mock_spec_set_side_effect "${spec}" "echo 'release not found' >&2"
+      ;;
+    error)
+      mock_spec_set_status "${spec}" 1
+      mock_spec_set_side_effect "${spec}" "echo 'HTTP 502: Bad Gateway' >&2"
+      ;;
+    *)
+      mock_spec_set_output "${spec}" "${1}"
+      ;;
+  esac
 }
 
 @test "Passes when the images of the release are attested and built from its tree" {
@@ -86,7 +94,7 @@ mock_release() {
 @test "Passes with the images of an earlier published release" {
   export IMAGE_TAG='5.4.0'
   fixture_devcontainer 'eddy-devcontainer-php8.3:5.4.0'
-  mock_release 'false'
+  mock_release 'published'
   mock_digests 8.3 8.4 8.5
   mock_attestations 8.3 8.4 8.5
 
@@ -98,7 +106,7 @@ mock_release() {
 
 @test "Fails with the images of an earlier draft release" {
   export IMAGE_TAG='5.4.1'
-  mock_release 'true'
+  mock_release 'draft'
 
   run "${CI_DIR}/check-devcontainer-images.sh"
 
@@ -108,12 +116,23 @@ mock_release() {
 
 @test "Fails with the images of a version that has no release" {
   export IMAGE_TAG='5.4.1'
-  mock_release ''
+  mock_release 'none'
 
   run "${CI_DIR}/check-devcontainer-images.sh"
 
   assert_failure
   assert_output_contains '::error::5.4.1, which .devcontainer/devcontainer.json names, is not a published Eddy release.'
+}
+
+@test "Reports a failed lookup of the earlier release as its own error" {
+  export IMAGE_TAG='5.4.1'
+  mock_release 'error'
+
+  run "${CI_DIR}/check-devcontainer-images.sh"
+
+  assert_failure
+  assert_output_contains "::error::Could not read release '5.4.1'."
+  assert_output_not_contains 'is not a published Eddy release'
 }
 
 @test "Fails when an image does not exist" {
