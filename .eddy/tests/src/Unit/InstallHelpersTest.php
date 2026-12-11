@@ -254,7 +254,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $checked[(string) $key] = in_array((string) $key, $default, TRUE);
     }
 
-    $this->assertSame(['10' => FALSE, '11' => TRUE, '12' => FALSE], $checked);
+    $this->assertSame(['10' => FALSE, '11' => FALSE, '12' => TRUE], $checked);
   }
 
   /**
@@ -298,16 +298,16 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public static function dataProviderDrupalVersionBuildDefault(): \Iterator {
-    yield 'newest stable major' => [['11'], '11'];
+    yield 'newest stable major' => [['12'], '12'];
     yield 'older major' => [['10'], '10'];
     yield 'highest stable major' => [['10', '11'], '11'];
-    yield 'pre-release major next to a stable one' => [['11', '12'], '11'];
-    yield 'every major' => [['10', '11', '12'], '11'];
-    yield 'pre-release major next to an older one' => [['10', '12'], '10'];
-    yield 'pre-release major alone' => [['12'], '12'];
-    yield 'lowest of the pre-release majors' => [['13', '12'], '12'];
-    yield 'unordered selection' => [['12', '10', '11'], '11'];
-    yield 'integers' => [[12, 11], '11'];
+    yield 'every major' => [['10', '11', '12'], '12'];
+    yield 'pre-release major next to a stable one' => [['12', '13'], '12'];
+    yield 'pre-release major next to an older one' => [['11', '13'], '11'];
+    yield 'pre-release major alone' => [['13'], '13'];
+    yield 'lowest of the pre-release majors' => [['14', '13'], '13'];
+    yield 'unordered selection' => [['12', '10', '11'], '12'];
+    yield 'integers' => [[13, 12], '12'];
   }
 
   /**

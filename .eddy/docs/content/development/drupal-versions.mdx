@@ -67,12 +67,12 @@ The default comes from `extra.eddy.drupal-version` in `composer.dev.json`:
 ```json
 "extra": {
     "eddy": {
-        "drupal-version": "11"
+        "drupal-version": "12"
     }
 }
 ```
 
-The installer sets it to the highest major you selected, up to 11, the newest major with a stable release. So selecting 10, 11 and 12 sets `11`. When every major you selected is newer than 11, the installer sets the lowest of them. When neither `DRUPAL_VERSION` nor `extra.eddy.drupal-version` is set, the build uses Drupal 11.
+The installer sets it to the highest major you selected, up to 12, the newest major with a stable release. So selecting 10 and 11 sets `11`, and selecting 10, 11 and 12 sets `12`. When neither `DRUPAL_VERSION` nor `extra.eddy.drupal-version` is set, the build uses Drupal 11.
 
 ## How versions are resolved
 

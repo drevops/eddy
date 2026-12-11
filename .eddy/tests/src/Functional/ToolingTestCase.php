@@ -45,6 +45,10 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     }
 
     $this->assertDirectoryContainsString(self::$sut, 'scaffold');
+
+    // Drupal 12 requires PHP 8.5, so the project builds Drupal 11, which
+    // runs on every PHP version that the tests support.
+    $this->setDevManifestValue('extra.eddy.drupal-version', '11');
   }
 
   /**
@@ -115,11 +119,34 @@ abstract class ToolingTestCase extends FunctionalTestCase {
    *   The PHP version that Composer resolves the build for, such as '8.4.0'.
    */
   protected function setPlatformPhp(string $version): void {
+    $this->setDevManifestValue('config.platform.php', $version);
+  }
+
+  /**
+   * Set a value in the 'composer.dev.json' of the project.
+   *
+   * @param string $path
+   *   The keys to the value, joined with dots, such as 'config.platform.php'.
+   * @param string $value
+   *   The value.
+   */
+  protected function setDevManifestValue(string $path, string $value): void {
     $manifest = self::$sut . '/composer.dev.json';
     $config = json_decode(File::read($manifest), TRUE);
     $this->assertIsArray($config);
-    /** @var array{config?: array<string, array<string, mixed>>} $config */
-    $config['config']['platform']['php'] = $version;
+
+    $target = &$config;
+    foreach (explode('.', $path) as $key) {
+      if (!isset($target[$key]) || !is_array($target[$key])) {
+        $target[$key] = [];
+      }
+
+      $target = &$target[$key];
+    }
+
+    $target = $value;
+    unset($target);
+
     File::dump($manifest, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
   }
 
