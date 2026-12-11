@@ -2832,18 +2832,21 @@ function tunnel_log_url(): string {
 /**
  * Check whether a tunnel URL answers.
  *
+ * A 401 or a 403 is the site refusing an anonymous visitor, such as a front
+ * page that needs a login, so it counts as an answer.
+ *
  * @param string $url
  *   The tunnel URL.
  *
  * @return bool
- *   TRUE when the URL answers with a status below 400. Redirects are not
- *   followed.
+ *   TRUE when the URL answers with a 2xx, 3xx, 401 or 403 status. Redirects
+ *   are not followed.
  */
 function tunnel_responds(string $url): bool {
   $options = ['method' => 'HEAD', 'timeout' => 5, 'ignore_errors' => TRUE, 'follow_location' => 0];
   $headers = @get_headers($url, FALSE, stream_context_create(['http' => $options]));
 
-  return is_array($headers) && preg_match('#^HTTP/\S+\s+[1-3]\d\d\b#', $headers[0] ?? '') === 1;
+  return is_array($headers) && preg_match('#^HTTP/\S+\s+(?:[23]\d\d|401|403)\b#', $headers[0] ?? '') === 1;
 }
 
 /**

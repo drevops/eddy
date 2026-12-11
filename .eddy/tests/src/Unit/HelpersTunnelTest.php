@@ -291,6 +291,9 @@ final class HelpersTunnelTest extends UnitTestCase {
     yield 'ok' => [['HTTP/1.1 200 OK'], TRUE];
     yield 'redirect' => [['HTTP/1.1 302 Found'], TRUE];
     yield 'HTTP/2 no content' => [['HTTP/2 204'], TRUE];
+    yield 'front page that needs a login' => [['HTTP/1.1 403 Forbidden'], TRUE];
+    yield 'unauthorized' => [['HTTP/1.1 401 Unauthorized'], TRUE];
+    yield 'status that starts with 403' => [['HTTP/1.1 4031 Unknown'], FALSE];
     yield 'not found' => [['HTTP/1.1 404 Not Found'], FALSE];
     yield 'bad gateway' => [['HTTP/1.1 502 Bad Gateway'], FALSE];
     yield 'origin unreachable' => [['HTTP/1.1 530'], FALSE];
