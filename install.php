@@ -659,7 +659,7 @@ function print_version(): void {
  * @param bool $remove_devcontainer
  *   Whether to remove the dev container.
  * @param bool $renovate_automerge
- *   Whether Renovate automerges its updates.
+ *   Whether Renovate merges its updates automatically.
  */
 function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE): void {
   // Validate required values.
@@ -2800,7 +2800,7 @@ function remove_npm(array $tools_remove): void {
  * file changes only on the 'automerge' line.
  *
  * @param bool $automerge
- *   Whether Renovate automerges its updates.
+ *   Whether Renovate merges its updates automatically.
  */
 function set_renovate_automerge(bool $automerge): void {
   $file = 'renovate.json';
