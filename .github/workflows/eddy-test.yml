@@ -121,7 +121,7 @@ jobs:
       # Installs the Ahoy release that the dev container image ships, checked
       # against the checksums file of the release.
       - name: Install Ahoy
-        if: matrix.group == 'p3' || matrix.group == 'p5'
+        if: matrix.group == 'p2' || matrix.group == 'p3' || matrix.group == 'p5'
         shell: bash
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$

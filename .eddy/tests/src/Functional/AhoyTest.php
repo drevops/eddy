@@ -19,7 +19,7 @@ final class AhoyTest extends ToolingTestCase {
   /**
    * Tests the environment commands on a docroot without an assembled site.
    */
-  #[Group('p5')]
+  #[Group('p2')]
   public function testEnvironment(): void {
     // 'info' labels a value that the wrapper exports from .env as '.env'.
     File::dump(self::$sut . '/.env', "WEBSERVER_PORT=8001\nDRUPAL_PROFILE=minimal\n");
@@ -76,7 +76,7 @@ final class AhoyTest extends ToolingTestCase {
   /**
    * Tests building, provisioning and logging into the site, then linting it.
    */
-  #[Group('p5')]
+  #[Group('p2')]
   public function testLifecycle(): void {
     $this->processRun('ahoy', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();

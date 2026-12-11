@@ -41,10 +41,10 @@ The following table lists the commands of the suite:
 
 `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
 
-To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matches classes by name. The suite has 2 `AssembleTest` classes and 2 `ToolingInstallerTest` classes: a unit class in `p0` and a functional class in `p2`. For example, the following command runs the functional `AssembleTest`:
+To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matches classes by name. The suite has 2 `AssembleTest` classes and 2 `ToolingInstallerTest` classes: a unit class in `p0` and a functional class in `p5`. For example, the following command runs the functional `AssembleTest`:
 
 ```bash
-composer --working-dir=.eddy/tests test -- --filter=AssembleTest --group=p2
+composer --working-dir=.eddy/tests test -- --filter=AssembleTest --group=p5
 ```
 
 The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` and `p6` to Codecov when the `CODECOV_TOKEN` secret is set or the pull request comes from a fork.
@@ -60,11 +60,11 @@ Tests are tagged `p0` to `p7` so CI can run them as parallel jobs of about 10 mi
 | Group | What it covers                                                                                                         | Needs                                         |
 |-------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
 | `p0`  | The unit suite in `.eddy/tests/src/Unit`, apart from `InstallProcessTest`.                                             | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
-| `p1`  | `InstallTest`, the snapshot test of `install.php` and of its download into an empty directory, plus `MakeTest::testEnvironment` and `MakeTest::testLifecycle`. | The build setup, `make`, `git` and `tar`.     |
-| `p2`  | `AssembleTest` (the codebase assembly), `ToolingInstallerTest` (the tooling installer driving a real Composer) and `HiddenProjectPathTest`. `HiddenProjectPathTest` assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. | The build setup and `make`.                   |
+| `p1`  | `InstallTest`, the snapshot test of `install.php` and of its download into an empty directory, plus `MakeTest::testEnvironment` and `MakeTest::testLifecycle`. Also `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets. | The build setup, `make`, `git` and `tar`.     |
+| `p2`  | `HiddenProjectPathTest`, which assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. Also `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`. | The build setup, Ahoy and `make`.             |
 | `p3`  | `AhoyTest::testTestCommands`.                                                                                          | The build setup, Ahoy and a WebDriver backend. |
 | `p4`  | `MakeTest::testTestCommands`.                                                                                          | The build setup, `make` and a WebDriver backend. |
-| `p5`  | `XdebugTest`, which assembles once through Ahoy without the npm build, then toggles XDebug through both wrappers. Also `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`. Also `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets. | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
+| `p5`  | `XdebugTest`, which assembles once through Ahoy without the npm build, then toggles XDebug through both wrappers. Also `AssembleTest` (the codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer). | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
 | `p6`  | `InstallProcessTest`, the unit test class that takes the most time.                                                    | PHP and `git`.                                |
 | `p7`  | `GeneratedProjectTest`, which builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. | The build setup, `make` and a WebDriver backend. |
 | `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-publish-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |

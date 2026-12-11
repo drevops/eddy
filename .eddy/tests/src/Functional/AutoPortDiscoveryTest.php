@@ -16,7 +16,7 @@ use Symfony\Component\Process\Process;
 /**
  * Functional tests for the webservers of several projects on the same machine.
  */
-#[Group('p5')]
+#[Group('p1')]
 final class AutoPortDiscoveryTest extends UnitTestCase {
 
   use ProcessTrait;

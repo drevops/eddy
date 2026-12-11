@@ -7,7 +7,7 @@ namespace DrevOps\Eddy\Tests\Functional;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\Group;
 
-#[Group('p2')]
+#[Group('p5')]
 final class AssembleTest extends ToolingTestCase {
 
   public function testAssemble(): void {
