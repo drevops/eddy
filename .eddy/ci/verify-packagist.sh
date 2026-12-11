@@ -16,9 +16,19 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
+# The metadata is minified: each version lists only the fields that differ
+# from the version before it, and '__unset' removes a field. Each version is
+# expanded over the one before it, so a version that shares its commit with
+# the previous one still has a 'source'.
+expand='.packages["drevops/eddy-tooling"] // []
+  | reduce .[] as $entry ({previous: {}, versions: []};
+      (.previous + $entry | with_entries(select(.value != "__unset"))) as $expanded
+      | {previous: $expanded, versions: (.versions + [$expanded])})
+  | .versions[] | select(.version == $version) | .source.reference // empty'
+
 for attempt in $(seq 1 10); do
   # A failed request counts as a version not listed yet, so it is retried.
-  reference="$(curl -fsS --retry 3 https://repo.packagist.org/p2/drevops/eddy-tooling.json | jq -r --arg version "${RELEASE_VERSION}" '.packages["drevops/eddy-tooling"][]? | select(.version == $version) | .source.reference')" || reference=''
+  reference="$(curl -fsS --retry 3 https://repo.packagist.org/p2/drevops/eddy-tooling.json | jq -r --arg version "${RELEASE_VERSION}" "${expand}")" || reference=''
 
   if [ -n "${reference}" ]; then
     if [ "${reference}" != "${MIRROR_SHA}" ]; then

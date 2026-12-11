@@ -38,6 +38,25 @@ metadata() {
   mock_assert_not_called sleep
 }
 
+@test "Reads the commit that a version shares with the version before it" {
+  # Minified metadata leaves out the fields that equal the previous version's.
+  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.1\",\"source\":{\"type\":\"git\",\"reference\":\"${MIRROR_SHA}\"}},{\"version\":\"1.3.0\"}]},\"minified\":\"composer/2.0\"}" 1
+
+  run "${CI_DIR}/verify-packagist.sh"
+
+  assert_success
+  assert_output_contains "Packagist lists ${MIRROR_SHA} for '1.3.0'."
+}
+
+@test "Reads no commit for a version whose metadata unsets its source" {
+  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.1\",\"source\":{\"type\":\"git\",\"reference\":\"${MIRROR_SHA}\"}},{\"version\":\"1.3.0\",\"source\":\"__unset\"}]}}"
+
+  run "${CI_DIR}/verify-packagist.sh"
+
+  assert_success
+  assert_output_contains "Packagist does not list '1.3.0' yet (attempt 10 of 10)."
+}
+
 @test "Retries until Packagist lists the version" {
   mock_set_output "${mock_curl}" "$(metadata '1.2.0=b2b2b2b')" 1
   mock_set_output "${mock_curl}" "$(metadata '1.2.0=b2b2b2b')" 2

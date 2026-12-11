@@ -15,13 +15,16 @@ image="${1}"
 # 'grep' reads the whole response rather than quitting at the first match, so
 # 'curl' never writes to a closed pipe, which 'pipefail' would report.
 ready() {
-  curl -s http://localhost:4444/status | grep '"ready": true' >/dev/null
+  curl -s --max-time 1 http://localhost:4444/status | grep '"ready": true' >/dev/null
 }
 
 docker run -d --name chromium -p 4444:4444 "${image}"
 
+# A slow answer counts against the 30 seconds too.
+deadline=$((SECONDS + 30))
 for _ in $(seq 1 30); do
   ready && break
+  [ "${SECONDS}" -lt "${deadline}" ] || break
   sleep 1
 done
 

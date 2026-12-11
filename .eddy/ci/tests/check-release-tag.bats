@@ -15,9 +15,11 @@ setup() {
   git -C "${origin}" tag '5.4.0'
   git -C "${origin}" tag '5.5.0-rc.1'
   git -C "${origin}" tag 'v5.4.0'
+  git -C "${origin}" tag --annotate '5.4.1' --message 'Annotated'
   git -C "${origin}" switch --quiet --create side
   fixture_git_commit "${origin}" 'side.md=Side' >/dev/null
   git -C "${origin}" tag '5.6.0'
+  git -C "${origin}" tag --annotate '5.6.1' --message 'Annotated'
   git -C "${origin}" switch --quiet main
 
   cd "${BATS_TEST_TMPDIR}" || exit 1
@@ -34,6 +36,24 @@ setup() {
   assert_success
   assert_output_contains 'Version: 5.4.0'
   assert_file_contains "${GITHUB_ENV}" 'RELEASE_VERSION=5.4.0'
+}
+
+@test "Passes for an annotated tag on the default branch" {
+  export GITHUB_REF_NAME='5.4.1'
+
+  run "${CI_DIR}/check-release-tag.sh"
+
+  assert_success
+  assert_file_contains "${GITHUB_ENV}" 'RELEASE_VERSION=5.4.1'
+}
+
+@test "Fails for an annotated tag that is not on the default branch" {
+  export GITHUB_REF_NAME='5.6.1'
+
+  run "${CI_DIR}/check-release-tag.sh"
+
+  assert_failure
+  assert_output_contains "::error::Tag '5.6.1' is not on 'main'."
 }
 
 @test "Passes for a pre-release tag" {

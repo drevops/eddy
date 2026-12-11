@@ -42,6 +42,12 @@ respond_state() {
   esac
 }
 
+# Answer call <index> of gh with the 404 of a tag that does not exist.
+respond_missing_tag() {
+  mock_set_status "${mock_gh}" 1 "${1}"
+  mock_set_side_effect "${mock_gh}" "echo 'gh: Not Found (HTTP 404)' >&2" "${1}"
+}
+
 # Answer call <index> of gh with the download of the published installer,
 # holding the content passed.
 respond_published_installer() {
@@ -54,13 +60,15 @@ respond_published_installer() {
   respond_state 2 none
   respond 3 $'5.3.1\n5.5.0'
   respond 4 '' 0
-  respond 5 '' 1
-  respond 6
-  respond 7 $'5.3.1\nv5.3.0\nnightly'
-  respond 8
-  respond 9 $'## Changes\n\n**Full Changelog**: https://github.com/drevops/eddy/compare/5.3.1...5.5.0'
-  respond 10 "${GITHUB_SHA}"
-  respond 11
+  respond_missing_tag 5
+  respond 6 $'## Changes\n\n**Full Changelog**: https://github.com/drevops/eddy/compare/5.3.1...5.5.0'
+  # The draft takes the fixed notes together with the tag.
+  mock_set_side_effect "${mock_gh}" 'cp "${9}" "${BATS_TEST_TMPDIR}/retag-notes.md"' 7
+  respond 8 $'5.3.1\nv5.3.0\nnightly'
+  respond 9
+  respond 10 $'## Changes\n\n**Full Changelog**: https://github.com/drevops/eddy/compare/5.3.1...5.4.0'
+  respond 11 "${GITHUB_SHA}"
+  respond 12
 
   run "${CI_DIR}/create-eddy-release.sh"
 
@@ -71,14 +79,30 @@ respond_published_installer() {
     "gh 'release' 'list' '--json' 'tagName,isDraft' '--jq' '.[] | select(.isDraft) | .tagName'" \
     "gh 'api' 'repos/drevops/eddy/git/ref/tags/5.3.1'" \
     "gh 'api' 'repos/drevops/eddy/git/ref/tags/5.5.0'" \
-    "gh 'release' 'edit' '5.5.0' '--tag' '5.4.0' '--title' '5.4.0'" \
+    "gh 'release' 'view' '5.5.0' '--json' 'body' '--jq' '.body'" \
+    "gh 'release' 'edit' '5.5.0' '--tag' '5.4.0' '--title' '5.4.0' '--notes-file' '${RUNNER_TEMP}/notes.md'" \
     "gh 'release' 'list' '--exclude-drafts' '--exclude-pre-releases' '--limit' '1000' '--json' 'tagName' '--jq' '.[].tagName'" \
     "gh 'release' 'upload' '5.4.0' '.release/eddy-5.4.0.tar.gz' '.release/install.php' '--clobber'" \
     "gh 'release' 'view' '5.4.0' '--json' 'body' '--jq' '.body'" \
     "gh 'api' 'repos/drevops/eddy/commits/5.4.0' '--jq' '.sha'" \
     "gh 'release' 'edit' '5.4.0' '--notes-file' '${RUNNER_TEMP}/notes.md' '--draft=false' '--prerelease=false' '--latest=true' '--verify-tag'"
+  assert_file_contains "${BATS_TEST_TMPDIR}/retag-notes.md" 'compare/5.3.1...5.4.0'
+  assert_file_not_contains "${BATS_TEST_TMPDIR}/retag-notes.md" '...5.5.0'
   assert_file_contains "${RUNNER_TEMP}/notes.md" 'compare/5.3.1...5.4.0'
-  assert_file_not_contains "${RUNNER_TEMP}/notes.md" '...5.5.0'
+}
+
+@test "Fails without retagging a draft when its tag can't be read" {
+  respond 1 "${GITHUB_SHA}"
+  respond_state 2 none
+  respond 3 '5.5.0'
+  mock_set_status "${mock_gh}" 1 4
+  mock_set_side_effect "${mock_gh}" "echo 'HTTP 502: Bad Gateway' >&2" 4
+
+  run "${CI_DIR}/create-eddy-release.sh"
+
+  assert_failure
+  assert_output_contains "::error::Could not read tag '5.5.0'."
+  assert_equal 4 "$(mock_get_call_num "${mock_gh}")"
 }
 
 @test "Creates a draft when no untagged draft exists" {

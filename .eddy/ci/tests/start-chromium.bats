@@ -35,8 +35,8 @@ mock_status() {
   assert_success
   mock_assert_calls \
     "docker 'run' '-d' '--name' 'chromium' '-p' '4444:4444' '${IMAGE}'" \
-    "curl '-s' 'http://localhost:4444/status'" \
-    "curl '-s' 'http://localhost:4444/status'"
+    "curl '-s' '--max-time' '1' 'http://localhost:4444/status'" \
+    "curl '-s' '--max-time' '1' 'http://localhost:4444/status'"
   mock_assert_not_called sleep
 }
 

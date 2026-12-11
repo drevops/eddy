@@ -46,15 +46,27 @@ if [ "${state}" = 'none' ]; then
   # Release Drafter's draft next to a new one.
   drafts="$(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')" || fail 'Could not list the draft releases.'
   for candidate in ${drafts}; do
-    if ! gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" >/dev/null 2>&1; then
-      draft="${candidate}"
-      break
+    if gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" >/dev/null 2>"${RUNNER_TEMP}/tag-ref.log"; then
+      continue
     fi
+    # Only a missing tag frees its draft. Any other failure would retag the
+    # draft of a release that exists.
+    if ! grep -q 'HTTP 404' "${RUNNER_TEMP}/tag-ref.log"; then
+      cat "${RUNNER_TEMP}/tag-ref.log" >&2
+      fail "Could not read tag '${candidate}'."
+    fi
+    draft="${candidate}"
+    break
   done
 fi
 
 if [ -n "${draft}" ]; then
-  gh release edit "${draft}" --tag "${TAG}" --title "${TAG}"
+  # The notes link the changes up to the version Release Drafter guessed.
+  # They change with the tag, so a retry that finds the draft of the tag
+  # keeps the fixed link.
+  notes="$(gh release view "${draft}" --json body --jq .body)"
+  printf '%s\n' "${notes//...${draft}/...${TAG}}" >"${RUNNER_TEMP}/notes.md"
+  gh release edit "${draft}" --tag "${TAG}" --title "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md"
 elif [ "${state}" = 'none' ]; then
   gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
 fi
@@ -80,11 +92,7 @@ fi
 
 gh release upload "${TAG}" .release/* --clobber
 
-notes="$(gh release view "${TAG}" --json body --jq .body)"
-if [ -n "${draft}" ]; then
-  notes="${notes//...${draft}/...${TAG}}"
-fi
-printf '%s\n' "${notes}" >"${RUNNER_TEMP}/notes.md"
+gh release view "${TAG}" --json body --jq .body >"${RUNNER_TEMP}/notes.md"
 
 check_tag
 gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
