@@ -1523,13 +1523,13 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessSetsBuildDefault(): \Iterator {
-    yield 'd10 and d11 keep 11' => [['10', '11'], '11'];
-    yield 'd11 only keeps 11' => [['11'], '11'];
+    yield 'd12 only keeps 12' => [['12'], '12'];
+    yield 'd11 and d12 keep 12' => [['11', '12'], '12'];
+    yield 'all majors keep 12' => [['10', '11', '12'], '12'];
+    yield 'd10 and d12 keep 12' => [['12', '10'], '12'];
+    yield 'd10 and d11 narrow to 11' => [['10', '11'], '11'];
+    yield 'd11 only narrows to 11' => [['11'], '11'];
     yield 'd10 only narrows to 10' => [['10'], '10'];
-    yield 'd12 only moves to 12' => [['12'], '12'];
-    yield 'd11 and d12 keep 11' => [['11', '12'], '11'];
-    yield 'all majors keep 11' => [['10', '11', '12'], '11'];
-    yield 'd10 and d12 narrow to 10' => [['12', '10'], '10'];
   }
 
   /**
