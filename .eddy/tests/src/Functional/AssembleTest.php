@@ -5,29 +5,64 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Functional;
 
 use AlexSkrypnyk\File\File;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
-#[Group('p2')]
+#[Group('p5')]
 final class AssembleTest extends ToolingTestCase {
 
-  #[DataProvider('dataProviderAssemble')]
-  public function testAssemble(string $drupal_version, string $init_message, bool $nvmrc, bool $running): void {
+  public function testAssemble(): void {
+    $this->declareCorePatch('composer.json', 'add-composer-json-file.patch', self::coreFileAdditionDiff('eddy-composer-json.txt'));
+    $this->declareCorePatch('composer.dev.json', 'add-composer-dev-json-file.patch', self::coreFileAdditionDiff('eddy-composer-dev-json.txt'));
+    $this->declareCorePatch('composer.json', 'broken.patch', implode("\n", [
+      'diff --git a/core/eddy-missing.txt b/core/eddy-missing.txt',
+      '--- a/core/eddy-missing.txt',
+      '+++ b/core/eddy-missing.txt',
+      '@@ -1 +1 @@',
+      '-Original line.',
+      '+Patched line.',
+      '',
+    ]));
+
+    $this->processRun('php', ['scripts/eddy-tooling'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling.');
+
+    $this->assertNotFalse(readlink(self::$sut . '/vendor/drevops/eddy-tooling'), 'The scaffold installs the package from .eddy/tooling as a link.');
+    $this->assertSame(self::locationsRealpath(self::$sut . '/.eddy/tooling'), self::locationsRealpath(self::$sut . '/vendor/drevops/eddy-tooling'));
+
+    $this->processRun('php', ['vendor/bin/eddy-assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('No available patcher was able to apply patch');
+    $this->assertProcessAnyOutputContains('patches/broken.patch');
+    $this->assertProcessAnyOutputNotContains('ASSEMBLE COMPLETE');
+
+    $this->removeCorePatch('composer.json', 'broken.patch');
+
+    $this->assertAssemble('', 'Creating Drupal 11 project', FALSE, TRUE);
+
+    // The previous assembly stopped the webserver.
+    $this->assertAssemble('10', 'Creating Drupal 10 project', TRUE, FALSE);
+  }
+
+  /**
+   * Assemble the project and assert the build.
+   *
+   * @param string $drupal_version
+   *   The Drupal major to build, or an empty string for the default.
+   * @param string $init_message
+   *   The message that names the Drupal project being created.
+   * @param bool $nvmrc
+   *   Whether the project pins Node.js in '.nvmrc', with a stub of nvm.
+   * @param bool $running
+   *   Whether to start the webserver of the project before the assembly.
+   */
+  protected function assertAssemble(string $drupal_version, string $init_message, bool $nvmrc, bool $running): void {
     $env = $drupal_version !== '' ? ['DRUPAL_VERSION' => $drupal_version] : [];
 
     if ($nvmrc) {
       File::dump(self::$sut . '/.nvmrc', "22\n");
       $env['NVM_DIR'] = self::createNvmStub();
     }
-
-    $this->declareCorePatch('composer.json', 'add-composer-json-file.patch', self::coreFileAdditionDiff('eddy-composer-json.txt'));
-    $this->declareCorePatch('composer.dev.json', 'add-composer-dev-json-file.patch', self::coreFileAdditionDiff('eddy-composer-dev-json.txt'));
-
-    $this->installTooling();
-    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling.');
-
-    $this->assertNotFalse(readlink(self::$sut . '/vendor/drevops/eddy-tooling'), 'The scaffold installs the package from .eddy/tooling as a link.');
-    $this->assertSame(self::locationsRealpath(self::$sut . '/.eddy/tooling'), self::locationsRealpath(self::$sut . '/vendor/drevops/eddy-tooling'));
 
     if ($running) {
       self::webserverCreateDocroot(self::$sut);
@@ -78,37 +113,6 @@ final class AssembleTest extends ToolingTestCase {
     $this->assertProcessAnyOutputNotContains('Upgrading');
   }
 
-  public static function dataProviderAssemble(): \Iterator {
-    yield 'Drupal 11 with a running webserver' => ['', 'Creating Drupal 11 project', FALSE, TRUE];
-    yield 'Drupal 10 with .nvmrc' => ['10', 'Creating Drupal 10 project', TRUE, FALSE];
-  }
-
-  public function testAssembleFailsOnPatchThatDoesNotApply(): void {
-    $this->declareCorePatch('composer.json', 'broken.patch', implode("\n", [
-      'diff --git a/core/eddy-missing.txt b/core/eddy-missing.txt',
-      '--- a/core/eddy-missing.txt',
-      '+++ b/core/eddy-missing.txt',
-      '@@ -1 +1 @@',
-      '-Original line.',
-      '+Patched line.',
-      '',
-    ]));
-
-    $this->installTooling();
-
-    $this->processRun('php', ['vendor/bin/eddy-assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessFailed();
-
-    $this->assertProcessAnyOutputContains('No available patcher was able to apply patch');
-    $this->assertProcessAnyOutputContains('patches/broken.patch');
-    $this->assertProcessAnyOutputNotContains('ASSEMBLE COMPLETE');
-  }
-
-  protected function installTooling(): void {
-    $this->processRun('php', ['scripts/eddy-tooling'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-  }
-
   /**
    * Create an nvm directory whose 'nvm' logs each call to 'calls.log'.
    *
@@ -138,12 +142,55 @@ final class AssembleTest extends ToolingTestCase {
   protected function declareCorePatch(string $manifest, string $name, string $diff): void {
     File::dump(self::$sut . '/patches/' . $name, $diff);
 
-    $manifest_path = self::$sut . '/' . $manifest;
-    $config = json_decode(File::read($manifest_path), TRUE);
+    $config = $this->readManifest($manifest);
+    $config['extra']['patches']['drupal/core'][$name] = 'patches/' . $name;
+    $this->writeManifest($manifest, $config);
+  }
+
+  /**
+   * Remove a local 'drupal/core' patch from a manifest of the project.
+   *
+   * @param string $manifest
+   *   The manifest file, relative to the project root.
+   * @param string $name
+   *   The patch file name in the 'patches' directory.
+   */
+  protected function removeCorePatch(string $manifest, string $name): void {
+    File::remove(self::$sut . '/patches/' . $name);
+
+    $config = $this->readManifest($manifest);
+    unset($config['extra']['patches']['drupal/core'][$name]);
+    $this->writeManifest($manifest, $config);
+  }
+
+  /**
+   * Read a manifest of the project.
+   *
+   * @param string $manifest
+   *   The manifest file, relative to the project root.
+   *
+   * @return array{extra: array{patches: array<string, array<string, string>>}}
+   *   The manifest, with its 'extra.patches' key.
+   */
+  protected function readManifest(string $manifest): array {
+    $config = json_decode(File::read(self::$sut . '/' . $manifest), TRUE);
     $this->assertIsArray($config);
     /** @var array{extra?: array{patches?: array<string, array<string, string>>}} $config */
-    $config['extra']['patches']['drupal/core'][$name] = 'patches/' . $name;
-    File::dump($manifest_path, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+    $config['extra']['patches'] ??= [];
+
+    return $config;
+  }
+
+  /**
+   * Write a manifest of the project.
+   *
+   * @param string $manifest
+   *   The manifest file, relative to the project root.
+   * @param array<string, mixed> $config
+   *   The manifest.
+   */
+  protected function writeManifest(string $manifest, array $config): void {
+    File::dump(self::$sut . '/' . $manifest, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
   }
 
   /**

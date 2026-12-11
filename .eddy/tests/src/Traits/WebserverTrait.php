@@ -121,7 +121,11 @@ trait WebserverTrait {
   protected static function webserverStartListener(string $cwd, string $port): Process {
     // Windows adds '.exe' to a command name that has no extension.
     $chromedriver = self::locationsMkdir(self::$tmp . '/webdriver-' . $port) . '/chromedriver' . (PHP_OS_FAMILY === 'Windows' ? '.exe' : '');
-    symlink(PHP_BINARY, $chromedriver);
+
+    // A port freed by an earlier stand-in keeps its link.
+    if (!is_link($chromedriver)) {
+      symlink(PHP_BINARY, $chromedriver);
+    }
 
     return self::webserverStartProcess([$chromedriver, '-S', 'localhost:' . $port, '-t', $cwd], $cwd, $port);
   }

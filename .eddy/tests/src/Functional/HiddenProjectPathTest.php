@@ -13,8 +13,10 @@ use PHPUnit\Framework\Attributes\Group;
  * The extension directory in the build holds symlinks that resolve outside it,
  * so 'phpunit/php-file-iterator' checks their whole absolute path for hidden
  * directories unless the build patches it.
+ *
+ * The project skips the npm build, which the unit tests don't need.
  */
-#[Group('p4')]
+#[Group('p2')]
 final class HiddenProjectPathTest extends ToolingTestCase {
 
   /**
@@ -32,6 +34,11 @@ final class HiddenProjectPathTest extends ToolingTestCase {
     $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
+    $this->assertDirectoryExists(self::$sut . '/build/vendor');
+    $this->assertFileExists(self::$sut . '/build/composer.json');
+    $this->assertFileExists(self::$sut . '/build/composer.lock');
+    $this->assertDirectoryDoesNotExist(self::$sut . '/build/node_modules');
+    $this->assertProcessAnyOutputNotContains('Would run build');
     $assemble_output = $this->processGet()->getOutput() . $this->processGet()->getErrorOutput();
 
     $this->processRun('make', ['test-unit'], [], [], $this->longTimeout, $this->defaultIdleTimeout);

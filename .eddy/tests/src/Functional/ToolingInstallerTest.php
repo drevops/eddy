@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
  * project does. A Composer home with a global path repository serves the
  * in-tree package as a release, so no published release is needed.
  */
-#[Group('p2')]
+#[Group('p5')]
 final class ToolingInstallerTest extends UnitTestCase {
 
   use ComposerHomeTrait;

@@ -8,64 +8,19 @@ use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 
-#[Group('p4')]
+/**
+ * Tests the Makefile wrapper.
+ *
+ * The test commands need a WebDriver backend, so they run in a different CI
+ * group from the other methods.
+ */
 final class MakeTest extends ToolingTestCase {
 
-  public function testAssembleSkipNpmBuild(): void {
-    File::dump(self::$sut . '/.skip_npm_build');
-
-    $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
-    $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
-    $this->assertDirectoryExists(self::$sut . '/build/vendor');
-    $this->assertFileExists(self::$sut . '/build/composer.json');
-    $this->assertFileExists(self::$sut . '/build/composer.lock');
-    $this->assertDirectoryDoesNotExist(self::$sut . '/build/node_modules');
-    $this->assertProcessAnyOutputNotContains('Would run build');
-  }
-
-  public function testLintTwigFollowsSymlinkedTemplates(): void {
-    $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-    $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
-    // The assemble command symlinks each top-level extension item into the
-    // build, so a real templates/ directory becomes a symlink in the tree
-    // twig-cs-fixer scans. Recreate that layout with a template carrying a
-    // fixable delimiter-spacing violation, reachable from the scanned build
-    // directory only by following the templates/ symlink.
-    File::dump(self::$sut . '/templates/your_extension.html.twig', '{{content}}' . "\n");
-    symlink(self::$sut . '/templates', self::$sut . '/build/web/modules/custom/your_extension/templates');
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessFailed();
-    $this->assertProcessAnyOutputContains('your_extension.html.twig');
-
-    $this->processRun('make', ['lint-fix'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-  }
-
-  public function testStartDiscoversPort(): void {
-    self::webserverCreateDocroot(self::$sut);
-
-    $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-    $this->assertProcessAnyOutputContains('ENVIRONMENT READY');
-
-    $port = self::webserverDotenvPort(self::$sut);
-    $this->assertNotNull($port, 'start records the port it discovered in .env.');
-    $this->assertGreaterThanOrEqual(8000, (int) $port);
-    $this->assertLessThanOrEqual(8099, (int) $port);
-    $this->assertTrue(self::webserverPortAccepts($port), 'The webserver listens on the discovered port.');
-  }
-
-  public function testShellOverridesDotenv(): void {
+  /**
+   * Tests the environment commands on a docroot without an assembled site.
+   */
+  #[Group('p1')]
+  public function testEnvironment(): void {
     // 'info' labels a value that the wrapper exports from .env as '.env'.
     File::dump(self::$sut . '/.env', "WEBSERVER_PORT=8001\nDRUPAL_PROFILE=minimal\n");
 
@@ -84,98 +39,23 @@ final class MakeTest extends ToolingTestCase {
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('Webserver port:     9001 (env)');
     $this->assertProcessAnyOutputContains('Drupal profile:     minimal');
-  }
 
-  public function testReset(): void {
+    File::remove(self::$sut . '/.env');
+
     self::webserverCreateDocroot(self::$sut);
 
     $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('ENVIRONMENT READY');
 
-    $port = self::webserverPort();
-    $this->assertTrue(self::webserverPortAccepts($port), 'The webserver of the project is running.');
-
-    // $browser stands in for the WebDriver backend of the project, which runs
-    // from the project root.
-    $webdriver_port = self::webserverFreePort();
-    $dotenv = self::$sut . '/.env';
-    File::dump($dotenv, (File::exists($dotenv) ? File::read($dotenv) : '') . 'WEBDRIVER_PORT=' . $webdriver_port . "\n");
-    $browser = self::webserverStartListener(self::$sut, $webdriver_port);
-
-    // $other stands in for another PHP process of the same user, such as the
-    // webserver of another project or a Composer run.
-    $other = new Process(['php', '-r', 'sleep(60);']);
-    $other->start();
-
-    try {
-      $this->assertTrue(self::webserverPortAccepts($webdriver_port), 'The WebDriver backend of the project is running.');
-      $this->assertTrue($other->isRunning(), 'The other PHP process is running.');
-
-      // A WEBDRIVER_PORT in the environment takes precedence over .env.
-      $this->processRun('make', ['reset'], [], ['WEBDRIVER_PORT' => FALSE], $this->defaultTimeout, $this->defaultIdleTimeout);
-      $this->assertProcessSuccessful();
-
-      $this->assertFalse(self::webserverPortAccepts($port), 'reset stops the webserver of the project.');
-      $this->assertFalse(self::webserverPortAccepts($webdriver_port), 'reset stops the WebDriver backend of the project.');
-      $this->assertTrue($other->isRunning(), 'reset leaves other PHP processes running.');
-      $this->assertDirectoryDoesNotExist(self::$sut . '/build');
-      $this->assertDirectoryDoesNotExist(self::$sut . '/.logs');
-      $this->assertDirectoryDoesNotExist(self::$sut . '/vendor');
-    }
-    finally {
-      $browser->stop();
-      $other->stop();
-    }
-  }
-
-  public function testStopAndResetLeaveServerOfAnotherProject(): void {
-    $other_root = self::$tmp . '/other_' . uniqid();
-
-    // Another project recorded the same ports, and its webserver and its
-    // WebDriver backend run on them.
-    $port = self::webserverFreePort();
-    $other = self::webserverStartOther($other_root, $port);
-    $webdriver_port = self::webserverFreePort();
-    $other_browser = self::webserverStartListener($other_root, $webdriver_port);
-    File::dump(self::$sut . '/.env', sprintf("WEBSERVER_PORT=%s\nWEBDRIVER_PORT=%s\n", $port, $webdriver_port));
-
-    // Ports in the environment take precedence over .env.
-    $env = ['WEBSERVER_PORT' => FALSE, 'WEBDRIVER_PORT' => FALSE];
-
-    try {
-      $this->assertTrue(self::webserverPortAccepts($port), 'The webserver of the other project is running.');
-      $this->assertTrue(self::webserverPortAccepts($webdriver_port), 'The WebDriver backend of the other project is running.');
-
-      $this->processRun('make', ['stop'], [], $env, $this->defaultTimeout, $this->defaultIdleTimeout);
-      $this->assertProcessSuccessful();
-      $this->assertProcessAnyOutputContains('Port ' . $port . ' is still in use by another process, which was left running:');
-      $this->assertTrue(self::webserverPortAccepts($port), 'stop leaves the webserver of another project running.');
-
-      $this->processRun('make', ['reset'], [], $env, $this->defaultTimeout, $this->defaultIdleTimeout);
-      $this->assertProcessSuccessful();
-      $this->assertTrue(self::webserverPortAccepts($port), 'reset leaves the webserver of another project running.');
-      // Windows exposes no working directory to tell the projects apart, so a
-      // chromedriver on the port of the project counts as its own there.
-      $this->assertSame(PHP_OS_FAMILY !== 'Windows', self::webserverPortAccepts($webdriver_port), 'reset leaves the WebDriver backend of another project running, except on Windows.');
-      $this->assertDirectoryDoesNotExist(self::$sut . '/vendor');
-    }
-    finally {
-      $other_browser->stop();
-      $other->stop();
-    }
-  }
-
-  public function testBuildLeavesEnvironmentWhenChecksFail(): void {
-    self::webserverCreateDocroot(self::$sut);
-
-    $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
-    $port = self::webserverPort();
-    $this->assertTrue(self::webserverPortAccepts($port), 'The webserver of the project is running.');
+    $port = self::webserverDotenvPort(self::$sut);
+    $this->assertNotNull($port, 'start records the port it discovered in .env.');
+    $this->assertGreaterThanOrEqual(8000, (int) $port);
+    $this->assertLessThanOrEqual(8099, (int) $port);
+    $this->assertTrue(self::webserverPortAccepts($port), 'The webserver listens on the discovered port.');
 
     // No Drupal release that the build supports runs on PHP 7.4.
+    $manifest = File::read(self::$sut . '/composer.dev.json');
     $this->setPlatformPhp('7.4.0');
 
     $this->processRun('make', ['build'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
@@ -185,9 +65,19 @@ final class MakeTest extends ToolingTestCase {
 
     $this->assertTrue(self::webserverPortAccepts($port), 'A failed check leaves the webserver running.');
     $this->assertFileExists(self::$sut . '/build/web/index.html', 'A failed check leaves the build directory as it is.');
+
+    File::dump(self::$sut . '/composer.dev.json', $manifest);
+
+    $this->assertResetStopsProject($port);
+
+    $this->assertStopAndResetLeaveAnotherProject();
   }
 
-  public function testWorkflow(): void {
+  /**
+   * Tests building, provisioning and logging into the site, then linting it.
+   */
+  #[Group('p1')]
+  public function testLifecycle(): void {
     $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputNotContains('ENVIRONMENT READY');
@@ -275,6 +165,23 @@ final class MakeTest extends ToolingTestCase {
     $this->runLintSdc();
 
     $this->runLint();
+  }
+
+  /**
+   * Tests the test commands on a built and provisioned site.
+   */
+  #[Group('p4')]
+  public function testTestCommands(): void {
+    $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
+
+    $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+
+    $this->processRun('make', ['provision'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
 
     $this->processRun('make', ['test'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
@@ -290,6 +197,86 @@ final class MakeTest extends ToolingTestCase {
     $this->runFunctionalTests();
 
     $this->runFunctionalJavascriptTests();
+  }
+
+  /**
+   * Assert that 'reset' stops the running project and removes its artifacts.
+   *
+   * @param string $port
+   *   The port of the running webserver of the project.
+   */
+  protected function assertResetStopsProject(string $port): void {
+    // $browser stands in for the WebDriver backend of the project, which runs
+    // from the project root.
+    $webdriver_port = self::webserverFreePort();
+    $dotenv = self::$sut . '/.env';
+    File::dump($dotenv, (File::exists($dotenv) ? File::read($dotenv) : '') . 'WEBDRIVER_PORT=' . $webdriver_port . "\n");
+    $browser = self::webserverStartListener(self::$sut, $webdriver_port);
+
+    // $other stands in for another PHP process of the same user, such as the
+    // webserver of another project or a Composer run.
+    $other = new Process(['php', '-r', 'sleep(60);']);
+    $other->start();
+
+    try {
+      $this->assertTrue(self::webserverPortAccepts($webdriver_port), 'The WebDriver backend of the project is running.');
+      $this->assertTrue($other->isRunning(), 'The other PHP process is running.');
+
+      // A WEBDRIVER_PORT in the environment takes precedence over .env.
+      $this->processRun('make', ['reset'], [], ['WEBDRIVER_PORT' => FALSE], $this->defaultTimeout, $this->defaultIdleTimeout);
+      $this->assertProcessSuccessful();
+
+      $this->assertFalse(self::webserverPortAccepts($port), 'reset stops the webserver of the project.');
+      $this->assertFalse(self::webserverPortAccepts($webdriver_port), 'reset stops the WebDriver backend of the project.');
+      $this->assertTrue($other->isRunning(), 'reset leaves other PHP processes running.');
+      $this->assertDirectoryDoesNotExist(self::$sut . '/build');
+      $this->assertDirectoryDoesNotExist(self::$sut . '/.logs');
+      $this->assertDirectoryDoesNotExist(self::$sut . '/vendor');
+    }
+    finally {
+      $browser->stop();
+      $other->stop();
+    }
+  }
+
+  /**
+   * Assert that 'stop' and 'reset' leave the servers of another project.
+   */
+  protected function assertStopAndResetLeaveAnotherProject(): void {
+    $other_root = self::$tmp . '/other_' . uniqid();
+
+    // Another project recorded the same ports, and its webserver and its
+    // WebDriver backend run on them.
+    $port = self::webserverFreePort();
+    $other = self::webserverStartOther($other_root, $port);
+    $webdriver_port = self::webserverFreePort();
+    $other_browser = self::webserverStartListener($other_root, $webdriver_port);
+    File::dump(self::$sut . '/.env', sprintf("WEBSERVER_PORT=%s\nWEBDRIVER_PORT=%s\n", $port, $webdriver_port));
+
+    // Ports in the environment take precedence over .env.
+    $env = ['WEBSERVER_PORT' => FALSE, 'WEBDRIVER_PORT' => FALSE];
+
+    try {
+      $this->assertTrue(self::webserverPortAccepts($port), 'The webserver of the other project is running.');
+      $this->assertTrue(self::webserverPortAccepts($webdriver_port), 'The WebDriver backend of the other project is running.');
+
+      $this->processRun('make', ['stop'], [], $env, $this->defaultTimeout, $this->defaultIdleTimeout);
+      $this->assertProcessSuccessful();
+      $this->assertProcessAnyOutputContains('Port ' . $port . ' is still in use by another process, which was left running:');
+      $this->assertTrue(self::webserverPortAccepts($port), 'stop leaves the webserver of another project running.');
+
+      $this->processRun('make', ['reset'], [], $env, $this->defaultTimeout, $this->defaultIdleTimeout);
+      $this->assertProcessSuccessful();
+      $this->assertTrue(self::webserverPortAccepts($port), 'reset leaves the webserver of another project running.');
+      // Windows exposes no working directory to tell the projects apart, so a
+      // chromedriver on the port of the project counts as its own there.
+      $this->assertSame(PHP_OS_FAMILY !== 'Windows', self::webserverPortAccepts($webdriver_port), 'reset leaves the WebDriver backend of another project running, except on Windows.');
+      $this->assertDirectoryDoesNotExist(self::$sut . '/vendor');
+    }
+    finally {
+      $other_browser->stop();
+      $other->stop();
+    }
   }
 
   protected function runLintSdc(): void {
@@ -328,9 +315,6 @@ final class MakeTest extends ToolingTestCase {
   }
 
   protected function runLint(): void {
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
     // The lint and test wrappers chdir into build/ before running PHP tools,
     // so a relative sys_get_temp_dir() resolves against build/ and tempnam()
     // fails. The wrapper resolves TMPDIR to an absolute path first, so
@@ -339,46 +323,57 @@ final class MakeTest extends ToolingTestCase {
     $this->processRun('make', ['lint'], [], ['TMPDIR' => '.logs/relative-tmp'], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
 
-    // PHP: introduce a PHPCS violation.
-    File::append(self::$sut . '/your_extension.module', '$a=123;echo $a;' . "\n");
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessFailed();
-
-    $this->processRun('make', ['lint-fix'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
-    // JS: introduce a Prettier formatting violation (fixable).
-    File::append(self::$sut . '/js/your_extension.js', 'Drupal.behaviors.yourExtension.testValue =     "test"   ;' . "\n");
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessFailed();
-
-    $this->processRun('make', ['lint-fix'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
-    // CSS: introduce a Stylelint order violation (fixable).
-    File::append(self::$sut . '/css/your_extension.css', "\n" . '.test {' . "\n" . '  z-index: 1;' . "\n" . '  color: red;' . "\n" . '}' . "\n");
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessFailed();
-
-    $this->processRun('make', ['lint-fix'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-
-    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
-    // Spelling: introduce a CSpell violation. CSpell has no autofix; restore
-    // the file manually after asserting the failure.
+    // 'lint' stops at the first tool that fails, so each violation below goes
+    // to a tool that runs before the tool of the previous one. The output then
+    // names the newest violation and not the previous one.
+    //
+    // Spelling: CSpell runs last.
     File::append(self::$sut . '/README.md', "\n" . 'A wnoirly word.' . "\n");
 
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('wnoirly');
 
+    // CSS: a fixable Stylelint order violation.
+    File::append(self::$sut . '/css/your_extension.css', "\n" . '.test {' . "\n" . '  z-index: 1;' . "\n" . '  color: red;' . "\n" . '}' . "\n");
+
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('your_extension.css');
+    $this->assertProcessAnyOutputNotContains('wnoirly');
+
+    // JS: a fixable Prettier formatting violation.
+    File::append(self::$sut . '/js/your_extension.js', 'Drupal.behaviors.yourExtension.testValue =     "test"   ;' . "\n");
+
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('your_extension.js');
+    $this->assertProcessAnyOutputNotContains('your_extension.css');
+
+    // Twig: the assemble command symlinks each top-level extension item into
+    // the build, so a real templates/ directory becomes a symlink in the tree
+    // twig-cs-fixer scans. Recreate that layout with a template carrying a
+    // fixable delimiter-spacing violation, reachable from the scanned build
+    // directory only by following the templates/ symlink.
+    File::dump(self::$sut . '/templates/your_extension.html.twig', '{{content}}' . "\n");
+    symlink(self::$sut . '/templates', self::$sut . '/build/web/modules/custom/your_extension/templates');
+
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('your_extension.html.twig');
+    $this->assertProcessAnyOutputNotContains('your_extension.js');
+
+    // PHP: a fixable PHPCS violation. PHPCS runs first.
+    File::append(self::$sut . '/your_extension.module', '$a=123;echo $a;' . "\n");
+
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('your_extension.module');
+    $this->assertProcessAnyOutputNotContains('your_extension.html.twig');
+
+    $this->processRun('make', ['lint-fix'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+
+    // CSpell has no autofix, so the word is removed by hand.
     File::replaceContentInFile(self::$sut . '/README.md', "\n" . 'A wnoirly word.' . "\n", '');
 
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
@@ -386,9 +381,6 @@ final class MakeTest extends ToolingTestCase {
   }
 
   protected function runJavascriptTests(): void {
-    $this->processRun('make', ['test-javascript'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
-    $this->assertProcessSuccessful();
-
     // The 'test-js' alias resolves to the same target.
     $this->processRun('make', ['test-js'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
