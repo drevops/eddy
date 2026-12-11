@@ -211,7 +211,7 @@ The script is `install.php` with the `INSTALL_` prefix in releases after 4.x. A 
 
 `<devcontainer>` is the dev container answer from Step 1: `true` keeps `.devcontainer/devcontainer.json` and `false` leaves it out. When the user asks to add the dev container, pass `true` here only.
 
-`<agents>` is the agent files answer from Step 1: `true` keeps `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, and `false` leaves them out. When the user asks to add or drop the agent files, pass `true` or `false` here only. A base release that doesn't ask renders the files whatever the answer, so after adding them, take any of the 3 that Step 7 leaves out of the project from `new`.
+`<agents>` is the agent files answer from Step 1: `true` keeps `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, and `false` leaves them out. When the user asks to add or drop the agent files, pass `true` or `false` here only. A release that doesn't ask renders the files whatever the answer, so the merge can miss the change. After Step 7, take any of the 3 files the project still lacks from `new` when the user asked to add them, and remove any it still has when the user asked to drop them.
 
 `<command_wrapper>` accepts a comma-separated list (`ahoy`, `makefile`, or `ahoy,makefile`), or an empty string for neither.
 
