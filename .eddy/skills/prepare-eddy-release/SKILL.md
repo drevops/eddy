@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
 user-invocable: true
 ---
 
@@ -15,6 +15,8 @@ The skill changes 3 things, each in a commit of its own:
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `composer.dev.json`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
 | The other dependencies of the shipped root manifests | `composer.dev.json`, `package.json`, `package-lock.json` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
+
+Before the constraint raise, it writes the notes of that tooling release with the `create-eddy-tooling-release-notes` skill, while the release still holds the default notes of the workflow.
 
 It doesn't touch Eddy's own manifests in `.eddy/tests`, `.eddy/docs` and `.eddy/assets`, which Renovate keeps up to date.
 
@@ -80,17 +82,27 @@ Generated projects install the tooling from the releases that the `drevops/eddy-
    git log --oneline SOURCE_SHA..origin/main -- .eddy/tooling/
    ```
 
-   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Eddy - Release` stops on such a tag anyway. Go on without them only when the maintainer says so. When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
+   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Eddy - Release` stops on such a tag anyway. Go on without them only when the maintainer says so.
 
-4. Set the constraint to `~TOOLING_VERSION`, such as `~1.2.1`, in `composer.dev.json`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
+4. Write the notes of the tooling release. The maintainer publishes `TOOLING_VERSION` before running this skill, and the workflow gives it default notes, so read them:
 
-5. Run the constraint tests:
+   ```bash
+   gh release view TOOLING_VERSION --repo drevops/eddy-tooling --json body --jq .body
+   ```
+
+   When they hold the `<!-- release-tooling:default-notes -->` marker, follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md` with `TOOLING_VERSION` as the release. It writes `.artifacts/release-notes-tooling-TOOLING_VERSION.md` and replaces the release's notes once the maintainer approves them. When the release already holds its own notes, keep them.
+
+   When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
+
+5. Set the constraint to `~TOOLING_VERSION`, such as `~1.2.1`, in `composer.dev.json`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
+
+6. Run the constraint tests:
 
    ```bash
    composer --working-dir=.eddy/tests test -- --filter='ToolingConstraintTest|DocumentationTest'
    ```
 
-6. Commit the change on its own, with a message such as `Raised the 'drevops/eddy-tooling' constraint to '~1.2.1'.`.
+7. Commit the change on its own, with a message such as `Raised the 'drevops/eddy-tooling' constraint to '~1.2.1'.`.
 
 ## Step 4: Update the root dependencies
 
@@ -270,7 +282,7 @@ composer lint
 
 Open the pull request with the `/open-pr` skill. Its description lists:
 
-- The tooling release the constraint now names, and any tooling change on `main` left out of it.
+- The tooling release the constraint now names with a link to it, whether this run wrote its notes, and any tooling change on `main` left out of it.
 - Each dependency update, with the old and the new constraint.
 - Each new major left out, for the maintainer to decide.
 - The dev container image, its digest and the commit it was built from, and whether a patch version keeps the images of an earlier release.

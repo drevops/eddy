@@ -32,7 +32,7 @@ The `.eddy/` directory holds these parts:
 - `.eddy/skills/` - the Claude Code skills:
   - `update-consumer-eddy` - generated projects fetch it to update themselves.
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
-  - `prepare-eddy-release` - updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
+  - `prepare-eddy-release` - writes the notes of the latest tooling release, then updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
 
   Put a new skill for maintaining Eddy here too. `install.php` leaves `.claude/skills/` to a project's own skills, so a skill tracked there ships to every generated project. `InstallHelpersTest` fails while git tracks a file in `.claude/skills/`.
 - `.eddy/CLAUDE.md` - the [maintenance reference](#the-maintenance-reference).

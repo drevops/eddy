@@ -1,12 +1,12 @@
 ---
 name: create-eddy-tooling-release-notes
-description: Use when preparing release notes for the 'drevops/eddy-tooling' Composer package, published as a read-only mirror of '.eddy/tooling/' from the Eddy repository. Builds a tooling-only changelog from the previous release tag (or a commit) up to the release being prepared, enriches each entry from its 'drevops/eddy' pull request and issue, and writes consumer-facing notes to paste into a published release. The 'Eddy - Mirror tooling' workflow creates every release with default notes that end with a 'release-tooling:default-notes' marker, and releases rarely align with Eddy releases, so the range is driven by tooling tags, not by an Eddy tag. Triggers on phrases like 'tooling release notes', 'eddy-tooling release notes', 'release notes for eddy-tooling'.
+description: Use when preparing release notes for the 'drevops/eddy-tooling' Composer package, published as a read-only mirror of '.eddy/tooling/' from the Eddy repository. Finds the Eddy commits that changed the package between the previous release tag (or a commit) and the release being prepared, reads what each one changed in '.eddy/tooling/', and writes notes that name the changes projects running the 'eddy-*' commands see, grouped by their effect, such as 'Drupal 11.5 support'. The 'Eddy - Mirror tooling' workflow creates every release with default notes that end with a 'release-tooling:default-notes' marker, and releases rarely align with Eddy releases, so the range is driven by tooling tags, not by an Eddy tag. The 'prepare-eddy-release' skill runs it for the tooling release that an Eddy release raises the constraint to. Triggers on phrases like 'tooling release notes', 'eddy-tooling release notes', 'release notes for eddy-tooling'.
 user-invocable: true
 ---
 
 # Create Eddy Tooling Release Notes
 
-Generate consumer-facing release notes for the `drevops/eddy-tooling` Composer package.
+Generate release notes for the `drevops/eddy-tooling` Composer package that tell a project what changes for it.
 
 `drevops/eddy-tooling` is a **read-only mirror** of the `.eddy/tooling/` directory in the `drevops/eddy` repository. The `eddy-mirror-tooling.yml` workflow copies that directory to the mirror on every push to `main`, so the mirror's history is mostly noise: it holds 1 commit per push to `main`, empty when the push didn't touch the tooling, and none for a push that a newer one overtook. A manual run of the same workflow creates every tooling release, and releases rarely align with Eddy releases, so "what changed since the last tooling release" can't be read off an Eddy tag. This skill rebuilds that set from the Eddy history and turns it into release notes.
 
@@ -15,14 +15,17 @@ Generate consumer-facing release notes for the `drevops/eddy-tooling` Composer p
 - A `drevops/eddy-tooling` release was published by the `Eddy - Mirror tooling` workflow and still holds its default notes.
 - An existing tooling release has empty or missing notes.
 - You want to see what tooling changes have accumulated since the last release, and which version they call for.
+- The `prepare-eddy-release` skill reaches its tooling step: it runs this skill for the tooling release its constraint names.
 
-Run it from a `drevops/eddy` clone with `git` and an authenticated GitHub CLI (`gh`). It produces notes only: it doesn't tag, publish or otherwise change the `drevops/eddy-tooling` repository. The maintainer pastes the notes into the published release, whose notes stay editable.
+Run it from a `drevops/eddy` clone with `git` and an authenticated GitHub CLI (`gh`). It never tags or publishes anything. The only change it makes to `drevops/eddy-tooling` is the notes of a published release, and only after the maintainer approves them.
 
 ## How the reconciliation works
 
 Every commit published to `drevops/eddy-tooling` records its origin in the commit body as `Source: drevops/eddy@<SHA>`. Each release tag therefore points back to an exact Eddy commit. That is the anchor: resolve the previous release and the release being prepared to their source SHAs, then list the Eddy commits between them that changed the package.
 
 Everything in `.eddy/tooling/` ships to consumers: `src/`, `composer.json`, `README.md` and `LICENSE`. The package's tests live outside it, in `.eddy/tests/`. Filtering the log to `.eddy/tooling/` removes both the empty mirror commits and every Eddy commit that didn't change the package, in 1 step.
+
+Most of those commits change the scaffold as well, and their subjects describe the whole Eddy change: tests, CI, workflows and docs. A subject such as `Merged the scaffold functional tests into sequences, ... and accepted a 403 tunnel answer.` hides the 1 tooling fix inside it. So the notes come from what each commit changed in `.eddy/tooling/`, never from its subject.
 
 ## Inputs
 
@@ -93,7 +96,7 @@ A non-zero exit means the lower bound isn't an ancestor of the upper bound, so t
 
 Tell the user the resolved range before going on, for example "Preparing `1.1.0` (draft) since `1.0.0`", so a wrong guess is caught early.
 
-### Step 2: Build the tooling-only changelog
+### Step 2: List the commits that changed the package
 
 List the Eddy commits between `FROM_SHA` and `TO_SHA` that changed the package, newest first:
 
@@ -101,49 +104,39 @@ List the Eddy commits between `FROM_SHA` and `TO_SHA` that changed the package, 
 git log <FROM_SHA>..<TO_SHA> --no-merges --pretty=format:'%H%x09%s' -- .eddy/tooling/
 ```
 
-The path filter is the heart of the skill: it keeps only commits that touched files consumers actually receive, discarding the empty mirror commits and every Eddy commit that didn't change the package.
+The path filter keeps only commits that touched files consumers actually receive, discarding the empty mirror commits and every Eddy commit that didn't change the package.
 
 If the command returns nothing, there's nothing to release. Tell the user "No tooling changes shipped since `<lower bound>`; no release needed" and stop. Don't write an empty notes file.
 
-Each output line is a commit: a full SHA, a tab, then the subject. The subject already carries the entry shape these notes use: an optional `[#NNN]` issue prefix and a trailing `(#MMM)` pull request reference, for example `[#NNN] Added a public tunnel to 'eddy-start'. (#MMM)`.
+Each output line is a commit: a full SHA, a tab, then the subject. The subject usually ends with the `(#MMM)` number of its `drevops/eddy` pull request. Note that number; the notes link to it.
 
-### Step 3: Enrich each entry from its pull request
+### Step 3: Work out what changed for projects
 
-For each commit, gather enough context to write an accurate paragraph. **The pull requests and issues live in `drevops/eddy`, never in `drevops/eddy-tooling`** (the mirror has none). Follow this order and stop as soon as you have enough:
-
-1. **Use the subject** if it's already specific enough. Skip the fetch entirely in that case.
-2. **Fetch the pull request** named by the trailing `(#MMM)`:
-
-   ```bash
-   gh pr view <MMM> --repo drevops/eddy --json title,body,labels,author
-   ```
-
-   Use `author.login` for the `@author` attribution.
-3. **Fetch the linked issue** named by a `[#NNN]` prefix when the pull request body is still ambiguous:
-
-   ```bash
-   gh issue view <NNN> --repo drevops/eddy --json title,body
-   ```
-
-4. **Inspect the change itself** only when the descriptions don't explain it. The diff is in the Eddy history, so read it locally rather than over the API:
-
-   ```bash
-   git show <SHA> -- .eddy/tooling/
-   ```
-
-   Read only enough to understand intent. The signals that matter most are added, renamed or removed commands (the files in `src/` and the `bin` list in `composer.json`), the environment variables the commands read (such as `WEBSERVER_PORT` or `WEBDRIVER_BACKEND`), changed defaults, and the PHP requirement in `composer.json`.
-
-Most pull requests change the scaffold and the package together. List every file a commit changed:
+For each commit, read what it changed in the package:
 
 ```bash
-git show --stat --format= <SHA>
+git show <SHA> -- .eddy/tooling/
 ```
 
-A tooling change that landed with changes to the command wrappers (`Makefile`, `.ahoy.yml`), the CI workflow (`.github/workflows/test.yml`) or `composer.dev.json` usually needs the matching scaffold update. Describe the package side of the change, and say so when projects need that update.
+Name each change a project running the commands would see: a new, renamed or removed command (the files in `src/` and the `bin` list in `composer.json`), a fixed failure and the message it printed, an environment variable a command reads (such as `WEBSERVER_PORT` or `CLOUDFLARE_TUNNEL`) and its default, a value a command writes to `.env`, and the PHP requirement in `composer.json`. A commit can hold 0, 1 or several such changes.
 
-Batch independent `gh` calls in parallel - issue several Bash tool calls in a single message, targeting 8-10 at a time, so a release with many entries resolves in a few waves rather than 1 call at a time. Pull request bodies often contain auto-generated review-bot sections; skim past them and rely on the human-written summary.
+A commit whose package diff changes nothing a project sees gets no entry. That covers a constraint example in `README.md`, comments and docblocks, and refactors that keep the command contract.
 
-If `gh` is unavailable or auth fails, fall back to writing conservative paragraphs from the commit subjects alone, and tell the user which entries lack deep context so they can review them.
+Then read the pull request for the reason behind each change, such as the Drupal release that broke a command:
+
+```bash
+gh pr view <MMM> --repo drevops/eddy --json title,body
+```
+
+Its body describes the whole Eddy change. Take from it only what explains the package change, and skip the auto-generated review-bot sections. Read the linked issue with `gh issue view <NNN> --repo drevops/eddy --json title,body` only when the pull request doesn't explain the change. The pull requests and issues live in `drevops/eddy`, never in `drevops/eddy-tooling`, which has none.
+
+Batch independent `gh` calls in parallel - issue several Bash tool calls in a single message, targeting 8-10 at a time, so a release with many entries resolves in a few waves rather than 1 call at a time.
+
+If `gh` is unavailable or auth fails, write the entries from the diffs alone, and tell the user which entries lack the reason so they can review them.
+
+Group the changes by their effect on projects. Changes that serve 1 purpose share a group, even across commits: a fix to `eddy-start` and a fix to its tunnel check for the same Drupal release are both "Drupal 11.5 support". Name each group after what projects get, such as `Drupal 11.5 support`, `Windows support` or `New 'eddy-lint-sdc' command`, never after the Eddy work that produced it.
+
+A tooling change that landed with changes to the command wrappers (`Makefile`, `.ahoy.yml`), the CI workflow (`.github/workflows/test.yml`) or `composer.dev.json` usually needs the matching scaffold update, so say so in its entry.
 
 ### Step 4: Determine the version
 
@@ -158,13 +151,29 @@ Projects require `~1.<minor>.<patch>` in `composer.dev.json`, so they install a 
 - **Minor** (e.g. `1.1.0`): a new command or a new opt-in capability, flag or environment variable; a change that needs the matching scaffold update; new behaviour that existing projects are unaffected by.
 - **Patch** (e.g. `1.0.1`): a bug fix, a hardening change, an internal refactor with no contract change, or documentation fixes, all of them safe for projects on their current scaffold.
 
-Remind the user to raise the constraint in `composer.dev.json` in `drevops/eddy` to the new release when it's a minor or major release, or when an entry from Step 3 changed the command wrappers or the workflows along with the package, since the scaffold then relies on what the release ships. The "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes the raise.
+Remind the user to raise the constraint in `composer.dev.json` in `drevops/eddy` to the new release when it's a minor or major release, or when an entry from Step 3 changed the command wrappers or the workflows along with the package, since the scaffold then relies on what the release ships. The "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes the raise. Skip the reminder when `prepare-eddy-release` runs this skill, since that skill raises the constraint itself.
 
-### Step 5: Write and display the notes
+### Step 5: Write, display and apply the notes
 
-Write the file to `.artifacts/release-notes-tooling-<NEW_VERSION>.md` (for example `release-notes-tooling-1.0.1.md`) using the structure and rules below. Then display its full contents to the user in a fenced `markdown` code block, ready to paste into the release description, together with the release's URL from Step 1 when the release exists.
+Write the file to `.artifacts/release-notes-tooling-<NEW_VERSION>.md` (for example `release-notes-tooling-1.0.1.md`) using the structure and rules below. Then display its full contents to the user in a fenced `markdown` code block, together with the release's URL from Step 1 when the release exists.
 
-When the release doesn't exist yet, tell the maintainer to run `Eddy - Mirror tooling` from the **Actions** tab with `NEW_VERSION`, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, and to paste the notes after it publishes. Don't start the workflow yourself: the release is the maintainer's call.
+When every commit from Step 2 changed nothing projects see, the notes hold the heading, a single line such as `No changes to the commands; this release updates the package documentation.` and the footer.
+
+**When the release exists**, ask the maintainer to approve the notes. Once they do, replace the release's notes with the file:
+
+```bash
+gh release edit <NEW_VERSION> -R drevops/eddy-tooling --notes-file .artifacts/release-notes-tooling-<NEW_VERSION>.md
+```
+
+A published release keeps its notes editable, so the edit changes nothing else. Then confirm the body no longer holds the `<!-- release-tooling:default-notes -->` marker:
+
+```bash
+gh release view <NEW_VERSION> -R drevops/eddy-tooling --json body --jq .body
+```
+
+When the maintainer asks for changes, rewrite the file and ask again. Without their approval, leave the release as it is.
+
+**When the release doesn't exist yet**, tell the maintainer to run `Eddy - Mirror tooling` from the **Actions** tab with `NEW_VERSION`, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, and to run this skill again after it publishes. Don't start the workflow yourself: the release is the maintainer's call.
 
 ## Output structure
 
@@ -173,15 +182,20 @@ When the release doesn't exist yet, tell the maintainer to run `Eddy - Mirror to
 
 ### Breaking changes
 
-- **[#NNN](https://github.com/drevops/eddy/issues/NNN) Original subject. @author (https://github.com/drevops/eddy/pull/MMM)**<br>Paragraph: what used to work, the new behaviour, and the exact migration step projects must take.
+- What changed, and the exact step projects take, such as renaming a variable in `.env` or in CI. (https://github.com/drevops/eddy/pull/MMM)
 
-### Highlights
+### Drupal 11.5 support
 
-- **[#NNN](https://github.com/drevops/eddy/issues/NNN) Original subject. @author (https://github.com/drevops/eddy/pull/MMM)**<br>Paragraph: why this matters to someone running the commands - the capability it unlocks or the pain it removes.
+From Drupal 11.5, the front page of a `standard` site sends anonymous visitors to `/admin/welcome`, which answers with 403. This release makes the tooling work with those sites:
 
-### All changes
+- `eddy-start` no longer fails with "Server is started, but site cannot be served." It reads the status of the final response after redirects and accepts anything below 500. (https://github.com/drevops/eddy/pull/MMM)
+- With `CLOUDFLARE_TUNNEL=1`, `eddy-start` reuses a running tunnel to a site that answers with 401 or 403, instead of replacing it on every run. (https://github.com/drevops/eddy/pull/MMM)
 
-- **[#NNN](https://github.com/drevops/eddy/issues/NNN) Original subject. @author (https://github.com/drevops/eddy/pull/MMM)**<br>Paragraph (1-3 sentences) explaining what the change does and why it is valuable.
+### Fixes
+
+- `eddy-provision` no longer ... (https://github.com/drevops/eddy/pull/MMM)
+
+Projects on `~1.N.x` get this release the next time they install the tooling from scratch, with no scaffold update.
 
 **Full Changelog**: https://github.com/drevops/eddy-tooling/compare/PREVIOUS_VERSION...NEW_VERSION
 ```
@@ -192,18 +206,20 @@ A range that starts at a bare commit ends without the `**Full Changelog**` line:
 
 ### Sections
 
-- **Breaking changes**: include only if at least 1 entry is breaking; omit the heading entirely otherwise. An entry is breaking when projects upgrading may have to change their own setup, or when observable behaviour changes automatically on upgrade. The package's public surface is the **command contract**: the `eddy-*` commands in `src/` and their `bin` entries in `composer.json`, the environment variables they read, their arguments, their observable side effects such as the values they write to `.env`, and the PHP requirement in `composer.json`. The migration step names what projects change themselves, such as a renamed variable in `.env` or in CI, on top of the scaffold update. An opt-out flag makes a breaking change recoverable, not non-breaking - still list it and explain the escape hatch in the migration step.
-- **Highlights**: pick the 5-7 most consumer-relevant entries, or fewer in a small release, preferring new commands and capabilities over internal hardening, refactors and doc fixes. Omit the heading if the release is too small to have meaningful highlights. Every highlight must also appear under All changes - it's a curated view, not a separate set.
-- **All changes**: list every entry from Step 2, newest first, preserving the commit subject text verbatim. Don't reword, reorder, merge or drop entries.
+- **Breaking changes**: include only if at least 1 change is breaking; omit the heading entirely otherwise. A change is breaking when projects upgrading may have to change their own setup, or when observable behaviour changes automatically on upgrade. The package's public surface is the **command contract**: the `eddy-*` commands in `src/` and their `bin` entries in `composer.json`, the environment variables they read, their arguments, their observable side effects such as the values they write to `.env`, and the PHP requirement in `composer.json`. The migration step names what projects change themselves, such as a renamed variable in `.env` or in CI, on top of the scaffold update. An opt-out flag makes a breaking change recoverable, not non-breaking - still list it and explain the escape hatch in the migration step.
+- **Effect groups**: 1 `###` heading per group from Step 3, most significant first. Open a group with 1 sentence of context when its changes share a cause, such as the Drupal release that broke the commands. A group with a single change can skip that sentence.
+- **Fixes** and **Changes**: the changes that fit no effect group, as fixes and as other changes. Omit a heading that has no entries.
+- **Install note**: 1 line after the last group that says how projects get the release. A patch release reaches projects on `~1.N.x` on their next fresh install, with no scaffold update. A minor or major release reaches them when Eddy raises the constraint, so name that instead.
 
 ### Entries
 
-- **No hand-wrapping.** Every bullet, including its paragraph, is a **single line** in the file regardless of length. GitHub renders the markdown - let the browser wrap.
-- Format exactly: wrap the original subject in `**...**`, immediately follow it with `<br>`, then the paragraph on the same line - no blank line between them, no indentation.
-- **Render every issue and pull request reference as a full `drevops/eddy` URL**, never a bare `#NNN` - the notes are published to the `drevops/eddy-tooling` mirror, where a bare `#NNN` links to that repository's own numbering. Transform the commit subject so the leading `[#NNN]` issue reference becomes the markdown link `[#NNN](https://github.com/drevops/eddy/issues/NNN)`, and the trailing `(#MMM)` pull request reference becomes the bare URL `(https://github.com/drevops/eddy/pull/MMM)`. When a commit has no `[#NNN]` issue prefix, start with the subject text; when it has no `(#MMM)` pull request reference (a direct push), omit the trailing reference and enrich from the commit and its diff. Keep the `@author` handle (a global GitHub mention resolves correctly anywhere) and the subject's punctuation and letter case.
-- Paragraphs are 1-3 sentences of plain prose. For fixes: name what was broken, the user-visible symptom, and the corrected behaviour. For features: name what projects can now do that they couldn't before, and the environment variable or flag that controls it with its default. Never invent details the source doesn't support.
-- Entries authored by dependency bots (`@renovate[bot]`) or whose subject begins with `Update dependency`, `Update all dependencies` or `Bump ` stay as bare list items with no bold and no paragraph. These are rare here, since the package only requires PHP.
+- 1 bullet per change a project sees, not per commit. Describe what the command did before and does now, or what projects can now do, with the variable or flag that controls it and its default. For a fix, name the symptom, such as the message the command printed.
+- End each bullet with the `drevops/eddy` pull request URL in parentheses, such as `(https://github.com/drevops/eddy/pull/MMM)`, or several URLs when commits share the change. Never use a bare `#NNN`: the notes are published on the `drevops/eddy-tooling` mirror, where a bare number links to that repository's own numbering. A commit without a pull request (a direct push) gets its commit URL instead.
+- Never quote an Eddy commit subject or pull request title. They describe the whole Eddy change, not the package.
+- Leave out the tests, CI, workflows and docs of the Eddy change, and every commit whose package diff changes nothing projects see.
+- **No hand-wrapping.** Every paragraph and bullet is a **single line** in the file regardless of length. GitHub renders the markdown - let the browser wrap.
 - Don't insert blank lines between consecutive list items.
+- Never invent details that the diff, the pull request or the issue doesn't support.
 
 ### Footer
 
@@ -215,13 +231,14 @@ Before displaying the output, verify:
 
 - File saved to `.artifacts/release-notes-tooling-<NEW_VERSION>.md`.
 - First line is `## What's new since <PREVIOUS_VERSION>`.
-- `### Breaking changes` appears only if there is at least 1 breaking entry.
-- `### All changes` lists every commit from Step 2, verbatim, newest first.
-- Every non-bot entry is `**subject**<br>paragraph` on a single line, no blank line, no indentation.
-- Every reference is a full `https://github.com/drevops/eddy/...` URL - the leading issue as `[#NNN](.../issues/NNN)`, the trailing pull request as `(.../pull/MMM)`. No bare `#NNN` remains.
+- `### Breaking changes` appears only if there is at least 1 breaking change.
+- Every group heading names an effect on projects, not the Eddy work.
+- Every change from Step 3 appears exactly once, and no commit subject or pull request title is quoted.
+- Every bullet ends with a full `https://github.com/drevops/eddy/...` URL. No bare `#NNN` remains.
+- The install note matches the version: a fresh install for a patch, the constraint raise for a minor or major.
 - Pull request and issue lookups used `--repo drevops/eddy`.
 - The `**Full Changelog**` URL targets `drevops/eddy-tooling`, and only a range that starts at a release tag has the line.
-- No invented details beyond the commit subject, linked issue, pull request body, or diff.
+- The release's notes changed only after the maintainer approved them.
 
 ## Command rules - CRITICAL
 
