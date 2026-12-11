@@ -61,16 +61,23 @@ final class ToolingDefaultsTest extends UnitTestCase {
     $this->assertIsArray($template);
     $this->assertIsArray($base);
 
+    $require_dev = $template['require-dev'] ?? NULL;
+    $extra = $template['extra'] ?? NULL;
+    $this->assertIsArray($require_dev);
+    $this->assertIsArray($extra);
+
     // The tooling package, its patches and the recorded answers belong to the
     // project.
-    unset($template['require-dev']['drevops/eddy-tooling'], $template['extra']['eddy'], $template['extra']['patches']);
+    unset($require_dev['drevops/eddy-tooling'], $extra['eddy'], $extra['patches']);
+    $template['require-dev'] = $require_dev;
+    $template['extra'] = $extra;
 
     $this->assertSame($template, $base, 'The base manifest of the tooling differs from composer.dev.json without its project entries.');
   }
 
   public function testConfigFilesAreShipped(): void {
     // Every tool that runs on npm takes the npm manifest and its lock file.
-    $listed = [...array_merge(...array_values(array_column(tool_specs(), 'config_files'))), 'package.json', 'package-lock.json'];
+    $listed = [...array_merge(...array_column(tool_specs(), 'config_files')), 'package.json', 'package-lock.json'];
     $shipped = array_map(basename(...), glob(self::toolingDir() . '/assets/{,.}*', GLOB_BRACE) ?: []);
     $shipped = array_values(array_diff($shipped, ['.', '..', 'composer.dev.json']));
 
