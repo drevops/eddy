@@ -164,7 +164,7 @@ final class InstallMainTest extends UnitTestCase {
       ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'examples', 'devcontainer', 'proceed'],
       ['my_extension.info.yml', 'my_extension.module', 'phpstan.neon'],
       ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
-      ['Drupal 11', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'My Extension (my_extension) is ready.'],
+      ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'My Extension (my_extension) is ready.'],
     ];
   }
 
