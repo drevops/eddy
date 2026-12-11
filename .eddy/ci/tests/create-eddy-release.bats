@@ -101,6 +101,18 @@ respond_published_installer() {
   assert_file_contains "${RUNNER_TEMP}/notes.md" 'compare/5.3.1...5.4.0'
 }
 
+@test "Fails when the draft releases can't be listed" {
+  respond 1 "${GITHUB_SHA}"
+  respond_state 2 none
+  respond 3 '' 1
+
+  run "${CI_DIR}/create-eddy-release.sh"
+
+  assert_failure
+  assert_output_contains '::error::Could not list the draft releases.'
+  assert_equal 3 "$(mock_get_call_num "${mock_gh}")"
+}
+
 @test "Publishes the draft of the tag" {
   respond 1 "${GITHUB_SHA}"
   respond_state 2 draft

@@ -42,7 +42,10 @@ fi
 # another release.
 draft=''
 if [ "${state}" = 'none' ]; then
-  for candidate in $(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'); do
+  # A loop header hides the status of its list, and a missed draft leaves
+  # Release Drafter's draft next to a new one.
+  drafts="$(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')" || fail 'Could not list the draft releases.'
+  for candidate in ${drafts}; do
     if ! gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" >/dev/null 2>&1; then
       draft="${candidate}"
       break

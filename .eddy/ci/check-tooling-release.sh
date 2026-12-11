@@ -39,7 +39,9 @@ tooling="$(grep -E "^${minor//./\\.}\.[0-9]+$" <<<"${releases}" | sort -V | tail
 # 'README.md', so that file is left out of the comparison.
 git fetch --quiet --no-tags --depth 1 "https://github.com/${TOOLING_REPO}.git" "refs/tags/${tooling}"
 released_tree="$(git ls-tree FETCH_HEAD | awk -F '\t' '$2 != "README.md"')"
-source_tree="$(git ls-tree "${GITHUB_SHA}:.eddy/tooling" | awk -F '\t' '$2 != "README.md"')"
+# A release commit without '.eddy/tooling/' holds an empty tree, which fails
+# the comparison.
+source_tree="$({ git ls-tree "${GITHUB_SHA}:.eddy/tooling" 2>/dev/null || true; } | awk -F '\t' '$2 != "README.md"')"
 if [ "${released_tree}" != "${source_tree}" ]; then
   fail "Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md'. Release the tooling and raise the constraint first."
 fi

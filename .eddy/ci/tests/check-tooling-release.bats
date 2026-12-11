@@ -200,10 +200,8 @@ mock_attestation() {
 
   run "${CI_DIR}/check-tooling-release.sh"
 
-  # 'pipefail' stops on the failed 'git ls-tree', before the comparison.
   assert_failure
-  assert_output_contains "fatal: Not a valid object name ${GITHUB_SHA}:.eddy/tooling"
-  assert_output_not_contains '::error::'
+  assert_output_contains "::error::Tooling 1.3.2, the newest release that '~1.3.0' allows, does not hold '.eddy/tooling/' of"
   assert_equal 1 "$(mock_get_call_num "${mock_gh}")"
 }
 
