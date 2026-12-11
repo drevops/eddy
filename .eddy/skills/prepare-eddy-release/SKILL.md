@@ -90,7 +90,7 @@ Generated projects install the tooling from the releases that the `drevops/eddy-
    gh release view TOOLING_VERSION --repo drevops/eddy-tooling --json body --jq .body
    ```
 
-   When they hold the `<!-- release-tooling:default-notes -->` marker, follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md` with `TOOLING_VERSION` as the release. It writes `.artifacts/release-notes-tooling-TOOLING_VERSION.md` and replaces the release's notes once the maintainer approves them. When the release already holds its own notes, keep them.
+   When the body is empty, holds the `<!-- release-tooling:default-notes -->` marker or holds only a `**Full Changelog**` line, follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md` with `TOOLING_VERSION` as the release. It writes `.artifacts/release-notes-tooling-TOOLING_VERSION.md` and replaces the release's notes once the maintainer approves them. When the release already holds its own notes, keep them.
 
    When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
 

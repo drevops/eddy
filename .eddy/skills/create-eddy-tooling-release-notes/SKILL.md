@@ -122,6 +122,14 @@ Name each change a project running the commands would see: a new, renamed or rem
 
 A commit whose package diff changes nothing a project sees gets no entry. That covers a constraint example in `README.md`, comments and docblocks, and refactors that keep the command contract.
 
+Check the changes against the net diff of the range, since a later commit can revert an earlier one:
+
+```bash
+git diff <FROM_SHA> <TO_SHA> -- .eddy/tooling/
+```
+
+A change that the net diff doesn't hold reaches no project, so it gets no entry.
+
 Then read the pull request for the reason behind each change, such as the Drupal release that broke a command:
 
 ```bash
