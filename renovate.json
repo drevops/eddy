@@ -2,7 +2,7 @@
     "extends": ["config:recommended"],
     "automerge": true,
     "rangeStrategy": "bump",
-    "minimumReleaseAge": "7 days",
+    "minimumReleaseAge": "3 days",
     "minimumReleaseAgePackageManagerSync": true,
     "internalChecksFilter": "strict",
     "lockFileMaintenance": {

@@ -29,7 +29,7 @@ To add Renovate to an extension that left it out in the installer:
 
 With this configuration, Renovate works like this:
 
-- Renovate waits 7 days after a release before it offers the new version, so a compromised release has time to be found and pulled first. Renovate applies the same wait to npm when it rebuilds `package-lock.json`. 2 kinds of update skip the wait:
+- Renovate waits 3 days after a release before it offers the new version, so a compromised release has time to be found and pulled first. Renovate applies the same wait to npm when it rebuilds `package-lock.json`. 2 kinds of update skip the wait:
   - A security fix that a GitHub vulnerability alert raises
   - An image from a registry other than Docker Hub, such as the dev container image. Renovate reads image release dates from Docker Hub only.
 - Minor, patch and digest updates share 1 pull request on the `deps/all` branch. The exception is the packages in the `dependencies` of `package.json`, which share 1 on `deps/runtime`. Major updates of GitHub Actions and Docker images share another on `deps/major-all`.

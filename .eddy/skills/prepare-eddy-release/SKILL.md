@@ -108,7 +108,7 @@ Generated projects install the tooling from the releases that the `drevops/eddy-
 
 Follow 3 rules for every dependency, the same policy that `renovate.json` sets for projects:
 
-- Take only a release that is at least 7 days old.
+- Take only a release that is at least 3 days old.
 - Never cross a major version on your own. List each new major for the maintainer, who decides whether it goes in this release.
 - Keep every alternative of an `||` constraint. Each alternative serves a Drupal major that CI tests, so dropping one breaks that major's builds.
 
@@ -122,7 +122,7 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
    curl -fsSL https://packagist.org/packages/VENDOR/PACKAGE.json
    ```
 
-   `package.versions` maps each version to its `time` and its `require`. The `repo.packagist.org/p2/` files leave out the keys that match the previous release, so read this endpoint instead. Keep the stable releases that are at least 7 days old and whose `require.php`, when set, accepts PHP 8.3, the lowest PHP version that CI runs.
+   `package.versions` maps each version to its `time` and its `require`. The `repo.packagist.org/p2/` files leave out the keys that match the previous release, so read this endpoint instead. Keep the stable releases that are at least 3 days old and whose `require.php`, when set, accepts PHP 8.3, the lowest PHP version that CI runs.
 
    Packagist answers 404 for a Drupal project that only Drupal.org hosts, such as `drupal/sdc_devel`. Read that project's release history from Drupal.org instead, with the project name after `drupal/`:
 
@@ -130,7 +130,7 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
    curl -fsSL https://updates.drupal.org/release-history/PROJECT/current
    ```
 
-   Each `<release>` holds a `<version>`, a `<date>` as a Unix timestamp and a `<core_compatibility>`. Leave out the `-dev` releases. Keep the releases that are at least 7 days old and whose `<core_compatibility>` accepts every Drupal major that CI tests.
+   Each `<release>` holds a `<version>`, a `<date>` as a Unix timestamp and a `<core_compatibility>`. Leave out the `-dev` releases. Keep the releases that are at least 3 days old and whose `<core_compatibility>` accepts every Drupal major that CI tests.
 
 2. Decide each constraint from the newest release that's left:
    - A constraint with 1 alternative, such as `^3.14.0`, takes the newest release in its major as its new floor, such as `^3.15.2`. For a `0.x` package, the minor is the major.
@@ -162,7 +162,7 @@ The root `package.json` holds the linters and the test runner that projects with
    npm --prefix .artifacts/tmp/prepare-release-npm ci --ignore-scripts --no-audit --no-fund
    ```
 
-3. Work out the date 7 days before today, such as `2026-11-24`, and call it `BEFORE`. List the outdated packages as of that date:
+3. Work out the date 3 days before today, such as `2026-11-28`, and call it `BEFORE`. List the outdated packages as of that date:
 
    ```bash
    npm --prefix .artifacts/tmp/prepare-release-npm outdated --json --before=BEFORE

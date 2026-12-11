@@ -1308,7 +1308,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect_npm, $config === self::renovateWithoutEddyManagers(), 'renovate.json differs from the template without its image managers only without npm.');
     $this->assertSame($expect_npm ? ['github-actions', 'npm', 'devcontainer'] : ['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
-    $this->assertSame('7 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 7-day release age.');
+    $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
     $this->assertSame($expect_npm, in_array(['matchManagers' => ['npm'], 'matchDepTypes' => ['dependencies'], 'groupName' => 'runtime dependencies', 'groupSlug' => 'runtime', 'automerge' => FALSE], $rules, TRUE), 'renovate.json keeps the runtime dependencies out of automerge while npm stays.');
   }
 
@@ -1324,7 +1324,7 @@ final class InstallProcessTest extends UnitTestCase {
     $lock_file_maintenance = $config['lockFileMaintenance'] ?? NULL;
     $this->assertIsArray($lock_file_maintenance);
     $this->assertFalse($lock_file_maintenance['automerge'] ?? NULL, 'renovate.json keeps lock file maintenance out of automerge.');
-    $this->assertSame('7 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 7-day release age.');
+    $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
   }
 
   public static function dataProviderProcessRenovateAutomerge(): \Iterator {
