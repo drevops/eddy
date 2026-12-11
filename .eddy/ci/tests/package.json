@@ -1,0 +1,14 @@
+{
+    "name": "eddy-ci-tests",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Unit tests for the shell scripts that the eddy-* workflows run.",
+    "license": "GPL-2.0-or-later",
+    "scripts": {
+        "lint": "shellcheck --external-sources --source-path=SCRIPTDIR ../*.sh _helper.bash",
+        "test": "bats ."
+    },
+    "devDependencies": {
+        "bats-helpers": "npm:@drevops/bats-helpers@^2.4.1"
+    }
+}

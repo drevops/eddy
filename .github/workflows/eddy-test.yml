@@ -90,7 +90,8 @@ jobs:
           tar -xzf /tmp/sqlite.tar.gz -C /tmp
           cd /tmp/sqlite-autoconf-3450300
           ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
-          make && sudo make install
+          make
+          sudo make install
           sudo ldconfig
 
       - name: Upgrade sqlite3 (macOS)
@@ -123,32 +124,7 @@ jobs:
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
           AHOY_VERSION: 3.0.2
-        run: |
-          case "${RUNNER_ARCH}" in
-            X64) architecture=amd64 ;;
-            ARM64) architecture=arm64 ;;
-            *) echo "::error::No Ahoy release asset for the ${RUNNER_ARCH} architecture."; exit 1 ;;
-          esac
-          # macOS ships 'shasum' rather than the coreutils 'sha256sum'.
-          case "${RUNNER_OS}" in
-            Linux) file="ahoy-bin-linux-${architecture}-static"; binary=ahoy; checksum=(sha256sum) ;;
-            macOS) file="ahoy-bin-darwin-${architecture}"; binary=ahoy; checksum=(shasum -a 256) ;;
-            Windows) file="ahoy-bin-windows-${architecture}.exe"; binary=ahoy.exe; checksum=(sha256sum) ;;
-            *) echo "::error::No Ahoy release asset for ${RUNNER_OS}."; exit 1 ;;
-          esac
-          dir="${RUNNER_TOOL_CACHE}/ahoy"
-          mkdir -p "${dir}"
-          cd "${dir}" || exit 1
-          base="https://github.com/ahoy-cli/ahoy/releases/download/v${AHOY_VERSION}"
-          # GitHub's release downloads fail now and then with a non-standard
-          # status, such as 618, which curl doesn't retry by default.
-          download() { curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "$1"; }
-          download "${base}/${file}"
-          download "${base}/ahoy_${AHOY_VERSION}_checksums.txt"
-          grep "  ${file}\$" "ahoy_${AHOY_VERSION}_checksums.txt" | "${checksum[@]}" -c -
-          mv "${file}" "${binary}"
-          chmod +x "${binary}"
-          echo "${dir}" >> "$GITHUB_PATH"
+        run: .eddy/ci/install-ahoy.sh
 
       - name: Start Chromium (selenium backend, Linux only)
         if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4')
@@ -375,6 +351,38 @@ jobs:
       - name: Check documentation accessibility
         run: npm run test:accessibility
         working-directory: .eddy/docs
+
+  eddy-test-ci-scripts:
+    name: Test CI scripts
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read the scripts and their tests.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        working-directory: .eddy/ci/tests
+
+      - name: Check coding standards with ShellCheck
+        run: npm run lint
+        working-directory: .eddy/ci/tests
+
+      - name: Test CI scripts
+        run: npm test
+        working-directory: .eddy/ci/tests
 
   eddy-test-workflows:
     name: Test workflows

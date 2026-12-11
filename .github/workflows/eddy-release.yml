@@ -50,14 +50,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The tag becomes part of asset names and URLs. The tag filter can't
-      # check the branch, and its '-*' takes any suffix.
       - name: Check release tag
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '${GITHUB_REF_NAME}' is not a version."; exit 1; }
-          git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" || { echo "::error::Tag '${GITHUB_REF_NAME}' is not on '${DEFAULT_BRANCH}'."; exit 1; }
+        run: .eddy/ci/check-release-tag.sh
 
       # Projects install the newest tooling release that the constraint allows,
       # so a new minor or major ships only with '.eddy/tooling/' released.
@@ -65,47 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TOOLING_REPO: drevops/eddy-tooling
-        run: |
-          constraint="$(jq -r '."require-dev"."drevops/eddy-tooling" // empty' composer.dev.json)"
-          [[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || { echo "::error::The tooling constraint '${constraint}' in composer.dev.json is not a '~X.Y.Z' constraint."; exit 1; }
-          floor="${BASH_REMATCH[1]}"
-          minor="${BASH_REMATCH[2]}"
-
-          if ! releases="$(gh release list --repo "${TOOLING_REPO}" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
-            echo "::error::Could not list the releases of ${TOOLING_REPO}."
-            exit 1
-          fi
-          if ! grep -qxF "${floor}" <<< "${releases}"; then
-            echo "::error::Tooling ${floor}, which the constraint '${constraint}' starts from, is not a published release of ${TOOLING_REPO}. Release the tooling first."
-            exit 1
-          fi
-
-          if [[ ! "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.0(-|$) ]]; then
-            echo "Tooling ${floor} is published. ${RELEASE_VERSION} is a patch release, so unreleased tooling changes are allowed."
-            exit 0
-          fi
-
-          tooling="$(grep -E "^${minor//./\\.}\.[0-9]+$" <<< "${releases}" | sort -V | tail -n 1)"
-
-          # Raising the constraint after the release rewrites its example in
-          # 'README.md', so that file is left out of the comparison.
-          git fetch --quiet --no-tags --depth 1 "https://github.com/${TOOLING_REPO}.git" "refs/tags/${tooling}"
-          released_tree="$(git ls-tree FETCH_HEAD | awk -F '\t' '$2 != "README.md"')"
-          source_tree="$(git ls-tree "${GITHUB_SHA}:.eddy/tooling" | awk -F '\t' '$2 != "README.md"')"
-          if [ "${released_tree}" != "${source_tree}" ]; then
-            echo "::error::Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md'. Release the tooling and raise the constraint first."
-            exit 1
-          fi
-
-          tooling_dir="${RUNNER_TEMP}/tooling"
-          mkdir -p "${tooling_dir}"
-          if ! gh release download "${tooling}" --repo "${TOOLING_REPO}" --dir "${tooling_dir}" --pattern "eddy-tooling-${tooling}.tar.gz" --pattern "eddy-tooling-${tooling}.intoto.jsonl"; then
-            echo "::error::Tooling ${tooling} has no attested archive. Release the tooling with the 'Eddy - Mirror tooling' workflow and raise the constraint first."
-            exit 1
-          fi
-          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml"
-          gh attestation verify "${tooling_dir}/eddy-tooling-${tooling}.tar.gz" --bundle "${tooling_dir}/eddy-tooling-${tooling}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main
-          echo "Tooling ${tooling} holds '.eddy/tooling/' of ${RELEASE_VERSION} and passes its provenance check."
+        run: .eddy/ci/check-tooling-release.sh
 
       # The installer of the release renders a '.devcontainer/devcontainer.json'
       # that names the images of the template's tag. A patch version can keep
@@ -113,93 +69,18 @@ jobs:
       # that they match the tag's '.eddy/devcontainer/'.
       - name: Check dev container tag
         id: devcontainer-tag
-        run: |
-          template="$(grep -oE 'eddy-devcontainer-php[0-9.]+:[^"]+' .devcontainer/devcontainer.json)"
-          reference="${template#*:}"
-          tag="${reference%%@*}"
-
-          [[ "${RELEASE_VERSION}" =~ ^([0-9]+\.[0-9]+)\.([0-9]+) ]] || { echo "::error::'${RELEASE_VERSION}' is not a version."; exit 1; }
-          minor="${BASH_REMATCH[1]}"
-          patch="${BASH_REMATCH[2]}"
-
-          if [ "${tag}" != "${RELEASE_VERSION}" ]; then
-            if [ "${patch}" = 0 ]; then
-              echo "::error::.devcontainer/devcontainer.json names the image tag '${tag}', not '${RELEASE_VERSION}'. A minor or major version releases images of its own, so release them and prepare the release with the 'prepare-eddy-release' skill first."
-              exit 1
-            fi
-            # 9 digits at most, so the comparison never overflows a bash integer.
-            if [[ ! "${tag}" =~ ^${minor//./\\.}\.(0|[1-9][0-9]{0,8})$ ]] || [ "${BASH_REMATCH[1]}" -gt "${patch}" ]; then
-              echo "::error::.devcontainer/devcontainer.json names the image tag '${tag}', which isn't '${RELEASE_VERSION}' or an earlier ${minor}.x release. Prepare the release with the 'prepare-eddy-release' skill first."
-              exit 1
-            fi
-          fi
-
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "${RELEASE_VERSION} uses the dev container images of ${tag}."
+        run: .eddy/ci/check-devcontainer-tag.sh
 
       - name: Check dev container images
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
           IMAGE_TAG: ${{ steps.devcontainer-tag.outputs.tag }}
           # Every PHP version that a Drupal major supports in install.php,
           # which 'DevcontainerTest' checks.
           PHP_VERSIONS: 8.3 8.4 8.5
-        run: |
-          signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"
-          source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/devcontainer")"
-          declare -A digests
-
-          # 'eddy-publish-devcontainer.yml' refuses only the version of a
-          # published release, so the images of any other version can be
-          # pushed again under the projects that name them.
-          if [ "${IMAGE_TAG}" != "${RELEASE_VERSION}" ] && [ "$(gh release view "${IMAGE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft 2>/dev/null)" != false ]; then
-            echo "::error::${IMAGE_TAG}, which .devcontainer/devcontainer.json names, is not a published Eddy release. Release the images of ${RELEASE_VERSION} and name them in .devcontainer/devcontainer.json."
-            exit 1
-          fi
-
-          for php in ${PHP_VERSIONS}; do
-            image="${IMAGE_PREFIX}${php}:${IMAGE_TAG}"
-
-            if ! digest="$(docker buildx imagetools inspect "${image}" --format '{{json .Manifest.Digest}}' | jq -r .)"; then
-              echo "::error::${image} does not exist. Release the images with the 'Eddy - Publish devcontainer' workflow first, as RELEASING.md describes."
-              exit 1
-            fi
-            digests[${php}]="${digest}"
-
-            # Every later check reads this digest, which a moved tag can't
-            # change.
-            if ! verified="$(gh attestation verify "oci://${IMAGE_PREFIX}${php}@${digest}" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${signer}" --source-ref refs/heads/main --format json)"; then
-              echo "::error::${image} has no attestation from a run of 'eddy-publish-devcontainer.yml' on main."
-              exit 1
-            fi
-
-            # A change to '.eddy/devcontainer/' between the image release and
-            # the tag leaves the images out of step with the tag.
-            built=false
-            for sha in $(jq -r '.[].verificationResult.signature.certificate.sourceRepositoryDigest' <<< "${verified}" | sort -u); do
-              if [ "$(git rev-parse --verify --quiet "${sha}:.eddy/devcontainer")" = "${source_tree}" ]; then
-                built=true
-                break
-              fi
-            done
-            if [ "${built}" != true ]; then
-              echo "::error::${image} was not built from '.eddy/devcontainer/' of ${RELEASE_VERSION}. Release the images of ${RELEASE_VERSION} from a 'main' that holds it and name them in .devcontainer/devcontainer.json, or release a new version."
-              exit 1
-            fi
-
-            echo "${image} is ${digest} and passes its provenance check."
-          done
-
-          # The template's own image, which a checkout of the tag starts.
-          template="$(grep -oE 'eddy-devcontainer-php[0-9.]+:[^"]+' .devcontainer/devcontainer.json)"
-          php="${template#eddy-devcontainer-php}"
-          php="${php%%:*}"
-          reference="${template#*:}"
-          if [[ "${reference}" == *@* ]] && [ "${reference#*@}" != "${digests[${php}]:-}" ]; then
-            echo "::error::.devcontainer/devcontainer.json pins ${reference#*@}, not ${digests[${php}]:-no image}, the digest of ${IMAGE_PREFIX}${php}:${IMAGE_TAG}."
-            exit 1
-          fi
+        run: .eddy/ci/check-devcontainer-images.sh
 
   eddy-release-build-installer:
     name: Build and sign installer
@@ -285,52 +166,13 @@ jobs:
         working-directory: .release
         run: sha256sum install.php "${RELEASE_ARCHIVE}" > SHA256SUMS
 
-      # keys.openpgp.org publishes an address on a key only after its owner
-      # confirms it, so the email lookup returns the key the maintainer
-      # confirmed. GPG_PASSPHRASE is needed only for a key that has a
-      # passphrase.
       - name: Sign checksums
         working-directory: .release
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           RELEASE_GPG_KEY_EMAIL: ${{ secrets.RELEASE_GPG_KEY_EMAIL }}
-        run: |
-          [ -n "${GPG_PRIVATE_KEY}" ] || { echo "::error::The GPG_PRIVATE_KEY secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."; exit 1; }
-          [ -n "${RELEASE_GPG_KEY_EMAIL}" ] || { echo "::error::The RELEASE_GPG_KEY_EMAIL secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."; exit 1; }
-
-          echo "${GPG_PRIVATE_KEY}" | gpg --batch --import
-
-          secret_keys="$(gpg --batch --with-colons --list-secret-keys)"
-          if [ "$(grep -c '^sec:' <<< "${secret_keys}")" != 1 ]; then
-            echo '::error::GPG_PRIVATE_KEY must hold exactly 1 key.'
-            exit 1
-          fi
-          fingerprint="$(awk -F: '$1 == "fpr" { print $10; exit }' <<< "${secret_keys}")"
-
-          email_path="$(jq -rn --arg email "${RELEASE_GPG_KEY_EMAIL}" '$email | @uri')"
-          if ! curl -fsS --retry 3 -o "${RUNNER_TEMP}/release-key.asc" "https://keys.openpgp.org/vks/v1/by-email/${email_path}"; then
-            echo "::error::keys.openpgp.org has no key confirmed for the RELEASE_GPG_KEY_EMAIL address. Upload signing key ${fingerprint} there and confirm the address, as RELEASING.md describes."
-            exit 1
-          fi
-
-          published_key="$(gpg --batch --with-colons --show-keys "${RUNNER_TEMP}/release-key.asc")"
-          if [ "$(awk -F: '$1 == "fpr" { print $10; exit }' <<< "${published_key}")" != "${fingerprint}" ]; then
-            echo "::error::The key confirmed for the RELEASE_GPG_KEY_EMAIL address on keys.openpgp.org is not signing key ${fingerprint}."
-            exit 1
-          fi
-
-          gpg --batch --yes --dearmor --output "${RUNNER_TEMP}/release-key.gpg" "${RUNNER_TEMP}/release-key.asc"
-
-          if [ -n "${GPG_PASSPHRASE}" ]; then
-            echo "${GPG_PASSPHRASE}" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --detach-sign --armor SHA256SUMS
-          else
-            gpg --batch --yes --detach-sign --armor SHA256SUMS
-          fi
-
-          # 'gpgv' trusts only the keyserver copy, so a signature by any other
-          # key in the runner's keyring fails.
-          gpgv --keyring "${RUNNER_TEMP}/release-key.gpg" SHA256SUMS.asc SHA256SUMS
+        run: ../.eddy/ci/sign-checksums.sh
 
       # The signature must also come from the fingerprint that verifiers pin,
       # which 'verify-release.php' fetches from keys.openpgp.org.
@@ -393,6 +235,11 @@ jobs:
       TAG: ${{ github.ref_name }}
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Download release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -408,97 +255,7 @@ jobs:
           done
 
       - name: Create the GitHub release
-        run: |
-          # Tags can move while the job waits in its queue or runs, and the
-          # assets must match the commit the tag points to.
-          check_tag() {
-            local tag_sha
-            tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
-            if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
-              echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
-              exit 1
-            fi
-          }
-
-          check_tag
-
-          # Prints 'draft', 'published' or 'none'.
-          release_state() {
-            local state
-            if ! state="$(gh release view "${TAG}" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2> "${RUNNER_TEMP}/release-view.log")"; then
-              if ! grep -q 'release not found' "${RUNNER_TEMP}/release-view.log"; then
-                cat "${RUNNER_TEMP}/release-view.log" >&2
-                echo "::error::Could not read release '${TAG}'." >&2
-                return 1
-              fi
-              state='none'
-            fi
-            echo "${state}"
-          }
-
-          state="$(release_state)"
-
-          # A published release comes from an earlier run of this job or from
-          # the Publish release button.
-          if [ "${state}" = 'published' ]; then
-            mkdir -p "${RUNNER_TEMP}/published"
-            if gh release download "${TAG}" --dir "${RUNNER_TEMP}/published" --pattern install.php 2>/dev/null && cmp -s "${RUNNER_TEMP}/published/install.php" .release/install.php; then
-              echo "Release '${TAG}' is already published with this installer."
-              exit 0
-            fi
-            echo "::error::Release '${TAG}' is published without this installer, and an immutable release takes no new assets. Release a new version with a tag push, as RELEASING.md describes."
-            exit 1
-          fi
-
-          # Release Drafter names its draft after the version it guesses, which
-          # can differ from the pushed tag. A draft whose tag exists already
-          # belongs to another release.
-          draft=''
-          if [ "${state}" = 'none' ]; then
-            for candidate in $(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'); do
-              if ! gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" > /dev/null 2>&1; then
-                draft="${candidate}"
-                break
-              fi
-            done
-          fi
-
-          if [ -n "${draft}" ]; then
-            gh release edit "${draft}" --tag "${TAG}" --title "${TAG}"
-          elif [ "${state}" = 'none' ]; then
-            gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
-          fi
-
-          prerelease='false'
-          if [[ "${TAG}" == *-* ]]; then
-            prerelease='true'
-          fi
-
-          # A release for an older version must not take "latest" from a newer one.
-          latest='false'
-          if [ "${prerelease}" = 'false' ]; then
-            if ! tags="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
-              echo '::error::Could not list the published releases.'
-              exit 1
-            fi
-            # Older releases can carry a 'v' prefix, which sorts after digits,
-            # or a tag that isn't a version at all.
-            highest="$(printf '%s\n%s\n' "${tags}" "${TAG}" | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
-            if [ "${highest}" = "${TAG}" ]; then
-              latest='true'
-            fi
-          fi
-
-          gh release upload "${TAG}" .release/* --clobber
-
-          notes="$(gh release view "${TAG}" --json body --jq .body)"
-          if [ -n "${draft}" ]; then
-            notes="${notes//...${draft}/...${TAG}}"
-          fi
-          printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
-
-          check_tag
-          gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
+        run: .eddy/ci/create-eddy-release.sh
 
   eddy-release-verify-github-release:
     name: Verify GitHub release

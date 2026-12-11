@@ -7,6 +7,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 ## Layout
 
 - `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`) plus the `update-assets.php` generator and a small `svg-term` Node wrapper. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
+- `.eddy/ci/` - The shell scripts that the `eddy-*` workflows run, the `lib.sh` functions they share, and their bats tests in `.eddy/ci/tests/`. See [CI scripts](#ci-scripts).
 - `.eddy/devcontainer/` - The `Dockerfile` of the `ghcr.io/drevops/eddy-devcontainer-php<version>` images that the `.devcontainer/devcontainer.json` of a project names, and the `goss.yaml` that tests them. See [Dev container](#dev-container).
 - `.eddy/docs/` - The Docusaurus documentation site, with its pages in `.eddy/docs/content/`. It's the home of the user-facing docs: `README.md`, `MIGRATION.md` and `CONTRIBUTING.md` only point into it. See [Documentation site](#documentation-site).
 - `.eddy/installer/` - `verify-release.php`, which `.github/workflows/eddy-release.yml` runs to check the signed checksums of a release. See [Installer releases](#installer-releases).
@@ -138,8 +139,7 @@ The template names the PHP 8.3 image at a release tag, such as `ghcr.io/drevops/
 - The forwarded ports against the defaults of `find_free_port()`
 - The build volume, and no features for any command wrapper
 - The `php` matrices of the build and publish jobs, the `PHP_VERSIONS` of the image check in `eddy-release.yml` and the `Dockerfile` stages against `drupal_version_php_versions()`
-- The triggers, the version check and the `devcontainer-release` environment of the image release, and the image check of `eddy-release.yml` before the installer is built
-- The tag that a release can name, by running the tag step of `eddy-release.yml` for minor, major, patch and pre-release versions
+- The triggers, the version check and the `devcontainer-release` environment of the image release, and the image check of `eddy-release.yml` before the installer is built, which runs `check-devcontainer-tag.sh` and `check-devcontainer-images.sh`
 - A project test leg for every image that a project can name
 - The labels and annotations of the workflow against the labels of the `Dockerfile`
 - The Node.js major of the image against `test.yml`
@@ -211,7 +211,7 @@ A release starts from a pushed version tag on `main`, such as `5.2.1` or `5.3.0-
 
 Releases are immutable, so `eddy-release.yml` attaches every asset to Release Drafter's draft before it publishes the release, in 4 jobs:
 
-1. `eddy-release-check-tag-and-tooling` checks that the tag is a version on `main`, and the tooling release (see [Tooling constraint](#tooling-constraint)). Its "Check dev container tag" step reads the image tag that the template names. On an `X.Y.0` tag, pre-releases included, it must be the version. On a patch tag, it can also be an earlier `X.Y.N` release of the same minor with no suffix. `DevcontainerTest` runs that step for each case. The "Check dev container images" step then requires that earlier tag to be a published Eddy release, because `eddy-publish-devcontainer.yml` refuses to push only the version of a published release. It checks that the image of every PHP version exists under the tag the template names. The attestation of the digest that the tag resolves to must come from a `main` run of `eddy-publish-devcontainer.yml`, whose source commit holds the `.eddy/devcontainer/` tree of the release tag. The template must name the digest of its image when it pins one.
+1. `eddy-release-check-tag-and-tooling` checks that the tag is a version on `main`, and the tooling release (see [Tooling constraint](#tooling-constraint)). Its "Check dev container tag" step reads the image tag that the template names. On an `X.Y.0` tag, pre-releases included, it must be the version. On a patch tag, it can also be an earlier `X.Y.N` release of the same minor with no suffix. `check-devcontainer-tag.bats` covers each case. The "Check dev container images" step then requires that earlier tag to be a published Eddy release, because `eddy-publish-devcontainer.yml` refuses to push only the version of a published release. It checks that the image of every PHP version exists under the tag the template names. The attestation of the digest that the tag resolves to must come from a `main` run of `eddy-publish-devcontainer.yml`, whose source commit holds the `.eddy/devcontainer/` tree of the release tag. The template must name the digest of its image when it pins one.
 2. `eddy-release-build-installer` runs in the `installer-signing` environment. Its token reads the source and writes only the attestations. It builds `eddy-<version>.tar.gz` with `git archive` and stamps the version, the archive URL and its checksum into `install.php` through `.eddy/docs/scripts/stamp-installer.mjs`, which calls `stampInstaller()`. It installs an extension with the stamped installer from the local archive. It signs `SHA256SUMS` with `GPG_PRIVATE_KEY` only after checking that keys.openpgp.org has confirmed that key for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `.eddy/installer/verify-release.php` and attests the files into `eddy-<version>.intoto.jsonl`.
 3. `eddy-release-create-github-release` holds the only token that writes releases, and no secret. It checks that the tag still points to the commit the build job used, moves the draft to the tag, uploads the 5 files and publishes the release.
 4. `eddy-release-verify-github-release` reads the published release. It checks the signature and the attestations again, that `releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer, and that the installer installs from the release.
@@ -281,6 +281,27 @@ All commands run from the repository root. Install dependencies once with `compo
 `p2`-`p5` exercise the full build pipeline and need a Drupal-friendly PHP setup; `p3` and `p4` also need a WebDriver backend: a Selenium container or a local Chrome driven by chromedriver. `p3` and `p5` run Ahoy, `p4` and `p5` run `make`, and `p5` needs the xdebug extension loaded with `xdebug.mode=off`. These are the same jobs the GitHub Actions matrix runs (`.github/workflows/eddy-test.yml`).
 
 `phpunit.xml` stops the run at the first error, failure, warning or risky test, so a run that ends early can still print an "OK, but there were issues!" footer. Compare the test count with the expected total.
+
+## CI scripts
+
+The steps of the `eddy-*` workflows with complex logic run it from a script in `.eddy/ci/`, so their `run:` line is a single call such as `.eddy/ci/check-devcontainer-tag.sh`. That covers the release and version rules, the release state handling of both release workflows, the signing of the checksums, the mirror push, the Packagist check and the Ahoy install. `check-release-tag.sh` serves both `eddy-release.yml` and `eddy-deploy-site.yml`, and `lib.sh` holds the functions that 2 or more scripts use. A simple step stays inline, such as a step summary, a value written to `GITHUB_ENV` or a single tool call.
+
+Each script reads the values its step passes through `env:`, under the names the `Environment:` lines of its header list, and writes its results to `GITHUB_OUTPUT`, `GITHUB_ENV` or `GITHUB_PATH`. `CiScriptsTest` fails when a step doesn't provide a listed variable that the script reads without a default, since the bats tests set every variable themselves. It runs with `set -euo pipefail`. A step without `shell: bash` runs as `bash -e {0}`, where a failed command inside a pipe passes unnoticed, so an inline step with a pipe whose failure matters sets `shell: bash`.
+
+Each script has a bats test of the same name in `.eddy/ci/tests/`, built on [bats-helpers](https://github.com/drevops/bats-helpers):
+
+- `_helper.bash` loads the library, calls `mock_setup`, unsets the GitHub Actions variables of the runner and points the `GITHUB_*` files and `RUNNER_TEMP` into the test's temporary directory. A file with its own `setup()` calls `_helper_setup` first.
+- `gh`, `docker`, `curl`, `gpg` and every other command that reaches the network or the system are mocks. `git` runs for real on the temporary repositories of `fixture_git_repo` and `fixture_git_commit`, and a forwarding `git` mock answers only the remote calls.
+- `teardown()` runs `mock_verify`, so an argument specification that no call consumes fails the test, and a strict mock rejects a call no specification covers.
+
+| Action          | Command                                                                       |
+|-----------------|-------------------------------------------------------------------------------|
+| Install         | `npm --prefix .eddy/ci/tests ci`                                              |
+| All tests       | `npm --prefix .eddy/ci/tests test`                                            |
+| A single file   | `.eddy/ci/tests/node_modules/.bin/bats .eddy/ci/tests/check-release-tag.bats` |
+| ShellCheck      | `npm --prefix .eddy/ci/tests run lint`                                        |
+
+bats-helpers needs Bash 4 or newer, and the tests run `sha256sum`, so on macOS install both with `brew install bash coreutils`. The `eddy-test-ci-scripts` job of `eddy-test.yml` runs ShellCheck and the suite.
 
 ## Writing tests
 
@@ -417,7 +438,7 @@ GitHub has no API for the social preview, so upload the new PNG by hand in the r
 
 ## CI
 
-`.github/workflows/eddy-test.yml` runs the suite across the `p0`-`p5` groups on Ubuntu, macOS and Windows, runs `p3` and `p4` once per WebDriver backend (Selenium on Ubuntu only, chromedriver on all 3), and validates `.eddy/tests/composer.json` and the tooling package's `composer.json` (validate + normalize) plus the PHP lint step in `p0`. The `eddy-test-embed` job verifies the Prompty release named in the `@embed-start` marker of `install.php`, by attestation and by the GPG signature of its `SHA256SUMS`, then runs that release's `embed.php --check` on `install.php` and on a changed copy, which must fail. A second job (`eddy-test-site`) audits the npm dependencies of the documentation site without failing on an advisory, builds and tests the site, uploads the coverage of its components to Codecov and checks its accessibility, and a third (`eddy-test-workflows`) lints the workflow YAML with `yamllint` and `actionlint` and checks it for security issues with Zizmor.
+`.github/workflows/eddy-test.yml` runs the suite across the `p0`-`p5` groups on Ubuntu, macOS and Windows, runs `p3` and `p4` once per WebDriver backend (Selenium on Ubuntu only, chromedriver on all 3), and validates `.eddy/tests/composer.json` and the tooling package's `composer.json` (validate + normalize) plus the PHP lint step in `p0`. The `eddy-test-embed` job verifies the Prompty release named in the `@embed-start` marker of `install.php`, by attestation and by the GPG signature of its `SHA256SUMS`, then runs that release's `embed.php --check` on `install.php` and on a changed copy, which must fail. A second job (`eddy-test-site`) audits the npm dependencies of the documentation site without failing on an advisory, builds and tests the site, uploads the coverage of its components to Codecov and checks its accessibility, a third (`eddy-test-ci-scripts`) runs ShellCheck and the bats suite on the scripts in `.eddy/ci/` (see [CI scripts](#ci-scripts)), and a fourth (`eddy-test-workflows`) lints the workflow YAML with `yamllint` and `actionlint` and checks it for security issues with Zizmor.
 
 `.github/workflows/eddy-publish-devcontainer.yml` lints, builds, tests and pushes the dev container images, and tests a generated project in them (see [Dev container](#dev-container)).
 

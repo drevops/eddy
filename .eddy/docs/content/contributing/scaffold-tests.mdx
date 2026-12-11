@@ -14,7 +14,9 @@ The PHPUnit suite in `.eddy/tests` validates the scaffold itself. It covers thes
 - The docs and the update skill, checked against the code
 - The generator of the animated demos
 
-This page covers running the suite, what each group of tests needs and regenerating the snapshot fixtures.
+A separate bats suite in `.eddy/ci/tests` covers the shell scripts that the `eddy-*` workflows run.
+
+This page covers running both suites, what each group of tests needs and regenerating the snapshot fixtures.
 
 ## Run the self-tests
 
@@ -69,6 +71,30 @@ Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies 
 
 Only `p0` collects coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
+## Test the CI scripts
+
+The `eddy-*` workflow steps with complex logic, such as the release and version checks, run it from scripts in `.eddy/ci/`. `.eddy/ci/lib.sh` holds the functions that 2 or more scripts use. Each script has a bats test file of the same name in `.eddy/ci/tests/`, which mocks `gh`, `docker`, `curl` and the other commands that reach the network with [bats-helpers](https://github.com/drevops/bats-helpers). The tests run `git` for real on temporary repositories.
+
+The tests need Bash 4 or newer, `git`, `jq`, `sha256sum` and ShellCheck. macOS ships Bash 3.2 and no `sha256sum`, so install both with `brew install bash coreutils`. To install bats and bats-helpers, run the following command once:
+
+```bash
+npm --prefix .eddy/ci/tests ci
+```
+
+The following table lists the commands of the suite:
+
+| Action             | Command                                                                     |
+|--------------------|-----------------------------------------------------------------------------|
+| All tests          | `npm --prefix .eddy/ci/tests test`                                          |
+| A single file      | `.eddy/ci/tests/node_modules/.bin/bats .eddy/ci/tests/check-release-tag.bats` |
+| ShellCheck         | `npm --prefix .eddy/ci/tests run lint`                                      |
+
+Follow 3 rules for a change to a workflow's shell:
+
+- Put decisions, version rules and retries in a script in `.eddy/ci/`, and call it from a single `run:` line. Keep a simple step inline, such as a step summary or a single tool call.
+- Pass the step's values through its `env:`, under the names the script's header lists.
+- Cover every exit path of the script in its test file, with the exact `::error::` message.
+
 ## Regenerate the snapshot fixtures
 
 Regenerate the fixtures in `.eddy/tests/fixtures/install/` after any change that affects the output of `install.php`, and never edit them by hand. The `.ignorecontent` rule files are the 1 exception: you write those by hand. A change confined to `.eddy/tooling/` doesn't affect that output, because the tooling isn't part of a generated project.
@@ -92,11 +118,12 @@ To regenerate the fixtures:
 
 ## Continuous integration
 
-The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 4 jobs:
+The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 5 jobs:
 
 - `eddy-test-tooling` runs the suite in the `p0` to `p5` groups on Ubuntu, macOS and Windows. It runs `p3` and `p4` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
 - `eddy-test-embed` verifies the Prompty release that the `@embed-start` marker of `install.php` names, by its attestation and its GPG signature. Then it checks the embedded code against that release, and checks that a changed copy fails.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
+- `eddy-test-ci-scripts` runs ShellCheck and the bats suite on the scripts in `.eddy/ci/`.
 - `eddy-test-workflows` lints the workflows with yamllint and actionlint, and checks them for security issues with Zizmor.
 
 {/* cspell:ignore ignorecontent */}

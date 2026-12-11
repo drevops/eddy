@@ -88,7 +88,19 @@ TASK('Checking that the server can serve content.');
 $context = stream_context_create(['http' => ['method' => 'HEAD', 'timeout' => 5, 'ignore_errors' => TRUE]]);
 $headers = @get_headers(sprintf('http://%s:%s', client_host($webserver_host), $webserver_port), FALSE, $context);
 
-if ($headers === FALSE || !isset($headers[0]) || (!str_contains($headers[0], '200') && !str_contains($headers[0], '302'))) {
+// Any page from the site proves that PHP serves it. A front page that needs
+// a login, as on a Drupal 11.5 site, answers with 403. 'get_headers()'
+// follows redirects and lists the status line of each response, so the last
+// one is the page that was served.
+$status = 0;
+
+foreach ($headers === FALSE ? [] : $headers as $header) {
+  if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $matches) === 1) {
+    $status = (int) $matches[1];
+  }
+}
+
+if ($status < 200 || $status >= 500) {
   FAIL('Server is started, but site cannot be served.');
 }
 

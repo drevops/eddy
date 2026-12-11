@@ -88,41 +88,7 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          [ "${GITHUB_REF}" = "refs/heads/${DEFAULT_BRANCH}" ] || { echo "::error::Release the images from '${DEFAULT_BRANCH}', not from '${GITHUB_REF}'."; exit 1; }
-          [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'${RELEASE_VERSION}' is not a version such as 5.4.0 or 5.4.0-rc.1."; exit 1; }
-
-          if ! published="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"; then
-            echo "::error::Could not list the releases of ${GITHUB_REPOSITORY}."
-            exit 1
-          fi
-          if grep -qxF "${RELEASE_VERSION}" <<< "${published}"; then
-            echo "::error::Eddy ${RELEASE_VERSION} is published, so its images can't change. Release a new version."
-            exit 1
-          fi
-          if [[ "${RELEASE_VERSION}" == *-* ]] && grep -qxF "${RELEASE_VERSION%%-*}" <<< "${published}"; then
-            echo "::error::Eddy ${RELEASE_VERSION%%-*} is published, so '${RELEASE_VERSION}' can't be a pre-release of it."
-            exit 1
-          fi
-
-          latest=false
-          if [[ "${RELEASE_VERSION}" != *-* ]]; then
-            highest="$(printf '%s\n%s\n' "$(git tag --list --merged "${GITHUB_SHA}")" "${RELEASE_VERSION}" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
-            if [ "${highest}" = "${RELEASE_VERSION}" ]; then latest=true; fi
-          fi
-          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
-
-          # The reviewer of the push job reads what it releases from here.
-          tags="\`${RELEASE_VERSION}\`"
-          if [ "${latest}" = true ]; then tags="${tags}, \`latest\`"; fi
-          {
-            echo "## Dev container images ${RELEASE_VERSION}"
-            echo
-            echo "| | |"
-            echo "|---|---|"
-            echo "| Source commit | [\`${GITHUB_SHA}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}) |"
-            echo "| Tags | ${tags} |"
-          } >> "${GITHUB_STEP_SUMMARY}"
+        run: .eddy/ci/check-devcontainer-version.sh
 
   eddy-publish-devcontainer-lint-dockerfile:
     name: Lint Dockerfile
@@ -371,6 +337,11 @@ jobs:
         php: ['8.3', '8.4', '8.5']
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Set the image name
         env:
           PHP: ${{ matrix.php }}
@@ -387,28 +358,7 @@ jobs:
           LATEST: ${{ needs.eddy-publish-devcontainer-check-version.outputs.latest }}
           PHP: ${{ matrix.php }}
           RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          if ! published="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"; then
-            echo "::error::Could not list the releases of ${GITHUB_REPOSITORY}."
-            exit 1
-          fi
-          if grep -qxF "${RELEASE_VERSION}" <<< "${published}"; then
-            echo "::error::Eddy ${RELEASE_VERSION} was published while this run waited, so its images can't change. Release a new version."
-            exit 1
-          fi
-
-          latest="${LATEST}"
-          if [ "${latest}" = true ]; then
-            repository="${IMAGE#ghcr.io/}"
-            token="$(curl -fsS --retry 3 "https://ghcr.io/token?scope=repository:${repository}:pull" | jq -r .token)"
-            tags="$(curl -fsS --retry 3 -H "Authorization: Bearer ${token}" "https://ghcr.io/v2/${repository}/tags/list?n=10000" | jq -r '.tags[]?')"
-            highest="$(printf '%s\n%s\n' "${tags}" "${RELEASE_VERSION}" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
-            if [ "${highest}" != "${RELEASE_VERSION}" ]; then
-              echo "::notice::${IMAGE}:${highest} is newer than ${RELEASE_VERSION}, so 'latest' stays on it."
-              latest=false
-            fi
-          fi
-          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
+        run: .eddy/ci/recheck-devcontainer-version.sh
 
       - name: Download the digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -451,19 +401,25 @@ jobs:
       - name: Join the architectures under the tags
         working-directory: ${{ runner.temp }}/digests
         run: |
+          # A process substitution hides the status of 'jq', so 'wait' returns it.
           tags=()
           while IFS= read -r tag; do tags+=(--tag "${tag}"); done < <(jq -r '.tags[]' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          wait "$!"
           annotations=()
           while IFS= read -r annotation; do annotations+=(--annotation "${annotation}"); done < <(jq -r '.annotations[]' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          wait "$!"
           sources=()
           for digest in *; do sources+=("${IMAGE}@sha256:${digest}"); done
           docker buildx imagetools create "${tags[@]}" "${annotations[@]}" "${sources[@]}"
 
       - name: Read the manifest digest
         id: manifest
+        shell: bash
         env:
           TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-        run: echo "digest=$(docker buildx imagetools inspect "${TAG}" --format '{{json .Manifest.Digest}}' | jq -r .)" >> "${GITHUB_OUTPUT}"
+        run: |
+          digest="$(docker buildx imagetools inspect "${TAG}" --format '{{json .Manifest.Digest}}' | jq -r .)"
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
 
       # The attestation stays in GitHub's attestation store: pushed to the
       # registry, it adds a 'sha256-<digest>' tag to the package.
