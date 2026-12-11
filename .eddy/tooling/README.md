@@ -58,6 +58,42 @@ After it installs the dependencies, `eddy-assemble` fixes defects in some depend
 
 When the port holds anything it doesn't reuse, `eddy-browser-start` replaces only the project's own backend, whichever type that is, so switching `WEBDRIVER_BACKEND` doesn't need an `eddy-browser-stop` first. It fails and names anything else that holds the port, such as another project's backend or another process. A stopped Selenium container holds no port, so it never blocks `eddy-browser-start`, and the `selenium` backend replaces it whichever project started it.
 
+## Tool defaults
+
+The package ships the standard dev dependencies in `composer.dev.json` and the configuration files of the PHP tools in `config/`: `phpcs.xml`, `phpstan.neon`, `rector.php`, `.twig-cs-fixer.php`, `phpunit.xml` and `phpunit.d10.xml`. A project uses them when its `composer.dev.json` lists its tools in `extra.eddy.tools`:
+
+```json
+"extra": {
+    "eddy": {
+        "tools": ["phpcs", "phpstan", "rector", "twigcs", "phpunit", "functional_javascript"]
+    }
+}
+```
+
+The names are the tool options of the Eddy installer: `phpcs`, `phpstan`, `rector`, `twigcs`, `sdc_devel`, `eslint`, `stylelint`, `cspell`, `jest`, `phpunit`, `functional_javascript`, `renovate` and `audit`. An unknown name fails the build, so a typo can't drop a tool. Without `extra.eddy.tools`, `eddy-assemble` builds from the project's own `composer.dev.json` and configuration files alone.
+
+With `extra.eddy.tools` set, `eddy-assemble` merges the package's `composer.dev.json` first and the project's over it. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added.
+
+Each configuration file of a listed tool comes from the first of these files that exists:
+
+1. The project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
+2. The project's `<name>.<ext>`
+3. The package's `config/<name>.d<major>.<ext>`
+4. The package's `config/<name>.<ext>`
+
+A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension type and the listed tools, and names each copy it uses in its output.
+
+To opt out, pick the level that matches what you want to change:
+
+| To leave out          | Do this                                                                                     |
+|-----------------------|---------------------------------------------------------------------------------------------|
+| A tool                | Leave it out of `extra.eddy.tools`. The build then skips its configuration file and the packages that this package lists for it. |
+| A package             | Set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.             |
+| A configuration file  | Commit your own copy of the file to the project root.                                        |
+| Every default         | Remove `extra.eddy.tools`.                                                                   |
+
+The JavaScript tools and npm keep their configuration files in the project.
+
 ## Verbose output
 
 By default the commands print only their own `[TASK]`/`[ OK ]` progress and suppress the output of the tools they run (Composer, npm, Drush). When a tool fails, its captured output is shown so the failure is diagnosable. The output of the project's own commands - `npm run build` and the custom scripts below - is always shown. Set `DEBUG=1` to stream the full output of every tool live, for example `DEBUG=1 make build` or `DEBUG=1 ahoy build`.
