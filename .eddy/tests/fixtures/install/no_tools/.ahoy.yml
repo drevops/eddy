@@ -1,4 +1,4 @@
-@@ -53,100 +53,25 @@
+@@ -53,104 +53,25 @@
      usage: Check coding standards for violations.
      cmd: |
        pushd "build" >/dev/null || exit 1
@@ -32,6 +32,10 @@
 -  lint-sdc:
 -    usage: Validate Single Directory Components on the provisioned site.
 -    cmd: vendor/bin/eddy-lint-sdc
+-
+-  phpstan-baseline:
+-    usage: Generate the PHPStan baseline in phpstan-baseline.neon.
+-    cmd: vendor/bin/eddy-phpstan-baseline
 -
    test:
      usage: Run all tests.

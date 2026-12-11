@@ -9,3 +9,22 @@
  - ESLint checks JavaScript code.
  - Stylelint checks CSS code.
  - CSpell checks the spelling.
+@@ -157,18 +153,6 @@
+ ```bash
+ ahoy lint-fix
+ ```
+-
+-### PHPStan baseline
+-
+-`phpstan-baseline.neon` in the project root lists the errors that PHPStan ignores. `phpstan.neon` includes it, and Drupal.org GitLab CI reads the same file, so both ignore the same errors.
+-
+-To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
+-
+-```bash
+-ahoy phpstan-baseline
+-```
+-
+-Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+ 
+ ### Validating Single Directory Components
+ 

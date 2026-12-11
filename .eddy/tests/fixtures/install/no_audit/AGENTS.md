@@ -1,4 +1,4 @@
-@@ -122,7 +122,6 @@
+@@ -123,7 +123,6 @@
    - Drupal 10 on PHP 8.3-8.4
    - Drupal 11 on PHP 8.3-8.5
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch

@@ -18,7 +18,7 @@
        popd >/dev/null || exit 1
  
    lint-sdc:
-@@ -92,7 +87,6 @@
+@@ -96,7 +91,6 @@
        pushd "build" >/dev/null || exit 1
        ahoy title "Running PHPUnit"
        php -d pcov.directory=.. vendor/bin/phpunit "$@"
@@ -26,7 +26,7 @@
        popd >/dev/null || exit 1
  
    test-unit:
-@@ -123,14 +117,6 @@
+@@ -127,14 +121,6 @@
        export WEBDRIVER_PORT="$(vendor/bin/eddy-info webdriver-port)"
        pushd "build" >/dev/null || exit 1
        php -d pcov.directory=.. vendor/bin/phpunit --testsuite functional-javascript "$@"

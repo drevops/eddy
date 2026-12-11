@@ -102,7 +102,7 @@
  
  ```bash
  ahoy lint
-@@ -155,99 +177,25 @@
+@@ -155,111 +177,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -110,17 +110,29 @@
 +make lint-fix
  ```
  
+-### PHPStan baseline
+-
+-`phpstan-baseline.neon` in the project root lists the errors that PHPStan ignores. `phpstan.neon` includes it, and Drupal.org GitLab CI reads the same file, so both ignore the same errors.
+-
+-To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
+-
+ ```bash
+-ahoy phpstan-baseline
++ahoy lint-fix
+ ```
+ 
+-Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+-
 -### Validating Single Directory Components
 -
 -[SDC Devel](https://www.drupal.org/project/sdc_devel) validates the `*.component.yml` definitions and Twig templates in `components/`. It runs on the provisioned site, so `lint` leaves it out. After you add a `components` directory, assemble, start and provision the site again, so the build links the directory and Drupal finds the components. Assembling stops the PHP server, and starting it brings the site back.
 -
 -To validate the components:
 -
- ```bash
+-```bash
 -ahoy lint-sdc
-+ahoy lint-fix
- ```
- 
+-```
+-
 -The command prints every finding and fails on a Warning or a more severe finding. Notice, Info and Debug findings only print. To fail on Notice findings too, set `SDC_DEVEL_FAIL_LEVEL=notice`. The accepted levels are `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` and `debug`. An extension without a `components` directory passes without any check.
 -
 -In CI, the `test` jobs run it after they provision the site. To let the step fail without failing its job, set the `CI_SDC_DEVEL_IGNORE_FAILURE` repository variable to `1`. The job log still shows every finding.
@@ -206,7 +218,7 @@
  ## Repository settings
  
  Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
-@@ -264,5 +212,3 @@
+@@ -276,5 +212,3 @@
  | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
  
  Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.

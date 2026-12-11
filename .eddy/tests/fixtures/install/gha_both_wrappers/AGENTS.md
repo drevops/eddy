@@ -10,7 +10,7 @@
 +Run each tool through its `make` wrapper, never the binary directly:
 +
 +- **PHPCS / PHPCBF**: `make lint` / `make lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
-+- **PHPStan**: `make lint` - never `vendor/bin/phpstan`.
++- **PHPStan**: `make lint`, and `make phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 +- **Rector**: `make lint` (dry-run) / `make lint-fix` - never `vendor/bin/rector`.
 +- **Twig CS Fixer**: `make lint` / `make lint-fix` - never `vendor/bin/twig-cs-fixer`.
 +- **SDC Devel**: `make lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
@@ -38,16 +38,19 @@
  **Using Ahoy:**
  - `ahoy build` - Complete build process
  - `ahoy assemble` - Assemble codebase
-@@ -38,11 +59,22 @@
+@@ -38,6 +59,10 @@
  ### Code Quality
  
  **Linting:**
 +- `make lint` - Run all linting tools
 +- `make lint-fix` - Auto-fix coding standards violations
 +- `make lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
++- `make phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
  - `ahoy lint` - Run all linting tools
  - `ahoy lint-fix` - Auto-fix coding standards violations
  - `ahoy lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
+@@ -44,6 +69,14 @@
+ - `ahoy phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
  
  **Testing:**
 +- `make test` - Run all tests
@@ -61,7 +64,7 @@
  - `ahoy test` - Run all tests
  - `ahoy test-unit` - Run unit tests only
  - `ahoy test-kernel` - Run kernel tests only
-@@ -54,11 +86,14 @@
+@@ -55,11 +88,14 @@
  
  ### Drupal Commands
  
@@ -76,7 +79,7 @@
  - `ahoy info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, and active profile. (alias: `ahoy describe`)
  
  ## Project Structure
-@@ -98,11 +133,11 @@
+@@ -99,11 +135,11 @@
  
  ## Development Workflow
  

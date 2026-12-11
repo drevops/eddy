@@ -9,7 +9,7 @@
  - **Drush**: `ahoy drush <command>` - never `build/vendor/bin/drush` directly.
  
  ### Build and Environment Management
-@@ -48,7 +45,6 @@
+@@ -49,7 +46,6 @@
  - `ahoy test-kernel` - Run kernel tests only
  - `ahoy test-functional` - Run functional tests only
  - `ahoy test-functional-javascript` - Run FunctionalJavascript tests (uses the local Chrome by default; set `WEBDRIVER_BACKEND=selenium` for Docker)
@@ -17,7 +17,7 @@
  - `ahoy browser-start` - Start the browser for FunctionalJavascript tests (local Chrome by default; set `WEBDRIVER_BACKEND=selenium` for Docker)
  - `ahoy browser-stop` - Stop the browser
  
-@@ -94,7 +90,7 @@
+@@ -95,7 +91,7 @@
  - `SDC_DEVEL_FAIL_LEVEL` - Least severe Single Directory Component finding that fails `vendor/bin/eddy-lint-sdc`: `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` or `debug`. Defaults to `warning`
  - `LOGIN_QRCODE` - Set to `1` to also render the `login` link as a terminal QR code (needs `qrencode`)
  - `GITHUB_TOKEN` - GitHub API token to avoid rate limits
@@ -26,13 +26,13 @@
  
  ## Development Workflow
  
-@@ -106,14 +102,11 @@
+@@ -107,14 +103,11 @@
  
  ## Code Quality Tools
  
 -- **CSpell**: Spell checking across the codebase (config at `.cspell.json`)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
- - **PHPStan**: Static analysis with Drupal extensions
+ - **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
  - **Rector**: Automated refactoring and deprecation fixes
  - **Twig CS Fixer**: Twig template formatting
  - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
@@ -41,7 +41,7 @@
  
  ## CI/CD Support
  
-@@ -132,8 +125,7 @@
+@@ -133,8 +126,7 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `/tmp/site_force_crystal.sqlite`, or in `build/site_force_crystal.sqlite` on Windows
