@@ -1312,6 +1312,24 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect_npm, in_array(['matchManagers' => ['npm'], 'matchDepTypes' => ['dependencies'], 'groupName' => 'runtime dependencies', 'groupSlug' => 'runtime', 'automerge' => FALSE], $rules, TRUE), 'renovate.json keeps the runtime dependencies out of automerge while npm stays.');
   }
 
+  #[DataProvider('dataProviderProcessRenovateAutomerge')]
+  public function testProcessRenovateAutomerge(bool $automerge): void {
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE, renovate_automerge: $automerge);
+
+    $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
+    $this->assertIsArray($config);
+
+    $this->assertSame($automerge, $config['automerge'] ?? NULL, 'renovate.json automerge mismatch.');
+    $this->assertSame(['automerge' => $automerge] + self::renovateWithoutEddyManagers(), ['automerge' => $automerge] + $config, 'renovate.json differs from the template in more than its automerge.');
+    $this->assertFalse($config['lockFileMaintenance']['automerge'] ?? NULL, 'renovate.json keeps lock file maintenance out of automerge.');
+    $this->assertSame('7 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 7-day release age.');
+  }
+
+  public static function dataProviderProcessRenovateAutomerge(): \Iterator {
+    yield 'on' => [TRUE];
+    yield 'off' => [FALSE];
+  }
+
   public static function dataProviderProcessRemovesRenovateNpm(): \Iterator {
     yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], FALSE];
     yield 'every tool but Renovate' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript'], FALSE];
