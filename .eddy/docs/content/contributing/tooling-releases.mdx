@@ -62,14 +62,14 @@ To release the package:
 
 ### Add the release notes
 
-The `create-eddy-tooling-release-notes` skill in `.eddy/skills/` writes the notes of a published release. It needs `git` and an authenticated GitHub CLI (`gh`). A published release keeps its notes editable, so you can add them at any time after the release.
+The `create-eddy-tooling-release-notes` skill in `.eddy/skills/` writes the notes of a published release, and the `prepare-eddy-release` skill runs it before each Eddy release. It needs `git` and an authenticated GitHub CLI (`gh`). A published release keeps its notes editable, so you can add them at any time after the release.
 
 To add the notes to a release:
 
-1. From a clone of Eddy, ask Claude Code to follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`. Claude Code lists only the skills in `.claude/skills/` as slash commands, so give it the path. The skill writes the notes to `.artifacts/release-notes-tooling-<version>.md`.
-2. On the release's page in `drevops/eddy-tooling`, click **Edit**, replace the notes with the contents of that file, and click **Update release**.
+1. From a clone of Eddy, ask Claude Code to follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md`. Claude Code lists only the skills in `.claude/skills/` as slash commands, so give it the path. The skill writes the notes to `.artifacts/release-notes-tooling-<version>.md` and shows them.
+2. Approve the notes, or ask for changes. After you approve them, the skill replaces the notes of the release in `drevops/eddy-tooling`.
 
-Without a version, the skill takes the newest release while it holds the default notes, which end with a `<!-- release-tooling:default-notes -->` marker. It lists the commits that changed `.eddy/tooling/` between the release and the highest published release lower than it. It describes each commit from its subject, or from its pull request, its issue or its diff when the subject isn't enough. To pick a version before you release, ask the skill for the changes since the newest release, and it suggests a version from them.
+Without a version, the skill takes the newest release while it holds the default notes, which end with a `<!-- release-tooling:default-notes -->` marker. It reads what each commit since the highest published release lower than it changed in `.eddy/tooling/`. The notes name the changes that projects see, under a heading for each effect, such as "Drupal 11.5 support", and link each change to its pull request. To pick a version before you release, ask the skill for the changes since the newest release, and it suggests a version from them.
 
 Generated projects accept every patch release within their `~` constraint. A project picks up a patch release when it installs the tooling from scratch, such as after `vendor/` is removed.
 
