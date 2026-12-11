@@ -1321,7 +1321,9 @@ final class InstallProcessTest extends UnitTestCase {
 
     $this->assertSame($automerge, $config['automerge'] ?? NULL, 'renovate.json automerge mismatch.');
     $this->assertSame(['automerge' => $automerge] + self::renovateWithoutEddyManagers(), ['automerge' => $automerge] + $config, 'renovate.json differs from the template in more than its automerge.');
-    $this->assertFalse($config['lockFileMaintenance']['automerge'] ?? NULL, 'renovate.json keeps lock file maintenance out of automerge.');
+    $lock_file_maintenance = $config['lockFileMaintenance'] ?? NULL;
+    $this->assertIsArray($lock_file_maintenance);
+    $this->assertFalse($lock_file_maintenance['automerge'] ?? NULL, 'renovate.json keeps lock file maintenance out of automerge.');
     $this->assertSame('7 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 7-day release age.');
   }
 
