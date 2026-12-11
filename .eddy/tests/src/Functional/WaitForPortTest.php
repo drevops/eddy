@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Functional tests for wait_for_port() against a real socket.
  */
-#[Group('p3')]
+#[Group('p5')]
 final class WaitForPortTest extends UnitTestCase {
 
   public function testWaitEndsAtTimeoutWhenConnectionAttemptsAreDropped(): void {

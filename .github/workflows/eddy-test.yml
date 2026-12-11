@@ -39,8 +39,8 @@ jobs:
         # Job labels include these values, and the ruleset requires each label
         # by name: https://github.com/drevops/eddy/rules/8469831
         os: [ubuntu-latest, macos-latest, windows-latest]
-        group: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']
-        # Only the FunctionalJavascript groups (p3/p4/p9) use a WebDriver
+        group: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']
+        # Only the FunctionalJavascript groups (p3/p4/p7) use a WebDriver
         # backend, so the excludes run every other group once. macOS and
         # Windows runners have no Docker for the Linux Selenium image, so they
         # run without selenium as well.
@@ -55,10 +55,6 @@ jobs:
           - group: 'p5'
             backend: 'selenium'
           - group: 'p6'
-            backend: 'selenium'
-          - group: 'p7'
-            backend: 'selenium'
-          - group: 'p8'
             backend: 'selenium'
           - os: 'macos-latest'
             backend: 'selenium'
@@ -125,7 +121,7 @@ jobs:
       # Installs the Ahoy release that the dev container image ships, checked
       # against the checksums file of the release.
       - name: Install Ahoy
-        if: matrix.group == 'p3' || matrix.group == 'p5' || matrix.group == 'p7'
+        if: matrix.group == 'p3' || matrix.group == 'p5'
         shell: bash
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
@@ -133,18 +129,18 @@ jobs:
         run: .eddy/ci/install-ahoy.sh
 
       - name: Start Chromium (selenium backend, Linux only)
-        if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9')
+        if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
         run: |
           docker run -d --name chromium -p 4444:4444 selenium/standalone-chromium:latest@sha256:8c5a8629c96104c0d73df94c6437af9ab9059c4e16aa32e35b330b7d77defe0b
           for _ in $(seq 1 30); do curl -s http://localhost:4444/status | grep -q '"ready": true' && break; sleep 1; done
           curl -s http://localhost:4444/status | grep -q '"ready": true' || { echo 'ERROR: Chromium failed to become ready after 30 seconds.'; exit 1; }
 
       - name: Install Google Chrome (chromedriver backend, macOS)
-        if: runner.os == 'macOS' && matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9')
+        if: runner.os == 'macOS' && matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
         run: '[ -d "/Applications/Google Chrome.app" ] || brew install --cask google-chrome'
 
       - name: Start chromedriver (chromedriver backend)
-        if: matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9')
+        if: matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
         shell: bash
         run: |
           ./scripts/eddy-tooling
@@ -203,8 +199,8 @@ jobs:
           GROUP: ${{ matrix.group }}
           EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WEBSERVER_HOST: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9') && '0.0.0.0' || 'localhost' }}
-          WEBDRIVER_BACKEND: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9') && matrix.backend || '' }}
+          WEBSERVER_HOST: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7') && '0.0.0.0' || 'localhost' }}
+          WEBDRIVER_BACKEND: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7') && matrix.backend || '' }}
 
       - name: Upload coverage report as an artifact
         if: matrix.group == 'p0' || matrix.group == 'p6'
