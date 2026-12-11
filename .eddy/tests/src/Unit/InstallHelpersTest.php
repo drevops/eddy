@@ -2744,51 +2744,27 @@ final class InstallHelpersTest extends UnitTestCase {
     ];
   }
 
-  public function testNormalizeCspellWordsDeduplicatesAndSorts(): void {
+  #[DataProvider('dataProviderNormalizeCspellWords')]
+  public function testNormalizeCspellWords(?string $content, ?string $expected): void {
     chdir(self::$sut);
-    $input = [
-      'dictionaries' => ['php'],
-      'words' => ['force_crystal', 'Ahoy', 'force_crystal', NULL, 'Force_Crystal', 'yoyodyne', 'ahoy'],
-      'ignorePaths' => ['build/'],
-    ];
-    File::dump(self::$sut . '/.cspell.json', json_encode($input, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+    if ($content !== NULL) {
+      File::dump('.cspell-project-words.txt', $content);
+    }
 
     normalize_cspell_words();
 
-    $result = json_decode(File::read(self::$sut . '/.cspell.json'), TRUE);
-    $this->assertIsArray($result);
-    /** @var array<string, mixed> $result */
-    // Mixed-case duplicates collapse to the first-seen form, and an entry that
-    // is not a string is dropped.
-    $this->assertSame(['Ahoy', 'force_crystal', 'yoyodyne'], $result['words']);
-    $this->assertSame(['php'], $result['dictionaries']);
-    $this->assertSame(['build/'], $result['ignorePaths']);
+    $this->assertSame($expected, File::exists('.cspell-project-words.txt') ? File::read('.cspell-project-words.txt') : NULL);
   }
 
-  public function testNormalizeCspellWordsMissingFile(): void {
-    chdir(self::$sut);
-
-    normalize_cspell_words();
-
-    $this->assertFileDoesNotExist(self::$sut . '/.cspell.json');
-  }
-
-  public function testNormalizeCspellWordsInvalidJson(): void {
-    chdir(self::$sut);
-    File::dump(self::$sut . '/.cspell.json', '{not valid json');
-
-    $this->expectException(\JsonException::class);
-    normalize_cspell_words();
-  }
-
-  public function testNormalizeCspellWordsMissingWordsKey(): void {
-    chdir(self::$sut);
-    $input = json_encode(['dictionaries' => ['php']], JSON_THROW_ON_ERROR);
-    File::dump(self::$sut . '/.cspell.json', $input);
-
-    normalize_cspell_words();
-
-    $this->assertSame($input, File::read(self::$sut . '/.cspell.json'));
+  public static function dataProviderNormalizeCspellWords(): \Iterator {
+    yield 'duplicates in another case collapse' => ["force_crystal\nAhoy\nforce_crystal\nForce_Crystal\nyoyodyne\nahoy\n", "ahoy\nforce_crystal\nyoyodyne\n"];
+    yield 'byte order' => ["zizmor\nwebroot2\nwebroot\nweb_root\n", "web_root\nwebroot\nwebroot2\nzizmor\n"];
+    yield 'comments and blank lines go' => ["# Project words.\n\nahoy\n  \n#behat\n", "ahoy\n"];
+    yield 'surrounding spaces go' => ["  ahoy \r\nbehat\n", "ahoy\nbehat\n"];
+    yield 'no trailing new line' => ["behat\nahoy", "ahoy\nbehat\n"];
+    yield 'empty file' => ['', ''];
+    yield 'no file' => [NULL, NULL];
   }
 
   /**
@@ -2833,45 +2809,36 @@ final class InstallHelpersTest extends UnitTestCase {
   /**
    * @param array<string, string> $files
    * @param array<string> $words
-   * @param array<int, string>|null $expected
    */
   #[DataProvider('dataProviderRemoveUnusedCspellWords')]
-  public function testRemoveUnusedCspellWords(?string $cspell, array $files, array $words, ?array $expected): void {
+  public function testRemoveUnusedCspellWords(?string $content, array $files, array $words, ?string $expected): void {
     chdir(self::$sut);
 
-    if ($cspell !== NULL) {
-      File::dump('.cspell.json', $cspell);
+    if ($content !== NULL) {
+      File::dump('.cspell-project-words.txt', $content);
     }
 
-    foreach ($files as $name => $content) {
-      File::dump($name, $content);
+    foreach ($files as $name => $file_content) {
+      File::dump($name, $file_content);
     }
 
     remove_unused_cspell_words($words);
 
-    if ($expected === NULL) {
-      $this->assertSame($cspell, File::exists('.cspell.json') ? File::read('.cspell.json') : NULL, '.cspell.json changed.');
-
-      return;
-    }
-
-    $config = json_decode(File::read('.cspell.json'), TRUE);
-    $this->assertIsArray($config);
-    $this->assertSame($expected, $config['words'] ?? NULL);
+    $this->assertSame($expected ?? $content, File::exists('.cspell-project-words.txt') ? File::read('.cspell-project-words.txt') : NULL);
   }
 
   public static function dataProviderRemoveUnusedCspellWords(): \Iterator {
-    $cspell = static fn(array $words): string => json_encode(['files' => ['**'], 'words' => $words], JSON_THROW_ON_ERROR);
-
-    yield 'unused word goes' => [$cspell(['ahoy', 'lullabot']), ['Makefile' => 'ahoy'], ['lullabot'], ['ahoy']];
-    yield 'word in another case goes' => [$cspell(['Lullabot', 'phpcs']), ['phpcs.xml' => 'phpcs'], ['lullabot'], ['phpcs']];
-    yield 'word a file uses stays' => [$cspell(['behat', 'lullabot']), ['README.md' => '# Behat Tools'], ['behat', 'lullabot'], ['behat']];
-    yield 'word inside another word goes' => [$cspell(['ahoy', 'rector']), ['README.md' => 'ahoy directory'], ['rector'], ['ahoy']];
-    yield 'word not given stays' => [$cspell(['gnomovision', 'lullabot']), [], ['lullabot'], ['gnomovision']];
-    yield 'every word goes' => [$cspell(['lullabot']), [], ['lullabot'], []];
-    yield 'camel case part of a word stays' => [$cspell(['chromedriver']), ['Test.php' => 'class ChromedriverTest {}'], ['chromedriver'], NULL];
-    yield 'no words given' => [$cspell(['lullabot']), [], [], NULL];
-    yield 'no words list' => ['{"files":["**"]}', [], ['lullabot'], NULL];
+    yield 'unused word goes' => ["ahoy\nlullabot\n", ['Makefile' => 'ahoy'], ['lullabot'], "ahoy\n"];
+    yield 'word in another case goes' => ["Lullabot\nphpcs\n", ['phpcs.xml' => 'phpcs'], ['lullabot'], "phpcs\n"];
+    yield 'word a file uses stays' => ["behat\nlullabot\n", ['README.md' => '# Behat Tools'], ['behat', 'lullabot'], "behat\n"];
+    yield 'word inside another word goes' => ["ahoy\nrector\n", ['README.md' => 'ahoy directory'], ['rector'], "ahoy\n"];
+    yield 'word not given stays' => ["gnomovision\nlullabot\n", [], ['lullabot'], "gnomovision\n"];
+    yield 'every word goes' => ["lullabot\n", [], ['lullabot'], ''];
+    yield 'word in the CSpell config stays' => ["lullabot\n", ['.cspell.json' => '{"words":["lullabot"]}'], ['lullabot'], NULL];
+    yield 'comment in the word list goes with a removed word' => ["# Words of the project.\nahoy\nlullabot\n", [], ['lullabot'], "ahoy\n"];
+    yield 'camel case part of a word stays' => ["chromedriver\n", ['Test.php' => 'class ChromedriverTest {}'], ['chromedriver'], NULL];
+    yield 'no words given' => ["lullabot\n", [], [], NULL];
+    yield 'empty word list' => ['', [], ['lullabot'], NULL];
     yield 'no file' => [NULL, ['README.md' => 'text'], ['lullabot'], NULL];
   }
 
@@ -2978,14 +2945,11 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testToolSpecsCspellWordsAreTemplateWords(): void {
-    $config = json_decode(File::read(self::rootDir() . '/.cspell.json'), TRUE);
-    $this->assertIsArray($config);
-    $template_words = $config['words'] ?? NULL;
-    $this->assertIsArray($template_words);
+    $template_words = self::templateCspellWords();
 
     foreach (tool_specs() as $tool => $spec) {
       foreach ($spec['cspell_words'] ?? [] as $word) {
-        $this->assertContains($word, $template_words, sprintf('The CSpell word "%s" of "%s" is not in .cspell.json.', $word, $tool));
+        $this->assertContains($word, $template_words, sprintf('The CSpell word "%s" of "%s" is not in .cspell-project-words.txt.', $word, $tool));
       }
     }
   }
@@ -3007,16 +2971,48 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testExtensionTypeSpecsCspellWordsAreTemplateWords(): void {
-    $config = json_decode(File::read(self::rootDir() . '/.cspell.json'), TRUE);
-    $this->assertIsArray($config);
-    $template_words = $config['words'] ?? NULL;
-    $this->assertIsArray($template_words);
+    $template_words = self::templateCspellWords();
 
     foreach (extension_type_specs() as $type => $spec) {
       foreach ($spec['cspell_words'] as $word) {
-        $this->assertContains($word, $template_words, sprintf('The CSpell word "%s" of the %s type is not in .cspell.json.', $word, $type));
+        $this->assertContains($word, $template_words, sprintf('The CSpell word "%s" of the %s type is not in .cspell-project-words.txt.', $word, $type));
       }
     }
+  }
+
+  public function testCspellConfigReadsProjectWords(): void {
+    $config = json_decode(File::read(self::rootDir() . '/.cspell.json'), TRUE);
+    $this->assertIsArray($config);
+
+    $definitions = $config['dictionaryDefinitions'] ?? NULL;
+    $dictionaries = $config['dictionaries'] ?? NULL;
+    $this->assertIsArray($definitions);
+    $this->assertIsArray($dictionaries);
+
+    $this->assertArrayNotHasKey('words', $config, 'The project words belong in .cspell-project-words.txt.');
+    $this->assertContains(['name' => 'project-words', 'path' => './.cspell-project-words.txt', 'addWords' => TRUE], $definitions);
+    $this->assertContains('project-words', $dictionaries);
+  }
+
+  public function testCspellProjectWordsAreNormalized(): void {
+    $content = File::read(self::rootDir() . '/.cspell-project-words.txt');
+    $words = explode("\n", rtrim($content, "\n"));
+    $normalized = array_values(array_unique(array_map(strtolower(...), $words)));
+    sort($normalized, SORT_STRING);
+
+    $this->assertNotContains('', $words, 'The word list holds a blank line.');
+    $this->assertSame($normalized, $words, 'The word list is not lowercase, unique and in byte order.');
+    $this->assertStringEndsWith("\n", $content);
+  }
+
+  /**
+   * Read the words of the template's '.cspell-project-words.txt'.
+   *
+   * @return list<string>
+   *   The words.
+   */
+  protected static function templateCspellWords(): array {
+    return explode("\n", rtrim(File::read(self::rootDir() . '/.cspell-project-words.txt'), "\n"));
   }
 
   /**

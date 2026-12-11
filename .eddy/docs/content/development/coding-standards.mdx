@@ -42,7 +42,7 @@ To change a rule on your machine and in CI, edit the tool's configuration file i
 | [Twig CS Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) | Twig templates.                                                                                | `.twig-cs-fixer.php`                  | Yes   |
 | [ESLint](https://eslint.org/)                                   | JavaScript, with [Prettier](https://prettier.io/) formatting.                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` | Yes   |
 | [Stylelint](https://stylelint.io/)                              | CSS.                                                                                            | `.stylelintrc.js`                     | Yes   |
-| [CSpell](https://cspell.org/)                                   | Spelling across the codebase.                                                                   | `.cspell.json`                        | No    |
+| [CSpell](https://cspell.org/)                                   | Spelling across the codebase.                                                                   | `.cspell.json`, `.cspell-project-words.txt` | No    |
 
 ## Where they run
 
@@ -77,8 +77,10 @@ Review the changes before you commit them. When an automatic fix is wrong, adjus
 
 CSpell checks prose, code and inline code in Markdown, and skips fenced code blocks. An unknown word fails the check. To make CSpell accept a word:
 
-- Add a word the whole project uses to the `words` of `.cspell.json`.
+- Add a word the whole project uses to `.cspell-project-words.txt`, 1 word per line, in lowercase and in alphabetical order.
 - Add a word only 1 file uses to that file, in a comment such as `cspell:ignore laminas` written in the file's own comment syntax. 1 comment can list several words, separated by spaces.
+
+The CSpell job of the Drupal.org GitLab CI templates reads the same `.cspell-project-words.txt`, so both pipelines accept the same words. When that job fails, its `_cspell_updated_project_words.txt` artifact holds your word list plus every unknown word. Remove the misspelled words from the artifact, then copy it over `.cspell-project-words.txt`.
 
 ## Single Directory Components
 

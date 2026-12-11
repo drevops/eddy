@@ -472,7 +472,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     yield 'cspell' => [
       ['cspell'],
-      ['.cspell.json'],
+      ['.cspell.json', '.cspell-project-words.txt'],
       [],
       ['"cspell"', 'lint-spell'],
       ['npm run lint-spell'],
@@ -496,7 +496,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     yield 'all npm tools' => [
       ['eslint', 'stylelint', 'cspell', 'jest'],
-      ['.eslintrc.json', '.stylelintrc.js', '.cspell.json', 'jest.config.js', 'js/my_extension.test.js', 'package.json', 'package-lock.json'],
+      ['.eslintrc.json', '.stylelintrc.js', '.cspell.json', '.cspell-project-words.txt', 'jest.config.js', 'js/my_extension.test.js', 'package.json', 'package-lock.json'],
       [],
       [],
       ['Running ESLint', 'NodeJS linters', 'npm run lint-spell', 'npm test', 'Setup Node.js', 'npm ci'],
@@ -1203,7 +1203,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'twigcs' => [['twigcs'], ['.twig-cs-fixer.php']];
     yield 'eslint' => [['eslint'], ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore']];
     yield 'stylelint' => [['stylelint'], ['.stylelintrc.js']];
-    yield 'cspell' => [['cspell'], ['.cspell.json']];
+    yield 'cspell' => [['cspell'], ['.cspell.json', '.cspell-project-words.txt']];
     yield 'jest' => [['jest'], ['jest.config.js']];
     yield 'phpunit' => [['phpunit'], ['phpunit.xml', 'phpunit.d10.xml']];
     yield 'renovate' => [['renovate'], ['renovate.json']];
@@ -1872,17 +1872,15 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * Read the CSpell words of the SUT '.cspell.json'.
+   * Read the words of the SUT '.cspell-project-words.txt'.
    *
    * @return array<int, string>
    *   The words, in lower case.
    */
   protected static function cspellWords(): array {
-    $config = json_decode(File::read(self::$sut . '/.cspell.json'), TRUE);
-    $words = is_array($config) ? $config['words'] ?? NULL : NULL;
-    self::assertIsArray($words);
+    $words = array_filter(explode("\n", File::read(self::$sut . '/.cspell-project-words.txt')), static fn(string $word): bool => $word !== '');
 
-    return array_values(array_map(strtolower(...), array_filter($words, is_string(...))));
+    return array_values(array_map(strtolower(...), $words));
   }
 
   /**

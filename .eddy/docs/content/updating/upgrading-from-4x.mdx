@@ -286,7 +286,7 @@ The rest of the template changed too, and an upgrade merges these files like any
   - When you keep the dev container, it adds the `devcontainer` manager and turns off major updates of the Eddy dev container image.
 
   Without the npm tools, it loses the npm manager, its package rules and the lock file maintenance.
-- `.cspell.json` changed in these ways, so merge it with your own words:
+- The project words of `.cspell.json` moved to `.cspell-project-words.txt`, 1 per line, so move your own words there. The word list changed in these ways:
   - It adds `isig` and `cweagans`, which `composer.dev.json` contains.
   - It drops `killall` and `pkill`, which nothing in 5.x uses, and the `ignorePaths` that pointed into `.scaffold/`.
   - It drops the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests.
