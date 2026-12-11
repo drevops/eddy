@@ -13,7 +13,7 @@ The skill changes 3 things, each in a commit of its own:
 | Change | Files |
 |---|---|
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `composer.dev.json`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
-| The other dependencies of the shipped root manifests | `composer.dev.json`, `package.json`, `package-lock.json` |
+| The other dependencies of the shipped root manifests | `composer.dev.json`, `.eddy/tooling/composer.dev.json`, `package.json`, `package-lock.json` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
 
 Before the constraint raise, it writes the notes of that tooling release with the `create-eddy-tooling-release-notes` skill, while the release still holds the default notes of the workflow.
@@ -138,7 +138,7 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
    - A constraint with a stability flag, such as `^1@beta`, stays as it is.
    - A newest release outside every alternative is a new major. List it with its release date for the maintainer.
 
-3. Edit the constraints in `composer.dev.json`, keeping its formatting.
+3. Edit the constraints in `composer.dev.json`, keeping its formatting. Make the same edits in `.eddy/tooling/composer.dev.json`, the tooling's copy of the standard dev dependencies. `ToolingDefaultsTest` fails until both files agree.
 
 4. Commit the change on its own, with a message that names the packages, such as `Updated 'vincentlanglet/twig-cs-fixer' and 'drevops/phpcs-standard' in 'composer.dev.json'.`.
 
