@@ -1000,15 +1000,23 @@ final class AssembleTest extends UnitTestCase {
   /**
    * @param array<int, string> $tool_files
    *   The tool files that the project root holds.
+   * @param array<int, string>|null $tools
+   *   The tools that 'extra.eddy.tools' lists, or NULL to leave it out.
    */
   #[DataProvider('dataProviderAssembleWritesPhpstanBaselineInclude')]
-  public function testAssembleWritesPhpstanBaselineInclude(string $type, array $tool_files, ?string $expected): void {
+  public function testAssembleWritesPhpstanBaselineInclude(string $type, array $tool_files, ?string $expected, ?array $tools = NULL): void {
     self::envSet('DRUPAL_VERSION', '11');
     self::envSet('GITHUB_TOKEN', '');
     self::envSet('COMPOSER_AUTH', '');
     self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
 
-    $this->setupAssembleMocks(['extension_type' => $type, 'tool_files' => $tool_files]);
+    $dev_composer_json = ['require-dev' => ['drupal/coder' => '^8']];
+
+    if ($tools !== NULL) {
+      $dev_composer_json['extra'] = ['eddy' => ['tools' => $tools]];
+    }
+
+    $this->setupAssembleMocks(['extension_type' => $type, 'tool_files' => $tool_files, 'dev_composer_json' => $dev_composer_json]);
 
     $this->runCommand('eddy-assemble');
 
@@ -1026,6 +1034,9 @@ final class AssembleTest extends UnitTestCase {
     yield 'theme with a baseline' => ['theme', ['phpstan.neon', 'phpstan-baseline.neon'], "includes:\n  - web/themes/custom/test_extension/phpstan-baseline.neon\n"];
     yield 'without a baseline' => ['module', ['phpstan.neon'], ''];
     yield 'without phpstan.neon' => ['module', ['phpstan-baseline.neon'], NULL];
+    yield 'tooling phpstan.neon with a baseline' => ['module', ['phpstan-baseline.neon'], "includes:\n  - web/modules/custom/test_extension/phpstan-baseline.neon\n", ['phpstan']];
+    yield 'tooling phpstan.neon without a baseline' => ['module', [], '', ['phpstan']];
+    yield 'phpstan not selected' => ['module', ['phpstan.neon', 'phpstan-baseline.neon'], NULL, ['phpcs']];
   }
 
   public function testAssembleLeavesToolingOutOfBuild(): void {

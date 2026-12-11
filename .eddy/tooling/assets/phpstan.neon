@@ -8,6 +8,11 @@
 # Paths are declared in the `paths` key below, not passed as CLI
 # arguments.
 
+includes:
+  # Drupal.org GitLab CI and 'eddy-assemble' create an empty baseline when the
+  # project has none, as PHPStan fails on a missing include.
+  - phpstan-baseline.neon
+
 parameters:
 
   level: 7
