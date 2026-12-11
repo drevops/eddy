@@ -6,6 +6,7 @@ namespace DrevOps\Eddy\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\array_filter_empty;
 use function DrevOps\Eddy\Tooling\dev_manifest;
+use function DrevOps\Eddy\Tooling\dev_removals;
 use function DrevOps\Eddy\Tooling\project_tools;
 use function DrevOps\Eddy\Tooling\render_tool_config;
 use function DrevOps\Eddy\Tooling\strip_marker_blocks;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\tool_specs')]
 #[CoversFunction('DrevOps\Eddy\Tooling\project_tools')]
 #[CoversFunction('DrevOps\Eddy\Tooling\dev_manifest')]
+#[CoversFunction('DrevOps\Eddy\Tooling\dev_removals')]
 #[CoversFunction('DrevOps\Eddy\Tooling\array_filter_empty')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tool_config_files')]
 #[CoversFunction('DrevOps\Eddy\Tooling\render_tool_config')]
@@ -54,7 +56,7 @@ final class HelpersToolsTest extends UnitTestCase {
 
   public function testToolSpecsCarryEveryField(): void {
     foreach (tool_specs() as $tool => $spec) {
-      $this->assertSame(['token', 'packages', 'allow_plugins', 'extra', 'scaffold_mappings', 'config_files'], array_keys($spec), $tool);
+      $this->assertSame(['token', 'packages', 'allow_plugins', 'extra', 'scaffold_mappings', 'config_files', 'build_packages'], array_keys($spec), $tool);
       $this->assertStringStartsWith('DEV_', $spec['token'], $tool);
     }
   }
@@ -191,6 +193,25 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'missing' => [NULL, 'Unable to read %s.'];
     yield 'invalid JSON' => ['{', 'Unable to decode %s.'];
     yield 'not an object' => ['"text"', 'Unable to decode %s.'];
+  }
+
+  #[DataProvider('dataProviderDevRemovals')]
+  public function testDevRemovals(array $dev_manifest, ?array $tools, array $expected): void {
+    $this->assertSame($expected, dev_removals($dev_manifest, $tools));
+  }
+
+  public static function dataProviderDevRemovals(): \Iterator {
+    $all = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
+
+    yield 'without tools nothing is removed' => [['require-dev' => ['drupal/coder' => '^8']], NULL, []];
+    yield 'without tools a package set to false is removed' => [['require-dev' => ['phpunit/phpunit' => FALSE, 'drupal/coder' => '^8']], NULL, ['phpunit/phpunit']];
+    yield 'without require-dev nothing is removed' => [['require-dev' => 'invalid'], NULL, []];
+    yield 'every tool keeps every build package' => [[], $all, []];
+    yield 'no tools removes every build package' => [[], [], ['phpstan/phpstan', 'rector/rector', 'phpunit/phpunit', 'symfony/phpunit-bridge']];
+    yield 'rector keeps the PHPStan constraint' => [[], ['rector'], ['phpunit/phpunit', 'symfony/phpunit-bridge']];
+    yield 'phpstan alone drops Rector' => [[], ['phpstan', 'phpunit'], ['rector/rector']];
+    yield 'a package set to false is removed even for a selected tool' => [['require-dev' => ['phpunit/phpunit' => FALSE]], ['phpunit', 'phpstan', 'rector'], ['phpunit/phpunit']];
+    yield 'a package is listed once' => [['require-dev' => ['rector/rector' => FALSE]], ['phpunit'], ['rector/rector', 'phpstan/phpstan']];
   }
 
   #[DataProvider('dataProviderArrayFilterEmpty')]

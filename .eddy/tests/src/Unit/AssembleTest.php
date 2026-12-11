@@ -1090,6 +1090,10 @@ final class AssembleTest extends UnitTestCase {
     $this->assertArrayHasKey('phpunit/phpunit', $build_json['require-dev'], 'The base supplies the packages of a selected tool.');
     $this->assertArrayNotHasKey('mglaman/phpstan-drupal', $build_json['require-dev'], 'The packages of a tool that is not selected stay out.');
     $this->assertArrayNotHasKey('drush/drush', $build_json['require-dev'], 'A package set to false stays out.');
+    $this->assertArrayNotHasKey('rector/rector', $build_json['require-dev'], 'The build constraint of a tool that is not selected stays out.');
+    $this->assertArrayNotHasKey('phpstan/phpstan', $build_json['require-dev'], 'The build constraint of a tool that is not selected stays out.');
+    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The build constraint of a selected tool stays.');
+    $this->assertStringContainsString('Removed drush/drush, phpstan/phpstan, rector/rector.', $output);
     $this->assertArrayNotHasKey('drevops/eddy-tooling', $build_json['require-dev']);
     $this->assertArrayNotHasKey('phpstan/extension-installer', $build_json['config']['allow-plugins']);
     $this->assertSame(10, $build_json['extra']['phpcodesniffer-search-depth']);
@@ -1104,6 +1108,30 @@ final class AssembleTest extends UnitTestCase {
     $this->assertArrayNotHasKey('build/phpunit.xml', $this->writtenContent);
     $this->assertArrayNotHasKey('build/phpstan.neon', $this->writtenContent, 'The tooling copy of a tool that is not selected stays out.');
     $this->assertArrayNotHasKey('build/phpstan.neon', $this->copiedFiles, 'The project file of a tool that is not selected stays out.');
+  }
+
+  public function testAssembleRemovesBuildConstraintSetToFalse(): void {
+    self::envSet('DRUPAL_VERSION', '12');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    $this->setupAssembleMocks([
+      'drupal_version' => '12',
+      'drupal_release' => '12.0.0-beta1',
+      'dev_composer_json' => ['require-dev' => ['drupal/coder' => '^8', 'phpunit/phpunit' => FALSE]],
+    ]);
+
+    $output = $this->runCommand('eddy-assemble');
+
+    $last_write = end($this->capturedBuildComposerJson);
+    $this->assertIsString($last_write);
+    $build_json = json_decode($last_write, TRUE);
+    $this->assertIsArray($build_json);
+    /** @var array{'require-dev': array<string, string>} $build_json */
+
+    $this->assertArrayNotHasKey('phpunit/phpunit', $build_json['require-dev'], 'The Drupal 12 constraint goes with the package that the project removes.');
+    $this->assertArrayHasKey('rector/rector', $build_json['require-dev'], 'Without selected tools, the other build constraints stay.');
+    $this->assertStringContainsString('Removed phpunit/phpunit.', $output);
   }
 
   public static function dataProviderAssembleUsesToolingDefaults(): \Iterator {

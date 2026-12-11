@@ -2574,7 +2574,7 @@ const TOOL_CONFIG_FILES = [
  * The names are the tool options of the Eddy installer. A tool that the build
  * neither installs nor configures has no packages and no configuration files.
  *
- * @return array<string, array{token: string, packages: list<string>, allow_plugins: list<string>, extra: list<string>, scaffold_mappings: list<string>, config_files: list<string>}>
+ * @return array<string, array{token: string, packages: list<string>, allow_plugins: list<string>, extra: list<string>, scaffold_mappings: list<string>, config_files: list<string>, build_packages: list<string>}>
  *   The tool definitions keyed by tool name:
  *   - token: the marker token of the tool's blocks in configuration files.
  *   - packages: the 'require-dev' packages that only this tool needs.
@@ -2582,28 +2582,32 @@ const TOOL_CONFIG_FILES = [
  *   - extra: the 'extra' keys that only this tool reads.
  *   - scaffold_mappings: the 'drupal-scaffold' file mappings of this tool.
  *   - config_files: the configuration files that the tooling ships for it.
+ *   - build_packages: the packages that 'eddy-assemble' constrains in the
+ *     build for this tool. Several tools can name the same package.
  */
 function tool_specs(): array {
-  $spec = static fn(string $token, array $packages = [], array $allow_plugins = [], array $extra = [], array $scaffold_mappings = [], array $config_files = []): array => [
+  $spec = static fn(string $token, array $packages = [], array $allow_plugins = [], array $extra = [], array $scaffold_mappings = [], array $config_files = [], array $build_packages = []): array => [
     'token' => $token,
     'packages' => $packages,
     'allow_plugins' => $allow_plugins,
     'extra' => $extra,
     'scaffold_mappings' => $scaffold_mappings,
     'config_files' => $config_files,
+    'build_packages' => $build_packages,
   ];
 
   return [
     'phpcs' => $spec('DEV_PHPCS', ['drupal/coder', 'drevops/phpcs-standard', 'dealerdirect/phpcodesniffer-composer-installer', 'phpcompatibility/php-compatibility'], ['dealerdirect/phpcodesniffer-composer-installer'], ['phpcodesniffer-search-depth'], [], ['phpcs.xml']),
-    'phpstan' => $spec('DEV_PHPSTAN', ['mglaman/phpstan-drupal', 'phpstan/phpstan-phpunit', 'phpstan/extension-installer', 'jangregor/phpstan-prophecy'], ['phpstan/extension-installer'], [], [], ['phpstan.neon']),
-    'rector' => $spec('DEV_RECTOR', ['palantirnet/drupal-rector'], [], [], [], ['rector.php']),
+    'phpstan' => $spec('DEV_PHPSTAN', ['mglaman/phpstan-drupal', 'phpstan/phpstan-phpunit', 'phpstan/extension-installer', 'jangregor/phpstan-prophecy'], ['phpstan/extension-installer'], [], [], ['phpstan.neon'], ['phpstan/phpstan']),
+    // Rector runs on PHPStan, so it needs the PHPStan constraint as well.
+    'rector' => $spec('DEV_RECTOR', ['palantirnet/drupal-rector'], [], [], [], ['rector.php'], ['rector/rector', 'phpstan/phpstan']),
     'twigcs' => $spec('DEV_TWIGCS', ['vincentlanglet/twig-cs-fixer'], [], [], [], ['.twig-cs-fixer.php']),
     'sdc_devel' => $spec('DEV_SDC', ['drupal/sdc_devel']),
     'eslint' => $spec('DEV_ESLINT', [], [], [], ['[web-root]/.eslintrc.json']),
     'stylelint' => $spec('DEV_STYLELINT'),
     'cspell' => $spec('DEV_CSPELL'),
     'jest' => $spec('DEV_JEST'),
-    'phpunit' => $spec('DEV_PHPUNIT', ['phpunit/phpunit', 'phpspec/prophecy-phpunit', 'mikey179/vfsstream', 'behat/mink', 'behat/mink-browserkit-driver', 'symfony/browser-kit', 'symfony/css-selector', 'symfony/dom-crawler'], [], [], [], ['phpunit.xml']),
+    'phpunit' => $spec('DEV_PHPUNIT', ['phpunit/phpunit', 'phpspec/prophecy-phpunit', 'mikey179/vfsstream', 'behat/mink', 'behat/mink-browserkit-driver', 'symfony/browser-kit', 'symfony/css-selector', 'symfony/dom-crawler'], [], [], [], ['phpunit.xml'], ['phpunit/phpunit', 'symfony/phpunit-bridge']),
     'functional_javascript' => $spec('DEV_FUNCTIONAL_JAVASCRIPT', ['lullabot/mink-selenium2-driver']),
     'renovate' => $spec('DEV_RENOVATE'),
     'audit' => $spec('DEV_AUDIT'),
@@ -2699,6 +2703,39 @@ function dev_manifest(array $dev_manifest, ?array $tools, string $base_file): ar
   }
 
   return $dev_manifest;
+}
+
+/**
+ * List the dev packages to remove from the site build after every merge.
+ *
+ * 'eddy-assemble' constrains some packages in the build before it merges the
+ * manifests, so the merges can't remove them.
+ *
+ * @param array<mixed> $dev_manifest
+ *   The decoded 'composer.dev.json' of the project.
+ * @param list<string>|null $tools
+ *   The selected tools, or NULL to use the project's manifest alone.
+ *
+ * @return list<string>
+ *   The packages that the project sets to FALSE in 'require-dev', and with
+ *   selected tools, the build packages that no selected tool names.
+ */
+function dev_removals(array $dev_manifest, ?array $tools): array {
+  $require_dev = is_array($dev_manifest['require-dev'] ?? NULL) ? $dev_manifest['require-dev'] : [];
+  $removals = array_keys(array_filter($require_dev, static fn(mixed $constraint): bool => $constraint === FALSE));
+
+  if ($tools !== NULL) {
+    $specs = tool_specs();
+    $selected = array_intersect_key($specs, array_flip($tools));
+    $kept = array_merge([], ...array_values(array_column($selected, 'build_packages')));
+    $built = array_merge([], ...array_values(array_column($specs, 'build_packages')));
+    $removals = array_merge($removals, array_diff($built, $kept));
+  }
+
+  /** @var list<string> $removals */
+  $removals = array_values(array_unique(array_map(strval(...), $removals)));
+
+  return $removals;
 }
 
 /**

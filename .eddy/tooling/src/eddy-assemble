@@ -234,6 +234,7 @@ PASS('Test dependencies configured.');
 TASK('Merging configuration from composer.dev.json.');
 $dev_json = json_file('composer.dev.json');
 $tools = project_tools($dev_json);
+$dev_removals = dev_removals($dev_json, $tools);
 $dev_json = dev_manifest($dev_json, $tools, dirname(__DIR__) . '/composer.dev.json');
 
 if ($tools !== NULL) {
@@ -254,6 +255,18 @@ $build_json = json_file($build_composer_json);
 $merged = array_replace_recursive($extension_json, $build_json);
 json_file_write($build_composer_json, $merged);
 PASS("Configuration from extension's composer.json merged.");
+
+if ($dev_removals !== []) {
+  TASK('Removing development dependencies.');
+  $build_json = json_file($build_composer_json);
+
+  foreach ($dev_removals as $package) {
+    unset($build_json['require-dev'][$package]);
+  }
+
+  json_file_write($build_composer_json, $build_json);
+  PASS('Removed %s.', implode(', ', $dev_removals));
+}
 
 TASK('Pinning the PHP platform.');
 $build_json = json_file($build_composer_json);
