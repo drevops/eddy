@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
 user-invocable: true
 ---
 
@@ -14,7 +14,7 @@ The skill changes 3 things, each in a commit of its own:
 |---|---|
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `composer.dev.json`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
 | The other dependencies of the shipped root manifests | `composer.dev.json`, `package.json`, `package-lock.json` |
-| The dev container image, pinned to the released images of the version | `.devcontainer/devcontainer.json` |
+| The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
 
 It doesn't touch Eddy's own manifests in `.eddy/tests`, `.eddy/docs` and `.eddy/assets`, which Renovate keeps up to date.
 
@@ -184,7 +184,31 @@ The root `package.json` holds the linters and the test runner that projects with
 
 ## Step 5: Set the dev container image
 
-The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a release, never `canary`. `install.php` renders the image of each project's PHP version from it. The images of `VERSION` are released before this pull request, as the "Release the devcontainer images" section of `RELEASING.md` describes, so the template pins the digest of the image it names. `Eddy - Release` stops unless the template names `VERSION`, and the digest when it pins one.
+The template's `.devcontainer/devcontainer.json` names the PHP 8.3 image of a release, never `canary`. `install.php` renders the image of each project's PHP version from it, with the template's tag. `Eddy - Release` checks the images under that tag, and the digest when the template pins one:
+
+- A minor or a major version, such as `5.5.0` or `5.5.0-rc.1`, names images of its own. The template must name `VERSION`.
+- A patch version, such as `5.4.2`, can keep the images of an earlier release of its minor, such as `5.4.0`. Those images must be built from the `.eddy/devcontainer/` of the tag. The template must name `VERSION` or an earlier published `X.Y.N` release of the minor with no suffix.
+
+For a patch version, check the images that the template names first:
+
+1. Read the tag and the digest of the `image` line of `.devcontainer/devcontainer.json`, such as `5.4.0` and `sha256:3f1c...`. Call the tag `TAG`. When `TAG` belongs to another minor, has a suffix or is later than `VERSION`, skip to the release steps after this list.
+2. Check that `TAG` is a published Eddy release. The command prints `false` for one, and fails for a missing release or a draft:
+
+   ```bash
+   gh release view TAG --repo drevops/eddy --json isDraft --jq .isDraft
+   ```
+
+   When it prints anything but `false`, skip to the release steps after this list.
+3. Read the Eddy commit that the image was built from, with the command of release step 2 and that digest.
+4. Compare `.eddy/devcontainer/` of that commit with `main`:
+
+   ```bash
+   git diff --stat IMAGE_SHA origin/main -- .eddy/devcontainer/
+   ```
+
+5. When the diff is empty, the release keeps the images, so skip the rest of this step. Otherwise release the images of `VERSION` first, then follow the release steps.
+
+The images of `VERSION` are released before this pull request, as the "Release the devcontainer images" section of `RELEASING.md` describes, so the template pins the digest of the image it names. To set the template to them:
 
 1. Read the digest of the PHP 8.3 image of the version:
 
@@ -249,7 +273,7 @@ Open the pull request with the `/open-pr` skill. Its description lists:
 - The tooling release the constraint now names, and any tooling change on `main` left out of it.
 - Each dependency update, with the old and the new constraint.
 - Each new major left out, for the maintainer to decide.
-- The dev container image, its digest and the commit it was built from.
+- The dev container image, its digest and the commit it was built from, and whether a patch version keeps the images of an earlier release.
 
 CI builds every Drupal major with the new dependencies, and the `Eddy - Publish devcontainer` workflow builds and tests the images under the new tag. After the pull request merges, push the tag as `RELEASING.md` describes.
 

@@ -10,10 +10,10 @@ use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
 use function devcontainer_image;
-use function devcontainer_tag;
 use function drupal_version_php_versions;
 use function process;
 use function replace_devcontainer_image;
@@ -110,10 +110,10 @@ final class DevcontainerTest extends UnitTestCase {
    * @param array<int, string> $majors
    */
   #[DataProvider('dataProviderReplaceImage')]
-  public function testReplaceImage(string $template, array $majors, ?string $version, string $expected): void {
+  public function testReplaceImage(string $template, array $majors, string $expected): void {
     File::dump(self::$sut . '/.devcontainer/devcontainer.json', '{' . "\n" . '  "image": "' . $template . '"' . "\n" . '}' . "\n");
 
-    replace_devcontainer_image($majors, $version);
+    replace_devcontainer_image($majors);
 
     $this->assertSame($expected, self::devcontainer()['image'] ?? NULL);
   }
@@ -121,18 +121,37 @@ final class DevcontainerTest extends UnitTestCase {
   public static function dataProviderReplaceImage(): \Iterator {
     $digest = '@sha256:' . str_repeat('a1', 32);
 
-    yield 'checkout' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['10', '11'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
-    yield 'checkout, Drupal 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['12'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
-    yield 'release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['11', '12'], '5.4.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0'];
-    yield 'commit after a release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0', ['12'], '5.3.0-3-g1a2b3c4', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.4.0'];
-    yield 'pinned digest' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['12'], NULL, 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
-    yield 'pinned digest, release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['10'], '5.4.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0'];
+    yield 'Drupal 10 and 11' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['10', '11'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'Drupal 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
+    yield 'pre-release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1', ['11', '12'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1'];
+    yield 'pinned digest' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
+    yield 'pinned digest, Drupal 10' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['10'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+  }
+
+  /**
+   * A project names the tag of the template, whatever its release version.
+   *
+   * A patch release can name the images of an earlier release of its minor,
+   * and its own version has no image then.
+   */
+  #[DataProvider('dataProviderReleaseKeepsTemplateTag')]
+  public function testReleaseKeepsTemplateTag(?string $version): void {
+    process('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, version: $version, remove_devcontainer: FALSE);
+
+    $this->assertSame(self::IMAGE_PREFIX . '8.3:' . self::templateTag(), self::devcontainer()['image'] ?? NULL);
+  }
+
+  public static function dataProviderReleaseKeepsTemplateTag(): \Iterator {
+    yield 'no version' => [NULL];
+    yield 'patch release' => ['99.0.1'];
+    yield 'pre-release' => ['99.1.0-rc.1'];
+    yield 'commit after a release' => ['99.0.1-3-g1a2b3c4'];
   }
 
   public function testReplaceImageWithoutDevcontainer(): void {
     File::remove(self::$sut . '/.devcontainer/devcontainer.json');
 
-    replace_devcontainer_image(['10'], NULL);
+    replace_devcontainer_image(['10']);
 
     $this->assertFileDoesNotExist(self::$sut . '/.devcontainer/devcontainer.json');
   }
@@ -160,16 +179,50 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'majors in any order' => [['12', '10'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
   }
 
-  #[DataProvider('dataProviderTag')]
-  public function testTag(?string $version, string $expected): void {
-    $this->assertSame($expected, devcontainer_tag($version, '5.3.0'));
+  /**
+   * A patch version can use the images of an earlier release of its minor.
+   *
+   * A minor or a major version, pre-releases included, names images of its
+   * own. The image check then verifies the images under the picked tag.
+   */
+  #[DataProvider('dataProviderReleaseTag')]
+  public function testReleaseTag(string $version, string $image, ?string $expected_tag, string $expected_error): void {
+    $process = self::runReleaseTagStep($version, $image);
+
+    if ($expected_tag === NULL) {
+      $this->assertFalse($process->isSuccessful(), sprintf('The release of %s must not use %s.', $version, $image));
+      $this->assertStringContainsString($expected_error, $process->getOutput());
+      $this->assertSame('', File::read(self::$tmp . '/release-tag/output'));
+
+      return;
+    }
+
+    $this->assertTrue($process->isSuccessful(), $process->getOutput() . $process->getErrorOutput());
+    $this->assertSame('tag=' . $expected_tag . "\n", File::read(self::$tmp . '/release-tag/output'));
   }
 
-  public static function dataProviderTag(): \Iterator {
-    yield 'no version' => [NULL, '5.3.0'];
-    yield 'release' => ['5.4.0', '5.4.0'];
-    yield 'pre-release' => ['5.4.0-rc.1', '5.4.0-rc.1'];
-    yield 'commit after a release' => ['5.3.0-3-g1a2b3c4', '5.3.0'];
+  public static function dataProviderReleaseTag(): \Iterator {
+    $image = 'ghcr.io/drevops/eddy-devcontainer-php8.3:';
+    $digest = '@sha256:' . str_repeat('a1', 32);
+
+    yield 'minor, own images' => ['5.5.0', $image . '5.5.0', '5.5.0', ''];
+    yield 'minor, own images with a digest' => ['5.5.0', $image . '5.5.0' . $digest, '5.5.0', ''];
+    yield 'minor, images of the previous minor' => ['5.5.0', $image . '5.4.3', NULL, 'A minor or major version releases images of its own'];
+    yield 'major, images of the previous major' => ['6.0.0', $image . '5.4.0', NULL, 'A minor or major version releases images of its own'];
+    yield 'minor pre-release, own images' => ['5.5.0-rc.1', $image . '5.5.0-rc.1', '5.5.0-rc.1', ''];
+    yield 'minor pre-release, images of the previous minor' => ['5.5.0-rc.1', $image . '5.4.0', NULL, 'A minor or major version releases images of its own'];
+    yield 'patch, own images' => ['5.4.2', $image . '5.4.2', '5.4.2', ''];
+    yield 'patch, images of the minor' => ['5.4.2', $image . '5.4.0', '5.4.0', ''];
+    yield 'patch, images of an earlier patch with a digest' => ['5.4.2', $image . '5.4.1' . $digest, '5.4.1', ''];
+    yield 'patch pre-release, images of the minor' => ['5.4.2-rc.1', $image . '5.4.0', '5.4.0', ''];
+    yield 'patch, images of a later patch' => ['5.4.2', $image . '5.4.3', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, images of the previous minor' => ['5.4.2', $image . '5.3.0', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, images of a later minor' => ['5.4.2', $image . '5.5.0', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, images of a pre-release' => ['5.4.2', $image . '5.4.0-rc.1', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, minor that only looks alike' => ['5.4.2', $image . '514.0', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, images of a patch past the integer range' => ['5.4.2', $image . '5.4.9223372036854775808', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, images of a patch with a leading zero' => ['5.4.2', $image . '5.4.01', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
+    yield 'patch, canary' => ['5.4.2', $image . 'canary', NULL, "isn't '5.4.2' or an earlier 5.4.x release"];
   }
 
   public function testWorkflowBuildsEveryPhpVersion(): void {
@@ -185,7 +238,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build-image', 'strategy', 'matrix', 'arch'));
 
-    $step = self::releaseImageCheck();
+    $step = self::releaseStep('Check dev container images');
     $this->assertSame(self::IMAGE_PREFIX, self::value($step, 'env', 'IMAGE_PREFIX'), 'The release must check the images that the dev container names.');
     $this->assertSame(implode(' ', $php_versions), self::value($step, 'env', 'PHP_VERSIONS'), 'The release must check the image of every PHP version that a Drupal major supports.');
   }
@@ -227,8 +280,21 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertSame(['tags' => ['[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+-*']], self::value($release, 'on', 'push'));
     $this->assertSame('eddy-release-check-tag-and-tooling', self::value($release, 'jobs', 'eddy-release-build-installer', 'needs'), 'The images must be checked before the installer is built.');
 
-    $run = self::value(self::releaseImageCheck(), 'run');
+    $steps = array_column((array) self::value($release, 'jobs', 'eddy-release-check-tag-and-tooling', 'steps'), 'name');
+    $tag_index = array_search('Check dev container tag', $steps, TRUE);
+    $this->assertIsInt($tag_index);
+    $this->assertSame('Check dev container images', $steps[$tag_index + 1] ?? NULL, 'The tag must be picked right before the images are checked.');
+
+    $tag_step = self::releaseStep('Check dev container tag');
+    $this->assertSame('devcontainer-tag', self::value($tag_step, 'id'));
+
+    $image_step = self::releaseStep('Check dev container images');
+    $this->assertSame('${{ steps.devcontainer-tag.outputs.tag }}', self::value($image_step, 'env', 'IMAGE_TAG'), 'The release must check the images of the tag that the template names.');
+
+    $run = self::value($image_step, 'run');
     $this->assertIsString($run);
+    $this->assertStringContainsString('image="${IMAGE_PREFIX}${php}:${IMAGE_TAG}"', $run, 'The release must check the images of the tag that the template names.');
+    $this->assertStringContainsString('gh release view "${IMAGE_TAG}"', $run, 'A reused tag must belong to a published release, whose images the image release refuses to push again.');
     $this->assertStringContainsString('--signer-workflow "${signer}" --source-ref refs/heads/main', $run, 'The release must verify the provenance of each image.');
     $this->assertStringContainsString('gh attestation verify "oci://${IMAGE_PREFIX}${php}@${digest}"', $run, 'The release must verify the digest it read, which a moved tag cannot change.');
     $this->assertStringContainsString('signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-publish-devcontainer.yml"', $run);
@@ -595,20 +661,55 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * Read the step of the release workflow that checks the images.
+   * Read a step of the release job that checks the tag and the tooling.
+   *
+   * @param string $name
+   *   The name of the step.
    *
    * @return array<mixed>
    *   The step.
    */
-  protected static function releaseImageCheck(): array {
+  protected static function releaseStep(string $name): array {
     $release = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-release.yml'));
-    $steps = array_values(array_filter((array) self::value($release, 'jobs', 'eddy-release-check-tag-and-tooling', 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === 'Check dev container images'));
+    $steps = array_values(array_filter((array) self::value($release, 'jobs', 'eddy-release-check-tag-and-tooling', 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === $name));
 
     if (count($steps) !== 1) {
-      self::fail('The eddy-release-check-tag-and-tooling job must have 1 "Check dev container images" step.');
+      self::fail(sprintf('The eddy-release-check-tag-and-tooling job must have 1 "%s" step.', $name));
     }
 
     return $steps[0];
+  }
+
+  /**
+   * Run the release step that picks the dev container tag.
+   *
+   * GitHub Actions runs a 'run' block as 'bash -e {0}', so the step runs the
+   * same way, in a directory that holds only the template's dev container.
+   *
+   * @param string $version
+   *   The release version.
+   * @param string $image
+   *   The image that the template names.
+   *
+   * @return \Symfony\Component\Process\Process
+   *   The finished step.
+   */
+  protected static function runReleaseTagStep(string $version, string $image): Process {
+    $script = self::value(self::releaseStep('Check dev container tag'), 'run');
+
+    if (!is_string($script)) {
+      self::fail('The "Check dev container tag" step runs no script.');
+    }
+
+    $dir = self::$tmp . '/release-tag';
+    File::dump($dir . '/step.sh', $script);
+    File::dump($dir . '/.devcontainer/devcontainer.json', '{' . "\n" . '  "image": "' . $image . '"' . "\n" . '}' . "\n");
+    File::dump($dir . '/output', '');
+
+    $process = new Process(['bash', '-e', $dir . '/step.sh'], $dir, ['RELEASE_VERSION' => $version, 'GITHUB_OUTPUT' => $dir . '/output']);
+    $process->run();
+
+    return $process;
   }
 
   /**

@@ -17,7 +17,7 @@ To add `.devcontainer/devcontainer.json` to a new project, answer yes to "Add a 
 Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64. The file uses 1 of them, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0` in a Drupal 10 and 11 project installed from Eddy 5.3.0:
 
 - The PHP version in the name is the lowest that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run.
-- The tag is the Eddy release that your project came from.
+- The tag is the Eddy release that built the images of your project's release. A patch release can keep the images of an earlier release of its minor, so a project installed from Eddy 5.3.2 can name `5.3.0`.
 
 Each image has these tags:
 
