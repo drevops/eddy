@@ -91,38 +91,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
           REPO_SRC: ${{ github.repository }}
-        run: |
-          set -eu
-
-          work_dir="${RUNNER_TEMP}/eddy-tooling"
-          subject="$(git log -1 --pretty=%s "${SHA}")"
-
-          # The header keeps the token out of the remote URL that git stores.
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w 0)"
-          git_auth() {
-            git -c "http.https://github.com/.extraheader=${auth}" "$@"
-          }
-
-          # A branch the mirror does not have yet starts without history.
-          if ! git_auth clone --quiet --branch "${BRANCH}" --single-branch "${MIRROR_URL}" "${work_dir}"; then
-            rm -rf "${work_dir}"
-            git_auth clone --quiet "${MIRROR_URL}" "${work_dir}"
-            git -C "${work_dir}" checkout --quiet --orphan "${BRANCH}"
-          fi
-
-          find "${work_dir}" -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
-          cp -R "${SOURCE_DIR}/." "${work_dir}/"
-
-          bot_id="$(gh api "users/${APP_SLUG}[bot]" --jq .id)"
-          git -C "${work_dir}" config user.name "${APP_SLUG}[bot]"
-          git -C "${work_dir}" config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          git -C "${work_dir}" add --all
-          git -C "${work_dir}" commit --quiet --allow-empty --message "${subject}" --message "Source: ${REPO_SRC}@${SHA}"
-          git_auth -C "${work_dir}" push --quiet origin "${BRANCH}"
-
-          mirror_sha="$(git -C "${work_dir}" rev-parse HEAD)"
-          echo "sha=${mirror_sha}" >> "${GITHUB_OUTPUT}"
-          echo "Mirrored ${REPO_SRC}@${SHA} to ${MIRROR_REPO} ${BRANCH} as ${mirror_sha}."
+        run: .eddy/ci/push-tooling-mirror.sh
 
   eddy-mirror-tooling-build-archive:
     name: Build and attest archive
@@ -151,31 +120,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The version becomes a tag, an asset name and a URL. Packagist skips a
-      # tag that Composer can't parse, so a suffix is limited to the stability
-      # flags that Composer and GitHub both treat as a pre-release.
       - name: Check version
-        run: |
-          [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$ ]] || { echo "::error::'${RELEASE_VERSION}' is not a version such as 1.3.0, 1.3.0-beta.1 or 1.3.0-rc.1."; exit 1; }
-
-          tags="$(git ls-remote --tags --refs "${MIRROR_URL}" | sed 's|.*refs/tags/||')"
-          if grep -qxF "${RELEASE_VERSION}" <<< "${tags}"; then
-            echo "::error::Tag '${RELEASE_VERSION}' already exists on ${MIRROR_REPO}."
-            exit 1
-          fi
-
-          if [[ "${RELEASE_VERSION}" == *-* ]] && grep -qxF "${RELEASE_VERSION%%-*}" <<< "${tags}"; then
-            echo "::error::'${RELEASE_VERSION%%-*}' is already released, so '${RELEASE_VERSION}' can't be a pre-release of it."
-            exit 1
-          fi
-
-          highest="$(printf '%s\n%s\n' "${tags}" "${RELEASE_VERSION%%-*}" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
-          if [ "${highest}" != "${RELEASE_VERSION%%-*}" ]; then
-            echo "::error::'${RELEASE_VERSION}' is not higher than the highest release '${highest}'."
-            exit 1
-          fi
-
-          echo "RELEASE_ARCHIVE=eddy-tooling-${RELEASE_VERSION}.tar.gz" >> "${GITHUB_ENV}"
+        run: .eddy/ci/check-tooling-version.sh
 
       # Releases the mirror commit that the push job of this run created, and
       # only when its tree matches '.eddy/tooling/' of the dispatched commit.
@@ -183,25 +129,14 @@ jobs:
         id: mirror
         env:
           MIRROR_SHA: ${{ needs.eddy-mirror-tooling-push-branch.outputs.sha }}
-        run: |
-          git fetch --quiet --no-tags --depth 1 "${MIRROR_URL}" "${MIRROR_SHA}"
-          mirror_tree="$(git rev-parse "${MIRROR_SHA}^{tree}")"
-          source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/tooling")"
-          if [ "${mirror_tree}" != "${source_tree}" ]; then
-            echo "::error::Mirror commit ${MIRROR_SHA} does not hold '.eddy/tooling/' of ${GITHUB_SHA}."
-            exit 1
-          fi
-          echo "sha=${MIRROR_SHA}" >> "${GITHUB_OUTPUT}"
-          echo "MIRROR_SHA=${MIRROR_SHA}" >> "${GITHUB_ENV}"
+        run: .eddy/ci/check-mirror-commit.sh
 
       - name: Build archive
-        run: |
-          mkdir -p .release
-          git archive --format=tar.gz --prefix="eddy-tooling-${RELEASE_VERSION}/" --output=".release/${RELEASE_ARCHIVE}" "${MIRROR_SHA}"
+        run: .eddy/ci/build-archive.sh "eddy-tooling-${RELEASE_VERSION}" "${MIRROR_SHA}"
 
       - name: Generate checksums
         working-directory: .release
-        run: sha256sum "${RELEASE_ARCHIVE}" > SHA256SUMS
+        run: ../.eddy/ci/generate-checksums.sh "${RELEASE_ARCHIVE}"
 
       - name: Attest release assets
         id: attest
@@ -221,23 +156,11 @@ jobs:
         working-directory: .release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
-            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
-          done
+        run: ../.eddy/ci/verify-attestations.sh --signer .github/workflows/eddy-mirror-tooling.yml "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" "${RELEASE_ARCHIVE}" SHA256SUMS
 
       # The reviewer of the create-release job reads what it releases from here.
       - name: Summarize release
-        run: |
-          {
-            echo "## Tooling ${RELEASE_VERSION}"
-            echo
-            echo "| | |"
-            echo "|---|---|"
-            echo "| Mirror commit | [\`${MIRROR_SHA}\`](https://github.com/${MIRROR_REPO}/commit/${MIRROR_SHA}) |"
-            echo "| Source commit | [\`${GITHUB_SHA}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}) |"
-            echo "| \`${RELEASE_ARCHIVE}\` | \`$(cut -d ' ' -f 1 .release/SHA256SUMS)\` |"
-          } >> "${GITHUB_STEP_SUMMARY}"
+        run: .eddy/ci/summarize-tooling-release.sh
 
       - name: Upload release assets as an artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -273,6 +196,11 @@ jobs:
       RELEASE_ARCHIVE: eddy-tooling-${{ inputs.version }}.tar.gz
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Download release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -283,11 +211,7 @@ jobs:
         working-directory: .release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum --check SHA256SUMS
-          for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
-            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
-          done
+        run: ../.eddy/ci/verify-attestations.sh --check-sums --signer .github/workflows/eddy-mirror-tooling.yml "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" "${RELEASE_ARCHIVE}" SHA256SUMS
 
       - name: Create App token
         id: app-token
@@ -303,98 +227,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ env.MIRROR_REPO }}
-        run: |
-          # Prints 'draft', 'published' or 'none'.
-          release_state() {
-            local state
-            if ! state="$(gh release view "${RELEASE_VERSION}" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2> "${RUNNER_TEMP}/release-view.log")"; then
-              if ! grep -q 'release not found' "${RUNNER_TEMP}/release-view.log"; then
-                cat "${RUNNER_TEMP}/release-view.log" >&2
-                echo "::error::Could not read release '${RELEASE_VERSION}'." >&2
-                return 1
-              fi
-              state='none'
-            fi
-            echo "${state}"
-          }
-
-          state="$(release_state)"
-
-          # A published release comes from an earlier run of this job.
-          if [ "${state}" = 'published' ]; then
-            mkdir -p "${RUNNER_TEMP}/published"
-            if gh release download "${RELEASE_VERSION}" --dir "${RUNNER_TEMP}/published" --pattern SHA256SUMS 2>/dev/null && cmp -s "${RUNNER_TEMP}/published/SHA256SUMS" .release/SHA256SUMS; then
-              echo "Release '${RELEASE_VERSION}' is already published with these assets."
-              exit 0
-            fi
-            echo "::error::Release '${RELEASE_VERSION}' is published without these assets, and an immutable release takes no new assets. Release a new version."
-            exit 1
-          fi
-
-          # A draft left by an earlier run must target the same commit.
-          if [ "${state}" = 'draft' ]; then
-            target="$(gh release view "${RELEASE_VERSION}" --json targetCommitish --jq .targetCommitish)"
-            if [ "${target}" != "${MIRROR_SHA}" ]; then
-              echo "::error::The draft of '${RELEASE_VERSION}' targets '${target}', not ${MIRROR_SHA}. Delete the draft, then run this workflow again."
-              exit 1
-            fi
-          fi
-
-          # A release approved after this run's build job can be higher.
-          if ! published="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
-            echo "::error::Could not list the releases of ${MIRROR_REPO}."
-            exit 1
-          fi
-          previous="$(awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' <<< "${published}" | sort -V | tail -n 1)"
-          if grep -qxF "${RELEASE_VERSION%%-*}" <<< "${published}"; then
-            echo "::error::'${RELEASE_VERSION%%-*}' is already released. Release a higher version."
-            exit 1
-          fi
-          if [ -n "${previous}" ] && [ "$(printf '%s\n%s\n' "${previous}" "${RELEASE_VERSION%%-*}" | sort -V | tail -n 1)" != "${RELEASE_VERSION%%-*}" ]; then
-            echo "::error::'${RELEASE_VERSION}' is lower than the published release '${previous}'. Release a higher version."
-            exit 1
-          fi
-
-          if [ "${state}" = 'none' ]; then
-            source_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-            signer="${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml"
-
-            # The marker lets 'create-eddy-tooling-release-notes' tell these
-            # notes from the full ones that replace them.
-            {
-              echo "Released from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](${source_url}/commit/${GITHUB_SHA}) by the [Eddy - Mirror tooling](${source_url}/actions/runs/${GITHUB_RUN_ID}) workflow."
-              echo
-              echo "[Tooling changes](${source_url}/commits/${GITHUB_SHA}/.eddy/tooling) in \`${GITHUB_REPOSITORY}\`."
-              echo
-              echo 'Check the provenance of the archive:'
-              echo
-              echo '```bash'
-              echo "gh attestation verify eddy-tooling-${RELEASE_VERSION}.tar.gz --bundle eddy-tooling-${RELEASE_VERSION}.intoto.jsonl --repo ${GITHUB_REPOSITORY} --signer-workflow ${signer} --source-ref refs/heads/main"
-              echo '```'
-              if [ -n "${previous}" ]; then
-                echo
-                echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${MIRROR_REPO}/compare/${previous}...${RELEASE_VERSION}"
-              fi
-              echo
-              echo '<!-- release-tooling:default-notes -->'
-            } > "${RUNNER_TEMP}/notes.md"
-
-            gh release create "${RELEASE_VERSION}" --draft --title "${RELEASE_VERSION}" --target "${MIRROR_SHA}" --notes-file "${RUNNER_TEMP}/notes.md"
-          fi
-
-          prerelease='false'
-          if [[ "${RELEASE_VERSION}" == *-* ]]; then
-            prerelease='true'
-          fi
-
-          # The check above leaves no published release higher than this one.
-          latest='false'
-          if [ "${prerelease}" = 'false' ]; then
-            latest='true'
-          fi
-
-          gh release upload "${RELEASE_VERSION}" .release/* --clobber
-          gh release edit "${RELEASE_VERSION}" --draft=false --prerelease="${prerelease}" --latest="${latest}"
+        run: .eddy/ci/create-tooling-release.sh
 
   eddy-mirror-tooling-verify-github-release:
     name: Verify GitHub release
@@ -413,48 +246,20 @@ jobs:
       MIRROR_SHA: ${{ needs.eddy-mirror-tooling-build-archive.outputs.mirror-sha }}
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download published assets
+        run: gh release download "${RELEASE_VERSION}" --repo "${MIRROR_REPO}" --dir .published
+
       - name: Verify published assets
-        run: |
-          mkdir -p .published
-          gh release download "${RELEASE_VERSION}" --repo "${MIRROR_REPO}" --dir .published
-          cd .published
-          sha256sum --check SHA256SUMS
-          for asset in "eddy-tooling-${RELEASE_VERSION}.tar.gz" SHA256SUMS; do
-            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
-          done
+        working-directory: .published
+        run: ../.eddy/ci/verify-attestations.sh --check-sums --signer .github/workflows/eddy-mirror-tooling.yml "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" "eddy-tooling-${RELEASE_VERSION}.tar.gz" SHA256SUMS
 
-      # GitHub signs an attestation of the tag and the assets of every
-      # immutable release.
       - name: Verify release attestation
-        run: |
-          gh release verify "${RELEASE_VERSION}" --repo "${MIRROR_REPO}"
-          for asset in .published/*; do
-            gh release verify-asset "${RELEASE_VERSION}" "${asset}" --repo "${MIRROR_REPO}"
-          done
+        run: .eddy/ci/verify-release-attestation.sh
 
-          tag_sha="$(gh api "repos/${MIRROR_REPO}/commits/${RELEASE_VERSION}" --jq .sha)"
-          if [ "${tag_sha}" != "${MIRROR_SHA}" ]; then
-            echo "::error::Tag '${RELEASE_VERSION}' points to ${tag_sha}, not to ${MIRROR_SHA}."
-            exit 1
-          fi
-
-      # Composer installs the commit that the Composer v2 metadata lists for
-      # the version. Packagist reads a new tag through a webhook, so it can lag
-      # behind. 'packages/<name>.json' is a separate API with a 12-hour CDN
-      # cache, so it can miss a release that Composer already sees.
       - name: Verify Packagist
-        run: |
-          for attempt in $(seq 1 10); do
-            reference="$(curl -fsS --retry 3 https://repo.packagist.org/p2/drevops/eddy-tooling.json | jq -r --arg version "${RELEASE_VERSION}" '.packages["drevops/eddy-tooling"][]? | select(.version == $version) | .source.reference')"
-            if [ -n "${reference}" ]; then
-              if [ "${reference}" != "${MIRROR_SHA}" ]; then
-                echo "::error::Packagist lists ${reference} for '${RELEASE_VERSION}', not ${MIRROR_SHA}."
-                exit 1
-              fi
-              echo "Packagist lists ${MIRROR_SHA} for '${RELEASE_VERSION}'."
-              exit 0
-            fi
-            echo "Packagist does not list '${RELEASE_VERSION}' yet (attempt ${attempt} of 10)."
-            sleep 30
-          done
-          echo "::warning::Packagist did not list '${RELEASE_VERSION}' within 5 minutes. Check https://packagist.org/packages/drevops/eddy-tooling."
+        run: .eddy/ci/verify-packagist.sh
