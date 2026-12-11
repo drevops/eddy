@@ -64,6 +64,9 @@ TARGETS += test-javascript test-js
 #;< DEV_SDC
 TARGETS += lint-sdc
 #;> DEV_SDC
+#;< DEV_PHPSTAN
+TARGETS += phpstan-baseline
+#;> DEV_PHPSTAN
 .PHONY: $(TARGETS)
 
 help:
@@ -80,7 +83,10 @@ help:
 	@echo "lint-sdc                   - Validate Single Directory Components on the provisioned site."
 	@#;> DEV_SDC
 	@echo "login                      - Login to a website."
-	@echo "provision                  - Provision application within assembled codebase."
+	@#;< DEV_PHPSTAN
+	@echo "phpstan-baseline           - Generate the PHPStan baseline in phpstan-baseline.neon."
+	@#;> DEV_PHPSTAN
+	@echo "provision                 - Provision application within assembled codebase."
 	@echo "reset                      - Reset project to the default state (aliases: delete, destroy)."
 	@echo "start                      - Start development environment (aliases: debug-off, xdebug-off)."
 	@echo "stop                       - Stop development environment."
@@ -113,6 +119,9 @@ browser-start browser-stop test test-functional-javascript: tooling
 #;< DEV_SDC
 lint-sdc: tooling
 #;> DEV_SDC
+#;< DEV_PHPSTAN
+phpstan-baseline: tooling
+#;> DEV_PHPSTAN
 
 tooling:
 	@./scripts/eddy-tooling >&2
@@ -216,6 +225,11 @@ lint-fix:
 lint-sdc:
 	$(TOOLING)/eddy-lint-sdc
 #;> DEV_SDC
+
+#;< DEV_PHPSTAN
+phpstan-baseline:
+	$(TOOLING)/eddy-phpstan-baseline
+#;> DEV_PHPSTAN
 
 # The test targets that pass their arguments to PHPUnit.
 TEST_TARGETS := test

@@ -45,6 +45,13 @@ final class AssembleTest extends UnitTestCase {
   protected array $appendedContent = [];
 
   /**
+   * Content of the last write to each file that is not an append, by path.
+   *
+   * @var array<string, string>
+   */
+  protected array $writtenContent = [];
+
+  /**
    * Build mocks and expected passthru sequence for an assemble run.
    *
    * @param array $config
@@ -190,7 +197,7 @@ final class AssembleTest extends UnitTestCase {
       return [];
     });
 
-    $all_tool_files = ['.eslintignore', '.eslintrc.json', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'package-lock.json', 'package.json', 'phpcs.xml', 'phpstan.neon', 'phpmd.xml', 'phpunit.xml', 'rector.php'];
+    $all_tool_files = ['.eslintignore', '.eslintrc.json', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'package-lock.json', 'package.json', 'phpcs.xml', 'phpstan-baseline.neon', 'phpstan.neon', 'phpmd.xml', 'phpunit.xml', 'rector.php'];
     $this->mockFunction('is_file', function (string $file) use ($config, $all_tool_files, $drupal_version_major): bool {
       if (in_array($file, ['composer.json', 'composer.dev.json', 'build/composer.json', 'build/composer.lock', 'build/web/index.php'], TRUE)) {
         return TRUE;
@@ -295,6 +302,7 @@ final class AssembleTest extends UnitTestCase {
 
     $this->capturedBuildComposerJson = [];
     $this->appendedContent = [];
+    $this->writtenContent = [];
     $this->mockFunction('file_put_contents', function (string $file, string $content, int $flags = 0) use ($config): int|false {
       if ($file === 'build/composer.json') {
         if ($config['failing_call'] === 'file_put_contents') {
@@ -306,6 +314,9 @@ final class AssembleTest extends UnitTestCase {
 
       if (($flags & FILE_APPEND) !== 0) {
         $this->appendedContent[$file] = ($this->appendedContent[$file] ?? '') . $content;
+      }
+      else {
+        $this->writtenContent[$file] = $content;
       }
 
       return 100;
@@ -968,6 +979,37 @@ final class AssembleTest extends UnitTestCase {
   public static function dataProviderAssembleReplacesCustomDirectory(): \Iterator {
     yield 'module' => ['module', 'build/web/modules/custom', 'build/web/themes/custom'];
     yield 'theme' => ['theme', 'build/web/themes/custom', 'build/web/modules/custom'];
+  }
+
+  /**
+   * @param array<int, string> $tool_files
+   *   The tool files that the project root holds.
+   */
+  #[DataProvider('dataProviderAssembleWritesPhpstanBaselineInclude')]
+  public function testAssembleWritesPhpstanBaselineInclude(string $type, array $tool_files, ?string $expected): void {
+    self::envSet('DRUPAL_VERSION', '11');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('COMPOSER_AUTH', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    $this->setupAssembleMocks(['extension_type' => $type, 'tool_files' => $tool_files]);
+
+    $this->runCommand('eddy-assemble');
+
+    if ($expected === NULL) {
+      $this->assertArrayNotHasKey('build/phpstan-baseline.neon', $this->writtenContent, 'A project without phpstan.neon gets no baseline include.');
+
+      return;
+    }
+
+    $this->assertSame($expected, $this->writtenContent['build/phpstan-baseline.neon'] ?? NULL);
+  }
+
+  public static function dataProviderAssembleWritesPhpstanBaselineInclude(): \Iterator {
+    yield 'module with a baseline' => ['module', ['phpstan.neon', 'phpstan-baseline.neon'], "includes:\n  - web/modules/custom/test_extension/phpstan-baseline.neon\n"];
+    yield 'theme with a baseline' => ['theme', ['phpstan.neon', 'phpstan-baseline.neon'], "includes:\n  - web/themes/custom/test_extension/phpstan-baseline.neon\n"];
+    yield 'without a baseline' => ['module', ['phpstan.neon'], ''];
+    yield 'without phpstan.neon' => ['module', ['phpstan-baseline.neon'], NULL];
   }
 
   public function testAssembleLeavesToolingOutOfBuild(): void {

@@ -51,6 +51,7 @@
 # phpcs.xml          export-ignore
 #;> DEV_PHPCS
 #;< DEV_PHPSTAN
+# phpstan-baseline.neon export-ignore
 # phpstan.neon       export-ignore
 #;> DEV_PHPSTAN
 #;< DEV_PHPUNIT

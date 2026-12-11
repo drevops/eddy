@@ -1,0 +1,57 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * @file
+ * Generate the PHPStan baseline of the extension in 'phpstan-baseline.neon'.
+ *
+ * - Runs PHPStan from the build with the project's configuration.
+ * - Writes every error that PHPStan reports, including the ones that the
+ *   current baseline ignores, with paths relative to the extension.
+ * - Writes the file to the project root, where Drupal.org GitLab CI reads it.
+ * - Fails before PHPStan runs when the build has no PHPStan or no
+ *   'phpstan.neon'.
+ */
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tooling;
+
+require_once __DIR__ . '/helpers.php';
+
+$build_dir = 'build';
+
+$extension_info = extension_info();
+$extension_name = $extension_info['name'];
+$type_dir = $extension_info['type'] === 'theme' ? 'themes' : 'modules';
+$extension_path = sprintf('web/%s/custom/%s', $type_dir, $extension_name);
+
+TASK('Generating the PHPStan baseline of %s.', $extension_name);
+
+if (!is_file($build_dir . '/vendor/bin/phpstan')) {
+  FAIL('The build does not install PHPStan. Run assemble, then run this command again.');
+}
+
+if (!is_file($build_dir . '/phpstan.neon')) {
+  FAIL('The build has no phpstan.neon. Add phpstan.neon to the project, run assemble, then run this command again.');
+}
+
+// PHPStan writes the paths relative to the baseline's directory, so the
+// baseline goes into the extension's directory of the build.
+$baseline = $extension_path . '/' . PHPSTAN_BASELINE;
+
+passthru_verbose_or_fail(sprintf('cd %s && %s analyse --no-progress --generate-baseline=%s --allow-empty-baseline', escapeshellarg($build_dir), shell_path('vendor/bin/phpstan'), escapeshellarg($baseline)), 'PHPStan could not generate the baseline.');
+
+// Assemble links only the files that the project has when it runs, so
+// without a link PHPStan wrote the baseline into the build.
+$build_baseline = $build_dir . '/' . $baseline;
+
+if (!is_link_path($build_baseline)) {
+  copy_or_fail($build_baseline, PHPSTAN_BASELINE);
+  unlink($build_baseline);
+  symlink_or_fail(getcwd() . '/' . PHPSTAN_BASELINE, $build_baseline);
+}
+
+phpstan_baseline_include($build_dir, $extension_path);
+
+PASS('PHPStan baseline written to %s.', PHPSTAN_BASELINE);

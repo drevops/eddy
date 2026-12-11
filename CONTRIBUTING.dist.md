@@ -340,6 +340,34 @@ npm run lint-fix
 cd ..
 ```
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
+<!-- #;< DEV_PHPSTAN -->
+
+### PHPStan baseline
+
+`phpstan-baseline.neon` in the project root lists the errors that PHPStan ignores. `phpstan.neon` includes it, and Drupal.org GitLab CI reads the same file, so both ignore the same errors.
+
+To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
+<!-- #;< DEV_MAKEFILE -->
+
+```bash
+make phpstan-baseline
+```
+<!-- #;> DEV_MAKEFILE -->
+<!-- #;< DEV_AHOY -->
+
+```bash
+ahoy phpstan-baseline
+```
+<!-- #;> DEV_AHOY -->
+<!-- #;< DEV_NO_COMMAND_WRAPPER -->
+
+```bash
+vendor/bin/eddy-phpstan-baseline
+```
+<!-- #;> DEV_NO_COMMAND_WRAPPER -->
+
+Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+<!-- #;> DEV_PHPSTAN -->
 <!-- #;< DEV_SDC -->
 
 ### Validating Single Directory Components
