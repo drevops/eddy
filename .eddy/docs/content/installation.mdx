@@ -90,6 +90,7 @@ The installer asks the following questions:
 | Automerge Renovate updates     | Asked only when you keep Renovate. Whether GitHub merges a Renovate pull request after it meets the branch protection rules. Require the CI jobs with [branch protection](continuous-integration/branch-protection.mdx) before you keep it on. See [Automerge](updating/renovate.mdx#automerge). | Yes |
 | Keep example lifecycle scripts | 4 example [lifecycle scripts](development/lifecycle-scripts.mdx), 1 per phase, that print a marker line when their phase runs.                                        | No                             |
 | Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
+| Keep AI agent files            | `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. They tell AI coding agents, such as Claude Code, how to build, check and [update](updating/README.mdx) your extension. | Yes                            |
 | Remove this script             | Whether `install.php` deletes itself when it's done.                                                                                                                  | Yes                            |
 | Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation before any file of the template changes.                               | Yes                            |
 
@@ -222,6 +223,7 @@ The installer rewrites the template in its directory. It makes these changes:
   - A tool: its configuration and its CI steps. Dropping PHPUnit also drops the FunctionalJavascript tests, which run on PHPUnit.
   - A command wrapper: its file and its command permission in `.claude/settings.json`.
   - The example lifecycle scripts, unless you keep them.
+  - The AI agent files `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, unless you keep them.
 
   The README gets a PHP badge for each PHP version that your selected majors support. A Drupal 10-only extension has no PHP 8.5 badge.
 - Turns `README.dist.md`, `CONTRIBUTING.dist.md`, `RELEASING.dist.md` and `SECURITY.dist.md` into your `README.md`, `CONTRIBUTING.md`, `RELEASING.md` and `SECURITY.md`. It also downloads a placeholder `logo.png` with your extension name on it.

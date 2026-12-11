@@ -28,6 +28,8 @@ curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
   https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md
 ```
 
+A project installed without the AI agent files has no `AGENTS.md`. In that project, run the 2 commands yourself, then run `/update-consumer-eddy` in Claude Code. The update leaves the agent files out, because the skill reads your answer from whether `AGENTS.md` exists.
+
 The skill installs 2 releases in scratch directories, both with your project's installer answers: the release your project is on and the release it updates to. Then it merges the difference between them into your project:
 
 ![The difference between the release your project is on and the release it updates to goes through a 3-way merge with your project, which ends in a pull request.](/img/diagrams/update-light.svg#gh-light-mode-only)
@@ -46,7 +48,7 @@ The merge leaves out your extension's own code, the paths that step 4 of [Update
 
 Before you run the skill, know how it handles these:
 
-- **Which release.** To update to a particular release, name its tag: `/update-consumer-eddy <tag>`. Without a tag, the skill reads the 10 most recently published releases on GitHub. It skips drafts and the releases marked as pre-releases, then updates to the highest version left. When your project is already on that release or a newer one, the skill stops, unless you add or drop a Drupal major or add the [dev container](../development/dev-container.mdx).
+- **Which release.** To update to a particular release, name its tag: `/update-consumer-eddy <tag>`. Without a tag, the skill reads the 10 most recently published releases on GitHub. It skips drafts and the releases marked as pre-releases, then updates to the highest version left. When your project is already on that release or a newer one, the skill stops. It goes on when you add or drop a Drupal major or the AI agent files, or add the [dev container](../development/dev-container.mdx).
 - **Which release you're on.** The skill reads it from `extra.eddy.version` in `composer.dev.json`, or from your last scaffold update commit. Without a recorded release, or with one older than 4.14.0, you decide on every difference between your files and the new release. The installer records `extra.eddy.version` when you install from a GitHub archive, and every update records it again. After a branch download, it holds the commit the extension came from, such as `5.0.0-3-g1a2b3c4`. The skill then renders that commit in place of a release.
 - **Adding or dropping a Drupal major.** Ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill changes the major's CI jobs and badges. For a new major, it also makes the code changes the major needs, each in a commit of its own. It does this even when there's no newer release to update to.
 - **Permissions.** On its first run, the skill might add a few command permissions to `.claude/settings.local.json` and ask you to restart Claude Code. Run it again after the restart.
@@ -65,6 +67,7 @@ To update without Claude Code:
    - Drupal majors: the `drupal-version` values of `.github/workflows/test.yml`
    - Tools: their configuration files, such as `phpcs.xml` for PHPCS and `renovate.json` for Renovate
    - Dev container: whether it has `.devcontainer/devcontainer.json`
+   - AI agent files: whether it has `AGENTS.md`
 3. Create a new branch in your extension's repository.
 4. Copy the new files into your extension's directory, apart from your extension's own code: `src`, `tests`, `config`, `css`, `js`, `composer.json`, `logo.png`, the files named after your machine name and `scripts/*-example.sh`. In the new directory, those paths hold the example extension under your machine name, so copying them would overwrite your code.
 5. Remove the template files that the new release dropped:

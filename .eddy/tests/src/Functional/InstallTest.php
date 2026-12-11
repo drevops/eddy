@@ -173,6 +173,12 @@ final class InstallTest extends FunctionalTestCase {
       ],
     ];
 
+    yield 'no_agents' => [
+      [
+        'agents' => 'false',
+      ],
+    ];
+
     yield 'branches' => [
       [
         'branches' => '2.x,3.x',
@@ -562,6 +568,7 @@ final class InstallTest extends FunctionalTestCase {
       'renovate_automerge' => 'true',
       'examples' => 'false',
       'devcontainer' => 'false',
+      'agents' => 'true',
       'remove_self' => 'true',
       'proceed' => 'true',
     ];

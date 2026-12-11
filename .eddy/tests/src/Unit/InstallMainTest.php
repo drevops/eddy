@@ -109,6 +109,18 @@ final class InstallMainTest extends UnitTestCase {
       ['.devcontainer'],
       ['No dev container'],
     ];
+    yield 'agent files' => [
+      [],
+      ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
+      [],
+      ['Kept the agent files'],
+    ];
+    yield 'no agent files' => [
+      ['agents' => 'false'],
+      ['acme_widgets.info.yml'],
+      ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
+      ['No agent files', 'Acme Widgets (acme_widgets) is ready.'],
+    ];
   }
 
   /**
@@ -206,10 +218,10 @@ final class InstallMainTest extends UnitTestCase {
 
     // 'remove_self' stays answered, so the repository copy is kept.
     yield 'every prompt but remove_self' => [
-      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'proceed'],
-      ['my_extension.info.yml', 'my_extension.module', 'phpstan.neon'],
+      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'agents', 'proceed'],
+      ['my_extension.info.yml', 'my_extension.module', 'phpstan.neon', 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
       ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
-      ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'My Extension (my_extension) is ready.'],
+      ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'Kept the agent files', 'My Extension (my_extension) is ready.'],
     ];
   }
 
@@ -253,6 +265,7 @@ final class InstallMainTest extends UnitTestCase {
       'renovate_automerge' => 'true',
       'examples' => 'false',
       'devcontainer' => 'false',
+      'agents' => 'true',
       'remove_self' => 'false',
       'proceed' => 'true',
     ];

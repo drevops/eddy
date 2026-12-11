@@ -206,6 +206,12 @@ function main(array $argv): int {
       default: FALSE,
       description: 'A .devcontainer/devcontainer.json for Codespaces, DevPod and VS Code. It starts an image with PHP, Composer, Node.js and Chromium, so the build needs nothing installed on your machine.',
     )
+    ->confirm(
+      'agents',
+      'Keep AI agent files',
+      default: TRUE,
+      description: 'AGENTS.md, CLAUDE.md and .claude/settings.json tell AI coding agents, such as Claude Code, how to build, check and update the project.',
+    )
     ->confirm('remove_self', 'Remove this script')
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
@@ -347,8 +353,8 @@ function machine_name_error(string $machine_name): ?string {
  *   The settings that the steps of 'install_steps()' take: 'name',
  *   'machine_name', 'type', 'drupal_versions', 'command_wrapper',
  *   'tools_remove', 'renovate_automerge', 'remove_examples',
- *   'remove_devcontainer', 'remove_self', 'branches', 'version' and
- *   'repository'.
+ *   'remove_devcontainer', 'remove_agents', 'remove_self', 'branches',
+ *   'version' and 'repository'.
  */
 function install_settings(array $answers, array $branches, ?string $version, ?string $repository): array {
   return [
@@ -364,6 +370,8 @@ function install_settings(array $answers, array $branches, ?string $version, ?st
     'remove_examples' => !$answers['examples'],
     // The prompt asks whether to add the dev container.
     'remove_devcontainer' => !$answers['devcontainer'],
+    // The prompt asks whether to keep the agent files.
+    'remove_agents' => !$answers['agents'],
     'remove_self' => (bool) $answers['remove_self'],
     'branches' => $branches,
     'version' => $version,
@@ -597,6 +605,9 @@ Environment variables (to pre-fill prompts):
                           are removed by default.
   INSTALL_DEVCONTAINER    Add a dev container: true or false. It is left out
                           by default.
+  INSTALL_AGENTS          Keep AI agent files (AGENTS.md, CLAUDE.md and
+                          .claude/settings.json): true or false. They are kept
+                          by default.
   INSTALL_REMOVE_SELF     Remove this script: true or false. Defaults to true.
   INSTALL_PROCEED         Proceed with installation: true or false. Defaults
                           to true.
@@ -665,8 +676,10 @@ function print_version(): void {
  *   Whether to remove the dev container.
  * @param bool $renovate_automerge
  *   Whether Renovate merges its updates automatically.
+ * @param bool $remove_agents
+ *   Whether to remove the agent files.
  */
-function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE): void {
+function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE): void {
   // Validate required values.
   if ($extension_name === '') {
     throw new \Exception('Name is required.');
@@ -711,6 +724,7 @@ function process(string $extension_name, string $extension_machine_name, string 
     'renovate_automerge' => $renovate_automerge,
     'remove_examples' => $remove_examples,
     'remove_devcontainer' => $remove_devcontainer,
+    'remove_agents' => $remove_agents,
     'remove_self' => $remove_self,
     'branches' => $branches,
     'version' => $version,
@@ -733,6 +747,7 @@ function process(string $extension_name, string $extension_machine_name, string 
  */
 function install_steps(): array {
   return [
+    'install_agents' => ['Setting up the agent files', install_agents(...)],
     'install_drupal_versions' => ['Targeting the Drupal versions', install_drupal_versions(...)],
     'install_command_wrapper' => ['Setting up the command wrappers', install_command_wrapper(...)],
     'install_tools' => ['Removing the unselected tools', install_tools(...)],
@@ -741,6 +756,33 @@ function install_steps(): array {
     'install_workflow_branches' => ['Setting the workflow branches', install_workflow_branches(...)],
     'install_cleanup' => ['Cleaning up', install_cleanup(...)],
   ];
+}
+
+/**
+ * Keep the agent files, or remove them.
+ *
+ * This step runs first, so the later steps find no 'AGENTS.md' to render and
+ * no '.claude/settings.json' to trim.
+ *
+ * @param array $settings
+ *   The settings that 'install_settings()' builds.
+ *
+ * @return string
+ *   Whether the project has the agent files.
+ */
+function install_agents(array $settings): string {
+  if (!$settings['remove_agents']) {
+    return 'Kept the agent files';
+  }
+
+  @unlink('AGENTS.md');
+  @unlink('CLAUDE.md');
+  @unlink('.claude/settings.json');
+  // 'rmdir()' leaves a '.claude' that holds the project's own files.
+  @rmdir('.claude');
+  remove_tokens_with_content('DEV_AGENTS');
+
+  return 'No agent files';
 }
 
 /**

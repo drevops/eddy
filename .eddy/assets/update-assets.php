@@ -191,6 +191,10 @@ press "\r"
 expect "Add a dev container"
 press "\r"
 
+# Confirm: Keep AI agent files - accept the default "Yes".
+expect "Keep AI agent files"
+press "\r"
+
 expect "Remove this script"
 press "y"
 press "\r"

@@ -89,14 +89,15 @@ Then read the project to determine the answers for the installation script:
 7. **Tools**: every tool whose file still exists - `phpcs` (`phpcs.xml`), `phpstan` (`phpstan.neon`), `rector` (`rector.php`), `twigcs` (`.twig-cs-fixer.php`), `sdc_devel` (`drupal/sdc_devel` in the `require-dev` of `composer.dev.json`), `eslint` (`.eslintrc.json`), `stylelint` (`.stylelintrc.js`), `cspell` (`.cspell.json`), `jest` (`jest.config.js`), `phpunit` (`phpunit.xml`), `functional_javascript` (a `tests/src/FunctionalJavascript/` directory), `renovate` (`renovate.json`) and `audit` (`.github/workflows/audit.yml`). The `functional-javascript` test suite in `phpunit.xml` doesn't tell whether the project has FunctionalJavascript tests: releases before 4.16.3 ship it with or without them, and a project can delete its tests and keep the suite.
 8. **Renovate automerge**: `false` if the top-level `automerge` of `renovate.json` is `false`, `true` otherwise, including a project without `renovate.json`. Read only the top-level key: the `automerge` inside `lockFileMaintenance` and the package rules is `false` in every project. Releases before the one that added the question don't ask, so the base render always turns automerge on.
 9. **Dev container**: `true` if `.devcontainer/devcontainer.json` exists, `false` otherwise. Releases before the one that added the question don't ask, so the base render never has the file.
-10. **Cloudflare** (4.18.0 and 4.19.0 only): `true` if `scripts/start-cloudflared.sh` exists, `false` otherwise. Later releases run the tunnel from the tooling package and do not ask.
-11. **GitHub repository**: the `owner/name` of the project's GitHub repository, such as `AlexSkrypnyk/drupal_helpers`, which the README badges point to:
+10. **Agent files**: `true` if `AGENTS.md` exists, `false` otherwise. Releases before the one that added the question don't ask, so their base render always has `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. Their deletion in the project then merges cleanly against the new render, which lacks them too.
+11. **Cloudflare** (4.18.0 and 4.19.0 only): `true` if `scripts/start-cloudflared.sh` exists, `false` otherwise. Later releases run the tunnel from the tooling package and do not ask.
+12. **GitHub repository**: the `owner/name` of the project's GitHub repository, such as `AlexSkrypnyk/drupal_helpers`, which the README badges point to:
 
 ```bash
 gh repo view --json nameWithOwner --jq .nameWithOwner
 ```
 
-12. **Workflow branches**: the branches that the `push` trigger of `.github/workflows/test.yml` filters on, the entries under `on.push.branches`, as a comma-separated list (e.g. `1.x,2.x`). Take each entry as written, quotes included, the way `install.php` reads it: a pattern such as `'*.x'` is not valid YAML without its quotes. Use an empty string when there's no such filter, such as in a project that still uses CircleCI.
+13. **Workflow branches**: the branches that the `push` trigger of `.github/workflows/test.yml` filters on, the entries under `on.push.branches`, as a comma-separated list (e.g. `1.x,2.x`). Take each entry as written, quotes included, the way `install.php` reads it: a pattern such as `'*.x'` is not valid YAML without its quotes. Use an empty string when there's no such filter, such as in a project that still uses CircleCI.
 
 These answers describe the project as it is now, and Step 5 renders the installed version with them unchanged. When the user asks to add a Drupal major, such as "include Drupal 12", or to drop one, change the Drupal versions for Step 4 only. Step 7 applies the difference between the 2 renders, so the project gains or loses the major's CI jobs, badges and docs only when the 2 renders disagree on it. For Drupal 10 that includes `phpunit.d10.xml`, so dropping Drupal 10 removes the file.
 
@@ -122,7 +123,7 @@ Take the release with the highest version from that list. It is usually the topm
 
 Do not ask the user to confirm the version. If the user named a version when invoking the skill, use that version verbatim and skip the lookup, whether or not it is a pre-release.
 
-Compare the version with the installed version from Step 1, or with its tag when it comes from a branch download. When the project is already on that release or a newer one - such as a pre-release it moved to on purpose - tell the user there is nothing newer to update to and stop: a merge from a newer base would apply the difference backwards. The exception is a user who asked to add or drop a Drupal major, or to add the dev container: take the installed version as the release instead, so the update changes only what the user asked for.
+Compare the version with the installed version from Step 1, or with its tag when it comes from a branch download. When the project is already on that release or a newer one - such as a pre-release it moved to on purpose - tell the user there is nothing newer to update to and stop: a merge from a newer base would apply the difference backwards. The exception is a user who asked to add or drop a Drupal major, to add the dev container, or to add or drop the agent files: take the installed version as the release instead, so the update changes only what the user asked for.
 
 ## Step 3: Create the feature branch
 
@@ -156,7 +157,7 @@ mkdir -p .artifacts/tmp/eddy-update/base .artifacts/tmp/eddy-update/new
 gh release download <version> --repo drevops/eddy --archive tar.gz --output .artifacts/tmp/eddy-update/new.tar.gz
 ```
 
-Step 2 takes a version from a branch download as the release only when the user asks to add or drop a Drupal major, or to add the dev container. That version has no release, so download the archive of its commit instead, with `<commit>` the hash after the `g` (see Step 1):
+Step 2 takes a version from a branch download as the release only when the user asks to add or drop a Drupal major, to add the dev container, or to add or drop the agent files. That version has no release, so download the archive of its commit instead, with `<commit>` the hash after the `g` (see Step 1):
 
 ```bash
 curl -fsSL -o .artifacts/tmp/eddy-update/new.tar.gz https://github.com/drevops/eddy/archive/<commit>.tar.gz
@@ -184,6 +185,7 @@ INSTALL_TOOLS='<tools>' \
 INSTALL_RENOVATE_AUTOMERGE='<renovate_automerge>' \
 INSTALL_EXAMPLES=false \
 INSTALL_DEVCONTAINER='<devcontainer>' \
+INSTALL_AGENTS='<agents>' \
 INSTALL_REMOVE_SELF=true \
 INSTALL_PROCEED=true \
 INSTALL_GITHUB_REPOSITORY='<repository>' \
@@ -208,6 +210,8 @@ The script is `install.php` with the `INSTALL_` prefix in releases after 4.x. A 
 `<renovate_automerge>` is the Renovate automerge answer from Step 1: `false` keeps `"automerge": false` in the render's `renovate.json`, so the update leaves the project's choice alone. The installer asks only when `<tools>` holds `renovate`, and ignores the variable otherwise.
 
 `<devcontainer>` is the dev container answer from Step 1: `true` keeps `.devcontainer/devcontainer.json` and `false` leaves it out. When the user asks to add the dev container, pass `true` here only.
+
+`<agents>` is the agent files answer from Step 1: `true` keeps `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, and `false` leaves them out. When the user asks to add or drop the agent files, pass `true` or `false` here only. A base release that doesn't ask renders the files whatever the answer, so after adding them, take any of the 3 that Step 7 leaves out of the project from `new`.
 
 `<command_wrapper>` accepts a comma-separated list (`ahoy`, `makefile`, or `ahoy,makefile`), or an empty string for neither.
 
