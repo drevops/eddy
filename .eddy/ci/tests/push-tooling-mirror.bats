@@ -68,15 +68,14 @@ mock_remotes() {
 mock_ls_remote() {
   local spec="$(mock_spec_add "${mock_git}")"
 
-  mock_spec_count "${spec}" 8
+  mock_spec_count "${spec}" 7
   mock_spec_arg "${spec}" 1 equals '-c'
   mock_spec_arg "${spec}" 2 equals "${HEADER}"
   mock_spec_arg "${spec}" 3 equals 'ls-remote'
   mock_spec_arg "${spec}" 4 equals '--quiet'
   mock_spec_arg "${spec}" 5 equals '--exit-code'
-  mock_spec_arg "${spec}" 6 equals '--heads'
-  mock_spec_arg "${spec}" 7 equals "${MIRROR_URL}"
-  mock_spec_arg "${spec}" 8 equals "${BRANCH}"
+  mock_spec_arg "${spec}" 6 equals "${MIRROR_URL}"
+  mock_spec_arg "${spec}" 7 equals "refs/heads/${BRANCH}"
   mock_spec_set_status "${spec}" "${1}"
 }
 

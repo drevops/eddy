@@ -72,8 +72,9 @@ release_published_with() {
   mkdir -p "${published_dir}"
 
   if ! gh release download "${tag}" --dir "${published_dir}" --pattern "${name}" 2>"${RUNNER_TEMP}/release-download.log"; then
-    # A release without the asset fails the download with this message.
-    grep -q 'no assets match' "${RUNNER_TEMP}/release-download.log" && return 1
+    # A release without the asset, or without any asset, fails the download
+    # with 1 of these messages.
+    grep -qE 'no assets (match|to download)' "${RUNNER_TEMP}/release-download.log" && return 1
     cat "${RUNNER_TEMP}/release-download.log" >&2
     return 2
   fi

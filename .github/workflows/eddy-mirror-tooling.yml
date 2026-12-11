@@ -90,6 +90,7 @@ jobs:
           SOURCE_DIR: ${{ github.workspace }}/.eddy/tooling
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
+          REPO_SRC: ${{ github.repository }}
         run: .eddy/ci/push-tooling-mirror.sh
 
   eddy-mirror-tooling-build-archive:

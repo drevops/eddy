@@ -19,9 +19,11 @@ git_auth() {
 }
 
 # A branch the mirror does not have yet starts without history. 'ls-remote'
-# exits with 2 only for a missing branch, so any other failure stops here.
+# exits with 2 only for a missing branch, so any other failure stops here. A
+# short pattern also matches a longer branch that ends with it, so the lookup
+# names the full ref.
 branch_exists=0
-git_auth ls-remote --quiet --exit-code --heads "${MIRROR_URL}" "${BRANCH}" >/dev/null || branch_exists=$?
+git_auth ls-remote --quiet --exit-code "${MIRROR_URL}" "refs/heads/${BRANCH}" >/dev/null || branch_exists=$?
 
 case "${branch_exists}" in
   0)

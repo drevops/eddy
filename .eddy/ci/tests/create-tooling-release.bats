@@ -100,6 +100,11 @@ mock_download() {
       mock_spec_set_side_effect "${spec}" "echo 'no assets match the file pattern' >&2"
       return
       ;;
+    no-assets)
+      mock_spec_set_status "${spec}" 1
+      mock_spec_set_side_effect "${spec}" "echo 'no assets to download' >&2"
+      return
+      ;;
     error)
       mock_spec_set_status "${spec}" 1
       mock_spec_set_side_effect "${spec}" "echo 'HTTP 502: Bad Gateway' >&2"
@@ -260,6 +265,16 @@ gh attestation verify eddy-tooling-1.11.0.tar.gz --bundle eddy-tooling-1.11.0.in
 @test "Fails for a release published without checksums" {
   mock_state published
   mock_download ''
+
+  run "${CI_DIR}/create-tooling-release.sh"
+
+  assert_failure
+  assert_output_contains "::error::Release '1.3.0' is published without these assets, and an immutable release takes no new assets. Release a new version."
+}
+
+@test "Fails for a release published without any asset" {
+  mock_state published
+  mock_download no-assets
 
   run "${CI_DIR}/create-tooling-release.sh"
 
