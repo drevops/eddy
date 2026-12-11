@@ -128,7 +128,7 @@ It saves the report to `.logs/sdc-devel.json` and the Drush log to `.logs/sdc-de
 
 The command fails before PHPStan runs when the build has no `vendor/bin/phpstan` or no `phpstan.neon`, and asks you to run `assemble`.
 
-`eddy-assemble` writes `build/phpstan-baseline.neon`, which the `phpstan.neon` of your project includes. That file includes your baseline through the extension's directory in the build, or stays empty when your project has no baseline. PHPStan fails on a missing include, so the empty file keeps `lint` working.
+`eddy-assemble` writes `build/phpstan-baseline.neon`, which the `phpstan.neon` of your project includes. That file includes your baseline through the extension's directory in the build, or stays empty when your project has no baseline. PHPStan fails on a missing include, so the empty file keeps `lint` working. After you delete `phpstan-baseline.neon`, run `assemble` before `lint`, so the build drops the include.
 
 ## Command output
 
