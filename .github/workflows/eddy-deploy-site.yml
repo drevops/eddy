@@ -150,8 +150,11 @@ jobs:
           DOCS_URL: ${{ steps.pages.outputs.origin }}
           DOCS_BASE_URL: ${{ steps.pages.outputs.base_path }}/
 
+      # A copy at '/install' would be the installer of this build, not of the
+      # latest release.
       - name: Check that the site holds no installer
-        run: .eddy/ci/check-no-installer.sh
+        run: |
+          [ ! -e .eddy/docs/build/install ] || { echo '::error::The prod build holds an installer at /install.'; exit 1; }
 
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

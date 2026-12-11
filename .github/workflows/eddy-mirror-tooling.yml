@@ -90,7 +90,6 @@ jobs:
           SOURCE_DIR: ${{ github.workspace }}/.eddy/tooling
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
-          REPO_SRC: ${{ github.repository }}
         run: .eddy/ci/push-tooling-mirror.sh
 
   eddy-mirror-tooling-build-archive:
@@ -120,6 +119,9 @@ jobs:
         with:
           persist-credentials: false
 
+      # The version becomes a tag, an asset name and a URL. Packagist skips a
+      # tag that Composer can't parse, so a suffix is limited to the stability
+      # flags that Composer and GitHub both treat as a pre-release.
       - name: Check version
         run: .eddy/ci/check-tooling-version.sh
 
@@ -129,14 +131,25 @@ jobs:
         id: mirror
         env:
           MIRROR_SHA: ${{ needs.eddy-mirror-tooling-push-branch.outputs.sha }}
-        run: .eddy/ci/check-mirror-commit.sh
+        run: |
+          git fetch --quiet --no-tags --depth 1 "${MIRROR_URL}" "${MIRROR_SHA}"
+          mirror_tree="$(git rev-parse "${MIRROR_SHA}^{tree}")"
+          source_tree="$(git rev-parse "${GITHUB_SHA}:.eddy/tooling")"
+          if [ "${mirror_tree}" != "${source_tree}" ]; then
+            echo "::error::Mirror commit ${MIRROR_SHA} does not hold '.eddy/tooling/' of ${GITHUB_SHA}."
+            exit 1
+          fi
+          echo "sha=${MIRROR_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "MIRROR_SHA=${MIRROR_SHA}" >> "${GITHUB_ENV}"
 
       - name: Build archive
-        run: .eddy/ci/build-archive.sh "eddy-tooling-${RELEASE_VERSION}" "${MIRROR_SHA}"
+        run: |
+          mkdir -p .release
+          git archive --format=tar.gz --prefix="eddy-tooling-${RELEASE_VERSION}/" --output=".release/${RELEASE_ARCHIVE}" "${MIRROR_SHA}"
 
       - name: Generate checksums
         working-directory: .release
-        run: ../.eddy/ci/generate-checksums.sh "${RELEASE_ARCHIVE}"
+        run: sha256sum "${RELEASE_ARCHIVE}" > SHA256SUMS
 
       - name: Attest release assets
         id: attest
@@ -156,11 +169,23 @@ jobs:
         working-directory: .release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ../.eddy/ci/verify-attestations.sh --signer .github/workflows/eddy-mirror-tooling.yml "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" "${RELEASE_ARCHIVE}" SHA256SUMS
+        run: |
+          for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
+            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
+          done
 
       # The reviewer of the create-release job reads what it releases from here.
       - name: Summarize release
-        run: .eddy/ci/summarize-tooling-release.sh
+        run: |
+          {
+            echo "## Tooling ${RELEASE_VERSION}"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Mirror commit | [\`${MIRROR_SHA}\`](https://github.com/${MIRROR_REPO}/commit/${MIRROR_SHA}) |"
+            echo "| Source commit | [\`${GITHUB_SHA}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}) |"
+            echo "| \`${RELEASE_ARCHIVE}\` | \`$(cut -d ' ' -f 1 .release/SHA256SUMS)\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload release assets as an artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -211,7 +236,11 @@ jobs:
         working-directory: .release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ../.eddy/ci/verify-attestations.sh --check-sums --signer .github/workflows/eddy-mirror-tooling.yml "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" "${RELEASE_ARCHIVE}" SHA256SUMS
+        run: |
+          sha256sum --check SHA256SUMS
+          for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
+            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
+          done
 
       - name: Create App token
         id: app-token
@@ -251,15 +280,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download published assets
-        run: gh release download "${RELEASE_VERSION}" --repo "${MIRROR_REPO}" --dir .published
-
       - name: Verify published assets
-        working-directory: .published
-        run: ../.eddy/ci/verify-attestations.sh --check-sums --signer .github/workflows/eddy-mirror-tooling.yml "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" "eddy-tooling-${RELEASE_VERSION}.tar.gz" SHA256SUMS
+        run: |
+          mkdir -p .published
+          gh release download "${RELEASE_VERSION}" --repo "${MIRROR_REPO}" --dir .published
+          cd .published
+          sha256sum --check SHA256SUMS
+          for asset in "eddy-tooling-${RELEASE_VERSION}.tar.gz" SHA256SUMS; do
+            gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
+          done
 
+      # GitHub signs an attestation of the tag and the assets of every
+      # immutable release.
       - name: Verify release attestation
-        run: .eddy/ci/verify-release-attestation.sh
+        run: |
+          gh release verify "${RELEASE_VERSION}" --repo "${MIRROR_REPO}"
+          for asset in .published/*; do
+            gh release verify-asset "${RELEASE_VERSION}" "${asset}" --repo "${MIRROR_REPO}"
+          done
+
+          tag_sha="$(gh api "repos/${MIRROR_REPO}/commits/${RELEASE_VERSION}" --jq .sha)"
+          if [ "${tag_sha}" != "${MIRROR_SHA}" ]; then
+            echo "::error::Tag '${RELEASE_VERSION}' points to ${tag_sha}, not to ${MIRROR_SHA}."
+            exit 1
+          fi
 
       - name: Verify Packagist
         run: .eddy/ci/verify-packagist.sh

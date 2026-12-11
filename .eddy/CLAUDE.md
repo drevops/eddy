@@ -284,9 +284,9 @@ All commands run from the repository root. Install dependencies once with `compo
 
 ## CI scripts
 
-Every `eddy-*` workflow runs its shell from a script in `.eddy/ci/`, so a `run:` line is a single call such as `.eddy/ci/check-devcontainer-tag.sh`. Steps that do the same job share 1 script, such as `verify-attestations.sh` for every attestation check of both release workflows. `lib.sh` holds the functions that 2 or more scripts use. A step stays inline only when it runs before the checkout, such as `Keep LF line endings (Windows)`, or when it's a single tool call with no shell logic.
+The steps of the `eddy-*` workflows with complex logic run it from a script in `.eddy/ci/`, so their `run:` line is a single call such as `.eddy/ci/check-devcontainer-tag.sh`. That covers the release and version rules, the release state handling of both release workflows, the signing of the checksums, the mirror push, the Packagist check and the Ahoy install. `check-release-tag.sh` serves both `eddy-release.yml` and `eddy-deploy-site.yml`, and `lib.sh` holds the functions that 2 or more scripts use. A simple step stays inline, such as a step summary, a value written to `GITHUB_ENV` or a single tool call.
 
-Each script reads the values its step passes through `env:`, under the names its header lists, and writes its results to `GITHUB_OUTPUT`, `GITHUB_ENV`, `GITHUB_PATH` or `GITHUB_STEP_SUMMARY`. It runs with `set -euo pipefail`. The inline blocks ran as `bash -e {0}`, where a failed command inside a pipe passed unnoticed, such as a missing image in `docker buildx imagetools inspect | jq`.
+Each script reads the values its step passes through `env:`, under the names its header lists, and writes its results to `GITHUB_OUTPUT`, `GITHUB_ENV` or `GITHUB_PATH`. It runs with `set -euo pipefail`. A step without `shell: bash` runs as `bash -e {0}`, where a failed command inside a pipe passes unnoticed, so an inline step with a pipe whose failure matters sets `shell: bash`.
 
 Each script has a bats test of the same name in `.eddy/ci/tests/`, built on [bats-helpers](https://github.com/drevops/bats-helpers):
 

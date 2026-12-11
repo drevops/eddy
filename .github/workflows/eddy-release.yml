@@ -63,6 +63,10 @@ jobs:
           TOOLING_REPO: drevops/eddy-tooling
         run: .eddy/ci/check-tooling-release.sh
 
+      # The installer of the release renders a '.devcontainer/devcontainer.json'
+      # that names the images of the template's tag. A patch version can keep
+      # the images of an earlier release of its minor, and the next step checks
+      # that they match the tag's '.eddy/devcontainer/'.
       - name: Check dev container tag
         id: devcontainer-tag
         run: .eddy/ci/check-devcontainer-tag.sh
@@ -114,13 +118,25 @@ jobs:
           php-version: 8.3
 
       - name: Build template archive
-        run: .eddy/ci/build-archive.sh "eddy-${RELEASE_VERSION}" "refs/tags/${RELEASE_VERSION}"
+        run: |
+          mkdir -p .release
+          git archive --format=tar.gz --prefix="eddy-${RELEASE_VERSION}/" --output=".release/${RELEASE_ARCHIVE}" "refs/tags/${RELEASE_VERSION}"
+          sha256="$(sha256sum ".release/${RELEASE_ARCHIVE}" | cut -d ' ' -f 1)"
+          echo "RELEASE_ARCHIVE_SHA256=${sha256}" >> "${GITHUB_ENV}"
+          echo "Template archive: ${RELEASE_ARCHIVE} (${sha256})"
 
       - name: Build installer
-        run: .eddy/ci/build-installer.sh
+        run: |
+          archive_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .eddy/docs/scripts/stamp-installer.mjs install.php .release/install.php "${RELEASE_VERSION}" "${archive_url}" "${RELEASE_ARCHIVE_SHA256}"
+          reported="$(php .release/install.php --version)"
+          [ "${reported}" = "${RELEASE_VERSION}" ] || { echo "::error::The installer reports version '${reported}', not '${RELEASE_VERSION}'."; exit 1; }
+          grep -qxF "const TEMPLATE_ARCHIVE_URL = '${archive_url}';" .release/install.php || { echo "::error::The installer does not hold the archive URL ${archive_url}."; exit 1; }
+          grep -qxF "const TEMPLATE_ARCHIVE_SHA256 = '${RELEASE_ARCHIVE_SHA256}';" .release/install.php || { echo "::error::The installer does not hold the archive checksum ${RELEASE_ARCHIVE_SHA256}."; exit 1; }
 
-      # The draft's archive can't be downloaded yet, so the installer reads the
-      # local copy.
+      # Runs the installer in an empty directory, as a user does. The draft's
+      # archive can't be downloaded yet, so the installer reads the local copy
+      # and verifies it against the stamped checksum.
       - name: Check installer
         env:
           INSTALL_NAME: Installer Check
@@ -133,11 +149,21 @@ jobs:
           INSTALL_DEVCONTAINER: 'false'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
-        run: .eddy/ci/check-installer.sh .release/install.php "${GITHUB_WORKSPACE}/.release/${RELEASE_ARCHIVE}" "${RELEASE_ARCHIVE_SHA256}"
+        run: |
+          mkdir installer-check
+          cp .release/install.php installer-check/install.php
+          cd installer-check
+          INSTALL_TEMPLATE_ARCHIVE="${GITHUB_WORKSPACE}/.release/${RELEASE_ARCHIVE}" INSTALL_TEMPLATE_ARCHIVE_SHA256="${RELEASE_ARCHIVE_SHA256}" php install.php | tee ../installer-check.log
+          [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+          [ -f installer_check.info.yml ] || { echo '::error::The installer did not install the extension.'; exit 1; }
+          if grep -q 'so the template is not verified' ../installer-check.log; then
+            echo '::error::The installer did not verify the template archive.'
+            exit 1
+          fi
 
       - name: Generate checksums
         working-directory: .release
-        run: ../.eddy/ci/generate-checksums.sh install.php "${RELEASE_ARCHIVE}"
+        run: sha256sum install.php "${RELEASE_ARCHIVE}" > SHA256SUMS
 
       - name: Sign checksums
         working-directory: .release
@@ -171,7 +197,10 @@ jobs:
         working-directory: .release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ../.eddy/ci/verify-attestations.sh "eddy-${RELEASE_VERSION}.intoto.jsonl" install.php "${RELEASE_ARCHIVE}" SHA256SUMS
+        run: |
+          for asset in install.php "${RELEASE_ARCHIVE}" SHA256SUMS; do
+            gh attestation verify "${asset}" --bundle "eddy-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}"
+          done
 
       - name: Upload release assets as an artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -218,7 +247,11 @@ jobs:
 
       - name: Verify release assets
         working-directory: .release
-        run: ../.eddy/ci/verify-attestations.sh --check-sums "eddy-${TAG}.intoto.jsonl" install.php "eddy-${TAG}.tar.gz" SHA256SUMS
+        run: |
+          sha256sum --check SHA256SUMS
+          for asset in install.php "eddy-${TAG}.tar.gz" SHA256SUMS; do
+            gh attestation verify "${asset}" --bundle "eddy-${TAG}.intoto.jsonl" --repo "${GH_REPO}"
+          done
 
       - name: Create the GitHub release
         run: .eddy/ci/create-eddy-release.sh
@@ -247,21 +280,31 @@ jobs:
         with:
           php-version: 8.3
 
-      - name: Download published assets
-        run: gh release download "${RELEASE_VERSION}" --dir .published --pattern install.php --pattern "eddy-${RELEASE_VERSION}.tar.gz" --pattern SHA256SUMS --pattern SHA256SUMS.asc --pattern "eddy-${RELEASE_VERSION}.intoto.jsonl"
-
-      - name: Verify signature of published assets
-        run: php .eddy/installer/verify-release.php .published
-
       - name: Verify published assets
-        working-directory: .published
-        run: ../.eddy/ci/verify-attestations.sh "eddy-${RELEASE_VERSION}.intoto.jsonl" install.php "eddy-${RELEASE_VERSION}.tar.gz" SHA256SUMS
+        run: |
+          mkdir -p .published
+          gh release download "${RELEASE_VERSION}" --dir .published --pattern install.php --pattern "eddy-${RELEASE_VERSION}.tar.gz" --pattern SHA256SUMS --pattern SHA256SUMS.asc --pattern "eddy-${RELEASE_VERSION}.intoto.jsonl"
+          php .eddy/installer/verify-release.php .published
+          for asset in install.php "eddy-${RELEASE_VERSION}.tar.gz" SHA256SUMS; do
+            gh attestation verify ".published/${asset}" --bundle ".published/eddy-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}"
+          done
 
       # Each URL must serve the published installer byte for byte.
       - name: Verify latest installer
-        run: .eddy/ci/verify-latest-installer.sh
+        run: |
+          latest="$(gh release view --json tagName --jq .tagName)"
+          if [ "${latest}" != "${RELEASE_VERSION}" ]; then
+            echo "Release ${RELEASE_VERSION} is not the latest release (${latest}), so the latest download is not checked."
+            exit 0
+          fi
+          for url in "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/install.php" https://eddy.drevops.com/install; do
+            curl -fsSL --retry 3 "${url}" -o latest-install.php
+            cmp latest-install.php .published/install.php || { echo "::error::${url} does not serve the published installer."; exit 1; }
+            echo "${url} serves the published installer."
+          done
 
-      # The published installer downloads the archive of its release.
+      # Runs the published installer in an empty directory, as a user does, so
+      # it downloads the archive of its release and verifies its checksum.
       - name: Check published installer
         env:
           INSTALL_NAME: Installer Check
@@ -274,4 +317,14 @@ jobs:
           INSTALL_DEVCONTAINER: 'false'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
-        run: .eddy/ci/check-installer.sh .published/install.php
+        run: |
+          mkdir installer-check
+          cp .published/install.php installer-check/install.php
+          cd installer-check
+          php install.php | tee ../installer-check.log
+          [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+          [ -f installer_check.info.yml ] || { echo '::error::The published installer did not install the extension.'; exit 1; }
+          if grep -q 'so the template is not verified' ../installer-check.log; then
+            echo '::error::The published installer did not verify the template archive.'
+            exit 1
+          fi

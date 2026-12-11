@@ -27,11 +27,6 @@ on:
       - 'feature/**'
     paths:
       - '.devcontainer/**'
-      - '.eddy/ci/install-goss.sh'
-      - '.eddy/ci/lib.sh'
-      - '.eddy/ci/read-template-tag.sh'
-      - '.eddy/ci/save-digest.sh'
-      - '.eddy/ci/set-image-name.sh'
       - '.eddy/devcontainer/**'
       - '.eddy/tests/src/Functional/DevcontainerProjectTest.php'
       - '.eddy/tooling/src/**'
@@ -81,8 +76,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # A published version keeps its images, and only the newest release
-      # without a suffix takes 'latest'.
+      # A published version keeps the images that its release checked. Its
+      # tag alone doesn't count, so after 'eddy-release.yml' stops on missing
+      # images, they can be released under the pushed tag. A release older
+      # than the newest one, such as a patch of an earlier minor, leaves
+      # 'latest' on the newest release, and a pre-release never takes it.
       - name: Check version
         id: version
         if: inputs.version != ''
@@ -165,12 +163,15 @@ jobs:
       - name: Set the image name
         env:
           PHP: ${{ matrix.php }}
-        run: .eddy/ci/set-image-name.sh
+        run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
 
       # A project generated from a checkout names the release that the
       # template names.
       - name: Read the image tag of the template
-        run: .eddy/ci/read-template-tag.sh
+        run: |
+          tag="$(grep -oE 'eddy-devcontainer-php[0-9.]+:[^"@]+' .devcontainer/devcontainer.json | cut -d: -f2)"
+          [ -n "${tag}" ] || { echo "::error::.devcontainer/devcontainer.json names no image tag."; exit 1; }
+          echo "TEMPLATE_TAG=${tag}" >> "${GITHUB_ENV}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -208,7 +209,25 @@ jobs:
       - name: Install goss
         env:
           ARCH: ${{ matrix.arch }}
-        run: .eddy/ci/install-goss.sh
+        run: |
+          dir="${RUNNER_TEMP}/goss"
+          mkdir -p "${dir}"
+          cd "${dir}" || exit 1
+          base="https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}"
+          archive="goss_${GOSS_VERSION#v}_linux_$([ "${ARCH}" = amd64 ] && echo x86_64 || echo arm64).tar.gz"
+          # GitHub's release downloads fail now and then with a non-standard
+          # status, such as 618, which curl doesn't retry by default.
+          download() { curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "$1"; }
+          download "${base}/${archive}"
+          download "${base}/goss_${GOSS_VERSION#v}_SHA256SUMS"
+          grep " ${archive}\$" "goss_${GOSS_VERSION#v}_SHA256SUMS" | sha256sum -c -
+          tar -xzf "${archive}" goss
+          download "${base}/dgoss"
+          download "${base}/dgoss.sha256"
+          sha256sum -c dgoss.sha256
+          chmod +x goss dgoss
+          echo "${dir}" >> "${GITHUB_PATH}"
+          echo "GOSS_PATH=${dir}/goss" >> "${GITHUB_ENV}"
 
       - name: Test the image with goss
         env:
@@ -268,7 +287,9 @@ jobs:
         if: env.PUSH_IMAGES == 'true'
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: .eddy/ci/save-digest.sh
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
 
       - name: Upload the digest
         if: env.PUSH_IMAGES == 'true'
@@ -324,9 +345,11 @@ jobs:
       - name: Set the image name
         env:
           PHP: ${{ matrix.php }}
-        run: .eddy/ci/set-image-name.sh
+        run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
 
-      # The approval can come long after 'Check version' ran.
+      # The approval can come long after 'Check version' ran. An Eddy release
+      # published in between keeps the images that its release checked, and
+      # an image of a newer version released in between keeps 'latest'.
       - name: Check the version again
         id: version
         if: inputs.version != ''
@@ -376,13 +399,27 @@ jobs:
             type=raw,value=latest,enable=${{ steps.version.outputs.latest == 'true' }}
 
       - name: Join the architectures under the tags
-        run: .eddy/ci/join-image-architectures.sh "${RUNNER_TEMP}/digests"
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # A process substitution hides the status of 'jq', so 'wait' returns it.
+          tags=()
+          while IFS= read -r tag; do tags+=(--tag "${tag}"); done < <(jq -r '.tags[]' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          wait "$!"
+          annotations=()
+          while IFS= read -r annotation; do annotations+=(--annotation "${annotation}"); done < <(jq -r '.annotations[]' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          wait "$!"
+          sources=()
+          for digest in *; do sources+=("${IMAGE}@sha256:${digest}"); done
+          docker buildx imagetools create "${tags[@]}" "${annotations[@]}" "${sources[@]}"
 
       - name: Read the manifest digest
         id: manifest
+        shell: bash
         env:
           TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-        run: .eddy/ci/read-manifest-digest.sh
+        run: |
+          digest="$(docker buildx imagetools inspect "${TAG}" --format '{{json .Manifest.Digest}}' | jq -r .)"
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
 
       # The attestation stays in GitHub's attestation store: pushed to the
       # registry, it adds a 'sha256-<digest>' tag to the package.
