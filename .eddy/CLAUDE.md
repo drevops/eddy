@@ -235,7 +235,7 @@ The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FE
 
 Generated projects install the tooling from the releases that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows, and a checkout keeps the release it installed until the constraint changes. So the lowest release the constraint allows has to ship everything the template relies on. Raise the constraint to the first release that ships a command or an `eddy-info` field the template starts to call, or a step that moves from the command wrappers into a command. Publish that release first: the "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` explains why.
 
-The "Check tooling release" step of `eddy-release.yml` enforces the order on a tag, before the installer is built. It stops unless the release that the constraint starts from is published. On an `X.Y.0` tag, pre-releases included, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag, compared entry by entry with `git ls-tree`, and passes the provenance check of `eddy-mirror-tooling.yml`. The comparison leaves out `README.md` and `composer.dev.json`, whose constraint example and dependencies the release preparation rewrites after the tooling release.
+The "Check tooling release" step of `eddy-release.yml` enforces the order on a tag, before the installer is built. It stops unless the release that the constraint starts from is published. On an `X.Y.0` tag, pre-releases included, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag, compared entry by entry with `git ls-tree`, and passes the provenance check of `eddy-mirror-tooling.yml`. The comparison leaves out `README.md` and the dependency manifests in `assets/`, which the release preparation and Renovate change after the tooling release.
 
 `ToolingConstraintTest` lists the first release that ships each command and `eddy-info` field that `.ahoy.yml`, the `Makefile`, the shipped workflows, `AGENTS.md` and `CONTRIBUTING.dist.md` call, and fails while the constraint allows an older release. A new call needs its entry there, and an entry that nothing calls fails too. The test can't see a step that moves into a command, so raise the constraint for that yourself. `DocumentationTest` fails until the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx` show the constraint.
 
@@ -256,13 +256,14 @@ Generated projects get a new patch with the next tooling release that the templa
 
 ## Tool defaults
 
-The tooling ships the standard dev dependencies in `.eddy/tooling/composer.dev.json` and the PHP tool configuration files in `.eddy/tooling/config/`. `eddy-assemble` uses them only for a project whose `composer.dev.json` sets `extra.eddy.tools`, and the template sets none yet, so generated projects still build from their own files. The tooling's README describes the precedence and the opt-out rules.
+The tooling ships the standard dev dependencies, the tool configuration files and the npm manifest with its lock file in `.eddy/tooling/assets/`. `eddy-assemble` places them in `build/` only for a project whose `composer.dev.json` sets `extra.eddy.tools`. The template sets none yet, so generated projects still build from their own files. The tooling's README describes the precedence and the opt-out rules.
 
-Both are copies of template files, and `ToolingDefaultsTest` fails until each copy matches its source:
+Every asset is a copy of a template file, and `ToolingDefaultsTest` fails until each copy matches its source:
 
-- `.eddy/tooling/composer.dev.json` holds the root `composer.dev.json` without `drevops/eddy-tooling`, `extra.eddy` and `extra.patches`. A change to the root dependencies goes into both files.
-- Each file in `.eddy/tooling/config/` holds the root file of the same name without its `META` blocks. It keeps the `EXTENSION_<TYPE>` and `DEV_<TOOL>` blocks, which `render_tool_config()` strips at assemble time. Its rendering for a module with every default tool must match the `_baseline` fixture.
-- `tool_specs()` in `.eddy/tooling/src/helpers.php` lists the same tools as `tool_options()` in `install.php`, with the same tokens, packages, plugins, `extra` keys and scaffold mappings as its `tool_specs()`.
+- `.eddy/tooling/assets/composer.dev.json` holds the root `composer.dev.json` without `drevops/eddy-tooling`, `extra.eddy` and `extra.patches`. A change to the root dependencies goes into both files.
+- Every other file in `.eddy/tooling/assets/` holds the root file of the same name without its `META` blocks. It keeps the `EXTENSION_<TYPE>` and `DEV_<TOOL>` blocks, which `render_tool_config()` strips at assemble time. Its rendering for a module with every default tool must match the `_baseline` fixture.
+- `render_package_json()` must render `package.json` as `remove_npm()` in `install.php` does for every set of deselected npm tools. A change to `package.json` or `package-lock.json`, such as a Renovate update, goes into both copies.
+- `tool_specs()` in `.eddy/tooling/src/helpers.php` lists the same tools as `tool_options()` in `install.php`, with the same tokens, packages, plugins, `extra` keys and scaffold mappings as its `tool_specs()`, and the same npm packages and scripts as `npm_specs()`.
 
 ## Test groups
 

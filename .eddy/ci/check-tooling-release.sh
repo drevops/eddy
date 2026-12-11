@@ -35,16 +35,18 @@ fi
 
 tooling="$(grep -E "^${minor//./\\.}\.[0-9]+$" <<<"${releases}" | sort -V | tail -n 1)"
 
-# The release preparation runs after the tooling release. It rewrites the
-# constraint example in 'README.md' and the dependencies in
-# 'composer.dev.json', so both files are left out of the comparison.
+# The release preparation and Renovate change the constraint example in
+# 'README.md' and the dependency manifests in 'assets/' after the tooling
+# release, so those files are left out of the comparison. The listing is
+# recursive, so a file inside a directory can be left out.
+excluded='^(README\.md|assets/(composer\.dev\.json|package\.json|package-lock\.json))$'
 git fetch --quiet --no-tags --depth 1 "https://github.com/${TOOLING_REPO}.git" "refs/tags/${tooling}"
-released_tree="$(git ls-tree FETCH_HEAD | awk -F '\t' '$2 != "README.md" && $2 != "composer.dev.json"')"
+released_tree="$(git ls-tree -r FETCH_HEAD | awk -F '\t' -v excluded="${excluded}" '$2 !~ excluded')"
 # A release commit without '.eddy/tooling/' holds an empty tree, which fails
 # the comparison.
-source_tree="$({ git ls-tree "${GITHUB_SHA}:.eddy/tooling" 2>/dev/null || true; } | awk -F '\t' '$2 != "README.md" && $2 != "composer.dev.json"')"
+source_tree="$({ git ls-tree -r "${GITHUB_SHA}:.eddy/tooling" 2>/dev/null || true; } | awk -F '\t' -v excluded="${excluded}" '$2 !~ excluded')"
 if [ "${released_tree}" != "${source_tree}" ]; then
-  fail "Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md' and 'composer.dev.json'. Release the tooling and raise the constraint first."
+  fail "Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md' and the dependency manifests in 'assets/'. Release the tooling and raise the constraint first."
 fi
 
 tooling_dir="${RUNNER_TEMP}/tooling"

@@ -2574,7 +2574,7 @@ const TOOL_CONFIG_FILES = [
  * The names are the tool options of the Eddy installer. A tool that the build
  * neither installs nor configures has no packages and no configuration files.
  *
- * @return array<string, array{token: string, packages: list<string>, allow_plugins: list<string>, extra: list<string>, scaffold_mappings: list<string>, config_files: list<string>, build_packages: list<string>}>
+ * @return array<string, array{token: string, packages: list<string>, allow_plugins: list<string>, extra: list<string>, scaffold_mappings: list<string>, config_files: list<string>, build_packages: list<string>, npm_packages: list<string>, npm_scripts: list<string>}>
  *   The tool definitions keyed by tool name:
  *   - token: the marker token of the tool's blocks in configuration files.
  *   - packages: the 'require-dev' packages that only this tool needs.
@@ -2584,31 +2584,78 @@ const TOOL_CONFIG_FILES = [
  *   - config_files: the configuration files that the tooling ships for it.
  *   - build_packages: the packages that 'eddy-assemble' constrains in the
  *     build for this tool. Several tools can name the same package.
+ *   - npm_packages: the 'devDependencies' of 'package.json' for this tool.
+ *     A tool with any runs on npm, so it also needs 'package.json' and
+ *     'package-lock.json'.
+ *   - npm_scripts: the 'scripts' of 'package.json' for this tool.
  */
 function tool_specs(): array {
-  $spec = static fn(string $token, array $packages = [], array $allow_plugins = [], array $extra = [], array $scaffold_mappings = [], array $config_files = [], array $build_packages = []): array => [
+  $spec = static fn(string $token, array $values = []): array => array_merge([
     'token' => $token,
-    'packages' => $packages,
-    'allow_plugins' => $allow_plugins,
-    'extra' => $extra,
-    'scaffold_mappings' => $scaffold_mappings,
-    'config_files' => $config_files,
-    'build_packages' => $build_packages,
-  ];
+    'packages' => [],
+    'allow_plugins' => [],
+    'extra' => [],
+    'scaffold_mappings' => [],
+    'config_files' => [],
+    'build_packages' => [],
+    'npm_packages' => [],
+    'npm_scripts' => [],
+  ], $values);
 
   return [
-    'phpcs' => $spec('DEV_PHPCS', ['drupal/coder', 'drevops/phpcs-standard', 'dealerdirect/phpcodesniffer-composer-installer', 'phpcompatibility/php-compatibility'], ['dealerdirect/phpcodesniffer-composer-installer'], ['phpcodesniffer-search-depth'], [], ['phpcs.xml']),
-    'phpstan' => $spec('DEV_PHPSTAN', ['mglaman/phpstan-drupal', 'phpstan/phpstan-phpunit', 'phpstan/extension-installer', 'jangregor/phpstan-prophecy'], ['phpstan/extension-installer'], [], [], ['phpstan.neon'], ['phpstan/phpstan']),
-    // Rector runs on PHPStan, so it needs the PHPStan constraint as well.
-    'rector' => $spec('DEV_RECTOR', ['palantirnet/drupal-rector'], [], [], [], ['rector.php'], ['rector/rector', 'phpstan/phpstan']),
-    'twigcs' => $spec('DEV_TWIGCS', ['vincentlanglet/twig-cs-fixer'], [], [], [], ['.twig-cs-fixer.php']),
-    'sdc_devel' => $spec('DEV_SDC', ['drupal/sdc_devel']),
-    'eslint' => $spec('DEV_ESLINT', [], [], [], ['[web-root]/.eslintrc.json']),
-    'stylelint' => $spec('DEV_STYLELINT'),
-    'cspell' => $spec('DEV_CSPELL'),
-    'jest' => $spec('DEV_JEST'),
-    'phpunit' => $spec('DEV_PHPUNIT', ['phpunit/phpunit', 'phpspec/prophecy-phpunit', 'mikey179/vfsstream', 'behat/mink', 'behat/mink-browserkit-driver', 'symfony/browser-kit', 'symfony/css-selector', 'symfony/dom-crawler'], [], [], [], ['phpunit.xml'], ['phpunit/phpunit', 'symfony/phpunit-bridge']),
-    'functional_javascript' => $spec('DEV_FUNCTIONAL_JAVASCRIPT', ['lullabot/mink-selenium2-driver']),
+    'phpcs' => $spec('DEV_PHPCS', [
+      'packages' => ['drupal/coder', 'drevops/phpcs-standard', 'dealerdirect/phpcodesniffer-composer-installer', 'phpcompatibility/php-compatibility'],
+      'allow_plugins' => ['dealerdirect/phpcodesniffer-composer-installer'],
+      'extra' => ['phpcodesniffer-search-depth'],
+      'config_files' => ['phpcs.xml'],
+    ]),
+    'phpstan' => $spec('DEV_PHPSTAN', [
+      'packages' => ['mglaman/phpstan-drupal', 'phpstan/phpstan-phpunit', 'phpstan/extension-installer', 'jangregor/phpstan-prophecy'],
+      'allow_plugins' => ['phpstan/extension-installer'],
+      'config_files' => ['phpstan.neon'],
+      'build_packages' => ['phpstan/phpstan'],
+    ]),
+    'rector' => $spec('DEV_RECTOR', [
+      'packages' => ['palantirnet/drupal-rector'],
+      'config_files' => ['rector.php'],
+      // Rector runs on PHPStan, so it needs the PHPStan constraint as well.
+      'build_packages' => ['rector/rector', 'phpstan/phpstan'],
+    ]),
+    'twigcs' => $spec('DEV_TWIGCS', [
+      'packages' => ['vincentlanglet/twig-cs-fixer'],
+      'config_files' => ['.twig-cs-fixer.php'],
+    ]),
+    'sdc_devel' => $spec('DEV_SDC', [
+      'packages' => ['drupal/sdc_devel'],
+    ]),
+    'eslint' => $spec('DEV_ESLINT', [
+      'scaffold_mappings' => ['[web-root]/.eslintrc.json'],
+      'config_files' => ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore'],
+      'npm_packages' => ['eslint', 'eslint-config-airbnb-base', 'eslint-config-prettier', 'eslint-plugin-import', 'eslint-plugin-jsdoc', 'eslint-plugin-no-jquery', 'eslint-plugin-prettier', 'eslint-plugin-yml', 'prettier', '@homer0/prettier-plugin-jsdoc'],
+      'npm_scripts' => ['lint-js', 'lint-fix-js'],
+    ]),
+    'stylelint' => $spec('DEV_STYLELINT', [
+      'config_files' => ['.stylelintrc.js'],
+      'npm_packages' => ['stylelint', 'stylelint-config-standard', 'stylelint-order'],
+      'npm_scripts' => ['lint-css', 'lint-fix-css'],
+    ]),
+    'cspell' => $spec('DEV_CSPELL', [
+      'npm_packages' => ['cspell'],
+      'npm_scripts' => ['lint-spell'],
+    ]),
+    'jest' => $spec('DEV_JEST', [
+      'config_files' => ['jest.config.js'],
+      'npm_packages' => ['jest', 'jest-environment-jsdom'],
+      'npm_scripts' => ['test'],
+    ]),
+    'phpunit' => $spec('DEV_PHPUNIT', [
+      'packages' => ['phpunit/phpunit', 'phpspec/prophecy-phpunit', 'mikey179/vfsstream', 'behat/mink', 'behat/mink-browserkit-driver', 'symfony/browser-kit', 'symfony/css-selector', 'symfony/dom-crawler'],
+      'config_files' => ['phpunit.xml'],
+      'build_packages' => ['phpunit/phpunit', 'symfony/phpunit-bridge'],
+    ]),
+    'functional_javascript' => $spec('DEV_FUNCTIONAL_JAVASCRIPT', [
+      'packages' => ['lullabot/mink-selenium2-driver'],
+    ]),
     'renovate' => $spec('DEV_RENOVATE'),
     'audit' => $spec('DEV_AUDIT'),
   ];
@@ -2776,12 +2823,12 @@ function array_filter_empty(array $data): array {
  * the first of these that exists: the project's '<name>.d<major>.<ext>', the
  * project's '<name>.<ext>', the tooling's '<name>.d<major>.<ext>' and the
  * tooling's '<name>.<ext>'. A project file replaces the tooling's as a whole.
- * The files of tools that are not selected are left out, and the other files
- * in TOOL_CONFIG_FILES are copied when the project has them.
+ * A tool that runs on npm also takes 'package.json' and 'package-lock.json'.
+ * The files of tools that are not selected are left out.
  *
  * @param list<string>|null $tools
  *   The selected tools, or NULL to use the project's files alone.
- * @param string $config_dir
+ * @param string $assets_dir
  *   The directory of the tooling's configuration files.
  * @param string $drupal_major
  *   The Drupal major of the build, such as '11'.
@@ -2791,7 +2838,7 @@ function array_filter_empty(array $data): array {
  *   directory, and 'render' is TRUE for a tooling file, which
  *   render_tool_config() adapts to the project.
  */
-function tool_config_files(?array $tools, string $config_dir, string $drupal_major): array {
+function tool_config_files(?array $tools, string $assets_dir, string $drupal_major): array {
   $versioned = static fn(string $file): string => (string) preg_replace('/(\.[^.]+)$/', '.d' . $drupal_major . '$1', $file);
   $files = [];
 
@@ -2809,38 +2856,34 @@ function tool_config_files(?array $tools, string $config_dir, string $drupal_maj
     return $files;
   }
 
-  $specs = tool_specs();
-  $shipped = array_merge(...array_values(array_column($specs, 'config_files')));
+  $selected = array_intersect_key(tool_specs(), array_flip($tools));
+  $config_files = array_merge([], ...array_values(array_column($selected, 'config_files')));
 
-  foreach (TOOL_CONFIG_FILES as $file) {
-    if (!in_array($file, $shipped, TRUE) && is_file($file)) {
-      $files[] = ['source' => $file, 'destination' => $file, 'render' => FALSE];
-    }
+  if (array_merge([], ...array_values(array_column($selected, 'npm_packages'))) !== []) {
+    array_push($config_files, 'package.json', 'package-lock.json');
   }
 
-  foreach ($tools as $tool) {
-    foreach ($specs[$tool]['config_files'] as $file) {
-      $candidates = [
-        [$versioned($file), FALSE],
-        [$file, FALSE],
-        [$config_dir . '/' . $versioned($file), TRUE],
-        [$config_dir . '/' . $file, TRUE],
-      ];
+  foreach ($config_files as $file) {
+    $candidates = [
+      [$versioned($file), FALSE],
+      [$file, FALSE],
+      [$assets_dir . '/' . $versioned($file), TRUE],
+      [$assets_dir . '/' . $file, TRUE],
+    ];
 
-      // The tooling ships every file it lists, so the last candidate stands
-      // when none exists and the copy reports the missing file.
-      [$source, $render] = end($candidates);
+    // The tooling ships every file it lists, so the last candidate stands
+    // when none exists and the copy reports the missing file.
+    [$source, $render] = end($candidates);
 
-      foreach ($candidates as [$candidate, $candidate_render]) {
-        if (is_file($candidate)) {
-          [$source, $render] = [$candidate, $candidate_render];
+    foreach ($candidates as [$candidate, $candidate_render]) {
+      if (is_file($candidate)) {
+        [$source, $render] = [$candidate, $candidate_render];
 
-          break;
-        }
+        break;
       }
-
-      $files[] = ['source' => $source, 'destination' => $file, 'render' => $render];
     }
+
+    $files[] = ['source' => $source, 'destination' => $file, 'render' => $render];
   }
 
   return $files;
@@ -2851,9 +2894,14 @@ function tool_config_files(?array $tools, string $config_dir, string $drupal_maj
  *
  * The tooling's files hold the marker blocks of the Eddy template. Blocks of
  * the other extension type and of the tools that are not selected are
- * removed, and so is every remaining marker line. The 'your_extension'
- * placeholder becomes the extension's machine name.
+ * removed, and so is every remaining marker line. A line that names the
+ * custom directories of both extension types names only the extension's, and
+ * 'package.json' loses the packages and scripts of the tools that are not
+ * selected. The 'your_extension' placeholder becomes the extension's machine
+ * name.
  *
+ * @param string $file
+ *   The name of the file, such as 'phpcs.xml'.
  * @param string $content
  *   The content of the file.
  * @param string $extension_type
@@ -2866,14 +2914,74 @@ function tool_config_files(?array $tools, string $config_dir, string $drupal_maj
  * @return string
  *   The adapted content.
  */
-function render_tool_config(string $content, string $extension_type, string $extension_name, array $tools): string {
-  $tokens = [$extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME'];
+function render_tool_config(string $file, string $content, string $extension_type, string $extension_name, array $tools): string {
+  $unselected = array_diff_key(tool_specs(), array_flip($tools));
+  $tokens = [$extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME', ...array_column($unselected, 'token')];
+  $content = strip_marker_blocks($content, $tokens);
 
-  foreach (array_diff_key(tool_specs(), array_flip($tools)) as $spec) {
-    $tokens[] = $spec['token'];
+  // These lines list both directories, where no marker block fits.
+  $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
+  $content = str_replace(
+    ['web/modules/custom web/themes/custom', '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"', "['web/modules/custom', 'web/themes/custom']"],
+    [$dir, '\"' . $dir . '/**/*.css\"', "['" . $dir . "']"],
+    $content,
+  );
+
+  if ($file === 'package.json') {
+    $content = str_replace('Drupal module scaffold FE example used for template testing.', 'Provides your_extension functionality.', $content);
+    $content = render_package_json($content, $unselected);
   }
 
-  return str_replace('your_extension', $extension_name, strip_marker_blocks($content, $tokens));
+  return str_replace('your_extension', $extension_name, $content);
+}
+
+/**
+ * Remove the npm packages and scripts of tools from 'package.json'.
+ *
+ * The 'lint' and 'lint-fix' scripts chain the lint scripts of each language,
+ * so each is rebuilt from the scripts that stay, and goes when none does.
+ *
+ * @param string $content
+ *   The content of 'package.json'.
+ * @param array<string, array{npm_packages: list<string>, npm_scripts: list<string>}> $specs
+ *   The definitions of the tools to remove, from tool_specs().
+ *
+ * @return string
+ *   The content, unchanged when the tools have no npm packages. Otherwise it's
+ *   encoded again with 2-space indentation.
+ */
+function render_package_json(string $content, array $specs): string {
+  $packages = array_merge([], ...array_values(array_column($specs, 'npm_packages')));
+  $scripts_removed = array_merge([], ...array_values(array_column($specs, 'npm_scripts')));
+  $config = json_decode($content, TRUE);
+
+  if ($packages === [] || !is_array($config)) {
+    return $content;
+  }
+
+  $dev_dependencies = array_diff_key(is_array($config['devDependencies'] ?? NULL) ? $config['devDependencies'] : [], array_flip($packages));
+  $scripts = array_diff_key(is_array($config['scripts'] ?? NULL) ? $config['scripts'] : [], array_flip($scripts_removed));
+
+  foreach (['lint' => ['lint-js', 'lint-css'], 'lint-fix' => ['lint-fix-js', 'lint-fix-css']] as $chain => $parts) {
+    $kept = array_values(array_filter($parts, static fn(string $part): bool => isset($scripts[$part])));
+    $scripts[$chain] = implode(' && ', array_map(static fn(string $part): string => 'npm run ' . $part, $kept));
+
+    if ($kept === []) {
+      unset($scripts[$chain]);
+    }
+  }
+
+  $config['scripts'] = $scripts;
+  $config['devDependencies'] = $dev_dependencies;
+
+  if ($dev_dependencies === []) {
+    unset($config['devDependencies']);
+  }
+
+  $encoded = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+  // JSON_PRETTY_PRINT indents with 4 spaces, and 'package.json' with 2.
+  return (string) preg_replace_callback('/^ +/m', static fn(array $matches): string => str_repeat(' ', intdiv(strlen($matches[0]), 2)), $encoded) . "\n";
 }
 
 /**

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
+use function DrevOps\Eddy\Tooling\render_package_json;
 use function DrevOps\Eddy\Tooling\render_tool_config;
 use function DrevOps\Eddy\Tooling\tool_specs;
+use function npm_specs as install_npm_specs;
+use function remove_npm as install_remove_npm;
 use function tool_options as install_tool_options;
 use function tool_specs as install_tool_specs;
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -23,10 +27,27 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('p0')]
 final class ToolingDefaultsTest extends UnitTestCase {
 
+  use VersionReplacerTrait;
+
   /**
    * The configuration files that the tooling ships.
    */
-  protected const array CONFIG_FILES = ['phpcs.xml', 'phpstan.neon', 'rector.php', '.twig-cs-fixer.php', 'phpunit.xml', 'phpunit.d10.xml'];
+  protected const array CONFIG_FILES = [
+    'phpcs.xml',
+    'phpstan.neon',
+    'rector.php',
+    '.twig-cs-fixer.php',
+    'phpunit.xml',
+    'phpunit.d10.xml',
+    '.eslintrc.json',
+    '.eslintignore',
+    '.prettierrc.json',
+    '.prettierignore',
+    '.stylelintrc.js',
+    'jest.config.js',
+    'package.json',
+    'package-lock.json',
+  ];
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
@@ -36,7 +57,7 @@ final class ToolingDefaultsTest extends UnitTestCase {
 
   public function testBaseManifestMatchesTemplate(): void {
     $template = json_decode(File::read(self::rootDir() . '/composer.dev.json'), TRUE);
-    $base = json_decode(File::read(self::toolingDir() . '/composer.dev.json'), TRUE);
+    $base = json_decode(File::read(self::toolingDir() . '/assets/composer.dev.json'), TRUE);
     $this->assertIsArray($template);
     $this->assertIsArray($base);
 
@@ -48,9 +69,10 @@ final class ToolingDefaultsTest extends UnitTestCase {
   }
 
   public function testConfigFilesAreShipped(): void {
-    $listed = array_merge(...array_values(array_column(tool_specs(), 'config_files')));
-    $shipped = array_map(basename(...), glob(self::toolingDir() . '/config/{,.}*', GLOB_BRACE) ?: []);
-    $shipped = array_values(array_diff($shipped, ['.', '..']));
+    // Every tool that runs on npm takes the npm manifest and its lock file.
+    $listed = [...array_merge(...array_values(array_column(tool_specs(), 'config_files'))), 'package.json', 'package-lock.json'];
+    $shipped = array_map(basename(...), glob(self::toolingDir() . '/assets/{,.}*', GLOB_BRACE) ?: []);
+    $shipped = array_values(array_diff($shipped, ['.', '..', 'composer.dev.json']));
 
     // A versioned file serves its major in place of the listed one.
     $versioned = array_map(static fn(string $file): string => (string) preg_replace('/\.d\d+(\.[^.]+)$/', '$1', $file), $shipped);
@@ -66,7 +88,7 @@ final class ToolingDefaultsTest extends UnitTestCase {
     $template = File::read(self::rootDir() . '/' . $file);
     $without_meta = (string) preg_replace('/^[^\n]*#;< META[^\n]*\n.*?^[^\n]*#;> META[^\n]*\n/ms', '', $template);
 
-    $this->assertSame($without_meta, File::read(self::toolingDir() . '/config/' . $file), sprintf('The tooling copy of %s differs from the template copy without its META blocks.', $file));
+    $this->assertSame($without_meta, File::read(self::toolingDir() . '/assets/' . $file), sprintf('The tooling copy of %s differs from the template copy without its META blocks.', $file));
   }
 
   public static function dataProviderConfigFileMatchesTemplate(): \Iterator {
@@ -80,7 +102,7 @@ final class ToolingDefaultsTest extends UnitTestCase {
     // The baseline fixture is a module with every tool that a module starts
     // with selected.
     $tools = array_values(array_diff(array_keys(tool_specs()), ['sdc_devel']));
-    $rendered = render_tool_config(File::read(self::toolingDir() . '/config/' . $file), 'module', 'force_crystal', $tools);
+    $rendered = render_tool_config($file, File::read(self::toolingDir() . '/assets/' . $file), 'module', 'force_crystal', $tools);
     $expected = File::read(self::fixturesDir() . '/install/_baseline/' . $file);
 
     // The installer names the selected Drupal majors in the opening comment of
@@ -89,11 +111,15 @@ final class ToolingDefaultsTest extends UnitTestCase {
     $rendered = (string) preg_replace($majors, '', $rendered);
     $expected = (string) preg_replace($majors, '', $expected);
 
+    // The fixture holds placeholders for the versions that Renovate moves.
+    self::versionReplacer()->replace($rendered);
+
     $this->assertSame($expected, $rendered);
   }
 
   public static function dataProviderConfigFileRendersAsBaseline(): \Iterator {
-    foreach (self::CONFIG_FILES as $file) {
+    // The baseline fixture ignores the content of the lock file.
+    foreach (array_diff(self::CONFIG_FILES, ['package-lock.json']) as $file) {
       yield $file => [$file];
     }
   }
@@ -102,7 +128,7 @@ final class ToolingDefaultsTest extends UnitTestCase {
     $tokens = array_merge(['EXTENSION_MODULE', 'EXTENSION_THEME'], array_column(tool_specs(), 'token'));
 
     foreach (self::CONFIG_FILES as $file) {
-      preg_match_all('/#;[<>] ([A-Z0-9_]+)/', File::read(self::toolingDir() . '/config/' . $file), $matches);
+      preg_match_all('/#;[<>] ([A-Z0-9_]+)/', File::read(self::toolingDir() . '/assets/' . $file), $matches);
 
       foreach (array_unique($matches[1]) as $token) {
         $this->assertContains($token, $tokens, sprintf('%s holds a %s block, which render_tool_config() never strips.', $file, $token));
@@ -122,10 +148,38 @@ final class ToolingDefaultsTest extends UnitTestCase {
       $this->assertSame($install_spec['composer_extra'], $spec['extra'], $tool);
       $this->assertSame($install_spec['composer_scaffold_mappings'] ?? [], $spec['scaffold_mappings'], $tool);
 
+      $this->assertSame(install_npm_specs()[$tool]['dev'] ?? [], $spec['npm_packages'], $tool);
+      $this->assertSame(install_npm_specs()[$tool]['scripts'] ?? [], $spec['npm_scripts'], $tool);
+
       foreach ($spec['config_files'] as $file) {
         $this->assertContains($file, $install_spec['files'], sprintf('The tooling ships %s for %s, which the installer does not remove with the tool.', $file, $tool));
       }
     }
+  }
+
+  #[DataProvider('dataProviderPackageJsonRendersAsInstaller')]
+  public function testPackageJsonRendersAsInstaller(array $removed): void {
+    $template = File::read(self::rootDir() . '/package.json');
+    File::dump(self::$sut . '/package.json', $template);
+    chdir(self::$sut);
+
+    install_remove_npm($removed);
+
+    $specs = array_intersect_key(tool_specs(), array_flip($removed));
+    $this->assertSame(File::read(self::$sut . '/package.json'), render_package_json($template, $specs));
+  }
+
+  public static function dataProviderPackageJsonRendersAsInstaller(): \Iterator {
+    // Without every npm tool, the installer deletes 'package.json', and the
+    // tooling places none.
+    yield 'eslint' => [['eslint']];
+    yield 'stylelint' => [['stylelint']];
+    yield 'cspell' => [['cspell']];
+    yield 'jest' => [['jest']];
+    yield 'eslint and stylelint' => [['eslint', 'stylelint']];
+    yield 'cspell and jest' => [['cspell', 'jest']];
+    yield 'all but cspell' => [['eslint', 'stylelint', 'jest']];
+    yield 'all but jest' => [['eslint', 'stylelint', 'cspell']];
   }
 
 }

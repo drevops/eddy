@@ -8,6 +8,7 @@ use function DrevOps\Eddy\Tooling\array_filter_empty;
 use function DrevOps\Eddy\Tooling\dev_manifest;
 use function DrevOps\Eddy\Tooling\dev_removals;
 use function DrevOps\Eddy\Tooling\project_tools;
+use function DrevOps\Eddy\Tooling\render_package_json;
 use function DrevOps\Eddy\Tooling\render_tool_config;
 use function DrevOps\Eddy\Tooling\strip_marker_blocks;
 use function DrevOps\Eddy\Tooling\tool_config_files;
@@ -25,6 +26,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\array_filter_empty')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tool_config_files')]
 #[CoversFunction('DrevOps\Eddy\Tooling\render_tool_config')]
+#[CoversFunction('DrevOps\Eddy\Tooling\render_package_json')]
 #[CoversFunction('DrevOps\Eddy\Tooling\strip_marker_blocks')]
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
@@ -56,7 +58,7 @@ final class HelpersToolsTest extends UnitTestCase {
 
   public function testToolSpecsCarryEveryField(): void {
     foreach (tool_specs() as $tool => $spec) {
-      $this->assertSame(['token', 'packages', 'allow_plugins', 'extra', 'scaffold_mappings', 'config_files', 'build_packages'], array_keys($spec), $tool);
+      $this->assertSame(['token', 'packages', 'allow_plugins', 'extra', 'scaffold_mappings', 'config_files', 'build_packages', 'npm_packages', 'npm_scripts'], array_keys($spec), $tool);
       $this->assertStringStartsWith('DEV_', $spec['token'], $tool);
     }
   }
@@ -229,10 +231,10 @@ final class HelpersToolsTest extends UnitTestCase {
 
   #[DataProvider('dataProviderToolConfigFiles')]
   public function testToolConfigFiles(?array $tools, array $project_files, array $tooling_files, string $drupal_major, array $expected): void {
-    $config_dir = self::$tmp . '/config';
+    $assets_dir = self::$tmp . '/assets';
 
     foreach ($tooling_files as $file) {
-      File::dump($config_dir . '/' . $file, $file);
+      File::dump($assets_dir . '/' . $file, $file);
     }
 
     foreach ($project_files as $file) {
@@ -242,12 +244,12 @@ final class HelpersToolsTest extends UnitTestCase {
     chdir(self::$sut);
 
     $expected = array_map(static fn(array $entry): array => [
-      'source' => str_replace('CONFIG_DIR', $config_dir, $entry[0]),
+      'source' => str_replace('ASSETS_DIR', $assets_dir, $entry[0]),
       'destination' => $entry[1],
       'render' => $entry[2],
     ], $expected);
 
-    $this->assertSame($expected, tool_config_files($tools, $config_dir, $drupal_major));
+    $this->assertSame($expected, tool_config_files($tools, $assets_dir, $drupal_major));
   }
 
   public static function dataProviderToolConfigFiles(): \Iterator {
@@ -286,11 +288,11 @@ final class HelpersToolsTest extends UnitTestCase {
       $shipped,
       '11',
       [
-        ['CONFIG_DIR/phpcs.xml', 'phpcs.xml', TRUE],
-        ['CONFIG_DIR/phpstan.neon', 'phpstan.neon', TRUE],
-        ['CONFIG_DIR/rector.php', 'rector.php', TRUE],
-        ['CONFIG_DIR/.twig-cs-fixer.php', '.twig-cs-fixer.php', TRUE],
-        ['CONFIG_DIR/phpunit.xml', 'phpunit.xml', TRUE],
+        ['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE],
+        ['ASSETS_DIR/phpstan.neon', 'phpstan.neon', TRUE],
+        ['ASSETS_DIR/rector.php', 'rector.php', TRUE],
+        ['ASSETS_DIR/.twig-cs-fixer.php', '.twig-cs-fixer.php', TRUE],
+        ['ASSETS_DIR/phpunit.xml', 'phpunit.xml', TRUE],
       ],
     ];
 
@@ -299,7 +301,7 @@ final class HelpersToolsTest extends UnitTestCase {
       [],
       $shipped,
       '10',
-      [['CONFIG_DIR/phpunit.d10.xml', 'phpunit.xml', TRUE]],
+      [['ASSETS_DIR/phpunit.d10.xml', 'phpunit.xml', TRUE]],
     ];
 
     yield 'a project file replaces the tooling copy' => [
@@ -307,7 +309,7 @@ final class HelpersToolsTest extends UnitTestCase {
       ['phpstan.neon'],
       $shipped,
       '11',
-      [['CONFIG_DIR/phpcs.xml', 'phpcs.xml', TRUE], ['phpstan.neon', 'phpstan.neon', FALSE]],
+      [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE], ['phpstan.neon', 'phpstan.neon', FALSE]],
     ];
 
     yield 'a generic project file beats the versioned tooling copy' => [
@@ -331,15 +333,52 @@ final class HelpersToolsTest extends UnitTestCase {
       ['phpstan.neon', 'rector.php'],
       $shipped,
       '11',
-      [['CONFIG_DIR/phpcs.xml', 'phpcs.xml', TRUE]],
+      [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE]],
     ];
 
-    yield 'files that the tooling does not ship come from the project' => [
-      ['eslint', 'jest'],
-      ['.eslintrc.json', 'jest.config.js', 'package-lock.json', 'package.json'],
+    yield 'a tool that runs on npm takes the npm manifest and its lock file' => [
+      ['jest', 'phpcs'],
+      [],
+      [...$shipped, 'jest.config.js', 'package.json', 'package-lock.json'],
+      '11',
+      [
+        ['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE],
+        ['ASSETS_DIR/jest.config.js', 'jest.config.js', TRUE],
+        ['ASSETS_DIR/package.json', 'package.json', TRUE],
+        ['ASSETS_DIR/package-lock.json', 'package-lock.json', TRUE],
+      ],
+    ];
+
+    yield 'a tool on npm without its own configuration file takes the npm files' => [
+      ['cspell'],
+      [],
+      ['package.json', 'package-lock.json'],
+      '11',
+      [['ASSETS_DIR/package.json', 'package.json', TRUE], ['ASSETS_DIR/package-lock.json', 'package-lock.json', TRUE]],
+    ];
+
+    yield 'the npm files are listed once for several npm tools' => [
+      ['eslint', 'stylelint'],
+      ['package.json', 'package-lock.json', '.eslintrc.json'],
+      ['.eslintignore', '.prettierrc.json', '.prettierignore', '.stylelintrc.js'],
+      '11',
+      [
+        ['.eslintrc.json', '.eslintrc.json', FALSE],
+        ['ASSETS_DIR/.eslintignore', '.eslintignore', TRUE],
+        ['ASSETS_DIR/.prettierrc.json', '.prettierrc.json', TRUE],
+        ['ASSETS_DIR/.prettierignore', '.prettierignore', TRUE],
+        ['ASSETS_DIR/.stylelintrc.js', '.stylelintrc.js', TRUE],
+        ['package.json', 'package.json', FALSE],
+        ['package-lock.json', 'package-lock.json', FALSE],
+      ],
+    ];
+
+    yield 'the npm files of a project without npm tools are left out' => [
+      ['phpcs'],
+      ['package.json', 'package-lock.json'],
       $shipped,
       '11',
-      [['.eslintrc.json', '.eslintrc.json', FALSE], ['jest.config.js', 'jest.config.js', FALSE], ['package-lock.json', 'package-lock.json', FALSE], ['package.json', 'package.json', FALSE]],
+      [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE]],
     ];
 
     yield 'a missing tooling copy is still listed' => [
@@ -347,7 +386,7 @@ final class HelpersToolsTest extends UnitTestCase {
       [],
       [],
       '11',
-      [['CONFIG_DIR/phpcs.xml', 'phpcs.xml', TRUE]],
+      [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE]],
     ];
 
     yield 'no tools copies nothing the tooling ships' => [[], ['phpcs.xml'], $shipped, '11', []];
@@ -370,13 +409,53 @@ final class HelpersToolsTest extends UnitTestCase {
       '',
     ]);
 
-    $this->assertSame($expected, render_tool_config($content, $type, 'force_crystal', $tools));
+    $this->assertSame($expected, render_tool_config('phpcs.xml', $content, $type, 'force_crystal', $tools));
   }
 
   public static function dataProviderRenderToolConfig(): \Iterator {
     yield 'module with the tool' => ['module', ['rector'], "<config>\n  <file>web/modules/custom</file>\n  <exclude>web/modules/custom/force_crystal/rector.php</exclude>\n</config>\n"];
     yield 'theme with the tool' => ['theme', ['rector'], "<config>\n  <file>web/themes/custom</file>\n  <exclude>web/modules/custom/force_crystal/rector.php</exclude>\n</config>\n"];
     yield 'module without the tool' => ['module', ['phpcs'], "<config>\n  <file>web/modules/custom</file>\n</config>\n"];
+  }
+
+  #[DataProvider('dataProviderRenderToolConfigDirectories')]
+  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected): void {
+    $this->assertSame($expected, render_tool_config($file, $content, $type, 'force_crystal', ['jest', 'eslint', 'stylelint', 'cspell']));
+  }
+
+  public static function dataProviderRenderToolConfigDirectories(): \Iterator {
+    yield 'jest directories of a module' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'module', "const dirs = ['web/modules/custom'];\n"];
+    yield 'jest directories of a theme' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'theme', "const dirs = ['web/themes/custom'];\n"];
+    yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom web/themes/custom --ext .js"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom --ext .js"}}'];
+    yield 'stylelint directories of a module' => ['package.json', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\""}}', 'module', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\""}}'];
+    yield 'npm manifest name' => ['package.json', '{"name": "@drupal/your_extension"}', 'module', '{"name": "@drupal/force_crystal"}'];
+  }
+
+  #[DataProvider('dataProviderRenderPackageJson')]
+  public function testRenderPackageJson(string $content, array $removed, string $expected): void {
+    $this->assertSame($expected, render_package_json($content, array_intersect_key(tool_specs(), array_flip($removed))));
+  }
+
+  public static function dataProviderRenderPackageJson(): \Iterator {
+    $package = '{"scripts": {"lint-js": "eslint", "lint-css": "stylelint", "lint": "npm run lint-js && npm run lint-css", "lint-fix-js": "eslint --fix", "lint-fix-css": "stylelint --fix", "lint-fix": "npm run lint-fix-js && npm run lint-fix-css", "test": "jest"}, "devDependencies": {"eslint": "^8", "stylelint": "^16", "jest": "^29"}}';
+
+    yield 'no npm tool removed keeps the content' => [$package, ['phpcs'], $package];
+    yield 'invalid JSON stays as it is' => ['{', ['eslint'], '{'];
+    yield 'eslint removed' => [
+      $package,
+      ['eslint'],
+      "{\n  \"scripts\": {\n    \"lint-css\": \"stylelint\",\n    \"lint\": \"npm run lint-css\",\n    \"lint-fix-css\": \"stylelint --fix\",\n    \"lint-fix\": \"npm run lint-fix-css\",\n    \"test\": \"jest\"\n  },\n  \"devDependencies\": {\n    \"stylelint\": \"^16\",\n    \"jest\": \"^29\"\n  }\n}\n",
+    ];
+    yield 'every linter removed drops the chains' => [
+      $package,
+      ['eslint', 'stylelint'],
+      "{\n  \"scripts\": {\n    \"test\": \"jest\"\n  },\n  \"devDependencies\": {\n    \"jest\": \"^29\"\n  }\n}\n",
+    ];
+    yield 'every package removed drops devDependencies' => [
+      '{"scripts": {"build": "echo"}, "devDependencies": {"jest": "^29"}}',
+      ['jest'],
+      "{\n  \"scripts\": {\n    \"build\": \"echo\"\n  }\n}\n",
+    ];
   }
 
   #[DataProvider('dataProviderStripMarkerBlocks')]
