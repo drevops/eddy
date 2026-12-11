@@ -188,6 +188,13 @@ function main(array $argv): int {
       description: static fn(array $answers): string => $answers['type'] === 'theme' ? 'All tools are included by default. Uncheck any to remove from your project.' : 'All tools but SDC Devel are included by default. Check or uncheck any to change your project.',
     )
     ->confirm(
+      'renovate_automerge',
+      'Automerge Renovate updates',
+      default: TRUE,
+      description: 'GitHub merges each Renovate pull request after it meets the branch protection rules, such as required checks. On a branch with no required checks, it can merge as soon as the pull request opens.',
+    )
+    ->when(static fn(array $answers): bool => in_array('renovate', (array) $answers['tools'], TRUE))
+    ->confirm(
       'examples',
       'Keep example lifecycle scripts',
       default: FALSE,
@@ -339,8 +346,9 @@ function machine_name_error(string $machine_name): ?string {
  * @return array
  *   The settings that the steps of 'install_steps()' take: 'name',
  *   'machine_name', 'type', 'drupal_versions', 'command_wrapper',
- *   'tools_remove', 'remove_examples', 'remove_devcontainer', 'remove_self',
- *   'branches', 'version' and 'repository'.
+ *   'tools_remove', 'renovate_automerge', 'remove_examples',
+ *   'remove_devcontainer', 'remove_self', 'branches', 'version' and
+ *   'repository'.
  */
 function install_settings(array $answers, array $branches, ?string $version, ?string $repository): array {
   return [
@@ -350,6 +358,8 @@ function install_settings(array $answers, array $branches, ?string $version, ?st
     'drupal_versions' => array_map(strval(...), (array) $answers['drupal_version']),
     'command_wrapper' => array_map(strval(...), (array) $answers['command_wrapper']),
     'tools_remove' => array_values(array_diff(array_keys(tool_options()), (array) $answers['tools'])),
+    // A project without Renovate skips the prompt, which answers NULL.
+    'renovate_automerge' => ($answers['renovate_automerge'] ?? TRUE) !== FALSE,
     // The prompt asks whether to keep the example scripts.
     'remove_examples' => !$answers['examples'],
     // The prompt asks whether to add the dev container.
@@ -580,6 +590,9 @@ Environment variables (to pre-fill prompts):
                           of: phpcs, phpstan, rector, twigcs, sdc_devel,
                           eslint, stylelint, cspell, jest, phpunit,
                           functional_javascript, renovate, audit.
+  INSTALL_RENOVATE_AUTOMERGE
+                          Automerge Renovate updates: true or false. Defaults
+                          to true. Read only when Renovate is kept.
   INSTALL_EXAMPLES        Keep example lifecycle scripts: true or false. They
                           are removed by default.
   INSTALL_DEVCONTAINER    Add a dev container: true or false. It is left out
@@ -650,8 +663,10 @@ function print_version(): void {
  *   read it from the 'origin' remote.
  * @param bool $remove_devcontainer
  *   Whether to remove the dev container.
+ * @param bool $renovate_automerge
+ *   Whether Renovate merges its updates automatically.
  */
-function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE): void {
+function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE): void {
   // Validate required values.
   if ($extension_name === '') {
     throw new \Exception('Name is required.');
@@ -693,6 +708,7 @@ function process(string $extension_name, string $extension_machine_name, string 
     'drupal_versions' => $selected_majors,
     'command_wrapper' => $command_wrapper,
     'tools_remove' => $tools_remove,
+    'renovate_automerge' => $renovate_automerge,
     'remove_examples' => $remove_examples,
     'remove_devcontainer' => $remove_devcontainer,
     'remove_self' => $remove_self,
@@ -809,7 +825,7 @@ function install_command_wrapper(array $settings): string {
 }
 
 /**
- * Remove the unselected development tools.
+ * Remove the unselected development tools, and set Renovate automerge.
  *
  * @param array $settings
  *   The settings that 'install_settings()' builds.
@@ -819,6 +835,8 @@ function install_command_wrapper(array $settings): string {
  */
 function install_tools(array $settings): string {
   remove_tools($settings['tools_remove']);
+
+  set_renovate_automerge($settings['renovate_automerge']);
 
   $removed = array_intersect_key(tool_options(), array_flip(add_dependent_tools($settings['tools_remove'])));
 
@@ -2779,6 +2797,28 @@ function remove_npm(array $tools_remove): void {
     throw new \RuntimeException('Unable to write ' . $file . '.');
     // @codeCoverageIgnoreEnd
   }
+}
+
+/**
+ * Set the top-level 'automerge' of 'renovate.json'.
+ *
+ * Each list of scalars stays on 1 line, as the template writes it, so the
+ * file changes only on the 'automerge' line.
+ *
+ * @param bool $automerge
+ *   Whether Renovate merges its updates automatically.
+ */
+function set_renovate_automerge(bool $automerge): void {
+  $file = 'renovate.json';
+  $config = read_json_file($file);
+
+  if ($config === NULL || ($config['automerge'] ?? NULL) === $automerge) {
+    return;
+  }
+
+  $config['automerge'] = $automerge;
+
+  write_json_file($file, $config, inline_lists: TRUE);
 }
 
 /**

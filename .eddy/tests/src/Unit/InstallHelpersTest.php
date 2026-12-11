@@ -77,6 +77,7 @@ use function restore_directory;
 use function run_installer;
 use function scaffold_paths;
 use function set_composer_dev_eddy_value;
+use function set_renovate_automerge;
 use function set_workflow_branches;
 use function sort_drupal_majors;
 use function sort_php_versions;
@@ -185,6 +186,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_DRUPAL_VERSION' => ['INSTALL_DRUPAL_VERSION'];
     yield 'INSTALL_COMMAND_WRAPPER' => ['INSTALL_COMMAND_WRAPPER'];
     yield 'INSTALL_TOOLS' => ['INSTALL_TOOLS'];
+    yield 'INSTALL_RENOVATE_AUTOMERGE' => ['INSTALL_RENOVATE_AUTOMERGE'];
     yield 'INSTALL_EXAMPLES' => ['INSTALL_EXAMPLES'];
     yield 'INSTALL_DEVCONTAINER' => ['INSTALL_DEVCONTAINER'];
     yield 'INSTALL_REMOVE_SELF' => ['INSTALL_REMOVE_SELF'];
@@ -1845,6 +1847,50 @@ final class InstallHelpersTest extends UnitTestCase {
     write_json_file(self::$sut . '/renovate.json', $config, inline_lists: TRUE);
 
     $this->assertSame(File::read($template), File::read(self::$sut . '/renovate.json'), 'renovate.json must keep each list of scalars on 1 line and lay out everything else as JSON_PRETTY_PRINT does, so a project without npm gets only the npm lines removed.');
+  }
+
+  #[DataProvider('dataProviderSetRenovateAutomerge')]
+  public function testSetRenovateAutomerge(bool $automerge, ?string $content, ?string $expected): void {
+    chdir(self::$sut);
+
+    if ($content !== NULL) {
+      File::dump('renovate.json', $content);
+    }
+
+    set_renovate_automerge($automerge);
+
+    if ($expected === NULL) {
+      $this->assertFileDoesNotExist('renovate.json');
+
+      return;
+    }
+
+    $this->assertSame($expected, File::read('renovate.json'));
+  }
+
+  public static function dataProviderSetRenovateAutomerge(): \Iterator {
+    // An unchanged value leaves the file as it is, layout included.
+    $on = '{"automerge": true, "enabledManagers": ["npm"]}';
+
+    yield 'missing file' => [FALSE, NULL, NULL];
+    yield 'on, unchanged' => [TRUE, $on, $on];
+    yield 'turned off' => [FALSE, $on, "{\n    \"automerge\": false,\n    \"enabledManagers\": [\"npm\"]\n}\n"];
+    yield 'turned on' => [TRUE, '{"automerge": false}', "{\n    \"automerge\": true\n}\n"];
+    yield 'added when missing' => [FALSE, '{"enabledManagers": ["npm"]}', "{\n    \"enabledManagers\": [\"npm\"],\n    \"automerge\": false\n}\n"];
+  }
+
+  /**
+   * Turning automerge off changes only the 'automerge' line of the template.
+   */
+  public function testSetRenovateAutomergeKeepsTemplateLayout(): void {
+    chdir(self::$sut);
+    $template = File::read(self::rootDir() . '/renovate.json');
+    File::dump('renovate.json', $template);
+
+    set_renovate_automerge(FALSE);
+
+    $this->assertSame(str_replace("\n    \"automerge\": true,\n", "\n    \"automerge\": false,\n", $template), File::read('renovate.json'));
+    $this->assertNotSame($template, File::read('renovate.json'), 'The template turns automerge on at the top level.');
   }
 
   /**

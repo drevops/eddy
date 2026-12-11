@@ -111,6 +111,51 @@ final class InstallMainTest extends UnitTestCase {
     ];
   }
 
+  /**
+   * @param array<string, string> $answers
+   *   The answers that replace the defaults, keyed by prompt.
+   * @param bool|null $expected
+   *   The expected top-level 'automerge' of 'renovate.json', or NULL when the
+   *   project has no 'renovate.json'.
+   * @param bool $expected_prompt
+   *   Whether the automerge prompt is expected in the output.
+   */
+  #[DataProvider('dataProviderMainRenovateAutomerge')]
+  public function testMainRenovateAutomerge(array $answers, ?bool $expected, bool $expected_prompt): void {
+    self::envSetMultiple(self::answers($answers));
+
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+
+    $this->assertSame($expected_prompt, str_contains($output, 'Automerge Renovate updates'), 'The automerge prompt shows only with Renovate.');
+
+    if ($expected === NULL) {
+      $this->assertFileDoesNotExist(self::$sut . '/renovate.json');
+
+      return;
+    }
+
+    $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
+    $this->assertIsArray($config);
+    $this->assertSame($expected, $config['automerge'] ?? NULL);
+  }
+
+  public static function dataProviderMainRenovateAutomerge(): \Iterator {
+    yield 'on' => [[], TRUE, TRUE];
+    yield 'off' => [['renovate_automerge' => 'false'], FALSE, TRUE];
+    yield 'without Renovate' => [['tools' => 'phpcs', 'renovate_automerge' => 'false'], NULL, FALSE];
+  }
+
+  public function testMainRenovateAutomergeUnanswered(): void {
+    self::envSetMultiple(self::answers());
+    self::envUnsetMultiple(['INSTALL_RENOVATE_AUTOMERGE']);
+
+    $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+
+    $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
+    $this->assertIsArray($config);
+    $this->assertTrue($config['automerge'] ?? NULL, 'Automerge defaults to on.');
+  }
+
   public function testMainReadsBranchesAndRepository(): void {
     self::envSetMultiple(self::answers() + ['INSTALL_BRANCHES' => '2.x,3.x', 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets']);
 
@@ -161,7 +206,7 @@ final class InstallMainTest extends UnitTestCase {
 
     // 'remove_self' stays answered, so the repository copy is kept.
     yield 'every prompt but remove_self' => [
-      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'examples', 'devcontainer', 'proceed'],
+      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'proceed'],
       ['my_extension.info.yml', 'my_extension.module', 'phpstan.neon'],
       ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
       ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'My Extension (my_extension) is ready.'],
@@ -205,6 +250,7 @@ final class InstallMainTest extends UnitTestCase {
       'drupal_version' => '11',
       'command_wrapper' => 'ahoy',
       'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit',
+      'renovate_automerge' => 'true',
       'examples' => 'false',
       'devcontainer' => 'false',
       'remove_self' => 'false',

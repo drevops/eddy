@@ -239,6 +239,12 @@ final class InstallTest extends FunctionalTestCase {
       ],
     ];
 
+    yield 'renovate_automerge_off' => [
+      [
+        'renovate_automerge' => 'false',
+      ],
+    ];
+
     yield 'no_audit' => [
       [
         'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
@@ -553,6 +559,7 @@ final class InstallTest extends FunctionalTestCase {
       'drupal_version' => '10,11',
       'command_wrapper' => 'ahoy',
       'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit',
+      'renovate_automerge' => 'true',
       'examples' => 'false',
       'devcontainer' => 'false',
       'remove_self' => 'true',

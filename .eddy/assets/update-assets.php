@@ -179,6 +179,10 @@ press "\r"
 expect "Tools"
 press "\r"
 
+# Confirm: Automerge Renovate updates - accept the default "Yes".
+expect "Automerge Renovate updates"
+press "\r"
+
 # Confirm: Keep example lifecycle scripts - accept the default "No".
 expect "Keep example lifecycle scripts"
 press "\r"
