@@ -49,7 +49,7 @@ if ($fail_rank === NULL) {
 }
 
 if (!isset(locked_packages('build/composer.lock', 'version')['drupal/sdc_devel'])) {
-  FAIL('The build does not install drupal/sdc_devel. Add it to "require-dev" in composer.dev.json, then run assemble again.');
+  FAIL('The build does not install drupal/sdc_devel. Add "sdc_devel" to "extra.eddy.tools" in composer.dev.json when it lists the tools, or "drupal/sdc_devel" to its "require-dev" otherwise, then run assemble again.');
 }
 
 // Assemble links each top-level entry that the project has when it runs, so a
