@@ -20,6 +20,7 @@ set -euo pipefail
 # from the version before it, and '__unset' removes a field. Each version is
 # expanded over the one before it, so a version that shares its commit with
 # the previous one still has a 'source'.
+# shellcheck disable=SC2016
 expand='.packages["drevops/eddy-tooling"] // []
   | reduce .[] as $entry ({previous: {}, versions: []};
       (.previous + $entry | with_entries(select(.value != "__unset"))) as $expanded
