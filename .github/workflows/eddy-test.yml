@@ -66,44 +66,25 @@ jobs:
         if: runner.os == 'Windows'
         run: git config --global core.autocrlf false
 
-      # The tests build every project under the system temp directory, which is
-      # on the slower C: drive of a Windows runner. RUNNER_TEMP is on D:.
-      - name: Move temporary files to the D drive (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          {
-            echo "TEMP=${RUNNER_TEMP}"
-            echo "TMP=${RUNNER_TEMP}"
-            echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}\\composer-cache"
-          } >> "$GITHUB_ENV"
-
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
+      # The tests build every project under the system temp directory, which is
+      # on the slower C: drive of a Windows runner. RUNNER_TEMP is on D:.
+      - name: Move temporary files to the D drive (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: .eddy/ci/set-windows-temp.sh
+
       - name: Upgrade sqlite3 (Linux)
         if: matrix.group != 'p0' && runner.os == 'Linux'
-        run: |
-          wget https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz -O /tmp/sqlite.tar.gz
-          tar -xzf /tmp/sqlite.tar.gz -C /tmp
-          cd /tmp/sqlite-autoconf-3450300
-          ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
-          make && sudo make install
-          sudo ldconfig
+        run: .eddy/ci/upgrade-sqlite.sh
 
       - name: Upgrade sqlite3 (macOS)
         if: matrix.group != 'p0' && runner.os == 'macOS'
-        run: |
-          brew install sqlite3
-          brew_prefix=$(brew --prefix sqlite3)
-          echo "${brew_prefix}/bin" >> "$GITHUB_PATH"
-          {
-            echo "LDFLAGS=-L${brew_prefix}/lib"
-            echo "CPPFLAGS=-I${brew_prefix}/include"
-            echo "PKG_CONFIG_PATH=${brew_prefix}/lib/pkgconfig"
-          } >> "$GITHUB_ENV"
+        run: .eddy/ci/upgrade-sqlite.sh
 
       # p5 swaps the coverage driver for the real xdebug extension so the
       # XDebug toggle can be tested end-to-end.
@@ -123,50 +104,20 @@ jobs:
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
           AHOY_VERSION: 3.0.2
-        run: |
-          case "${RUNNER_ARCH}" in
-            X64) architecture=amd64 ;;
-            ARM64) architecture=arm64 ;;
-            *) echo "::error::No Ahoy release asset for the ${RUNNER_ARCH} architecture."; exit 1 ;;
-          esac
-          # macOS ships 'shasum' rather than the coreutils 'sha256sum'.
-          case "${RUNNER_OS}" in
-            Linux) file="ahoy-bin-linux-${architecture}-static"; binary=ahoy; checksum=(sha256sum) ;;
-            macOS) file="ahoy-bin-darwin-${architecture}"; binary=ahoy; checksum=(shasum -a 256) ;;
-            Windows) file="ahoy-bin-windows-${architecture}.exe"; binary=ahoy.exe; checksum=(sha256sum) ;;
-            *) echo "::error::No Ahoy release asset for ${RUNNER_OS}."; exit 1 ;;
-          esac
-          dir="${RUNNER_TOOL_CACHE}/ahoy"
-          mkdir -p "${dir}"
-          cd "${dir}" || exit 1
-          base="https://github.com/ahoy-cli/ahoy/releases/download/v${AHOY_VERSION}"
-          # GitHub's release downloads fail now and then with a non-standard
-          # status, such as 618, which curl doesn't retry by default.
-          download() { curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "$1"; }
-          download "${base}/${file}"
-          download "${base}/ahoy_${AHOY_VERSION}_checksums.txt"
-          grep "  ${file}\$" "ahoy_${AHOY_VERSION}_checksums.txt" | "${checksum[@]}" -c -
-          mv "${file}" "${binary}"
-          chmod +x "${binary}"
-          echo "${dir}" >> "$GITHUB_PATH"
+        run: .eddy/ci/install-ahoy.sh
 
       - name: Start Chromium (selenium backend, Linux only)
         if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4')
-        run: |
-          docker run -d --name chromium -p 4444:4444 selenium/standalone-chromium:latest@sha256:8c5a8629c96104c0d73df94c6437af9ab9059c4e16aa32e35b330b7d77defe0b
-          for _ in $(seq 1 30); do curl -s http://localhost:4444/status | grep -q '"ready": true' && break; sleep 1; done
-          curl -s http://localhost:4444/status | grep -q '"ready": true' || { echo 'ERROR: Chromium failed to become ready after 30 seconds.'; exit 1; }
+        run: .eddy/ci/start-chromium.sh selenium/standalone-chromium:latest@sha256:8c5a8629c96104c0d73df94c6437af9ab9059c4e16aa32e35b330b7d77defe0b
 
       - name: Install Google Chrome (chromedriver backend, macOS)
         if: runner.os == 'macOS' && matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4')
-        run: '[ -d "/Applications/Google Chrome.app" ] || brew install --cask google-chrome'
+        run: .eddy/ci/install-chrome.sh
 
       - name: Start chromedriver (chromedriver backend)
         if: matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4')
         shell: bash
-        run: |
-          ./scripts/eddy-tooling
-          vendor/bin/eddy-browser-start
+        run: .eddy/ci/start-chromedriver.sh
 
       - name: Install PHP test dependencies
         run: composer install --no-interaction
@@ -199,9 +150,8 @@ jobs:
 
       - name: Run PHP tests with coverage
         if: matrix.group == 'p0'
-        run: composer test-coverage -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        run: .eddy/ci/run-tests.sh --coverage
         shell: bash
-        working-directory: .eddy/tests
         env:
           GROUP: ${{ matrix.group }}
           # Windows has no POSIX file modes or shell, which the posix group tests.
@@ -213,9 +163,8 @@ jobs:
       # counts lines such as the shebang as missed.
       - name: Run PHP tests
         if: matrix.group != 'p0'
-        run: composer test -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        run: .eddy/ci/run-tests.sh
         shell: bash
-        working-directory: .eddy/tests
         env:
           GROUP: ${{ matrix.group }}
           EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
@@ -279,24 +228,12 @@ jobs:
       - name: Download the Prompty release named in the marker
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' install.php)"
-          [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::The @embed-start marker of install.php names no Prompty version."; exit 1; }
-          echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
-          gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+        run: .eddy/ci/download-prompty.sh
 
-      # 'gpg' accepts any key in its keyring, so the signature must come from
-      # the pinned fingerprint of the Prompty signing key.
       - name: Verify the Prompty release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh attestation verify .prompty/embed.php --repo AlexSkrypnyk/prompty
-          gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
-          gpg --batch --status-fd 1 --verify .prompty/SHA256SUMS.asc .prompty/SHA256SUMS > .prompty/gpg-status.txt
-          grep -q '^\[GNUPG:\] VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D ' .prompty/gpg-status.txt || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} is not signed by the Prompty signing key."; exit 1; }
-          cd .prompty
-          sha256sum --ignore-missing -c SHA256SUMS
+        run: .eddy/ci/verify-prompty.sh
 
       - name: Check the embedded code
         run: php .prompty/embed.php --check install.php --sums .prompty/SHA256SUMS
@@ -304,15 +241,7 @@ jobs:
       # Proves that the check above fails on a changed copy, so it can't pass
       # without checking anything.
       - name: Check that a changed copy fails
-        run: |
-          cp install.php .prompty/changed.php
-          sed -i '/@embed-start/{n;s/^/ /;}' .prompty/changed.php
-          if php .prompty/embed.php --check .prompty/changed.php --sums .prompty/SHA256SUMS > .prompty/changed.txt; then
-            echo '::error::The check passed on a changed copy of install.php.'
-            exit 1
-          fi
-          cat .prompty/changed.txt
-          grep -q 'FAIL  The embedded code does not match the marker hash' .prompty/changed.txt
+        run: .eddy/ci/check-prompty-changed-copy.sh
 
   eddy-test-site:
     name: Test site
@@ -375,6 +304,38 @@ jobs:
       - name: Check documentation accessibility
         run: npm run test:accessibility
         working-directory: .eddy/docs
+
+  eddy-test-ci-scripts:
+    name: Test CI scripts
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read the scripts and their tests.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        working-directory: .eddy/ci/tests
+
+      - name: Check coding standards with ShellCheck
+        run: npm run lint
+        working-directory: .eddy/ci/tests
+
+      - name: Test CI scripts
+        run: npm test
+        working-directory: .eddy/ci/tests
 
   eddy-test-workflows:
     name: Test workflows
