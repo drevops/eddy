@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<ruleset name="custom">
+    <description>Custom PHPCS Standard, based on Drupal standards.</description>
+
+    <!-- #;< EXTENSION_MODULE -->
+    <file>web/modules/custom</file>
+    <!-- #;> EXTENSION_MODULE -->
+    <!-- #;< EXTENSION_THEME -->
+    <file>web/themes/custom</file>
+    <!-- #;> EXTENSION_THEME -->
+
+    <rule ref="Drupal"/>
+    <rule ref="DrupalPractice"/>
+    <rule ref="DrevOps"/>
+    <rule ref="PHPCompatibility"/>
+    <rule ref="Generic.PHP.RequireStrictTypes"/>
+
+    <arg name="extensions" value="inc,info,install,module,php,profile,test,theme"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <arg name="parallel" value="75"/>
+    <!-- Lint code against the minimum PHP version required in composer.json. -->
+    <config name="testVersion" value="8.3"/>
+
+    <!-- Exclude front-end assets. -->
+    <exclude-pattern>.*\/node_modules\/.*</exclude-pattern>
+    <exclude-pattern>*\.min\.*</exclude-pattern>
+
+    <!-- Force no empty lines after function opening brace. -->
+    <rule ref="Squiz.WhiteSpace.FunctionOpeningBraceSpace">
+        <type>warning</type>
+    </rule>
+
+    <!-- Force no empty lines before control structure closing. -->
+    <rule ref="Squiz.WhiteSpace.ControlStructureSpacing.SpacingBeforeClose">
+        <type>warning</type>
+    </rule>
+
+    <!-- Force no empty lines after control structure closing. -->
+    <rule ref="Squiz.WhiteSpace.ControlStructureSpacing.LineAfterClose">
+        <type>warning</type>
+    </rule>
+
+    <!-- Allow long array lines in tests. -->
+    <rule ref="Drupal.Arrays.Array.LongLineDeclaration">
+        <exclude-pattern>*.Test\.php</exclude-pattern>
+        <exclude-pattern>*.TestCase\.php</exclude-pattern>
+        <exclude-pattern>*.test</exclude-pattern>
+    </rule>
+</ruleset>

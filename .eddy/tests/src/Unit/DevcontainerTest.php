@@ -445,7 +445,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     // The Rector cache sits in the build, so the build volume holds it.
     $this->assertStringContainsString("\$cache_dir = __DIR__ . '/.rector';", File::read(self::$sut . '/rector.php'));
-    $this->assertMatchesRegularExpression("/^\\s+'rector\\.php',\$/m", File::read(self::toolingDir() . '/src/eddy-assemble'), 'eddy-assemble must copy rector.php into the build.');
+    $this->assertContains('rector.php', \DrevOps\Eddy\Tooling\TOOL_CONFIG_FILES, 'eddy-assemble must copy rector.php into the build.');
   }
 
   /**

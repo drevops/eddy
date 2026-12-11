@@ -52,6 +52,13 @@ final class AssembleTest extends UnitTestCase {
   protected array $writtenContent = [];
 
   /**
+   * The source of each copied file, keyed by destination.
+   *
+   * @var array<string, string>
+   */
+  protected array $copiedFiles = [];
+
+  /**
    * Build mocks and expected passthru sequence for an assemble run.
    *
    * @param array $config
@@ -297,6 +304,10 @@ final class AssembleTest extends UnitTestCase {
       if (str_contains($file, 'default.settings.php') || str_contains($file, 'index.php') || str_contains($file, 'bootstrap.php')) {
         return "<?php\n";
       }
+      // The base manifest and the configuration files that the tooling ships.
+      if (str_starts_with(self::slashPath($file), self::slashPath(self::toolingDir()) . '/')) {
+        return \file_get_contents($file);
+      }
       return '';
     });
 
@@ -322,7 +333,12 @@ final class AssembleTest extends UnitTestCase {
       return 100;
     });
 
-    $this->mockFunction('copy', fn(): bool => $config['failing_call'] !== 'copy');
+    $this->copiedFiles = [];
+    $this->mockFunction('copy', function (string $source, string $destination) use ($config): bool {
+      $this->copiedFiles[$destination] = $source;
+
+      return $config['failing_call'] !== 'copy';
+    });
 
     $this->symlinkedItems = [];
     $this->mockFunction('symlink', function (string $target, string $link) use ($config): bool {
@@ -1040,6 +1056,59 @@ final class AssembleTest extends UnitTestCase {
     $this->assertArrayNotHasKey('drevops/eddy-tooling', $build_json['require-dev']);
     $this->assertSame(['drupal/coder' => $patch], $build_json['extra']['patches']);
     $this->assertArrayNotHasKey('eddy', $build_json['extra']);
+  }
+
+  #[DataProvider('dataProviderAssembleUsesToolingDefaults')]
+  public function testAssembleUsesToolingDefaults(string $type, string $custom_dir, string $other_dir): void {
+    self::envSet('DRUPAL_VERSION', '11');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    $this->setupAssembleMocks([
+      'extension_type' => $type,
+      'dev_composer_json' => [
+        'require-dev' => ['drevops/eddy-tooling' => '~1.4.0', 'drupal/coder' => '^9', 'drush/drush' => FALSE],
+        'extra' => ['eddy' => ['tools' => ['phpcs', 'phpunit']]],
+      ],
+      // The project's own 'phpunit.xml' replaces the tooling copy.
+      'tool_files' => ['phpunit.xml', 'phpstan.neon'],
+    ]);
+
+    $output = $this->runCommand('eddy-assemble');
+
+    $this->assertStringContainsString('Selected tools: phpcs, phpunit.', $output);
+    $this->assertStringContainsString('Used the tooling copy of phpcs.xml.', $output);
+    $this->assertStringNotContainsString('Used the tooling copy of phpunit.xml.', $output);
+
+    $last_write = end($this->capturedBuildComposerJson);
+    $this->assertIsString($last_write);
+    $build_json = json_decode($last_write, TRUE);
+    $this->assertIsArray($build_json);
+    /** @var array{'require-dev': array<string, string>, config: array{'allow-plugins': array<string, bool>}, extra: array<string, mixed>} $build_json */
+
+    $this->assertSame('^9', $build_json['require-dev']['drupal/coder'], 'The project constraint replaces the base one.');
+    $this->assertArrayHasKey('phpunit/phpunit', $build_json['require-dev'], 'The base supplies the packages of a selected tool.');
+    $this->assertArrayNotHasKey('mglaman/phpstan-drupal', $build_json['require-dev'], 'The packages of a tool that is not selected stay out.');
+    $this->assertArrayNotHasKey('drush/drush', $build_json['require-dev'], 'A package set to false stays out.');
+    $this->assertArrayNotHasKey('drevops/eddy-tooling', $build_json['require-dev']);
+    $this->assertArrayNotHasKey('phpstan/extension-installer', $build_json['config']['allow-plugins']);
+    $this->assertSame(10, $build_json['extra']['phpcodesniffer-search-depth']);
+    $this->assertArrayNotHasKey('eddy', $build_json['extra']);
+
+    $this->assertArrayHasKey('build/phpcs.xml', $this->writtenContent);
+    $phpcs = $this->writtenContent['build/phpcs.xml'];
+    $this->assertStringContainsString('<file>' . $custom_dir . '</file>', $phpcs);
+    $this->assertStringNotContainsString($other_dir, $phpcs);
+    $this->assertStringNotContainsString('#;', $phpcs);
+    $this->assertSame('phpunit.xml', $this->copiedFiles['build/phpunit.xml'] ?? NULL, 'The project file replaces the tooling copy.');
+    $this->assertArrayNotHasKey('build/phpunit.xml', $this->writtenContent);
+    $this->assertArrayNotHasKey('build/phpstan.neon', $this->writtenContent, 'The tooling copy of a tool that is not selected stays out.');
+    $this->assertArrayNotHasKey('build/phpstan.neon', $this->copiedFiles, 'The project file of a tool that is not selected stays out.');
+  }
+
+  public static function dataProviderAssembleUsesToolingDefaults(): \Iterator {
+    yield 'module' => ['module', 'web/modules/custom', 'web/themes/custom'];
+    yield 'theme' => ['theme', 'web/themes/custom', 'web/modules/custom'];
   }
 
   #[DataProvider('dataProviderAssembleDrupalVersionDefault')]
