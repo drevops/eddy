@@ -16,7 +16,7 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-if ! published="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"; then
+if ! published="$(published_releases "${GITHUB_REPOSITORY}")"; then
   fail "Could not list the releases of ${GITHUB_REPOSITORY}."
 fi
 if grep -qxF "${RELEASE_VERSION}" <<<"${published}"; then

@@ -27,6 +27,11 @@ on:
       - 'feature/**'
     paths:
       - '.devcontainer/**'
+      - '.eddy/ci/install-goss.sh'
+      - '.eddy/ci/lib.sh'
+      - '.eddy/ci/read-template-tag.sh'
+      - '.eddy/ci/save-digest.sh'
+      - '.eddy/ci/set-image-name.sh'
       - '.eddy/devcontainer/**'
       - '.eddy/tests/src/Functional/DevcontainerProjectTest.php'
       - '.eddy/tooling/src/**'

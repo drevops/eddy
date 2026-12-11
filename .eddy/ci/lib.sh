@@ -35,6 +35,12 @@ highest_version() {
   { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1
 }
 
+# Print the tags of the published releases of a repository, pre-releases
+# included.
+published_releases() {
+  gh release list --repo "${1}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName'
+}
+
 # Print 'draft', 'published' or 'none' for the release of a tag in the
 # repository that GH_REPO names.
 release_state() {

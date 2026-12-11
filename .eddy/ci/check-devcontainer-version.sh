@@ -20,7 +20,7 @@ set -euo pipefail
 [ "${GITHUB_REF}" = "refs/heads/${DEFAULT_BRANCH}" ] || fail "Release the images from '${DEFAULT_BRANCH}', not from '${GITHUB_REF}'."
 [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "'${RELEASE_VERSION}' is not a version such as 5.4.0 or 5.4.0-rc.1."
 
-if ! published="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"; then
+if ! published="$(published_releases "${GITHUB_REPOSITORY}")"; then
   fail "Could not list the releases of ${GITHUB_REPOSITORY}."
 fi
 if grep -qxF "${RELEASE_VERSION}" <<<"${published}"; then

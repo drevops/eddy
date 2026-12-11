@@ -178,6 +178,32 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'majors in any order' => [['12', '10'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
   }
 
+  /**
+   * A pull request that changes a script of the build job builds the images.
+   *
+   * The build job runs scripts from '.eddy/ci/', which source its 'lib.sh',
+   * and the workflow starts on a pull request only for the paths it lists.
+   */
+  public function testWorkflowBuildsOnScriptChange(): void {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
+    $paths = self::value($workflow, 'on', 'pull_request', 'paths');
+    $this->assertIsArray($paths);
+
+    $scripts = ['.eddy/ci/lib.sh'];
+
+    foreach ((array) self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build-image', 'steps') as $step) {
+      if (is_array($step) && is_string($step['run'] ?? NULL) && preg_match_all('#\.eddy/ci/[\w-]+\.sh#', $step['run'], $matches) > 0) {
+        $scripts = array_merge($scripts, $matches[0]);
+      }
+    }
+
+    $this->assertGreaterThan(1, count($scripts), 'The build job must run a script from .eddy/ci/.');
+
+    foreach (array_unique($scripts) as $script) {
+      $this->assertContains($script, $paths, sprintf('A pull request that changes %s must start the workflow.', $script));
+    }
+  }
+
   public function testWorkflowBuildsEveryPhpVersion(): void {
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
