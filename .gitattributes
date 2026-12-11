@@ -8,6 +8,7 @@
 # .ahoy.yml          export-ignore
 #;> DEV_AHOY
 #;< DEV_CSPELL
+# .cspell-project-words.txt export-ignore
 # .cspell.json       export-ignore
 #;> DEV_CSPELL
 #;< DEV_DEVCONTAINER

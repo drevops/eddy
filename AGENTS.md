@@ -308,7 +308,7 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 ## Code Quality Tools
 
 <!-- #;< DEV_CSPELL -->
-- **CSpell**: Spell checking across the codebase (config at `.cspell.json`)
+- **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
 <!-- #;> DEV_CSPELL -->
 <!-- #;< DEV_PHPCS -->
 - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards

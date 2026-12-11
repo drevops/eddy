@@ -1,0 +1,8 @@
+@@ -71,7 +71,6 @@
+ qrcode
+ qrencode
+ rector
+-renovatebot
+ ruleset
+ sarif
+ semgrep

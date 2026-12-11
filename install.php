@@ -88,6 +88,11 @@ const DEVCONTAINER_NAME_TOKEN = '__EDDY_DEVCONTAINER_NAME__';
  */
 const DEVCONTAINER_IMAGE_PATTERN = '#ghcr\.io/drevops/eddy-devcontainer-php[\d.]+:(?<tag>[^"@\s]+)(?:@sha256:[0-9a-f]{64})?#';
 
+/**
+ * The word list that '.cspell.json' and the gitlab_templates CSpell job read.
+ */
+const CSPELL_PROJECT_WORDS_FILE = '.cspell-project-words.txt';
+
 // phpcs:disable
 // @embed-start class=Prompty version=1.4.0 mode=compact sha256=5538879936bc7adaf484c8aa6fb149b9ae2838d36eec8b4efae10f6e5ee7ab91 embedder=a9c7169cf017860e9767face93cbe8cef00253ebea24ff8cee5e92ad284b5754
 /**
@@ -496,7 +501,7 @@ function drupal_version_php_versions(): array {
  *
  * An 'EXTENSION_<TYPE>' block holds the lines that only that type has. 'files'
  * lists the template files that only that type uses, and 'cspell_words' the
- * words they bring into the CSpell 'words' of '.cspell.json'.
+ * words they bring into '.cspell-project-words.txt'.
  *
  * The example extension is a module, so the files of its service, its settings
  * form and their tests are the module's. A theme's own file is its '.theme'
@@ -1456,6 +1461,7 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', 'CLAUDE.md');
   uncomment_line('.gitattributes', '.claude');
   uncomment_line('.gitattributes', '.ahoy.yml');
+  uncomment_line('.gitattributes', '.cspell-project-words.txt');
   uncomment_line('.gitattributes', '.cspell.json');
   uncomment_line('.gitattributes', '.devcontainer');
   uncomment_line('.gitattributes', '.editorconfig');
@@ -1906,9 +1912,9 @@ function quality_tools_note(array $languages): string {
  * names the tool among other items, is rewritten instead. 'replacements' maps
  * the template text to the text without the tool.
  *
- * JSON holds no markers, so 'cspell_words' lists the words that the tool
- * brings into the CSpell 'words' of '.cspell.json', such as the vendors of
- * its packages, when no other file uses them.
+ * A word list holds no markers, so 'cspell_words' lists the words that the
+ * tool brings into '.cspell-project-words.txt', such as the vendors of its
+ * packages, when no other file uses them.
  *
  * @return array<string, array{
  *   token: string,
@@ -1998,7 +2004,7 @@ function tool_specs(): array {
     ],
     'cspell' => [
       'token' => 'DEV_CSPELL',
-      'files' => ['.cspell.json'],
+      'files' => ['.cspell.json', '.cspell-project-words.txt'],
       'dirs' => [],
       'composer_dev' => [],
       'composer_allow_plugins' => [],
@@ -3139,36 +3145,20 @@ function remove_special_comments(): void {
 }
 
 /**
- * Deduplicate the CSpell `words` allowlist after bulk replacements.
+ * Deduplicate and sort '.cspell-project-words.txt' after bulk replacements.
  *
- * Scaffold placeholders (alexskrypnyk, yournamespace, yourproject) are also
- * present in the CSpell `words` array; the global rename inside
- * `process_internal()` rewrites them all to the extension machine name,
- * producing duplicate entries. Read, deduplicate, sort, and write back.
+ * The file lists the scaffold placeholders (alexskrypnyk, yournamespace,
+ * yourproject), and the global rename in 'process_internal()' rewrites each
+ * of them to the extension machine name.
  */
 function normalize_cspell_words(): void {
-  $config = read_json_file('.cspell.json');
-  $raw_words = $config['words'] ?? NULL;
+  $words = read_cspell_project_words();
 
-  if ($config === NULL || !is_array($raw_words)) {
+  if ($words === NULL) {
     return;
   }
 
-  $deduped = [];
-
-  foreach ($raw_words as $w) {
-    if (!is_string($w)) {
-      continue;
-    }
-
-    $deduped[strtolower($w)] ??= $w;
-  }
-
-  $words = array_values($deduped);
-  sort($words, SORT_FLAG_CASE | SORT_STRING);
-  $config['words'] = $words;
-
-  write_json_file('.cspell.json', $config);
+  write_cspell_project_words($words);
 }
 
 /**
@@ -3237,7 +3227,7 @@ function extension_type_cspell_words(array $types): array {
 }
 
 /**
- * Remove words from the CSpell 'words' of '.cspell.json' that no file uses.
+ * Remove words from '.cspell-project-words.txt' that no file uses.
  *
  * A word stays while a project file still uses it, such as a word in the
  * extension name or in a kept 'install.php'.
@@ -3246,30 +3236,82 @@ function extension_type_cspell_words(array $types): array {
  *   The words to remove once unused.
  */
 function remove_unused_cspell_words(array $words): void {
-  $config = read_json_file('.cspell.json');
-  $cspell_words = $config['words'] ?? NULL;
+  $cspell_words = read_cspell_project_words();
 
-  if ($config === NULL || !is_array($cspell_words) || $words === []) {
+  if ($cspell_words === NULL || $words === []) {
     return;
   }
 
   $used = [];
 
   foreach (get_files() as $file) {
-    if (basename($file) !== '.cspell.json') {
+    if (basename($file) !== CSPELL_PROJECT_WORDS_FILE) {
       $used += cspell_text_words((string) file_get_contents($file));
     }
   }
 
   $unused = array_diff(array_map(strtolower(...), $words), array_keys($used));
-  $kept = array_values(array_filter($cspell_words, static fn(mixed $word): bool => !is_string($word) || !in_array(strtolower($word), $unused, TRUE)));
+  $kept = array_values(array_filter($cspell_words, static fn(string $word): bool => !in_array(strtolower($word), $unused, TRUE)));
 
   if ($kept === $cspell_words) {
     return;
   }
 
-  $config['words'] = $kept;
-  write_json_file('.cspell.json', $config);
+  write_cspell_project_words($kept);
+}
+
+/**
+ * Read the words of '.cspell-project-words.txt'.
+ *
+ * Blank lines and lines that start with '#' hold no word, as CSpell reads
+ * the file.
+ *
+ * @return list<string>|null
+ *   The words, or NULL when the file is missing.
+ */
+function read_cspell_project_words(): ?array {
+  if (!file_exists(CSPELL_PROJECT_WORDS_FILE)) {
+    return NULL;
+  }
+
+  $raw = file_get_contents(CSPELL_PROJECT_WORDS_FILE);
+
+  if ($raw === FALSE) {
+    // @codeCoverageIgnoreStart
+    return NULL;
+    // @codeCoverageIgnoreEnd
+  }
+
+  $words = [];
+
+  foreach (explode("\n", $raw) as $line) {
+    $line = trim($line);
+
+    if ($line === '' || str_starts_with($line, '#')) {
+      continue;
+    }
+
+    $words[] = $line;
+  }
+
+  return $words;
+}
+
+/**
+ * Write words to '.cspell-project-words.txt', 1 per line.
+ *
+ * The words are lowercased, deduplicated and sorted byte by byte, the order
+ * of the word list that the gitlab_templates CSpell job writes, so that list
+ * can replace the file as it is.
+ *
+ * @param array<string> $words
+ *   The words.
+ */
+function write_cspell_project_words(array $words): void {
+  $words = array_values(array_unique(array_map(strtolower(...), $words)));
+  sort($words, SORT_STRING);
+
+  file_put_contents(CSPELL_PROJECT_WORDS_FILE, $words === [] ? '' : implode("\n", $words) . "\n");
 }
 
 /**

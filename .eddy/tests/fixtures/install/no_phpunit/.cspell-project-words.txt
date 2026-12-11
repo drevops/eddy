@@ -1,0 +1,56 @@
+@@ -4,18 +4,14 @@
+ autoloading
+ autoupdate
+ backlink
+-behat
+ behaviour
+-browserkit
+ browsertest
+ bubbleable
+ checkstyle
+-chromedriver
+ chromium
+ cloudflare
+ cloudflared
+ cobertura
+-codecov
+ codespaces
+ commandfiles
+ contribs
+@@ -32,7 +28,6 @@
+ fffd
+ force_crystal
+ gnomovision
+-headful
+ hookspec
+ icanon
+ iexten
+@@ -45,9 +40,7 @@
+ langcode
+ langid
+ linkit
+-lullabot
+ mglaman
+-mikey
+ multisite
+ myextension
+ nohup
+@@ -59,7 +52,6 @@
+ phpcodesniffer
+ phpcompatibility
+ phpcs
+-phpspec
+ phpstan
+ phpstorm
+ phpunit
+@@ -85,10 +77,8 @@
+ twigcs
+ twigcsfixer
+ updatedb
+-vfsstream
+ vincentlanglet
+ waxc
+-webdriver
+ webroot
+ yoyodyne
+ zizmor
