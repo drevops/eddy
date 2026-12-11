@@ -56,18 +56,34 @@ final class CiScriptsTest extends UnitTestCase {
   public static function dataProviderStepProvidesScriptEnvironment(): \Iterator {
     foreach (glob(self::rootDir() . '/.github/workflows/eddy-*.yml') ?: [] as $file) {
       $workflow = Yaml::parse(File::read($file));
-      $workflow_env = array_keys((array) ($workflow['env'] ?? []));
 
-      foreach ((array) ($workflow['jobs'] ?? []) as $job_id => $job) {
-        $job_env = array_keys((array) ($job['env'] ?? []));
+      if (!is_array($workflow) || !is_array($workflow['jobs'] ?? NULL)) {
+        continue;
+      }
+
+      $workflow_env = is_array($workflow['env'] ?? NULL) ? array_keys($workflow['env']) : [];
+
+      foreach ($workflow['jobs'] as $job_id => $job) {
+        if (!is_array($job) || !is_array($job['steps'] ?? NULL)) {
+          continue;
+        }
+
+        $job_env = is_array($job['env'] ?? NULL) ? array_keys($job['env']) : [];
         $earlier = [];
 
-        foreach ((array) ($job['steps'] ?? []) as $step) {
+        foreach ($job['steps'] as $step) {
+          if (!is_array($step)) {
+            continue;
+          }
+
           $run = is_string($step['run'] ?? NULL) ? $step['run'] : '';
 
           if (preg_match('#^(?:\.\./)*\.eddy/ci/([\w-]+\.sh)\b#', $run, $matches) === 1) {
-            $provided = array_merge($workflow_env, $job_env, array_keys((array) ($step['env'] ?? [])), $earlier);
-            yield sprintf('%s %s %s', basename($file), $job_id, $step['name'] ?? $matches[1]) => [$matches[1], array_values(array_unique(array_map(strval(...), $provided)))];
+            $step_env = is_array($step['env'] ?? NULL) ? array_keys($step['env']) : [];
+            $name = is_string($step['name'] ?? NULL) ? $step['name'] : $matches[1];
+            $provided = array_merge($workflow_env, $job_env, $step_env, $earlier);
+
+            yield sprintf('%s %s %s', basename($file), $job_id, $name) => [$matches[1], array_values(array_unique(array_map(strval(...), $provided)))];
           }
 
           $earlier = array_merge($earlier, self::writtenEnvironment($run));
@@ -112,7 +128,8 @@ final class CiScriptsTest extends UnitTestCase {
         return [];
       }
 
-      // A script names what it writes in an "Output: 'NAME' in GITHUB_ENV" line.
+      // A script names what it writes in an "Output: 'NAME' in GITHUB_ENV"
+      // line.
       preg_match_all("/'([A-Z][A-Z0-9_]+)' in GITHUB_ENV/", File::read($script), $names);
 
       return $names[1];
