@@ -12,11 +12,11 @@ setup() {
 
   # The mirror holds '.eddy/tooling/' at its root.
   export TOOLING_ORIGIN="${BATS_TEST_TMPDIR}/tooling"
-  fixture_git_repo "${TOOLING_ORIGIN}" 'composer.json={}' 'src/eddy-assemble=assemble' 'README.md=~1.3.0' >/dev/null
+  fixture_git_repo "${TOOLING_ORIGIN}" 'composer.json={}' 'composer.dev.json=old' 'src/eddy-assemble=assemble' 'README.md=~1.3.0' >/dev/null
   git -C "${TOOLING_ORIGIN}" tag '1.3.2'
 
   printf '{"require-dev": {"drevops/eddy-tooling": "~1.3.0"}}\n' >composer.dev.json
-  GITHUB_SHA="$(fixture_git_repo "${WORK_DIR}" '.eddy/tooling/composer.json={}' '.eddy/tooling/src/eddy-assemble=assemble' '.eddy/tooling/README.md=~1.3.2')"
+  GITHUB_SHA="$(fixture_git_repo "${WORK_DIR}" '.eddy/tooling/composer.json={}' '.eddy/tooling/composer.dev.json=new' '.eddy/tooling/src/eddy-assemble=assemble' '.eddy/tooling/README.md=~1.3.2')"
   export GITHUB_SHA
 
   # The fetch of the mirror reads the local copy, and every other git call
@@ -176,7 +176,7 @@ mock_attestation() {
   run "${CI_DIR}/check-tooling-release.sh"
 
   assert_failure
-  assert_output_contains "::error::Tooling 1.3.2, the newest release that '~1.3.0' allows, does not hold '.eddy/tooling/' of 5.5.0, apart from 'README.md'. Release the tooling and raise the constraint first."
+  assert_output_contains "::error::Tooling 1.3.2, the newest release that '~1.3.0' allows, does not hold '.eddy/tooling/' of 5.5.0, apart from 'README.md' and 'composer.dev.json'. Release the tooling and raise the constraint first."
 }
 
 @test "Fails when the release adds a file to the tooling" {
