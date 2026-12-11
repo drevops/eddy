@@ -214,10 +214,15 @@ final class StartTest extends UnitTestCase {
   }
 
   public static function dataProviderStartChecksServedContent(): \Iterator {
+    yield '200 response' => [['HTTP/1.1 200 OK'], TRUE];
     yield '302 response' => [['HTTP/1.1 302 Found'], TRUE];
+    yield '403 response of a front page that needs a login' => [['HTTP/1.1 403 Forbidden'], TRUE];
+    yield '404 response' => [['HTTP/1.0 404 Not Found'], TRUE];
     yield 'no headers' => [FALSE, FALSE];
     yield 'status 500' => [['HTTP/1.1 500 Internal Server Error'], FALSE];
+    yield 'status 503' => [['HTTP/1.1 503 Service Unavailable'], FALSE];
     yield 'empty headers' => [[], FALSE];
+    yield 'not a status line' => [['Content-Type: text/html'], FALSE];
   }
 
   public function testStartWaitsUntilServerAccepts(): void {
