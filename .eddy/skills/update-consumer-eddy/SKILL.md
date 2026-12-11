@@ -257,7 +257,7 @@ cd ../../../..
 
 The Drupal versions stay the ones the project tests now, even when Step 4 adds or drops a major. With the change in both renders, the merge would apply none of it. A 4.x installer also mishandles `12`: 4.19.0 rejects it, which leaves Step 7 without a base, 4.17.0 and 4.18.0 write it into the assemble default, and earlier releases ignore it.
 
-Pass only the tools that the installed version offers, which its `php install.php --help` lists under `INSTALL_TOOLS`. An installer rejects a tool it doesn't know, such as `audit` or `release_drafter` in a release before the one that added it, and Step 7 then runs without a base.
+Pass only the tools that the installed version offers, which the `--help` of its installer lists under the tools variable (see Step 4 for the script name and prefix). An installer rejects a tool it doesn't know, such as `audit` or `release_drafter` in a release before the one that added it, and Step 7 then runs without a base.
 
 With the same branches in both renders, the merge leaves the project's branch filters alone. A release before 5.0.0-alpha2 doesn't read `INSTALL_BRANCHES` and filters on `1.x`, so with such a base, a branch filter that differs from the project's `push` branches, such as a `pull_request` filter, can conflict in Step 8.
 
