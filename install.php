@@ -186,7 +186,7 @@ function main(array $argv): int {
       'renovate_automerge',
       'Automerge Renovate updates',
       default: TRUE,
-      description: 'GitHub merges each Renovate pull request once the checks that branch protection requires pass. On a branch with no required checks, it merges as soon as the pull request opens.',
+      description: 'GitHub merges each Renovate pull request once the checks that branch protection requires pass. On a branch with no required checks, it can merge as soon as the pull request opens.',
     )
     ->when(static fn(array $answers): bool => in_array('renovate', (array) $answers['tools'], TRUE))
     ->confirm(

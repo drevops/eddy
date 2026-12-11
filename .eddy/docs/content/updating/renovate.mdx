@@ -43,7 +43,7 @@ With this configuration, Renovate works like this:
 
 The installer asks **Automerge Renovate updates** when you keep Renovate, and the answer sets the top-level `automerge` of `renovate.json`. With `true`, Renovate turns on GitHub's auto-merge for each pull request. `deps/runtime` and `deps/lock-file-maintenance` wait for you to merge them, because both can change the packages your extension ships.
 
-Auto-merge waits only for the checks that branch protection requires. On a branch without required checks, GitHub merges a Renovate pull request when it opens, before CI reports.
+Auto-merge waits only for the checks that branch protection requires. On a branch without required checks, GitHub can merge a Renovate pull request when it opens, before CI reports.
 
 To use automerge:
 
