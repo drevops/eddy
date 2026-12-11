@@ -29,7 +29,7 @@ Run each tool through its `make` wrapper, never the binary directly:
 - **PHPCS / PHPCBF**: `make lint` / `make lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
 <!-- #;> DEV_PHPCS -->
 <!-- #;< DEV_PHPSTAN -->
-- **PHPStan**: `make lint` - never `vendor/bin/phpstan`.
+- **PHPStan**: `make lint`, and `make phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 <!-- #;> DEV_PHPSTAN -->
 <!-- #;< DEV_RECTOR -->
 - **Rector**: `make lint` (dry-run) / `make lint-fix` - never `vendor/bin/rector`.
@@ -62,7 +62,7 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 - **PHPCS / PHPCBF**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
 <!-- #;> DEV_PHPCS -->
 <!-- #;< DEV_PHPSTAN -->
-- **PHPStan**: `ahoy lint` - never `vendor/bin/phpstan`.
+- **PHPStan**: `ahoy lint`, and `ahoy phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 <!-- #;> DEV_PHPSTAN -->
 <!-- #;< DEV_RECTOR -->
 - **Rector**: `ahoy lint` (dry-run) / `ahoy lint-fix` - never `vendor/bin/rector`.
@@ -128,6 +128,9 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 <!-- #;< DEV_SDC -->
 - `make lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
 <!-- #;> DEV_SDC -->
+<!-- #;< DEV_PHPSTAN -->
+- `make phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
+<!-- #;> DEV_PHPSTAN -->
 <!-- #;> DEV_MAKEFILE -->
 <!-- #;< DEV_AHOY -->
 - `ahoy lint` - Run all linting tools
@@ -135,6 +138,9 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 <!-- #;< DEV_SDC -->
 - `ahoy lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
 <!-- #;> DEV_SDC -->
+<!-- #;< DEV_PHPSTAN -->
+- `ahoy phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
+<!-- #;> DEV_PHPSTAN -->
 <!-- #;> DEV_AHOY -->
 
 **Testing:**
@@ -314,7 +320,7 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
 <!-- #;> DEV_PHPCS -->
 <!-- #;< DEV_PHPSTAN -->
-- **PHPStan**: Static analysis with Drupal extensions
+- **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
 <!-- #;> DEV_PHPSTAN -->
 <!-- #;< DEV_RECTOR -->
 - **Rector**: Automated refactoring and deprecation fixes

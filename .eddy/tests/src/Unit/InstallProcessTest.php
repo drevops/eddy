@@ -419,7 +419,7 @@ final class InstallProcessTest extends UnitTestCase {
       ['phpstan.neon'],
       ['mglaman/phpstan-drupal', 'phpstan/extension-installer'],
       [],
-      ['vendor/bin/phpstan'],
+      ['vendor/bin/phpstan', 'eddy-phpstan-baseline', 'phpstan-baseline'],
     ];
 
     yield 'rector' => [

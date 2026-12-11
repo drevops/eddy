@@ -6,7 +6,7 @@
  - **Jest**: `ahoy test-javascript` - never `npx jest`.
  - **Drush**: `ahoy drush <command>` - never `build/vendor/bin/drush` directly.
  
-@@ -44,13 +43,7 @@
+@@ -45,13 +44,7 @@
  
  **Testing:**
  - `ahoy test` - Run all tests
@@ -20,7 +20,7 @@
  
  ### Drupal Commands
  
-@@ -59,13 +52,12 @@
+@@ -60,13 +53,12 @@
  
  ### Diagnostics
  
@@ -35,7 +35,7 @@
  - `config/schema/` - Configuration schema definitions
  - `build/` - Assembled Drupal codebase (symlinked extension)
  - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
-@@ -76,7 +68,6 @@
+@@ -77,7 +69,6 @@
  
  - **Service-based architecture**: Main functionality in services registered via `*.services.yml`
  - **Configuration-driven**: Uses Drupal configuration system with schema validation
@@ -43,7 +43,7 @@
  - **Form integration**: Admin forms in `src/Form/` for configuration
  
  ## Environment Variables
-@@ -84,9 +75,6 @@
+@@ -85,9 +76,6 @@
  - `DRUPAL_VERSION` - Target Drupal version (e.g., `10`, `11`, `11@alpha`, `12@beta`). Defaults to `extra.eddy.drupal-version` in `composer.dev.json`
  - `WEBSERVER_HOST` - Development server host (default: localhost)
  - `WEBSERVER_PORT` - Development server port. Auto-discovered from range 8000-8099 and written to `.env` if not already set

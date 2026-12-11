@@ -158,6 +158,18 @@ To fix the issues that have an automatic fix, run the fixers:
 ahoy lint-fix
 ```
 
+### PHPStan baseline
+
+`phpstan-baseline.neon` in the project root lists the errors that PHPStan ignores. `phpstan.neon` includes it, and Drupal.org GitLab CI reads the same file, so both ignore the same errors.
+
+To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
+
+```bash
+ahoy phpstan-baseline
+```
+
+Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+
 ### Validating Single Directory Components
 
 [SDC Devel](https://www.drupal.org/project/sdc_devel) validates the `*.component.yml` definitions and Twig templates in `components/`. It runs on the provisioned site, so `lint` leaves it out. After you add a `components` directory, assemble, start and provision the site again, so the build links the directory and Drupal finds the components. Assembling stops the PHP server, and starting it brings the site back.

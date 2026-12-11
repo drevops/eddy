@@ -42,6 +42,7 @@ final class ToolingConstraintTest extends UnitTestCase {
     'eddy-info xdebug' => '1.0.0',
     'eddy-lint-sdc' => '1.2.0',
     'eddy-login' => '1.0.4',
+    'eddy-phpstan-baseline' => '1.4.0',
     'eddy-provision' => '1.0.0',
     'eddy-start' => '1.0.0',
     'eddy-stop' => '1.0.0',

@@ -85,6 +85,17 @@
  ```
  
 @@ -165,6 +203,10 @@
+ To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
+ 
+ ```bash
++make phpstan-baseline
++```
++
++```bash
+ ahoy phpstan-baseline
+ ```
+ 
+@@ -177,6 +219,10 @@
  To validate the components:
  
  ```bash
@@ -95,7 +106,7 @@
  ahoy lint-sdc
  ```
  
-@@ -177,6 +219,10 @@
+@@ -189,6 +235,10 @@
  To run every test:
  
  ```bash
@@ -106,7 +117,7 @@
  ahoy test
  ```
  
-@@ -185,6 +231,13 @@
+@@ -197,6 +247,13 @@
  To run 1 test suite:
  
  ```bash
@@ -120,7 +131,7 @@
  ahoy test-unit                    # Run Unit tests
  ahoy test-kernel                  # Run Kernel tests
  ahoy test-functional              # Run Functional tests
-@@ -198,6 +251,13 @@
+@@ -210,6 +267,13 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -134,7 +145,7 @@
  ahoy start
  ahoy provision
  ahoy test-functional-javascript
-@@ -211,6 +271,13 @@
+@@ -223,6 +287,13 @@
  To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`:
  
  ```bash
@@ -148,7 +159,7 @@
  WEBSERVER_HOST=0.0.0.0 ahoy start
  ahoy provision
  WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
-@@ -226,6 +293,14 @@
+@@ -238,6 +309,14 @@
  ### Running specific tests
  
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:

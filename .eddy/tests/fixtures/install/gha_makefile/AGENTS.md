@@ -1,4 +1,4 @@
-@@ -8,58 +8,58 @@
+@@ -8,59 +8,59 @@
  
  ## Development Commands
  
@@ -11,7 +11,7 @@
 +Run each tool through its `make` wrapper, never the binary directly:
  
 -- **PHPCS / PHPCBF**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
--- **PHPStan**: `ahoy lint` - never `vendor/bin/phpstan`.
+-- **PHPStan**: `ahoy lint`, and `ahoy phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 -- **Rector**: `ahoy lint` (dry-run) / `ahoy lint-fix` - never `vendor/bin/rector`.
 -- **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
 -- **SDC Devel**: `ahoy lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
@@ -21,7 +21,7 @@
 -- **Jest**: `ahoy test-javascript` - never `npx jest`.
 -- **Drush**: `ahoy drush <command>` - never `build/vendor/bin/drush` directly.
 +- **PHPCS / PHPCBF**: `make lint` / `make lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
-+- **PHPStan**: `make lint` - never `vendor/bin/phpstan`.
++- **PHPStan**: `make lint`, and `make phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 +- **Rector**: `make lint` (dry-run) / `make lint-fix` - never `vendor/bin/rector`.
 +- **Twig CS Fixer**: `make lint` / `make lint-fix` - never `vendor/bin/twig-cs-fixer`.
 +- **SDC Devel**: `make lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
@@ -54,9 +54,11 @@
 -- `ahoy lint` - Run all linting tools
 -- `ahoy lint-fix` - Auto-fix coding standards violations
 -- `ahoy lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
+-- `ahoy phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
 +- `make lint` - Run all linting tools
 +- `make lint-fix` - Auto-fix coding standards violations
 +- `make lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
++- `make phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
  
  **Testing:**
 -- `ahoy test` - Run all tests
@@ -90,7 +92,7 @@
  
  ## Project Structure
  
-@@ -98,11 +98,11 @@
+@@ -99,11 +99,11 @@
  
  ## Development Workflow
  

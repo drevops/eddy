@@ -73,6 +73,20 @@ npm run lint-fix`}
 
 Review the changes before you commit them. When an automatic fix is wrong, adjust the tool's configuration to suppress the issue or change the fix.
 
+## PHPStan baseline
+
+A [baseline](https://phpstan.org/user-guide/baseline) lists the PHPStan errors to ignore, so you can adopt a stricter level and fix the existing errors over time. Your `phpstan.neon` includes `phpstan-baseline.neon` from the project root. [Drupal.org CI](../continuous-integration/drupal-ci.mdx) reads the same file, so both CIs ignore the same errors.
+
+To write every error that PHPStan reports into the baseline, assemble the codebase, then run the following command:
+
+<CommandTabs
+  make={`make phpstan-baseline`}
+  ahoy={`ahoy phpstan-baseline`}
+  none={`vendor/bin/eddy-phpstan-baseline`}
+/>
+
+Run the command again after you fix an error, so the baseline drops it, and commit `phpstan-baseline.neon`. [`eddy-phpstan-baseline`](tooling.mdx#eddy-phpstan-baseline) covers the rest of its behavior.
+
 ## Spelling
 
 CSpell checks prose, code and inline code in Markdown, and skips fenced code blocks. An unknown word fails the check. To make CSpell accept a word:

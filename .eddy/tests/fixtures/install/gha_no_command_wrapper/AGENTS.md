@@ -1,4 +1,4 @@
-@@ -8,58 +8,30 @@
+@@ -8,59 +8,30 @@
  
  ## Development Commands
  
@@ -10,7 +10,7 @@
 -Run each tool through its `ahoy` wrapper, never the binary directly:
 -
 -- **PHPCS / PHPCBF**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
--- **PHPStan**: `ahoy lint` - never `vendor/bin/phpstan`.
+-- **PHPStan**: `ahoy lint`, and `ahoy phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 -- **Rector**: `ahoy lint` (dry-run) / `ahoy lint-fix` - never `vendor/bin/rector`.
 -- **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
 -- **SDC Devel**: `ahoy lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
@@ -41,6 +41,7 @@
 -- `ahoy lint` - Run all linting tools
 -- `ahoy lint-fix` - Auto-fix coding standards violations
 -- `ahoy lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
+-- `ahoy phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
 +Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
  
 -**Testing:**
@@ -67,7 +68,7 @@
  
  ## Project Structure
  
-@@ -69,7 +41,7 @@
+@@ -70,7 +41,7 @@
  - `config/schema/` - Configuration schema definitions
  - `build/` - Assembled Drupal codebase (symlinked extension)
  - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
@@ -76,7 +77,7 @@
  - `scripts/` - Custom lifecycle hooks: post-assemble (`assemble-*.sh`), post-provision (`provision-*.sh`), post-start (`start-*.sh`), and pre-stop (`stop-*.sh`). Run automatically during each phase in lexicographic order; non-zero exit aborts the parent. Excluded from distribution archives via `.gitattributes`
  
  ## Architecture
-@@ -92,17 +64,16 @@
+@@ -93,17 +64,16 @@
  - `XDEBUG` - Set to `1` to start the development server with XDebug step-debugging
  - `CLOUDFLARE_TUNNEL` - Set to `1` to expose the development server through a public Cloudflare quick tunnel. `start` writes the tunnel URL to `.env` as `TUNNEL_URL`
  - `SDC_DEVEL_FAIL_LEVEL` - Least severe Single Directory Component finding that fails `vendor/bin/eddy-lint-sdc`: `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` or `debug`. Defaults to `warning`

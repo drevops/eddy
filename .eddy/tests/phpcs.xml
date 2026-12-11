@@ -22,6 +22,7 @@
     <file>../tooling/src/helpers.php</file>
     <file>../tooling/src/eddy-info</file>
     <file>../tooling/src/eddy-lint-sdc</file>
+    <file>../tooling/src/eddy-phpstan-baseline</file>
     <file>../tooling/src/eddy-login</file>
     <file>../tooling/src/eddy-provision</file>
     <file>../tooling/src/eddy-qrcode</file>

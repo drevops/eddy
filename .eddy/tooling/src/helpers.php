@@ -1996,6 +1996,30 @@ function default_drupal_version(string $dev_manifest = 'composer.dev.json'): str
 }
 
 /**
+ * The PHPStan baseline of the project, as Drupal.org GitLab CI names it.
+ */
+const PHPSTAN_BASELINE = 'phpstan-baseline.neon';
+
+/**
+ * Write the PHPStan baseline that the build's 'phpstan.neon' includes.
+ *
+ * The file includes the project's baseline through its link in the
+ * extension's directory of the build, so the paths in the baseline resolve
+ * against that directory. Without a project baseline the file is empty, as
+ * PHPStan fails on a missing include.
+ *
+ * @param string $build_dir
+ *   The build directory.
+ * @param string $extension_path
+ *   The extension's directory, relative to the build directory.
+ */
+function phpstan_baseline_include(string $build_dir, string $extension_path): void {
+  $content = is_file(PHPSTAN_BASELINE) ? sprintf("includes:\n  - %s/%s\n", $extension_path, PHPSTAN_BASELINE) : '';
+
+  file_write_or_fail($build_dir . '/' . PHPSTAN_BASELINE, $content);
+}
+
+/**
  * Run a drush command.
  *
  * @param string $command

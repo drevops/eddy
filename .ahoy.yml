@@ -106,6 +106,12 @@ commands:
     cmd: vendor/bin/eddy-lint-sdc
   #;> DEV_SDC
 
+  #;< DEV_PHPSTAN
+  phpstan-baseline:
+    usage: Generate the PHPStan baseline in phpstan-baseline.neon.
+    cmd: vendor/bin/eddy-phpstan-baseline
+  #;> DEV_PHPSTAN
+
   test:
     usage: Run all tests.
     cmd: |

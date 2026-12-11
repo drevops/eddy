@@ -398,6 +398,10 @@ if (is_file($version_specific_phpunit)) {
   copy_or_fail($version_specific_phpunit, $build_dir . '/phpunit.xml');
 }
 
+if (is_file('phpstan.neon')) {
+  phpstan_baseline_include($build_dir, sprintf('web/%s/custom/%s', $type_dir, $extension_name));
+}
+
 PASS('Tools configuration files copied.');
 
 TASK("Symlinking extension's code.");

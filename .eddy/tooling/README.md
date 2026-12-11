@@ -15,7 +15,7 @@ The installer reads the version constraint from `composer.dev.json`:
 
 ```json
 "require-dev": {
-    "drevops/eddy-tooling": "~1.3.2"
+    "drevops/eddy-tooling": "~1.4.0"
 }
 ```
 
@@ -35,6 +35,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-provision`     | Install Drupal on the assembled site and enable the extension.                                                          |
 | `eddy-login`         | Print a one-time login link without opening it in a browser, and draw it as a QR code when `LOGIN_QRCODE` is on.         |
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
+| `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
 | `eddy-browser-stop`  | Stop the WebDriver backend.                                                                                             |

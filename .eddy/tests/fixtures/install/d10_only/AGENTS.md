@@ -1,4 +1,4 @@
-@@ -120,7 +120,6 @@
+@@ -121,7 +121,6 @@
  - **GitHub Actions**: `.github/workflows/test.yml` and deployment
  - **Matrix testing**:
    - Drupal 10 on PHP 8.3-8.4

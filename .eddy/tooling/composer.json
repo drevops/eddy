@@ -27,6 +27,7 @@
         "src/eddy-info",
         "src/eddy-lint-sdc",
         "src/eddy-login",
+        "src/eddy-phpstan-baseline",
         "src/eddy-provision",
         "src/eddy-qrcode",
         "src/eddy-start",
