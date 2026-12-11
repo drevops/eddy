@@ -37,7 +37,7 @@ The installer records what it installed in `vendor/eddy-tooling.json`, and runs 
 
 Otherwise it exits without running Composer and adds almost no time before each command.
 
-A local checkout keeps its patch release until `vendor/` is removed. CI installs from scratch and takes the newest patch release on every run. To take the newest patch release locally and keep `vendor/`, delete `vendor/eddy-tooling.json`. The installer reinstalls the package on its next run.
+A local checkout keeps its patch release until `vendor/` is removed. CI installs from scratch and takes the newest patch release on every run. The log of each CI run's "Install the tooling" step names that release. `make info`, `ahoy info` and `vendor/bin/eddy-info` print the release your checkout holds. To take the newest patch release locally and keep `vendor/`, delete `vendor/eddy-tooling.json`. The installer reinstalls the package on its next run.
 
 The package requires PHP 8.3 or newer, so every CI job and local build that installs it needs that PHP too.
 
@@ -87,6 +87,7 @@ These pages describe each command in detail:
 | `drush`             | The Drush version of the build.                                                               |
 | `node`              | The Node.js version.                                                                          |
 | `npm`               | The npm version.                                                                              |
+| `tooling-version`   | The installed version of `drevops/eddy-tooling`, such as `1.4.0`.                             |
 | `webserver-host`    | The webserver host, from `WEBSERVER_HOST`.                                                     |
 | `webserver-port`    | The webserver port, from `WEBSERVER_PORT`.                                                     |
 | `site-url`          | The site URL: the tunnel URL when a [tunnel](tunnel.mdx) is up, the webserver URL otherwise.  |

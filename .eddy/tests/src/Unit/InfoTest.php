@@ -87,8 +87,10 @@ final class InfoTest extends UnitTestCase {
       files: [
         $drush_bin => TRUE,
         self::PROJECT_ROOT . '/build' => TRUE,
+        self::PROJECT_ROOT . '/vendor/composer/installed.json' => TRUE,
       ],
       info_files: ['your_extension.info.yml'],
+      file_contents: [self::PROJECT_ROOT . '/vendor/composer/installed.json' => '{"packages": [{"name": "drevops/eddy-tooling", "version": "1.4.0"}]}'],
     );
 
     $output = $this->runInfoSummary();
@@ -97,7 +99,7 @@ final class InfoTest extends UnitTestCase {
     $this->assertStringContainsString('PHP version:        8.3.14 (/usr/bin/php)', $output);
     $this->assertStringContainsString('Composer:           2.7.7', $output);
     $this->assertStringContainsString('Drush:              13.3.0', $output);
-    $this->assertStringContainsString('Node / npm:         20.18.0 / 10.8.2', $output);
+    $this->assertStringContainsString("Node / npm:         20.18.0 / 10.8.2\nEddy tooling:       1.4.0\n", $output);
     $this->assertStringContainsString('Webserver host:     example.com (env)', $output);
     $this->assertStringContainsString('Webserver port:     9001 (env)', $output);
     $this->assertStringContainsString('Site URL:           http://example.com:9001', $output);
@@ -201,6 +203,7 @@ final class InfoTest extends UnitTestCase {
     $this->assertStringContainsString('Composer:           -', $output);
     $this->assertStringContainsString('Drush:              -', $output);
     $this->assertStringContainsString('Node / npm:         - / -', $output);
+    $this->assertStringContainsString('Eddy tooling:       -', $output);
     $this->assertStringContainsString('Webserver host:     localhost (default)', $output);
     $this->assertStringContainsString('Webserver port:     8000 (default)', $output);
     $this->assertStringContainsString('Site URL:           http://localhost:8000', $output);
@@ -480,6 +483,29 @@ final class InfoTest extends UnitTestCase {
     yield 'backend from the environment over .env' => ['webdriver-backend', ['WEBDRIVER_BACKEND' => 'chromedriver'], 'chromedriver'];
     yield 'host from .env' => ['webdriver-host', [], '10.0.0.5'];
     yield 'host from the environment over .env' => ['webdriver-host', ['WEBDRIVER_HOST' => 'host.docker.internal'], 'host.docker.internal'];
+  }
+
+  #[DataProvider('dataProviderInfoToolingVersion')]
+  public function testInfoToolingVersion(?string $installed, string $expected): void {
+    $installed_file = self::PROJECT_ROOT . '/vendor/composer/installed.json';
+
+    $this->setupInfoMocks(
+      shell_exec_map: ['*' => ''],
+      files: $installed === NULL ? [] : [$installed_file => TRUE],
+      file_contents: $installed === NULL ? [] : [$installed_file => $installed],
+    );
+
+    $this->assertSame($expected . "\n", $this->runInfoField('tooling-version', 0));
+  }
+
+  public static function dataProviderInfoToolingVersion(): \Iterator {
+    yield 'release' => ['installed' => '{"packages": [{"name": "drupal/coder", "version": "9.0.1"}, {"name": "drevops/eddy-tooling", "version": "1.4.0"}]}', 'expected' => '1.4.0'];
+    yield 'branch' => ['installed' => '{"packages": [{"name": "drevops/eddy-tooling", "version": "dev-main"}]}', 'expected' => 'dev-main'];
+    yield 'no installed.json' => ['installed' => NULL, 'expected' => '-'];
+    yield 'invalid installed.json' => ['installed' => 'not json', 'expected' => '-'];
+    yield 'package absent' => ['installed' => '{"packages": [{"name": "drupal/coder", "version": "9.0.1"}]}', 'expected' => '-'];
+    yield 'empty version' => ['installed' => '{"packages": [{"name": "drevops/eddy-tooling", "version": ""}]}', 'expected' => '-'];
+    yield 'version not a string' => ['installed' => '{"packages": [{"name": "drevops/eddy-tooling", "version": 1}]}', 'expected' => '-'];
   }
 
   public function testInfoFieldModeUnknownFieldPrintsDashAndExits1(): void {

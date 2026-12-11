@@ -94,7 +94,9 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
-        run: ./scripts/eddy-tooling
+        run: |
+          ./scripts/eddy-tooling
+          echo "drevops/eddy-tooling version: $(vendor/bin/eddy-info tooling-version)"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -296,7 +298,9 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
-        run: ./scripts/eddy-tooling
+        run: |
+          ./scripts/eddy-tooling
+          echo "drevops/eddy-tooling version: $(vendor/bin/eddy-info tooling-version)"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
