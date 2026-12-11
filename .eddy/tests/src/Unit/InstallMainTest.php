@@ -261,7 +261,7 @@ final class InstallMainTest extends UnitTestCase {
       'type' => 'module',
       'drupal_version' => '11',
       'command_wrapper' => 'ahoy',
-      'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit',
+      'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       'renovate_automerge' => 'true',
       'examples' => 'false',
       'devcontainer' => 'false',

@@ -293,6 +293,9 @@ function tool_options(): array {
     'functional_javascript' => 'FunctionalJavascript tests',
     'renovate' => 'Renovate',
     'audit' => 'Code scanning',
+    'release_drafter' => 'Release Drafter',
+    'assign_author' => 'Assign author',
+    'pr_template' => 'Pull request template',
   ];
 }
 
@@ -597,7 +600,8 @@ Environment variables (to pre-fill prompts):
                           only the ones to keep to drop the rest. One or more
                           of: phpcs, phpstan, rector, twigcs, sdc_devel,
                           eslint, stylelint, cspell, jest, phpunit,
-                          functional_javascript, renovate, audit.
+                          functional_javascript, renovate, audit,
+                          release_drafter, assign_author, pr_template.
   INSTALL_RENOVATE_AUTOMERGE
                           Automerge Renovate updates: true or false. Defaults
                           to true. Read only when Renovate is kept.
@@ -1582,13 +1586,14 @@ function process_internal(string $extension_name, string $extension_machine_name
     }
   }
 
-  // The template's own copies are scaffold paths, so the project's copies take
-  // their names only after the removal above.
-  @rename('RELEASING.dist.md', 'RELEASING.md');
-  @rename('SECURITY.dist.md', 'SECURITY.md');
-
   remove_tokens_with_content('META');
   remove_special_comments();
+
+  // The template's own copies are scaffold paths, which the marker passes
+  // skip, so the project's copies take their names only after the removal
+  // and the marker passes above.
+  @rename('RELEASING.dist.md', 'RELEASING.md');
+  @rename('SECURITY.dist.md', 'SECURITY.md');
 
   remove_cspell_eddy_paths();
   normalize_cspell_words();
@@ -1923,6 +1928,12 @@ function remove_tools(array $tools_remove): void {
     remove_tokens_with_content('DEV_LINT');
   }
 
+  // '#;< DEV_NO_RELEASE_DRAFTER' marks the release steps that replace the
+  // draft release of Release Drafter.
+  if (!in_array('release_drafter', $tools_remove, TRUE)) {
+    remove_tokens_with_content('DEV_NO_RELEASE_DRAFTER');
+  }
+
   $languages = ['PHP' => $php_lint, 'JavaScript' => $nodejs_lint];
   replace_string_content(quality_tools_note(array_keys($languages)), quality_tools_note(array_keys(array_filter($languages))));
 
@@ -2133,6 +2144,30 @@ function tool_specs(): array {
       'composer_allow_plugins' => [],
       'composer_extra' => [],
       'cspell_words' => ['sarif', 'semgrep'],
+    ],
+    'release_drafter' => [
+      'token' => 'DEV_RELEASE_DRAFTER',
+      'files' => ['.github/workflows/draft-release-notes.yml', '.github/release-drafter.yml'],
+      'dirs' => [],
+      'composer_dev' => [],
+      'composer_allow_plugins' => [],
+      'composer_extra' => [],
+    ],
+    'assign_author' => [
+      'token' => 'DEV_ASSIGN_AUTHOR',
+      'files' => ['.github/workflows/assign-author.yml'],
+      'dirs' => [],
+      'composer_dev' => [],
+      'composer_allow_plugins' => [],
+      'composer_extra' => [],
+    ],
+    'pr_template' => [
+      'token' => 'DEV_PR_TEMPLATE',
+      'files' => ['.github/PULL_REQUEST_TEMPLATE.md'],
+      'dirs' => [],
+      'composer_dev' => [],
+      'composer_allow_plugins' => [],
+      'composer_extra' => [],
     ],
   ];
 }

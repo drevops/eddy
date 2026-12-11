@@ -11,7 +11,7 @@ An Eddy extension runs its CI on [GitHub Actions](https://docs.github.com/en/act
 
 ## The workflows
 
-Your extension gets the following workflows. In the table, your branches are the branches in the workflows' branch filters:
+Your extension gets `Test` and `Deploy`, plus a workflow for each of these installer tools you keep: Release Drafter, Assign author and Code scanning. In the table, your branches are the branches in the workflows' branch filters:
 
 | Workflow                                   | Runs on                                                    | What it does                                                                                                   |
 |--------------------------------------------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
@@ -22,6 +22,8 @@ Your extension gets the following workflows. In the table, your branches are the
 | `Audit` (`audit.yml`)                      | Pushes to your branches, pull requests that target them, a weekly schedule and branch protection changes | Uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning. See [Code scanning](code-scanning.mdx). |
 
 Every workflow grants its token no access at the top and gives each job only the access it needs. Every action is pinned to a full commit SHA, and every checkout keeps no credentials.
+
+The Pull request template tool adds `.github/PULL_REQUEST_TEMPLATE.md`, which GitHub copies into the description of each new pull request.
 
 To build another branch, such as `2.x`, add it to these branch filters:
 
