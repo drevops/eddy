@@ -148,6 +148,7 @@ jobs:
           INSTALL_TOOLS: phpcs,phpunit
           INSTALL_EXAMPLES: 'false'
           INSTALL_DEVCONTAINER: 'false'
+          INSTALL_AGENTS: 'true'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
         run: |
@@ -316,6 +317,7 @@ jobs:
           INSTALL_TOOLS: phpcs,phpunit
           INSTALL_EXAMPLES: 'false'
           INSTALL_DEVCONTAINER: 'false'
+          INSTALL_AGENTS: 'true'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
         run: |

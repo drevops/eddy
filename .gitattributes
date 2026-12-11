@@ -1,9 +1,11 @@
 # Ignore files for distribution archives.
 
 # Uncomment the lines below in your project.
+#;< DEV_AGENTS
 # AGENTS.md          export-ignore
 # CLAUDE.md          export-ignore
 # .claude            export-ignore
+#;> DEV_AGENTS
 #;< DEV_AHOY
 # .ahoy.yml          export-ignore
 #;> DEV_AHOY

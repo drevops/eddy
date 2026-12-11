@@ -14,7 +14,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 - `.eddy/tests/` - PHPUnit suite that validates the scaffold itself: the `install.php` interactive flow, the tooling commands in `.eddy/tooling/src/` with their installer `scripts/eddy-tooling`, and the resulting project structure. Snapshots live under `.eddy/tests/fixtures/install/`.
 - `.eddy/tooling/` - Source of the `drevops/eddy-tooling` Composer package (the `eddy-*` commands). `scripts/eddy-tooling` installs it into `vendor/` as a symlink in this repository, and `eddy-mirror-tooling.yml` mirrors it to the read-only `drevops/eddy-tooling` repository on every push to `main` and to a branch whose name contains `eddy-tooling`. A manual run of the same workflow creates every release on the mirror, with notes from the `create-eddy-tooling-release-notes` skill - see `.eddy/docs/content/contributing/tooling-releases.mdx`.
 - `.eddy/skills/` - Claude Code skills that `install.php` removes with the rest of `.eddy/`:
-  - `update-consumer-eddy/` - the update skill that consumer projects fetch through the "Updating the scaffold" section of their `AGENTS.md`.
+  - `update-consumer-eddy/` - the update skill that consumer projects fetch through the "Updating the scaffold" section of their `AGENTS.md`. A project without the agent files fetches it with the commands in `.eddy/docs/content/updating/README.mdx`.
   - `create-eddy-tooling-release-notes/` - writes the notes of a `drevops/eddy-tooling` release from what each commit changed in `.eddy/tooling/`, grouped by the effect on projects, and replaces the release's default notes once the maintainer approves them. Claude Code discovers skills in `.claude/skills/` only, so when asked for tooling release notes, read `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md` and follow it.
   - `prepare-eddy-release/` - opens the pull request that comes before an Eddy release tag: it writes the notes of the latest `drevops/eddy-tooling` release through `create-eddy-tooling-release-notes`, raises the constraint to that release, updates the dependencies of `composer.dev.json` and the root `package.json`, and pins the dev container image to the released images of the version. When asked to prepare a release, read `.eddy/skills/prepare-eddy-release/SKILL.md` and follow it.
 - `.claude/skills/` - tracks no file. `install.php` leaves it in place for a project's own skills, so a skill added there would ship to every generated project. A new skill for maintaining the scaffold goes into `.eddy/skills/`: `InstallHelpersTest` fails while git tracks anything in `.claude/skills/`.
@@ -50,6 +50,7 @@ Neither leaves a run of blank lines behind. When the lines they delete sit betwe
 | `DEV_NPM`                                           | No tool from `npm_specs()` is selected       |
 | `DEV_AHOY`, `DEV_MAKEFILE`                          | That command wrapper isn't selected          |
 | `DEV_DEVCONTAINER`                                  | "Add a dev container" is answered no         |
+| `DEV_AGENTS`                                        | "Keep AI agent files" is answered no         |
 | `DEV_COMMAND_WRAPPER`                               | No command wrapper is selected               |
 | `DEV_NO_COMMAND_WRAPPER`                            | At least 1 command wrapper is selected       |
 | `META`                                              | Always, since it wraps scaffold-only content |
@@ -124,6 +125,10 @@ A replacement finds nothing once the template text drifts from the every-option 
 5. Document it: the feature lists in `README.md` and `.eddy/docs/content/README.mdx`, the `TOOLS` list of the home page in `.eddy/docs/src/pages/index.js` and the text of the stop in its `STATIONS` that runs the tool, such as the linters of the coding standards stop, the tools table in `.eddy/docs/content/development/coding-standards.mdx`, the Tools row in `.eddy/docs/content/installation.mdx`, and the ignore-failure table in `.eddy/docs/content/continuous-integration/configuration.mdx` when its CI step has a `CI_<TOOL>_IGNORE_FAILURE` variable. `DocumentationTest` fails until that table lists every toggle of `test.yml`.
 6. Add the tool to the Tools list in `.eddy/skills/update-consumer-eddy/SKILL.md`, followed by the file that marks it, such as `` `phpcs` (`phpcs.xml`) ``. `DocumentationTest` fails until it's there, because the update skill would otherwise remove the tool from every project it updates.
 7. Add the tool to `dataProviderProcessRemovesTools()` and `dataProviderProcessRemovesGitattributes()` in `InstallProcessTest`. In `InstallTest`, add it to `defaultAnswers()` and to every `tools` answer other than the empty one of `no_tools`, and add a `no_<tool>` dataset, then regenerate the snapshot fixtures.
+
+## Agent files
+
+"Keep AI agent files" defaults to yes. With no, `install_agents()` removes `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json` and the `DEV_AGENTS` block of `.gitattributes`, and removes `.claude/` when nothing else is in it. It's the first step of `install_steps()`, so the later steps find no `AGENTS.md` to render and no `.claude/settings.json` to trim. The `.claude` rules of `.gitignore` stay, since they keep a contributor's local Claude Code files out of git. The update skill reads the answer from whether `AGENTS.md` exists, so an update never brings the files back.
 
 ## Dev container
 
