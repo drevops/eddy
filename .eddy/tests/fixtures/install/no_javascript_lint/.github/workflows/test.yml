@@ -1,4 +1,4 @@
-@@ -109,12 +109,6 @@
+@@ -111,12 +111,6 @@
          run: vendor/bin/twig-cs-fixer
          continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
  

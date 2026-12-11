@@ -13,7 +13,7 @@
              php-version: 8.5
  
      name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
-@@ -126,40 +122,28 @@
+@@ -128,40 +124,28 @@
  
        matrix:
          include:
