@@ -420,7 +420,7 @@ function drupal_version_options(): array {
  *   The majors to start checked.
  */
 function drupal_version_default(): array {
-  return ['11'];
+  return ['12'];
 }
 
 /**
@@ -564,8 +564,8 @@ Environment variables (to pre-fill prompts):
   INSTALL_MACHINE_NAME    Extension machine name. Defaults to the extension
                           name in lowercase, with underscores for spaces.
   INSTALL_TYPE            Extension type: module or theme. Defaults to module.
-  INSTALL_DRUPAL_VERSION  Target Drupal majors: comma-separated (e.g. 11).
-                          Drupal 11 is targeted by default; CI runs against
+  INSTALL_DRUPAL_VERSION  Target Drupal majors: comma-separated (e.g. 12).
+                          Drupal 12 is targeted by default; CI runs against
                           every selected major. One or more of: 10, 11, 12.
   INSTALL_COMMAND_WRAPPER Command wrapper: ahoy, makefile, or both
                           (comma-separated). Defaults to neither.
