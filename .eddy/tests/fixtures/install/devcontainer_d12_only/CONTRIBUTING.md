@@ -7,7 +7,7 @@
  2. Clone this repository.
  3. Build the site:
  
-@@ -180,7 +182,7 @@
+@@ -192,7 +194,7 @@
  ahoy test
  ```
  
