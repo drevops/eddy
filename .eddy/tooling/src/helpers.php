@@ -2604,13 +2604,23 @@ function tool_specs(): array {
 
   return [
     'phpcs' => $spec('DEV_PHPCS', [
-      'packages' => ['drupal/coder', 'drevops/phpcs-standard', 'dealerdirect/phpcodesniffer-composer-installer', 'phpcompatibility/php-compatibility'],
+      'packages' => [
+        'drupal/coder',
+        'drevops/phpcs-standard',
+        'dealerdirect/phpcodesniffer-composer-installer',
+        'phpcompatibility/php-compatibility',
+      ],
       'allow_plugins' => ['dealerdirect/phpcodesniffer-composer-installer'],
       'extra' => ['phpcodesniffer-search-depth'],
       'config_files' => ['phpcs.xml'],
     ]),
     'phpstan' => $spec('DEV_PHPSTAN', [
-      'packages' => ['mglaman/phpstan-drupal', 'phpstan/phpstan-phpunit', 'phpstan/extension-installer', 'jangregor/phpstan-prophecy'],
+      'packages' => [
+        'mglaman/phpstan-drupal',
+        'phpstan/phpstan-phpunit',
+        'phpstan/extension-installer',
+        'jangregor/phpstan-prophecy',
+      ],
       'allow_plugins' => ['phpstan/extension-installer'],
       'config_files' => ['phpstan.neon'],
       'build_packages' => ['phpstan/phpstan'],
@@ -2631,7 +2641,18 @@ function tool_specs(): array {
     'eslint' => $spec('DEV_ESLINT', [
       'scaffold_mappings' => ['[web-root]/.eslintrc.json'],
       'config_files' => ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore'],
-      'npm_packages' => ['eslint', 'eslint-config-airbnb-base', 'eslint-config-prettier', 'eslint-plugin-import', 'eslint-plugin-jsdoc', 'eslint-plugin-no-jquery', 'eslint-plugin-prettier', 'eslint-plugin-yml', 'prettier', '@homer0/prettier-plugin-jsdoc'],
+      'npm_packages' => [
+        'eslint',
+        'eslint-config-airbnb-base',
+        'eslint-config-prettier',
+        'eslint-plugin-import',
+        'eslint-plugin-jsdoc',
+        'eslint-plugin-no-jquery',
+        'eslint-plugin-prettier',
+        'eslint-plugin-yml',
+        'prettier',
+        '@homer0/prettier-plugin-jsdoc',
+      ],
       'npm_scripts' => ['lint-js', 'lint-fix-js'],
     ]),
     'stylelint' => $spec('DEV_STYLELINT', [
@@ -2649,7 +2670,16 @@ function tool_specs(): array {
       'npm_scripts' => ['test'],
     ]),
     'phpunit' => $spec('DEV_PHPUNIT', [
-      'packages' => ['phpunit/phpunit', 'phpspec/prophecy-phpunit', 'mikey179/vfsstream', 'behat/mink', 'behat/mink-browserkit-driver', 'symfony/browser-kit', 'symfony/css-selector', 'symfony/dom-crawler'],
+      'packages' => [
+        'phpunit/phpunit',
+        'phpspec/prophecy-phpunit',
+        'mikey179/vfsstream',
+        'behat/mink',
+        'behat/mink-browserkit-driver',
+        'symfony/browser-kit',
+        'symfony/css-selector',
+        'symfony/dom-crawler',
+      ],
       'config_files' => ['phpunit.xml'],
       'build_packages' => ['phpunit/phpunit', 'symfony/phpunit-bridge'],
     ]),
@@ -2718,9 +2748,12 @@ function dev_manifest(array $dev_manifest, ?array $tools, string $base_file): ar
 
     if (!is_array($base)) {
       FAIL('Unable to decode %s.', $base_file);
+
+      // @codeCoverageIgnoreStart
+      return $dev_manifest;
+      // @codeCoverageIgnoreEnd
     }
 
-    /** @var array<string, mixed> $base */
     foreach (array_diff_key(tool_specs(), array_flip($tools)) as $spec) {
       foreach ($spec['packages'] as $package) {
         unset($base['require-dev'][$package]);
@@ -2774,8 +2807,8 @@ function dev_removals(array $dev_manifest, ?array $tools): array {
   if ($tools !== NULL) {
     $specs = tool_specs();
     $selected = array_intersect_key($specs, array_flip($tools));
-    $kept = array_merge([], ...array_values(array_column($selected, 'build_packages')));
-    $built = array_merge([], ...array_values(array_column($specs, 'build_packages')));
+    $kept = array_merge([], ...array_column($selected, 'build_packages'));
+    $built = array_merge([], ...array_column($specs, 'build_packages'));
     $removals = array_merge($removals, array_diff($built, $kept));
   }
 
@@ -2857,10 +2890,11 @@ function tool_config_files(?array $tools, string $assets_dir, string $drupal_maj
   }
 
   $selected = array_intersect_key(tool_specs(), array_flip($tools));
-  $config_files = array_merge([], ...array_values(array_column($selected, 'config_files')));
+  $config_files = array_merge([], ...array_column($selected, 'config_files'));
 
-  if (array_merge([], ...array_values(array_column($selected, 'npm_packages'))) !== []) {
-    array_push($config_files, 'package.json', 'package-lock.json');
+  if (array_merge([], ...array_column($selected, 'npm_packages')) !== []) {
+    $config_files[] = 'package.json';
+    $config_files[] = 'package-lock.json';
   }
 
   foreach ($config_files as $file) {
@@ -2916,16 +2950,17 @@ function tool_config_files(?array $tools, string $assets_dir, string $drupal_maj
  */
 function render_tool_config(string $file, string $content, string $extension_type, string $extension_name, array $tools): string {
   $unselected = array_diff_key(tool_specs(), array_flip($tools));
-  $tokens = [$extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME', ...array_column($unselected, 'token')];
-  $content = strip_marker_blocks($content, $tokens);
+  $other_type = $extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME';
+  $content = strip_marker_blocks($content, [$other_type, ...array_column($unselected, 'token')]);
 
   // These lines list both directories, where no marker block fits.
   $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
-  $content = str_replace(
-    ['web/modules/custom web/themes/custom', '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"', "['web/modules/custom', 'web/themes/custom']"],
-    [$dir, '\"' . $dir . '/**/*.css\"', "['" . $dir . "']"],
-    $content,
-  );
+  $both_dirs = [
+    'web/modules/custom web/themes/custom' => $dir,
+    '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
+    "['web/modules/custom', 'web/themes/custom']" => "['" . $dir . "']",
+  ];
+  $content = strtr($content, $both_dirs);
 
   if ($file === 'package.json') {
     $content = str_replace('Drupal module scaffold FE example used for template testing.', 'Provides your_extension functionality.', $content);
@@ -2951,8 +2986,8 @@ function render_tool_config(string $file, string $content, string $extension_typ
  *   encoded again with 2-space indentation.
  */
 function render_package_json(string $content, array $specs): string {
-  $packages = array_merge([], ...array_values(array_column($specs, 'npm_packages')));
-  $scripts_removed = array_merge([], ...array_values(array_column($specs, 'npm_scripts')));
+  $packages = array_merge([], ...array_column($specs, 'npm_packages'));
+  $scripts_removed = array_merge([], ...array_column($specs, 'npm_scripts'));
   $config = json_decode($content, TRUE);
 
   if ($packages === [] || !is_array($config)) {
@@ -2981,7 +3016,7 @@ function render_package_json(string $content, array $specs): string {
   $encoded = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
   // JSON_PRETTY_PRINT indents with 4 spaces, and 'package.json' with 2.
-  return (string) preg_replace_callback('/^ +/m', static fn(array $matches): string => str_repeat(' ', intdiv(strlen($matches[0]), 2)), $encoded) . "\n";
+  return preg_replace_callback('/^ +/m', static fn(array $matches): string => str_repeat(' ', intdiv(strlen($matches[0]), 2)), $encoded) . "\n";
 }
 
 /**

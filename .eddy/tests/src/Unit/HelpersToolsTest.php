@@ -95,10 +95,14 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'unknown name' => [['phpcs', 'phpstna'], '"extra.eddy.tools" in composer.dev.json names unknown tools: phpstna. Known tools: phpcs, phpstan, rector, twigcs, sdc_devel, eslint, stylelint, cspell, jest, phpunit, functional_javascript, renovate, audit.'];
   }
 
+  /**
+   * @param list<string>|null $tools
+   *   The selected tools.
+   */
   #[DataProvider('dataProviderDevManifest')]
   public function testDevManifest(array $dev_manifest, ?array $tools, array $expected): void {
     $base_file = self::$tmp . '/base.json';
-    File::dump($base_file, (string) json_encode(self::BASE_MANIFEST, JSON_THROW_ON_ERROR));
+    File::dump($base_file, json_encode(self::BASE_MANIFEST, JSON_THROW_ON_ERROR));
 
     $this->assertSame($expected, dev_manifest($dev_manifest, $tools, $base_file));
   }
@@ -197,6 +201,10 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'not an object' => ['"text"', 'Unable to decode %s.'];
   }
 
+  /**
+   * @param list<string>|null $tools
+   *   The selected tools.
+   */
   #[DataProvider('dataProviderDevRemovals')]
   public function testDevRemovals(array $dev_manifest, ?array $tools, array $expected): void {
     $this->assertSame($expected, dev_removals($dev_manifest, $tools));
@@ -229,6 +237,10 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'filled nested array stays' => [['a' => ['b' => [], 'c' => [1]]], ['a' => ['c' => [1]]]];
   }
 
+  /**
+   * @param list<string>|null $tools
+   *   The selected tools.
+   */
   #[DataProvider('dataProviderToolConfigFiles')]
   public function testToolConfigFiles(?array $tools, array $project_files, array $tooling_files, string $drupal_major, array $expected): void {
     $assets_dir = self::$tmp . '/assets';
@@ -392,6 +404,10 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'no tools copies nothing the tooling ships' => [[], ['phpcs.xml'], $shipped, '11', []];
   }
 
+  /**
+   * @param list<string> $tools
+   *   The selected tools.
+   */
   #[DataProvider('dataProviderRenderToolConfig')]
   public function testRenderToolConfig(string $type, array $tools, string $expected): void {
     $content = implode("\n", [
@@ -458,6 +474,10 @@ final class HelpersToolsTest extends UnitTestCase {
     ];
   }
 
+  /**
+   * @param list<string> $tokens
+   *   The tokens to strip.
+   */
   #[DataProvider('dataProviderStripMarkerBlocks')]
   public function testStripMarkerBlocks(array $lines, array $tokens, array $expected): void {
     $this->assertSame(implode("\n", $expected), strip_marker_blocks(implode("\n", $lines), $tokens));
