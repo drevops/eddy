@@ -1,0 +1,51 @@
+@@ -21,7 +21,6 @@
+ contribs
+ cweagans
+ ddev
+-dealerdirect
+ devpod
+ docblocks
+ drevops
+@@ -40,13 +39,11 @@
+ initialised
+ isig
+ ixon
+-jangregor
+ lando
+ langcode
+ langid
+ linkit
+ lullabot
+-mglaman
+ mikey
+ multisite
+ myextension
+@@ -53,12 +50,7 @@
+ nohup
+ normalise
+ noscript
+-palantirnet
+ pcov
+-phpcbf
+-phpcodesniffer
+-phpcompatibility
+-phpcs
+ phpspec
+ phpstan
+ phpstorm
+@@ -78,15 +70,12 @@
+ shivammathur
+ simpletest
+ skrypnyk
+-squiz
+ stty
+ testmode
+ trycloudflare
+ twigcs
+-twigcsfixer
+ updatedb
+ vfsstream
+-vincentlanglet
+ waxc
+ webdriver
+ webroot
