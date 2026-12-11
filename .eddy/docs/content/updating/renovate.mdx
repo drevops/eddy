@@ -33,7 +33,7 @@ With this configuration, Renovate works like this:
   - A security fix that a GitHub vulnerability alert raises
   - An image from a registry other than Docker Hub, such as the dev container image. Renovate reads image release dates from Docker Hub only.
 - Minor, patch and digest updates share 1 pull request on the `deps/all` branch. The exception is the packages in the `dependencies` of `package.json`, which share 1 on `deps/runtime`. Major updates of GitHub Actions and Docker images share another on `deps/major-all`.
-- With [automerge](#automerge) on, GitHub merges each pull request after its required checks pass, apart from `deps/runtime` and `deps/lock-file-maintenance`.
+- With [automerge](#automerge) on, GitHub merges each pull request after it meets the branch protection rules, apart from `deps/runtime` and `deps/lock-file-maintenance`.
 - GitHub Actions and Docker images are pinned to SHA digests.
 - Version ranges in `package.json` are bumped to the newest minor or patch release, such as `^1.2` to `^1.3`.
 - Every week, Renovate rebuilds `package-lock.json` from scratch. When the result differs, it opens a pull request from the `deps/lock-file-maintenance` branch to your default branch. That pull request moves the dependencies of your npm packages to the newest releases their ranges allow. Between those pull requests, each of those dependencies stays at its locked version while that version still fits.
@@ -43,7 +43,7 @@ With this configuration, Renovate works like this:
 
 The installer asks **Automerge Renovate updates** when you keep Renovate, and the answer sets the top-level `automerge` of `renovate.json`. With `true`, Renovate turns on GitHub's auto-merge for each pull request. `deps/runtime` and `deps/lock-file-maintenance` wait for you to merge them, because both can change the packages your extension ships.
 
-Auto-merge waits only for the checks that branch protection requires. On a branch without required checks, GitHub can merge a Renovate pull request when it opens, before CI reports.
+Auto-merge waits for what branch protection requires, such as passing checks and an approved review. On a branch without required checks, GitHub can merge a Renovate pull request when it opens, before CI reports.
 
 To use automerge:
 

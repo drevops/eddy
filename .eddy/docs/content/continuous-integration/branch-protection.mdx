@@ -8,7 +8,7 @@ description: Require the CI jobs of every Drupal major you test before a pull re
 
 Set up [branch protection rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) or a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) in GitHub so that the tests must pass before a merge. Without one, a failing CI job doesn't stop a merge.
 
-[Renovate automerge](../updating/renovate.mdx#automerge) relies on these rules too. With automerge on, GitHub merges a Renovate pull request after its required checks pass. On a branch without required checks, GitHub can merge a Renovate pull request when it opens, before CI reports.
+[Renovate automerge](../updating/renovate.mdx#automerge) relies on these rules too. With automerge on, GitHub merges a Renovate pull request after it meets these rules. On a branch without required checks, GitHub can merge a Renovate pull request when it opens, before CI reports.
 
 Require the jobs of every Drupal major you selected in the installer:
 
