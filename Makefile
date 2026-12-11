@@ -86,7 +86,7 @@ help:
 	@#;< DEV_PHPSTAN
 	@echo "phpstan-baseline           - Generate the PHPStan baseline in phpstan-baseline.neon."
 	@#;> DEV_PHPSTAN
-	@echo "provision                 - Provision application within assembled codebase."
+	@echo "provision                  - Provision application within assembled codebase."
 	@echo "reset                      - Reset project to the default state (aliases: delete, destroy)."
 	@echo "start                      - Start development environment (aliases: debug-off, xdebug-off)."
 	@echo "stop                       - Stop development environment."
