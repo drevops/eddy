@@ -8,12 +8,18 @@ use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 
-#[Group('p3')]
+/**
+ * Tests the Ahoy wrapper.
+ *
+ * The test commands need a WebDriver backend, so they run in a different CI
+ * group from the other methods.
+ */
 final class AhoyTest extends ToolingTestCase {
 
   /**
    * Tests the environment commands on a docroot without an assembled site.
    */
+  #[Group('p7')]
   public function testEnvironment(): void {
     // 'info' labels a value that the wrapper exports from .env as '.env'.
     File::dump(self::$sut . '/.env', "WEBSERVER_PORT=8001\nDRUPAL_PROFILE=minimal\n");
@@ -67,7 +73,11 @@ final class AhoyTest extends ToolingTestCase {
     $this->assertStopAndResetLeaveAnotherProject();
   }
 
-  public function testWorkflow(): void {
+  /**
+   * Tests building, provisioning and logging into the site, then linting it.
+   */
+  #[Group('p7')]
+  public function testLifecycle(): void {
     $this->processRun('ahoy', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputNotContains('ENVIRONMENT READY');
@@ -150,6 +160,23 @@ final class AhoyTest extends ToolingTestCase {
     $this->runLintSdc();
 
     $this->runLint();
+  }
+
+  /**
+   * Tests the test commands on a built and provisioned site.
+   */
+  #[Group('p3')]
+  public function testTestCommands(): void {
+    $this->processRun('ahoy', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
+
+    $this->processRun('ahoy', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+
+    $this->processRun('ahoy', ['provision'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('PROVISION COMPLETE');
 
     $this->processRun('ahoy', ['test'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();

@@ -39,8 +39,8 @@ jobs:
         # Job labels include these values, and the ruleset requires each label
         # by name: https://github.com/drevops/eddy/rules/8469831
         os: [ubuntu-latest, macos-latest, windows-latest]
-        group: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5']
-        # Only the FunctionalJavascript groups (p3/p4) use a WebDriver
+        group: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']
+        # Only the FunctionalJavascript groups (p3/p4/p9) use a WebDriver
         # backend, so the excludes run every other group once. macOS and
         # Windows runners have no Docker for the Linux Selenium image, so they
         # run without selenium as well.
@@ -53,6 +53,12 @@ jobs:
           - group: 'p2'
             backend: 'selenium'
           - group: 'p5'
+            backend: 'selenium'
+          - group: 'p6'
+            backend: 'selenium'
+          - group: 'p7'
+            backend: 'selenium'
+          - group: 'p8'
             backend: 'selenium'
           - os: 'macos-latest'
             backend: 'selenium'
@@ -84,7 +90,7 @@ jobs:
           persist-credentials: false
 
       - name: Upgrade sqlite3 (Linux)
-        if: matrix.group != 'p0' && runner.os == 'Linux'
+        if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'Linux'
         run: |
           wget https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz -O /tmp/sqlite.tar.gz
           tar -xzf /tmp/sqlite.tar.gz -C /tmp
@@ -95,7 +101,7 @@ jobs:
           sudo ldconfig
 
       - name: Upgrade sqlite3 (macOS)
-        if: matrix.group != 'p0' && runner.os == 'macOS'
+        if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'macOS'
         run: |
           brew install sqlite3
           brew_prefix=$(brew --prefix sqlite3)
@@ -119,7 +125,7 @@ jobs:
       # Installs the Ahoy release that the dev container image ships, checked
       # against the checksums file of the release.
       - name: Install Ahoy
-        if: matrix.group == 'p3' || matrix.group == 'p5'
+        if: matrix.group == 'p3' || matrix.group == 'p5' || matrix.group == 'p7'
         shell: bash
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
@@ -127,18 +133,18 @@ jobs:
         run: .eddy/ci/install-ahoy.sh
 
       - name: Start Chromium (selenium backend, Linux only)
-        if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4')
+        if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9')
         run: |
           docker run -d --name chromium -p 4444:4444 selenium/standalone-chromium:latest@sha256:8c5a8629c96104c0d73df94c6437af9ab9059c4e16aa32e35b330b7d77defe0b
           for _ in $(seq 1 30); do curl -s http://localhost:4444/status | grep -q '"ready": true' && break; sleep 1; done
           curl -s http://localhost:4444/status | grep -q '"ready": true' || { echo 'ERROR: Chromium failed to become ready after 30 seconds.'; exit 1; }
 
       - name: Install Google Chrome (chromedriver backend, macOS)
-        if: runner.os == 'macOS' && matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4')
+        if: runner.os == 'macOS' && matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9')
         run: '[ -d "/Applications/Google Chrome.app" ] || brew install --cask google-chrome'
 
       - name: Start chromedriver (chromedriver backend)
-        if: matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4')
+        if: matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9')
         shell: bash
         run: |
           ./scripts/eddy-tooling
@@ -173,8 +179,9 @@ jobs:
         run: composer lint
         working-directory: .eddy/tests
 
+      # The unit tests are split between p0 and p6, so both collect coverage.
       - name: Run PHP tests with coverage
-        if: matrix.group == 'p0'
+        if: matrix.group == 'p0' || matrix.group == 'p6'
         run: composer test-coverage -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         shell: bash
         working-directory: .eddy/tests
@@ -188,7 +195,7 @@ jobs:
       # would hold only the static analysis of files they never load, which
       # counts lines such as the shebang as missed.
       - name: Run PHP tests
-        if: matrix.group != 'p0'
+        if: matrix.group != 'p0' && matrix.group != 'p6'
         run: composer test -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         shell: bash
         working-directory: .eddy/tests
@@ -196,11 +203,11 @@ jobs:
           GROUP: ${{ matrix.group }}
           EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WEBSERVER_HOST: ${{ (matrix.group == 'p3' || matrix.group == 'p4') && '0.0.0.0' || 'localhost' }}
-          WEBDRIVER_BACKEND: ${{ (matrix.group == 'p3' || matrix.group == 'p4') && matrix.backend || '' }}
+          WEBSERVER_HOST: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9') && '0.0.0.0' || 'localhost' }}
+          WEBDRIVER_BACKEND: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p9') && matrix.backend || '' }}
 
       - name: Upload coverage report as an artifact
-        if: matrix.group == 'p0'
+        if: matrix.group == 'p0' || matrix.group == 'p6'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ github.job }}-code-coverage-report-${{ matrix.os }}-${{ matrix.group }}-${{ matrix.backend }}
@@ -222,7 +229,7 @@ jobs:
       # without a token, as the repository is public, but rate-limits it, so
       # a failed tokenless upload doesn't fail the job.
       - name: Upload coverage report to Codecov
-        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
+        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && (matrix.group == 'p0' || matrix.group == 'p6') }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           directory: .eddy/tests/.logs

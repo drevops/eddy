@@ -47,7 +47,7 @@ To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matc
 composer --working-dir=.eddy/tests test -- --filter=AssembleTest --group=p2
 ```
 
-The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` to Codecov when the `CODECOV_TOKEN` secret is set or the pull request comes from a fork.
+The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` and `p6` to Codecov when the `CODECOV_TOKEN` secret is set or the pull request comes from a fork.
 
 The suite writes Clover, where the `phpunit.xml` of a generated project writes Cobertura. Cobertura leaves out code outside functions, and most of every tooling command sits outside functions.
 
@@ -55,23 +55,27 @@ Judge a run by its exit code, which is 1 for a failed run. A run that stops at a
 
 ## Test groups
 
-Tests are tagged `p0` to `p5` so CI can run them as parallel jobs. The test of the dev container image is tagged `devcontainer`. In the **Needs** column, the build setup is PHP with the `gd`, `sqlite` and `pdo_sqlite` extensions, plus Node.js with npm. A WebDriver backend is a Selenium container or a local Chrome driven by chromedriver.
+Tests are tagged `p0` to `p9` so CI can run them as parallel jobs of about 10 minutes each on Windows, the slowest runner. The test of the dev container image is tagged `devcontainer`. In the **Needs** column, the build setup is PHP with the `gd`, `sqlite` and `pdo_sqlite` extensions, plus Node.js with npm. A WebDriver backend is a Selenium container or a local Chrome driven by chromedriver.
 
 | Group | What it covers                                                                                                         | Needs                                         |
 |-------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
-| `p0`  | The unit suite in `.eddy/tests/src/Unit`.                                                                              | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
+| `p0`  | The unit suite in `.eddy/tests/src/Unit`, apart from `InstallProcessTest`.                                             | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
 | `p1`  | `InstallTest`, the snapshot test of `install.php` and of its download into an empty directory.                         | PHP, `git` and `tar`.                         |
-| `p2`  | `AssembleTest` (the codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer).     | The build setup.                              |
-| `p3`  | `AhoyTest`, plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets.                 | The build setup, Ahoy and a WebDriver backend. |
-| `p4`  | `MakeTest`, `GeneratedProjectTest` and `HiddenProjectPathTest`. `GeneratedProjectTest` builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. `HiddenProjectPathTest` assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. | The build setup, `make` and a WebDriver backend. |
+| `p2`  | `AssembleTest` (the codebase assembly), `ToolingInstallerTest` (the tooling installer driving a real Composer) and `HiddenProjectPathTest`. `HiddenProjectPathTest` assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. | The build setup and `make`.                   |
+| `p3`  | `AhoyTest::testTestCommands`, plus `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets. | The build setup, Ahoy and a WebDriver backend. |
+| `p4`  | `MakeTest::testTestCommands`.                                                                                          | The build setup, `make` and a WebDriver backend. |
 | `p5`  | `XdebugTest`, which assembles once through Ahoy without the npm build, then toggles XDebug through both wrappers.      | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
+| `p6`  | `InstallProcessTest`, the unit test class that takes the most time.                                                    | PHP and `git`.                                |
+| `p7`  | `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`.                                                             | The build setup and Ahoy.                     |
+| `p8`  | `MakeTest::testEnvironment` and `MakeTest::testLifecycle`.                                                             | The build setup and `make`.                   |
+| `p9`  | `GeneratedProjectTest`, which builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. | The build setup, `make` and a WebDriver backend. |
 | `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-publish-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |
 
-Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. On Linux and macOS, CI also upgrades SQLite for every group except `p0`. `p5` is the only group that loads the xdebug extension in place of pcov.
+Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. On Linux and macOS, CI also upgrades SQLite for every group except `p0` and `p6`. `p5` is the only group that loads the xdebug extension in place of pcov.
 
-Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 2 sequences: `testEnvironment` runs the environment commands on a document root with no site, and `testWorkflow` builds, provisions, lints and tests the extension. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
+Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 3 sequences: `testEnvironment` runs the environment commands on a document root with no site, `testLifecycle` builds, provisions and lints the extension, and `testTestCommands` builds it again and runs its tests. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
 
-Only `p0` collects coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
+Only `p0` and `p6` collect coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
 ## Test the CI scripts
 
@@ -122,7 +126,7 @@ To regenerate the fixtures:
 
 The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 5 jobs:
 
-- `eddy-test-tooling` runs the suite in the `p0` to `p5` groups on Ubuntu, macOS and Windows. It runs `p3` and `p4` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
+- `eddy-test-tooling` runs the suite in the `p0` to `p9` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p9` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
 - `eddy-test-embed` verifies the Prompty release that the `@embed-start` marker of `install.php` names, by its attestation and its GPG signature. Then it checks the embedded code against that release, and checks that a changed copy fails.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
 - `eddy-test-ci-scripts` runs ShellCheck and the bats suite on the scripts in `.eddy/ci/`.

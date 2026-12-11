@@ -26,7 +26,7 @@ use function process;
  * resolves to the path of the loaded project root copy, not the copy inside
  * SUT. Passing TRUE would delete the source 'install.php'.
  */
-#[Group('p0')]
+#[Group('p6')]
 final class InstallProcessTest extends UnitTestCase {
 
   use GitTrait;

@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * The project skips the npm build, which the unit tests don't need.
  */
-#[Group('p4')]
+#[Group('p2')]
 final class HiddenProjectPathTest extends ToolingTestCase {
 
   /**
