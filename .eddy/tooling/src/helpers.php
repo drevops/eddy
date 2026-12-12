@@ -2897,14 +2897,6 @@ function tool_config_files(?array $tools, string $assets_dir, string $drupal_maj
   $selected = array_intersect_key(tool_specs(), array_flip($tools));
   $config_files = array_merge([], ...array_column($selected, 'config_files'));
 
-  // A project's own npm files serve its own frontend build as well, so they
-  // apply without an npm tool. The tooling's copies serve the npm tools.
-  foreach (['package.json', 'package-lock.json'] as $file) {
-    if (array_merge([], ...array_column($selected, 'npm_packages')) !== [] || is_file($file)) {
-      $config_files[] = $file;
-    }
-  }
-
   foreach ($config_files as $file) {
     $candidates = [
       [$versioned($file), FALSE],
@@ -2926,6 +2918,22 @@ function tool_config_files(?array $tools, string $assets_dir, string $drupal_maj
     }
 
     $files[] = ['source' => $source, 'destination' => $file, 'render' => $render];
+  }
+
+  // 'npm ci' needs the lock file of the manifest it installs, so the npm files
+  // come as a pair. A project's own 'package.json' serves its own frontend
+  // build as well, so it applies without an npm tool, with the project's lock
+  // file when it has one. The tooling's pair serves the npm tools.
+  if (is_file('package.json')) {
+    $files[] = ['source' => 'package.json', 'destination' => 'package.json', 'render' => FALSE];
+
+    if (is_file('package-lock.json')) {
+      $files[] = ['source' => 'package-lock.json', 'destination' => 'package-lock.json', 'render' => FALSE];
+    }
+  }
+  elseif (array_merge([], ...array_column($selected, 'npm_packages')) !== []) {
+    $files[] = ['source' => $assets_dir . '/package.json', 'destination' => 'package.json', 'render' => TRUE];
+    $files[] = ['source' => $assets_dir . '/package-lock.json', 'destination' => 'package-lock.json', 'render' => TRUE];
   }
 
   return $files;
