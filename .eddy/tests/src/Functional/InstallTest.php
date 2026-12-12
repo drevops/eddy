@@ -421,18 +421,18 @@ final class InstallTest extends FunctionalTestCase {
   public static function dataProviderInstallDownloadDefaults(): \Iterator {
     // Neither command wrapper, no example scripts, no dev container and every
     // tool but SDC Devel for a module.
-    $absent = ['install.php', 'your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh', '.eddy'];
+    $absent = ['install.php', 'your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh', '.eddy', 'phpstan.neon', 'package.json'];
 
     yield 'some variables' => [
       ['name' => 'Release Test', 'machine_name' => 'release_test', 'type' => 'module', 'drupal_version' => '11', 'command_wrapper' => 'makefile', 'remove_self' => 'true', 'proceed' => 'true'],
       'Release Test (release_test) is ready.',
-      ['release_test.info.yml', 'Makefile', 'phpstan.neon', 'package.json'],
-      ['install.php', 'your_extension.info.yml', '.ahoy.yml', '.devcontainer', 'scripts/assemble-example.sh'],
+      ['release_test.info.yml', 'Makefile', 'composer.dev.json'],
+      ['install.php', 'your_extension.info.yml', '.ahoy.yml', '.devcontainer', 'scripts/assemble-example.sh', 'phpstan.neon', 'package.json'],
     ];
 
-    yield 'name only' => [['name' => 'Force Crystal'], 'Force Crystal (force_crystal) is ready.', ['force_crystal.info.yml', 'phpstan.neon'], $absent];
+    yield 'name only' => [['name' => 'Force Crystal'], 'Force Crystal (force_crystal) is ready.', ['force_crystal.info.yml', 'composer.dev.json'], $absent];
 
-    yield 'no variables' => [[], 'My Extension (my_extension) is ready.', ['my_extension.info.yml', 'phpstan.neon'], $absent];
+    yield 'no variables' => [[], 'My Extension (my_extension) is ready.', ['my_extension.info.yml', 'composer.dev.json'], $absent];
   }
 
   /**

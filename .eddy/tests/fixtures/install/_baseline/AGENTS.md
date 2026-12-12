@@ -107,14 +107,16 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 
 ## Code Quality Tools
 
-- **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
+The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` places it in `build/`. A file of the same name committed to the project root replaces the tooling's copy as a whole.
+
+- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
 - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
-- **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 - **Rector**: Automated refactoring and deprecation fixes
 - **Twig CS Fixer**: Twig template formatting
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
-- **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
-- **Stylelint**: CSS linting (config at `.stylelintrc.js`)
+- **ESLint**: JavaScript linting with Prettier formatting
+- **Stylelint**: CSS linting
 
 ## CI/CD Support
 

@@ -88,7 +88,7 @@
  - **Form integration**: Admin forms in `src/Form/` for configuration
  
  ## Environment Variables
-@@ -85,37 +83,24 @@
+@@ -85,39 +83,26 @@
  - `DRUPAL_VERSION` - Target Drupal version (e.g., `10`, `11`, `11@alpha`, `12@beta`). Defaults to `extra.eddy.drupal-version` in `composer.dev.json`
  - `WEBSERVER_HOST` - Development server host (default: localhost)
  - `WEBSERVER_PORT` - Development server port. Auto-discovered from range 8000-8099 and written to `.env` if not already set
@@ -119,19 +119,21 @@
  
  ## Code Quality Tools
  
--- **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
+ The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` places it in `build/`. A file of the same name committed to the project root replaces the tooling's copy as a whole.
+ 
+-- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
 -- **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
--- **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+-- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 -- **Rector**: Automated refactoring and deprecation fixes
 -- **Twig CS Fixer**: Twig template formatting
 -- **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
--- **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
--- **Stylelint**: CSS linting (config at `.stylelintrc.js`)
+-- **ESLint**: JavaScript linting with Prettier formatting
+-- **Stylelint**: CSS linting
 -
  ## CI/CD Support
  
  - **GitHub Actions**: `.github/workflows/test.yml` and deployment
-@@ -123,10 +108,6 @@
+@@ -125,10 +110,6 @@
    - Drupal 10 on PHP 8.3-8.4
    - Drupal 11 on PHP 8.3-8.5
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
@@ -142,7 +144,7 @@
  - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
  - **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
  
-@@ -136,8 +117,6 @@
+@@ -138,8 +119,6 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `/tmp/site_force_crystal.sqlite`, or in `build/site_force_crystal.sqlite` on Windows

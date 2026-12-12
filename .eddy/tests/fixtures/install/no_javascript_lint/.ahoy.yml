@@ -5,8 +5,8 @@
 -      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint)
        popd >/dev/null || exit 1
        ahoy title "Running CSpell"
-       [ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
-@@ -77,7 +76,6 @@
+       vendor/bin/eddy-lint-spell
+@@ -76,7 +75,6 @@
        vendor/bin/phpcbf
        ahoy title "Running Twig CS Fixer"
        vendor/bin/twig-cs-fixer --no-cache --fix

@@ -2546,6 +2546,601 @@ function patch_package(string $package_dir, string $patch_file): string {
 }
 
 // -----------------------------------------------------------------------------
+// Tools.
+// -----------------------------------------------------------------------------
+
+/**
+ * The configuration files that the build reads from its own directory.
+ */
+const TOOL_CONFIG_FILES = [
+  '.eslintignore',
+  '.eslintrc.json',
+  '.prettierignore',
+  '.prettierrc.json',
+  '.stylelintrc.js',
+  '.twig-cs-fixer.php',
+  'jest.config.js',
+  'package-lock.json',
+  'package.json',
+  'phpcs.xml',
+  'phpstan.neon',
+  'phpunit.xml',
+  'rector.php',
+];
+
+/**
+ * Define the tools that a project can select.
+ *
+ * The names are the tool options of the Eddy installer. A tool that the build
+ * neither installs nor configures has no packages and no configuration files.
+ *
+ * @return array<string, array{token: string, packages: list<string>, allow_plugins: list<string>, extra: list<string>, scaffold_mappings: list<string>, config_files: list<string>, build_packages: list<string>, npm_packages: list<string>, npm_scripts: list<string>}>
+ *   The tool definitions keyed by tool name:
+ *   - token: the marker token of the tool's blocks in configuration files.
+ *   - packages: the 'require-dev' packages that only this tool needs.
+ *   - allow_plugins: the Composer plugins of those packages.
+ *   - extra: the 'extra' keys that only this tool reads.
+ *   - scaffold_mappings: the 'drupal-scaffold' file mappings of this tool.
+ *   - config_files: the configuration files that the tooling ships for it.
+ *   - build_packages: the packages that 'eddy-assemble' constrains in the
+ *     build for this tool. Several tools can name the same package.
+ *   - npm_packages: the 'devDependencies' of 'package.json' for this tool.
+ *     A tool with any runs on npm, so it also needs 'package.json' and
+ *     'package-lock.json'.
+ *   - npm_scripts: the 'scripts' of 'package.json' for this tool.
+ */
+function tool_specs(): array {
+  $spec = static fn(string $token, array $values = []): array => array_merge([
+    'token' => $token,
+    'packages' => [],
+    'allow_plugins' => [],
+    'extra' => [],
+    'scaffold_mappings' => [],
+    'config_files' => [],
+    'build_packages' => [],
+    'npm_packages' => [],
+    'npm_scripts' => [],
+  ], $values);
+
+  return [
+    'phpcs' => $spec('DEV_PHPCS', [
+      'packages' => [
+        'drupal/coder',
+        'drevops/phpcs-standard',
+        'dealerdirect/phpcodesniffer-composer-installer',
+        'phpcompatibility/php-compatibility',
+      ],
+      'allow_plugins' => ['dealerdirect/phpcodesniffer-composer-installer'],
+      'extra' => ['phpcodesniffer-search-depth'],
+      'config_files' => ['phpcs.xml'],
+    ]),
+    'phpstan' => $spec('DEV_PHPSTAN', [
+      'packages' => [
+        'mglaman/phpstan-drupal',
+        'phpstan/phpstan-phpunit',
+        'phpstan/extension-installer',
+        'jangregor/phpstan-prophecy',
+      ],
+      'allow_plugins' => ['phpstan/extension-installer'],
+      'config_files' => ['phpstan.neon'],
+      'build_packages' => ['phpstan/phpstan'],
+    ]),
+    'rector' => $spec('DEV_RECTOR', [
+      'packages' => ['palantirnet/drupal-rector'],
+      'config_files' => ['rector.php'],
+      // Rector runs on PHPStan, so it needs the PHPStan constraint as well.
+      'build_packages' => ['rector/rector', 'phpstan/phpstan'],
+    ]),
+    'twigcs' => $spec('DEV_TWIGCS', [
+      'packages' => ['vincentlanglet/twig-cs-fixer'],
+      'config_files' => ['.twig-cs-fixer.php'],
+    ]),
+    'sdc_devel' => $spec('DEV_SDC', [
+      'packages' => ['drupal/sdc_devel'],
+    ]),
+    'eslint' => $spec('DEV_ESLINT', [
+      'scaffold_mappings' => ['[web-root]/.eslintrc.json'],
+      'config_files' => ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore'],
+      'npm_packages' => [
+        'eslint',
+        'eslint-config-airbnb-base',
+        'eslint-config-prettier',
+        'eslint-plugin-import',
+        'eslint-plugin-jsdoc',
+        'eslint-plugin-no-jquery',
+        'eslint-plugin-prettier',
+        'eslint-plugin-yml',
+        'prettier',
+        '@homer0/prettier-plugin-jsdoc',
+      ],
+      'npm_scripts' => ['lint-js', 'lint-fix-js'],
+    ]),
+    'stylelint' => $spec('DEV_STYLELINT', [
+      'config_files' => ['.stylelintrc.js'],
+      'npm_packages' => ['stylelint', 'stylelint-config-standard', 'stylelint-order'],
+      'npm_scripts' => ['lint-css', 'lint-fix-css'],
+    ]),
+    'cspell' => $spec('DEV_CSPELL', [
+      'npm_packages' => ['cspell'],
+      'npm_scripts' => ['lint-spell'],
+    ]),
+    'jest' => $spec('DEV_JEST', [
+      'config_files' => ['jest.config.js'],
+      'npm_packages' => ['jest', 'jest-environment-jsdom'],
+      'npm_scripts' => ['test'],
+    ]),
+    'phpunit' => $spec('DEV_PHPUNIT', [
+      'packages' => [
+        'phpunit/phpunit',
+        'phpspec/prophecy-phpunit',
+        'mikey179/vfsstream',
+        'behat/mink',
+        'behat/mink-browserkit-driver',
+        'symfony/browser-kit',
+        'symfony/css-selector',
+        'symfony/dom-crawler',
+      ],
+      'config_files' => ['phpunit.xml'],
+      'build_packages' => ['phpunit/phpunit', 'symfony/phpunit-bridge'],
+    ]),
+    'functional_javascript' => $spec('DEV_FUNCTIONAL_JAVASCRIPT', [
+      'packages' => ['lullabot/mink-selenium2-driver'],
+    ]),
+    'renovate' => $spec('DEV_RENOVATE'),
+    'audit' => $spec('DEV_AUDIT'),
+    'release_drafter' => $spec('DEV_RELEASE_DRAFTER'),
+    'assign_author' => $spec('DEV_ASSIGN_AUTHOR'),
+    'pr_template' => $spec('DEV_PR_TEMPLATE'),
+  ];
+}
+
+/**
+ * Read the tools that a project selects in its dev manifest.
+ *
+ * @param array<mixed> $dev_manifest
+ *   The decoded 'composer.dev.json' of the project.
+ *
+ * @return list<string>|null
+ *   The names from 'extra.eddy.tools', or NULL when the manifest does not set
+ *   it, which leaves the dev dependencies and the tool configuration to the
+ *   project's own files. Fails when the value is not a list of known names.
+ */
+function project_tools(array $dev_manifest): ?array {
+  $tools = $dev_manifest['extra']['eddy']['tools'] ?? NULL;
+
+  if ($tools === NULL) {
+    return NULL;
+  }
+
+  if (!is_array($tools) || !array_is_list($tools) || array_filter($tools, is_string(...)) !== $tools) {
+    FAIL('"extra.eddy.tools" in composer.dev.json must be a list of tool names.');
+  }
+
+  /** @var list<string> $tools */
+  $known = array_keys(tool_specs());
+  $unknown = array_diff($tools, $known);
+
+  if ($unknown !== []) {
+    FAIL('"extra.eddy.tools" in composer.dev.json names unknown tools: %s. Known tools: %s.', implode(', ', $unknown), implode(', ', $known));
+  }
+
+  return array_values(array_unique($tools));
+}
+
+/**
+ * Build the dev manifest that the site build merges.
+ *
+ * With selected tools, the tooling's base manifest supplies the standard dev
+ * dependencies and the project's manifest is merged over it. The base loses
+ * the packages, plugins and 'extra' keys of every tool that is not selected.
+ * A 'require-dev' entry set to FALSE removes that package in either case.
+ *
+ * @param array<mixed> $dev_manifest
+ *   The decoded 'composer.dev.json' of the project.
+ * @param list<string>|null $tools
+ *   The selected tools, or NULL to use the project's manifest alone.
+ * @param string $base_file
+ *   The path to the tooling's base manifest.
+ *
+ * @return array<mixed>
+ *   The manifest.
+ */
+function dev_manifest(array $dev_manifest, ?array $tools, string $base_file): array {
+  if ($tools !== NULL) {
+    $base = json_decode(file_read_or_fail($base_file), TRUE);
+
+    if (!is_array($base)) {
+      FAIL('Unable to decode %s.', $base_file);
+
+      // @codeCoverageIgnoreStart
+      return $dev_manifest;
+      // @codeCoverageIgnoreEnd
+    }
+
+    foreach (array_diff_key(tool_specs(), array_flip($tools)) as $spec) {
+      foreach ($spec['packages'] as $package) {
+        unset($base['require-dev'][$package]);
+      }
+
+      foreach ($spec['allow_plugins'] as $plugin) {
+        unset($base['config']['allow-plugins'][$plugin]);
+      }
+
+      foreach ($spec['extra'] as $key) {
+        unset($base['extra'][$key]);
+      }
+
+      foreach ($spec['scaffold_mappings'] as $mapping) {
+        unset($base['extra']['drupal-scaffold']['file-mapping'][$mapping]);
+      }
+    }
+
+    // An emptied object would encode as a JSON list, which Composer and the
+    // Drupal scaffold plugin reject.
+    $base = array_filter_empty($base);
+    $dev_manifest = array_replace_recursive($base, $dev_manifest);
+  }
+
+  if (is_array($dev_manifest['require-dev'] ?? NULL)) {
+    $dev_manifest['require-dev'] = array_filter($dev_manifest['require-dev'], static fn(mixed $constraint): bool => $constraint !== FALSE);
+  }
+
+  return $dev_manifest;
+}
+
+/**
+ * List the dev packages to remove from the site build after every merge.
+ *
+ * 'eddy-assemble' constrains some packages in the build before it merges the
+ * manifests, so the merges can't remove them.
+ *
+ * @param array<mixed> $dev_manifest
+ *   The decoded 'composer.dev.json' of the project.
+ * @param list<string>|null $tools
+ *   The selected tools, or NULL to use the project's manifest alone.
+ *
+ * @return list<string>
+ *   The packages that the project sets to FALSE in 'require-dev', and with
+ *   selected tools, the build packages that no selected tool names and the
+ *   project does not require.
+ */
+function dev_removals(array $dev_manifest, ?array $tools): array {
+  $require_dev = is_array($dev_manifest['require-dev'] ?? NULL) ? $dev_manifest['require-dev'] : [];
+  $removals = array_keys(array_filter($require_dev, static fn(mixed $constraint): bool => $constraint === FALSE));
+
+  if ($tools !== NULL) {
+    $specs = tool_specs();
+    $selected = array_intersect_key($specs, array_flip($tools));
+    $kept = array_merge([], ...array_column($selected, 'build_packages'));
+    $built = array_merge([], ...array_column($specs, 'build_packages'));
+    $required = array_keys(array_diff_key($require_dev, array_flip($removals)));
+    $removals = array_merge($removals, array_diff($built, $kept, $required));
+  }
+
+  /** @var list<string> $removals */
+  $removals = array_values(array_unique(array_map(strval(...), $removals)));
+
+  return $removals;
+}
+
+/**
+ * Remove the empty arrays from a nested array, at every depth.
+ *
+ * @param array<mixed> $data
+ *   The array.
+ *
+ * @return array<mixed>
+ *   The array without empty arrays. An array that only held empty arrays is
+ *   removed as well.
+ */
+function array_filter_empty(array $data): array {
+  foreach ($data as $key => $value) {
+    if (is_array($value)) {
+      $value = array_filter_empty($value);
+
+      if ($value === []) {
+        unset($data[$key]);
+
+        continue;
+      }
+
+      $data[$key] = $value;
+    }
+  }
+
+  return $data;
+}
+
+/**
+ * List the configuration files to place in the site build.
+ *
+ * Without selected tools, each file in TOOL_CONFIG_FILES that the project has
+ * is copied, and 'phpunit.d<major>.xml' replaces 'phpunit.xml' for its major.
+ *
+ * With selected tools, each configuration file of a selected tool comes from
+ * the first of these that exists: the project's '<name>.d<major>.<ext>', the
+ * project's '<name>.<ext>', the tooling's '<name>.d<major>.<ext>' and the
+ * tooling's '<name>.<ext>'. A project file replaces the tooling's as a whole.
+ * A tool that runs on npm also takes 'package.json' and 'package-lock.json'.
+ * The files of tools that are not selected are left out.
+ *
+ * @param list<string>|null $tools
+ *   The selected tools, or NULL to use the project's files alone.
+ * @param string $assets_dir
+ *   The directory of the tooling's configuration files.
+ * @param string $drupal_major
+ *   The Drupal major of the build, such as '11'.
+ *
+ * @return list<array{source: string, destination: string, render: bool}>
+ *   The files in copy order. 'destination' is relative to the build
+ *   directory, and 'render' is TRUE for a tooling file, which
+ *   render_tool_config() adapts to the project.
+ */
+function tool_config_files(?array $tools, string $assets_dir, string $drupal_major): array {
+  $versioned = static fn(string $file): string => (string) preg_replace('/(\.[^.]+)$/', '.d' . $drupal_major . '$1', $file);
+  $files = [];
+
+  if ($tools === NULL) {
+    foreach (TOOL_CONFIG_FILES as $file) {
+      if (is_file($file)) {
+        $files[] = ['source' => $file, 'destination' => $file, 'render' => FALSE];
+      }
+    }
+
+    if (is_file($versioned('phpunit.xml'))) {
+      $files[] = ['source' => $versioned('phpunit.xml'), 'destination' => 'phpunit.xml', 'render' => FALSE];
+    }
+
+    return $files;
+  }
+
+  $selected = array_intersect_key(tool_specs(), array_flip($tools));
+  $config_files = array_merge([], ...array_column($selected, 'config_files'));
+
+  foreach ($config_files as $file) {
+    $candidates = [
+      [$versioned($file), FALSE],
+      [$file, FALSE],
+      [$assets_dir . '/' . $versioned($file), TRUE],
+      [$assets_dir . '/' . $file, TRUE],
+    ];
+
+    // The tooling ships every file it lists, so the last candidate stands
+    // when none exists and the copy reports the missing file.
+    [$source, $render] = end($candidates);
+
+    foreach ($candidates as [$candidate, $candidate_render]) {
+      if (is_file($candidate)) {
+        [$source, $render] = [$candidate, $candidate_render];
+
+        break;
+      }
+    }
+
+    $files[] = ['source' => $source, 'destination' => $file, 'render' => $render];
+  }
+
+  // 'npm ci' needs the lock file of the manifest it installs, so the npm files
+  // come as a pair. A project's own 'package.json' serves its own frontend
+  // build as well, so it applies without an npm tool, with the project's lock
+  // file when it has one. The tooling's pair serves the npm tools.
+  if (is_file('package.json')) {
+    $files[] = ['source' => 'package.json', 'destination' => 'package.json', 'render' => FALSE];
+
+    if (is_file('package-lock.json')) {
+      $files[] = ['source' => 'package-lock.json', 'destination' => 'package-lock.json', 'render' => FALSE];
+    }
+  }
+  elseif (array_merge([], ...array_column($selected, 'npm_packages')) !== []) {
+    $files[] = ['source' => $assets_dir . '/package.json', 'destination' => 'package.json', 'render' => TRUE];
+    $files[] = ['source' => $assets_dir . '/package-lock.json', 'destination' => 'package-lock.json', 'render' => TRUE];
+  }
+
+  return $files;
+}
+
+/**
+ * Adapt a configuration file of the tooling to the project.
+ *
+ * The tooling's files hold the marker blocks of the Eddy template. Blocks of
+ * the other extension type and of the tools that are not selected are
+ * removed, and so is every remaining marker line. A line that names the
+ * custom directories of both extension types names only the extension's, and
+ * 'package.json' loses the packages and scripts of the tools that are not
+ * selected. The 'your_extension' placeholder becomes the extension's machine
+ * name.
+ *
+ * @param string $file
+ *   The name of the file, such as 'phpcs.xml'.
+ * @param string $content
+ *   The content of the file.
+ * @param string $extension_type
+ *   The extension type: 'module' or 'theme'.
+ * @param string $extension_name
+ *   The extension's machine name.
+ * @param list<string> $tools
+ *   The selected tools.
+ *
+ * @return string
+ *   The adapted content.
+ */
+function render_tool_config(string $file, string $content, string $extension_type, string $extension_name, array $tools): string {
+  $unselected = array_diff_key(tool_specs(), array_flip($tools));
+  $other_type = $extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME';
+  $content = strip_marker_blocks($content, [$other_type, ...array_column($unselected, 'token')]);
+
+  // These lines list both directories, where no marker block fits.
+  $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
+  $both_dirs = [
+    'web/modules/custom web/themes/custom' => $dir,
+    '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
+    "['web/modules/custom', 'web/themes/custom']" => "['" . $dir . "']",
+  ];
+  $content = strtr($content, $both_dirs);
+
+  if ($file === 'package.json') {
+    $content = str_replace('Drupal module scaffold FE example used for template testing.', 'Provides your_extension functionality.', $content);
+    $content = render_package_json($content, $unselected);
+  }
+
+  return str_replace('your_extension', $extension_name, $content);
+}
+
+/**
+ * Remove the npm packages and scripts of tools from 'package.json'.
+ *
+ * The 'lint' and 'lint-fix' scripts chain the lint scripts of each language,
+ * so each is rebuilt from the scripts that stay, and goes when none does.
+ *
+ * @param string $content
+ *   The content of 'package.json'.
+ * @param array<string, array{npm_packages: list<string>, npm_scripts: list<string>}> $specs
+ *   The definitions of the tools to remove, from tool_specs().
+ *
+ * @return string
+ *   The content, unchanged when the tools have no npm packages. Otherwise it's
+ *   encoded again with 2-space indentation.
+ */
+function render_package_json(string $content, array $specs): string {
+  $packages = array_merge([], ...array_column($specs, 'npm_packages'));
+  $scripts_removed = array_merge([], ...array_column($specs, 'npm_scripts'));
+  $config = json_decode($content, TRUE);
+
+  if ($packages === [] || !is_array($config)) {
+    return $content;
+  }
+
+  $dev_dependencies = array_diff_key(is_array($config['devDependencies'] ?? NULL) ? $config['devDependencies'] : [], array_flip($packages));
+  $scripts = array_diff_key(is_array($config['scripts'] ?? NULL) ? $config['scripts'] : [], array_flip($scripts_removed));
+
+  foreach (['lint' => ['lint-js', 'lint-css'], 'lint-fix' => ['lint-fix-js', 'lint-fix-css']] as $chain => $parts) {
+    $kept = array_values(array_filter($parts, static fn(string $part): bool => isset($scripts[$part])));
+    $scripts[$chain] = implode(' && ', array_map(static fn(string $part): string => 'npm run ' . $part, $kept));
+
+    if ($kept === []) {
+      unset($scripts[$chain]);
+    }
+  }
+
+  $config['scripts'] = $scripts;
+  $config['devDependencies'] = $dev_dependencies;
+
+  if ($dev_dependencies === []) {
+    unset($config['devDependencies']);
+  }
+
+  $encoded = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+  // JSON_PRETTY_PRINT indents with 4 spaces, and 'package.json' with 2.
+  return preg_replace_callback('/^ +/m', static fn(array $matches): string => str_repeat(' ', intdiv(strlen($matches[0]), 2)), $encoded) . "\n";
+}
+
+/**
+ * The project's CSpell words, as Drupal.org GitLab CI names the file.
+ */
+const CSPELL_WORDS_FILE = '.cspell-project-words.txt';
+
+/**
+ * Build the CSpell configuration that the tooling supplies to a project.
+ *
+ * CSpell loads no dictionary file through a configuration outside the
+ * project root, so the words of the project's words file replace the
+ * dictionary definition that reads it.
+ *
+ * @param string $config_file
+ *   The tooling's '.cspell.json'.
+ * @param string $words_file
+ *   The project's words file, which may be missing.
+ *
+ * @return array<mixed>
+ *   The configuration, with the words of the file in 'words', 1 per line,
+ *   without empty lines and '#' comments.
+ */
+function cspell_config(string $config_file, string $words_file): array {
+  $config = json_decode(file_read_or_fail($config_file), TRUE);
+
+  if (!is_array($config)) {
+    FAIL('Unable to decode %s.', $config_file);
+
+    // @codeCoverageIgnoreStart
+    return [];
+    // @codeCoverageIgnoreEnd
+  }
+
+  $definitions = is_array($config['dictionaryDefinitions'] ?? NULL) ? $config['dictionaryDefinitions'] : [];
+  $kept = [];
+  $removed = [];
+
+  foreach ($definitions as $definition) {
+    if (is_array($definition) && is_string($definition['path'] ?? NULL) && basename($definition['path']) === basename($words_file)) {
+      $removed[] = $definition['name'] ?? NULL;
+
+      continue;
+    }
+
+    $kept[] = $definition;
+  }
+
+  $config['dictionaryDefinitions'] = $kept;
+
+  if ($kept === []) {
+    unset($config['dictionaryDefinitions']);
+  }
+
+  if (is_array($config['dictionaries'] ?? NULL)) {
+    $config['dictionaries'] = array_values(array_filter($config['dictionaries'], static fn(mixed $name): bool => !in_array($name, $removed, TRUE)));
+  }
+
+  $words = array_filter(array_map(trim(...), explode("\n", file_read($words_file))), static fn(string $word): bool => $word !== '' && !str_starts_with($word, '#'));
+  $words = [...array_filter(is_array($config['words'] ?? NULL) ? $config['words'] : [], is_string(...)), ...$words];
+
+  if ($words !== []) {
+    $config['words'] = array_values(array_unique($words));
+  }
+
+  return $config;
+}
+
+/**
+ * Remove marker blocks and marker lines from content.
+ *
+ * A block opens with a line that holds '#;< TOKEN' and closes with a line that
+ * holds '#;> TOKEN'. A token matches as a whole word, so 'DEV_PHPCS' leaves a
+ * 'DEV_PHPCS_FIXER' block alone.
+ *
+ * @param string $content
+ *   The content.
+ * @param list<string> $tokens
+ *   The tokens whose blocks are removed with their content.
+ *
+ * @return string
+ *   The content without those blocks and without any line that holds '#;'.
+ */
+function strip_marker_blocks(string $content, array $tokens): string {
+  $open = [];
+  $lines = [];
+
+  foreach (explode("\n", $content) as $line) {
+    if (preg_match('/#;([<>]) ([A-Z0-9_]+)\b/', $line, $matches) === 1 && in_array($matches[2], $tokens, TRUE)) {
+      if ($matches[1] === '<') {
+        $open[$matches[2]] = TRUE;
+      }
+      else {
+        unset($open[$matches[2]]);
+      }
+
+      continue;
+    }
+
+    if ($open === [] && !str_contains($line, '#;')) {
+      $lines[] = $line;
+    }
+  }
+
+  return implode("\n", $lines);
+}
+
+// -----------------------------------------------------------------------------
 // Node.js.
 // -----------------------------------------------------------------------------
 

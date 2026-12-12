@@ -1,4 +1,4 @@
-@@ -124,7 +124,6 @@
+@@ -126,7 +126,6 @@
    - Drupal 11 on PHP 8.3-8.5
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
  - **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning

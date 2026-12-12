@@ -1,8 +1,8 @@
-@@ -7,7 +7,6 @@
-         "drevops/eddy-tooling": "__VERSION__",
-         "drevops/phpcs-standard": "__VERSION__",
-         "drupal/coder": "__VERSION__",
--        "drupal/sdc_devel": "__VERSION__",
-         "drush/drush": "__VERSION__",
-         "jangregor/phpstan-prophecy": "__VERSION__",
-         "lullabot/mink-selenium2-driver": "__VERSION__",
+@@ -10,7 +10,6 @@
+                 "phpstan",
+                 "rector",
+                 "twigcs",
+-                "sdc_devel",
+                 "eslint",
+                 "stylelint",
+                 "cspell",

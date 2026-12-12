@@ -10,7 +10,7 @@ After your extension is [mirrored to Drupal.org](../deployment/README.mdx), Drup
 
 GitLab CI symlinks your project into the built site's `web/modules/custom/<name>/` directory, which creates a loop. Without the override, PHPUnit's coverage scan follows the loop into `web/core/node_modules` and runs out of file descriptors.
 
-GitLab CI runs PHPStan from that directory with your `phpstan.neon`, so its error suppressions and its [baseline](../development/coding-standards.mdx#phpstan-baseline) apply there too. GitLab CI creates an empty `phpstan-baseline.neon` when your project has none. Its `phpstan` job also offers a regenerated baseline as a job artifact, in the format that `phpstan-baseline` writes.
+GitLab CI runs PHPStan from that directory with its own configuration, because the tooling's `phpstan.neon` lives in `build` and never reaches Drupal.org. When you commit your own `phpstan.neon`, GitLab CI uses it instead, with its error suppressions. Your [baseline](../development/coding-standards.mdx#phpstan-baseline) applies there in both cases, and GitLab CI creates an empty `phpstan-baseline.neon` when your project has none. Its `phpstan` job also offers a regenerated baseline as a job artifact, in the format that `phpstan-baseline` writes.
 
 To add GitLab CI with that override:
 

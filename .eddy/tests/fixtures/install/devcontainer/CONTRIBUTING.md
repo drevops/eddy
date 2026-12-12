@@ -1,6 +1,6 @@
 @@ -9,6 +9,8 @@
     - Composer
-    - Node.js with npm, for the packages in `package.json`
+    - Node.js with npm, for the JavaScript tools that the build installs
     - [Ahoy](https://github.com/ahoy-cli/ahoy)
 +
 +   Or skip them and open the repository in its [dev container](https://eddy.drevops.com/development/dev-container), in Codespaces, DevPod or VS Code, which has them all.

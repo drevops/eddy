@@ -35,6 +35,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-provision`     | Install Drupal on the assembled site and enable the extension.                                                          |
 | `eddy-login`         | Print a one-time login link without opening it in a browser, and draw it as a QR code when `LOGIN_QRCODE` is on.         |
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
+| `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
@@ -57,6 +58,58 @@ After it installs the dependencies, `eddy-assemble` fixes defects in some depend
 `eddy-browser-start` reuses a backend of the selected type that already accepts WebDriver sessions on the port, whichever project started it, since every session is independent. It reads the type from the `/status` response, whose `message` names ChromeDriver or Selenium Grid. It doesn't reuse a backend of the other type, because the browser reaches the webserver at a different address from each one.
 
 When the port holds anything it doesn't reuse, `eddy-browser-start` replaces only the project's own backend, whichever type that is, so switching `WEBDRIVER_BACKEND` doesn't need an `eddy-browser-stop` first. It fails and names anything else that holds the port, such as another project's backend or another process. A stopped Selenium container holds no port, so it never blocks `eddy-browser-start`, and the `selenium` backend replaces it whichever project started it.
+
+## Tool defaults
+
+The package ships the standard dev dependencies and the tool configuration files in `assets/`. `eddy-assemble` places them in `build/`, where the tools run:
+
+| Tool                                     | Files in `assets/`                                                    |
+|------------------------------------------|-----------------------------------------------------------------------|
+| Every tool                               | `composer.dev.json`                                                   |
+| PHPCS                                    | `phpcs.xml`                                                           |
+| PHPStan                                  | `phpstan.neon`                                                        |
+| Rector                                   | `rector.php`                                                          |
+| Twig CS Fixer                            | `.twig-cs-fixer.php`                                                  |
+| PHPUnit                                  | `phpunit.xml`, `phpunit.d10.xml`                                      |
+| ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| Stylelint                                | `.stylelintrc.js`                                                     |
+| Jest                                     | `jest.config.js`                                                      |
+| CSpell                                   | `.cspell.json`, read by `eddy-lint-spell`                             |
+| ESLint, Stylelint, CSpell and Jest       | `package.json`, `package-lock.json`                                   |
+
+A project uses them when its `composer.dev.json` lists its tools in `extra.eddy.tools`:
+
+```json
+"extra": {
+    "eddy": {
+        "tools": ["phpcs", "phpstan", "rector", "twigcs", "phpunit", "functional_javascript"]
+    }
+}
+```
+
+The names are the tool options of the Eddy installer: `phpcs`, `phpstan`, `rector`, `twigcs`, `sdc_devel`, `eslint`, `stylelint`, `cspell`, `jest`, `phpunit`, `functional_javascript`, `renovate`, `audit`, `release_drafter`, `assign_author` and `pr_template`. An unknown name fails the build, so a typo can't drop a tool. Without `extra.eddy.tools`, `eddy-assemble` builds from the project's own `composer.dev.json` and configuration files alone.
+
+With `extra.eddy.tools` set, `eddy-assemble` merges the package's `assets/composer.dev.json` first and the project's over it. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added.
+
+Each configuration file of a listed tool comes from the first of these files that exists:
+
+1. The project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
+2. The project's `<name>.<ext>`
+3. The package's `assets/<name>.d<major>.<ext>`
+4. The package's `assets/<name>.<ext>`
+
+A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension type and the listed tools, and names each copy it uses in its output. In `package.json`, the adaptation removes the packages and scripts of the npm tools that aren't listed.
+
+`eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` when the project has one. Otherwise it writes the package's copy to `build/.cspell.json` on every run, with the words of the project's `.cspell-project-words.txt`, the file that Drupal.org GitLab CI reads. So a project that lints its spelling needs only that words file.
+
+To opt out, pick the level that matches what you want to change:
+
+| To leave out          | Do this                                                                                     |
+|-----------------------|---------------------------------------------------------------------------------------------|
+| A tool                | Leave it out of `extra.eddy.tools`. The build then skips its configuration file and the packages that this package lists for it. |
+| A package             | Set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.             |
+| A configuration file  | Commit your own copy of the file to the project root.                                        |
+| Every default         | Remove `extra.eddy.tools`.                                                                   |
 
 ## Verbose output
 

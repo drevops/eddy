@@ -14,6 +14,7 @@ parameters:
     - ../tooling/src/helpers.php
     - ../tooling/src/eddy-info
     - ../tooling/src/eddy-lint-sdc
+    - ../tooling/src/eddy-lint-spell
     - ../tooling/src/eddy-phpstan-baseline
     - ../tooling/src/eddy-login
     - ../tooling/src/eddy-provision

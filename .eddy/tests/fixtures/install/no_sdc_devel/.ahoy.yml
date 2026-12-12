@@ -1,4 +1,4 @@
-@@ -80,10 +80,6 @@
+@@ -79,10 +79,6 @@
        [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix)
        popd >/dev/null || exit 1
  

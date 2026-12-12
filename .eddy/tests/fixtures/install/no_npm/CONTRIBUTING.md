@@ -2,7 +2,7 @@
  1. Install the following tools:
     - PHP with SQLite support
     - Composer
--   - Node.js with npm, for the packages in `package.json`
+-   - Node.js with npm, for the JavaScript tools that the build installs
     - [Ahoy](https://github.com/ahoy-cli/ahoy)
  2. Clone this repository.
  3. Build the site:
