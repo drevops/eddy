@@ -52,7 +52,7 @@ jobs:
           publish_results: true
 
       - name: Upload the audit results to code scanning
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: results.sarif
           category: scorecard
@@ -88,7 +88,7 @@ jobs:
           echo "languages=${languages}" >> "${GITHUB_OUTPUT}"
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ steps.languages.outputs.languages }}
           build-mode: none
@@ -107,7 +107,7 @@ jobs:
           #;> META
 
       - name: Scan code for vulnerabilities with CodeQL
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
       # CodeQL has no PHP analyzer.
       - name: Scan code for vulnerabilities with Semgrep
@@ -116,7 +116,7 @@ jobs:
             semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif
 
       - name: Upload the Semgrep results to code scanning
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: semgrep.sarif
           category: semgrep
