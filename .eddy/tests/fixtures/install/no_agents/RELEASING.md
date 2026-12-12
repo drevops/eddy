@@ -4,5 +4,5 @@
  5. On Drupal.org, open the project's page and add a release for the tag.
 -6. If `README.md` changed since the last release, ask Claude Code to "update the Drupal.org project page". Then replace the description of the project page with the content of `.logs/project-page.html`, as [Update the Drupal.org project page](https://eddy.drevops.com/deployment#update-the-drupalorg-project-page) shows.
  
- Push 1 version tag at a time, and push the tag before you publish the draft. Publishing a draft whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
+ Push 1 version tag at a time, and push the tag before you publish the release. Publishing a release whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
  
