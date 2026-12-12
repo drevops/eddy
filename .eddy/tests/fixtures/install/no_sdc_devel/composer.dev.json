@@ -1,0 +1,8 @@
+@@ -10,7 +10,6 @@
+                 "phpstan",
+                 "rector",
+                 "twigcs",
+-                "sdc_devel",
+                 "eslint",
+                 "stylelint",
+                 "cspell",
