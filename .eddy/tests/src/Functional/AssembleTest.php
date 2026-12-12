@@ -25,7 +25,7 @@ final class AssembleTest extends ToolingTestCase {
 
     $this->processRun('php', ['scripts/eddy-tooling'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
-    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling.');
+    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling dev-');
 
     $this->assertNotFalse(readlink(self::$sut . '/vendor/drevops/eddy-tooling'), 'The scaffold installs the package from .eddy/tooling as a link.');
     $this->assertSame(self::locationsRealpath(self::$sut . '/.eddy/tooling'), self::locationsRealpath(self::$sut . '/vendor/drevops/eddy-tooling'));

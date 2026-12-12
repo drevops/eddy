@@ -28,6 +28,8 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   protected const array BINS = ['src/eddy-assemble', 'src/eddy-info'];
 
+  protected const string INSTALLED = '{"packages": [{"name": "drevops/eddy-tooling", "version": "1.0.2"}]}';
+
   /**
    * Commands passed to passthru().
    *
@@ -74,7 +76,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     $output = $this->runMain(0);
 
     $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ' . $expected_constraint . '.', $output);
-    $this->assertStringContainsString('[ OK ] Installed drevops/eddy-tooling.', $output);
+    $this->assertStringContainsString('[ OK ] Installed drevops/eddy-tooling 1.0.2.', $output);
     $this->assertStringNotContainsString('Composer progress', $output, 'Composer output is shown only on failure.');
     $this->assertSame([self::COMMAND . ' 2>&1'], $this->commands);
     $this->assertSame(json_encode($expected_manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n", File::read('vendor/eddy-tooling.json'));
@@ -214,6 +216,27 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $this->assertSame('', $output, 'A current install prints nothing.');
     $this->assertCount(1, $this->commands, 'A current install does not run Composer.');
+  }
+
+  #[DataProvider('dataProviderInstalledVersion')]
+  public function testInstalledVersion(?string $installed, string $expected_message): void {
+    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
+    $this->mockComposer(installed: $installed);
+
+    $output = $this->runMain(0);
+
+    $this->assertStringContainsString('[ OK ] ' . $expected_message . "\n", $output);
+  }
+
+  public static function dataProviderInstalledVersion(): \Iterator {
+    yield 'release' => ['{"packages": [{"name": "drupal/coder", "version": "9.0.1"}, {"name": "drevops/eddy-tooling", "version": "1.4.0"}]}', 'Installed drevops/eddy-tooling 1.4.0.'];
+    yield 'branch' => ['{"packages": [{"name": "drevops/eddy-tooling", "version": "dev-main"}]}', 'Installed drevops/eddy-tooling dev-main.'];
+    yield 'no installed.json' => [NULL, 'Installed drevops/eddy-tooling.'];
+    yield 'invalid installed.json' => ['not json', 'Installed drevops/eddy-tooling.'];
+    yield 'no packages' => ['{}', 'Installed drevops/eddy-tooling.'];
+    yield 'package absent' => ['{"packages": [{"name": "drupal/coder", "version": "9.0.1"}]}', 'Installed drevops/eddy-tooling.'];
+    yield 'empty version' => ['{"packages": [{"name": "drevops/eddy-tooling", "version": ""}]}', 'Installed drevops/eddy-tooling.'];
+    yield 'version not a string' => ['{"packages": [{"name": "drevops/eddy-tooling", "version": 1}]}', 'Installed drevops/eddy-tooling.'];
   }
 
   /**
@@ -558,9 +581,12 @@ final class ToolingInstallerTest extends UnitTestCase {
    *   The commands the installed package declares.
    * @param array<int, string> $watched_paths
    *   Paths whose existence is recorded when Composer runs.
+   * @param string|null $installed
+   *   The content of 'vendor/composer/installed.json' that Composer writes, or
+   *   NULL to write none.
    */
-  protected function mockComposer(int $exit_code = 0, string $output = '', array $bins = self::BINS, array $watched_paths = []): void {
-    $this->mockFunction('passthru', function (string $command, mixed &...$args) use ($exit_code, $output, $bins, $watched_paths): null {
+  protected function mockComposer(int $exit_code = 0, string $output = '', array $bins = self::BINS, array $watched_paths = [], ?string $installed = self::INSTALLED): void {
+    $this->mockFunction('passthru', function (string $command, mixed &...$args) use ($exit_code, $output, $bins, $watched_paths, $installed): null {
       // The installer passes the manifest to Composer in the COMPOSER
       // variable, so the command is recorded with it as a prefix.
       $this->commands[] = sprintf('COMPOSER=%s %s', escapeshellarg((string) getenv('COMPOSER')), $command);
@@ -575,6 +601,10 @@ final class ToolingInstallerTest extends UnitTestCase {
 
         foreach ($bins as $bin) {
           File::dump('vendor/bin/' . basename($bin), '<?php');
+        }
+
+        if ($installed !== NULL) {
+          File::dump('vendor/composer/installed.json', $installed);
         }
       }
 

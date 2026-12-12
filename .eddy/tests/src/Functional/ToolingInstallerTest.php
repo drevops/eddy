@@ -52,7 +52,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->runInstaller();
     $this->assertProcessSuccessful();
     $this->assertProcessOutputContains('[INFO] Installing drevops/eddy-tooling ~1.0.0.');
-    $this->assertProcessOutputContains('[ OK ] Installed drevops/eddy-tooling.');
+    $this->assertProcessOutputContains('[ OK ] Installed drevops/eddy-tooling 1.0.0.');
 
     $this->assertDirectoryExists(self::$sut . '/vendor/drevops/eddy-tooling/src');
     $this->assertFalse(is_link(self::$sut . '/vendor/drevops/eddy-tooling'), 'A release is installed as a copy.');

@@ -52,9 +52,9 @@ final class DevcontainerProjectTest extends ToolingTestCase {
     // that the template names.
     $this->assertMatchesRegularExpression('#"image": "ghcr\.io/drevops/eddy-devcontainer-php' . preg_quote($php_version, '#') . ':\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?"#', File::read(self::$sut . '/.devcontainer/devcontainer.json'));
 
-    $this->composerHomeServeTooling();
+    $tooling_version = $this->composerHomeServeTooling();
 
-    $this->devcontainerUp();
+    $this->devcontainerUp($tooling_version);
 
     $this->devcontainerExec(['php', '-r', 'echo "PHP " . PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;']);
     $this->assertProcessAnyOutputContains('PHP ' . $php_version);
@@ -121,8 +121,11 @@ final class DevcontainerProjectTest extends ToolingTestCase {
    *
    * The container mounts the tooling and the Composer home at their host
    * paths, which the Composer home names.
+   *
+   * @return string
+   *   The version that the Composer home serves the tooling as.
    */
-  protected function composerHomeServeTooling(): void {
+  protected function composerHomeServeTooling(): string {
     $manifest = json_decode(File::read(self::$sut . '/composer.dev.json'), TRUE);
     $this->assertIsArray($manifest);
     $require_dev = $manifest['require-dev'] ?? NULL;
@@ -135,6 +138,8 @@ final class DevcontainerProjectTest extends ToolingTestCase {
     }
 
     self::composerHomeWrite($matches[0], FALSE);
+
+    return $matches[0];
   }
 
   /**
@@ -142,8 +147,11 @@ final class DevcontainerProjectTest extends ToolingTestCase {
    *
    * Its 'postCreateCommand' installs the tooling with the Composer home of
    * 'composerHomeServeTooling()', so it installs the tooling of this commit.
+   *
+   * @param string $tooling_version
+   *   The version that the Composer home serves the tooling as.
    */
-  protected function devcontainerUp(): void {
+  protected function devcontainerUp(string $tooling_version): void {
     $mounts = [];
 
     foreach ([self::toolingDir(), self::composerHomeDir()] as $dir) {
@@ -153,7 +161,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
 
     $this->processRun('npx', ['--yes', self::cli(), 'up', '--workspace-folder', self::$sut, '--remote-env', 'COMPOSER_HOME=' . self::composerHomeDir(), ...$mounts], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
-    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling.');
+    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling ' . $tooling_version . '.');
   }
 
   /**

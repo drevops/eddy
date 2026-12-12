@@ -68,9 +68,7 @@ jobs:
 
       - name: Install the tooling
         if: ${{ env.DEPLOY_REMOTE != '' }}
-        run: |
-          ./scripts/eddy-tooling
-          echo "drevops/eddy-tooling version: $(vendor/bin/eddy-info tooling-version)"
+        run: ./scripts/eddy-tooling
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
