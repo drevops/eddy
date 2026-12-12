@@ -14,7 +14,8 @@
  * together with a checksum of each local patch file. Composer runs from the
  * project root, so local patch paths resolve against it. The install is
  * skipped while the manifest is unchanged and every command of the installed
- * package is in 'vendor/bin'.
+ * package is in 'vendor/bin'. An install prints the version that Composer
+ * installed.
  *
  * The package helpers are not available before the package is installed, so
  * this script carries its own output functions.
@@ -39,6 +40,8 @@ const MANIFEST = 'vendor/eddy-tooling.json';
 const PATCHES_LOCK = 'vendor/eddy-tooling-patches.lock.json';
 
 const DEV_MANIFEST = 'composer.dev.json';
+
+const INSTALLED = 'vendor/composer/installed.json';
 
 /**
  * Install the package unless the installed copy matches the manifest.
@@ -95,9 +98,33 @@ function main(): int {
     return $exit_code;
   }
 
-  pass(sprintf('Installed %s.', PACKAGE));
+  $version = installed_version();
+  pass($version === NULL ? sprintf('Installed %s.', PACKAGE) : sprintf('Installed %s %s.', PACKAGE, $version));
 
   return 0;
+}
+
+/**
+ * Read the version of the package that Composer installed.
+ *
+ * @return string|null
+ *   The version, such as '1.4.0' or 'dev-main', or NULL when
+ *   'vendor/composer/installed.json' does not list one for the package.
+ */
+function installed_version(): ?string {
+  $packages = json_value(json_decode((string) @file_get_contents(INSTALLED), TRUE), 'packages');
+
+  foreach (is_array($packages) ? $packages : [] as $package) {
+    if (json_value($package, 'name') !== PACKAGE) {
+      continue;
+    }
+
+    $version = json_value($package, 'version');
+
+    return is_string($version) && $version !== '' ? $version : NULL;
+  }
+
+  return NULL;
 }
 
 /**

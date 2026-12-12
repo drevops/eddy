@@ -105,7 +105,7 @@ final class GeneratedProjectTest extends ToolingTestCase {
 
     $this->processRun('php', ['scripts/eddy-tooling'], [], ['COMPOSER_HOME' => self::composerHomeDir()], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
-    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling.');
+    $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling ' . $matches[0] . '.');
   }
 
 }

@@ -6,8 +6,9 @@
  * Print a read-only summary of the current development environment.
  *
  * Resolves PHP, Drupal, Composer, Drush, Node, and npm versions; the
- * webserver host and port along with where each value was sourced from
- * (shell env vs '.env' vs default); the running server's XDebug state; the
+ * installed version of this tooling package; the webserver host and port
+ * along with where each value was sourced from (shell env vs '.env' vs
+ * default); the running server's XDebug state; the
  * WebDriver port, which the summary shows only in a project with
  * FunctionalJavascript tests; the build directory; the SQLite database path;
  * and the active Drupal install profile.
@@ -67,6 +68,7 @@ $fields = [
   'drush' => fn(): string => $has_drush ? info_tool_version(escapeshellarg(shell_path($drush_bin)) . ' --version 2>' . null_device(), '/(\d+\.\d+\.\d+)/') : '-',
   'node' => fn(): string => info_tool_version('node --version 2>' . null_device(), '/v?(.+)/'),
   'npm' => fn(): string => info_tool_version('npm --version 2>' . null_device(), '/(.+)/'),
+  'tooling-version' => fn(): string => info_tooling_version($root),
   'webserver-host' => fn(): string => $webserver_host,
   'webserver-port' => fn(): string => $webserver_port,
   'site-url' => fn(): string => resolve_site_url($webserver_host, $webserver_port),
@@ -111,6 +113,7 @@ echo 'PHP version:        ' . $values['php-version'] . ($php_path !== FALSE && $
 echo 'Composer:           ' . $values['composer'] . "\n";
 echo 'Drush:              ' . $values['drush'] . "\n";
 echo 'Node / npm:         ' . $values['node'] . ' / ' . $values['npm'] . "\n";
+echo 'Eddy tooling:       ' . $values['tooling-version'] . "\n";
 echo "\n";
 echo 'Webserver host:     ' . $values['webserver-host'] . ' (' . $host_source . ')' . "\n";
 echo 'Webserver port:     ' . $values['webserver-port'] . ' (' . $port_source . ')' . "\n";
@@ -158,6 +161,19 @@ function info_tool_version(string $command, string $pattern): string {
   }
 
   return trim($matches[1]);
+}
+
+/**
+ * Get the installed version of the tooling package, or '-' if unknown.
+ *
+ * 'scripts/eddy-tooling' installs the package into the project-root 'vendor/'
+ * directory, so its Composer metadata lives there rather than in the build.
+ */
+function info_tooling_version(string $root): string {
+  // 'installed.json' lists its packages in the format of a lock file.
+  $version = locked_packages($root . '/vendor/composer/installed.json', 'version')['drevops/eddy-tooling'] ?? '';
+
+  return $version === '' ? '-' : $version;
 }
 
 /**
