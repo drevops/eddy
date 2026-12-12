@@ -26,6 +26,7 @@
         "src/eddy-deploy",
         "src/eddy-info",
         "src/eddy-lint-sdc",
+        "src/eddy-lint-spell",
         "src/eddy-login",
         "src/eddy-phpstan-baseline",
         "src/eddy-provision",

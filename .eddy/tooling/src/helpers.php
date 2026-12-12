@@ -2688,6 +2688,9 @@ function tool_specs(): array {
     ]),
     'renovate' => $spec('DEV_RENOVATE'),
     'audit' => $spec('DEV_AUDIT'),
+    'release_drafter' => $spec('DEV_RELEASE_DRAFTER'),
+    'assign_author' => $spec('DEV_ASSIGN_AUTHOR'),
+    'pr_template' => $spec('DEV_PR_TEMPLATE'),
   ];
 }
 

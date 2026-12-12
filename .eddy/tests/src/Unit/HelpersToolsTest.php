@@ -92,7 +92,7 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'string' => ['phpcs', $not_a_list];
     yield 'object' => [['phpcs' => TRUE], $not_a_list];
     yield 'name that is not a string' => [['phpcs', 1], $not_a_list];
-    yield 'unknown name' => [['phpcs', 'phpstna'], '"extra.eddy.tools" in composer.dev.json names unknown tools: phpstna. Known tools: phpcs, phpstan, rector, twigcs, sdc_devel, eslint, stylelint, cspell, jest, phpunit, functional_javascript, renovate, audit.'];
+    yield 'unknown name' => [['phpcs', 'phpstna'], '"extra.eddy.tools" in composer.dev.json names unknown tools: phpstna. Known tools: phpcs, phpstan, rector, twigcs, sdc_devel, eslint, stylelint, cspell, jest, phpunit, functional_javascript, renovate, audit, release_drafter, assign_author, pr_template.'];
   }
 
   /**
@@ -130,7 +130,7 @@ final class HelpersToolsTest extends UnitTestCase {
 
     yield 'every tool keeps the whole base' => [
       [],
-      ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'],
+      ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'],
       self::BASE_MANIFEST,
     ];
 
@@ -211,7 +211,7 @@ final class HelpersToolsTest extends UnitTestCase {
   }
 
   public static function dataProviderDevRemovals(): \Iterator {
-    $all = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
+    $all = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'without tools nothing is removed' => [['require-dev' => ['drupal/coder' => '^8']], NULL, []];
     yield 'without tools a package set to false is removed' => [['require-dev' => ['phpunit/phpunit' => FALSE, 'drupal/coder' => '^8']], NULL, ['phpunit/phpunit']];
