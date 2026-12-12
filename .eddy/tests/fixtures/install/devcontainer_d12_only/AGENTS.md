@@ -7,4 +7,4 @@
 +  - Drupal 12 on PHP 8.5
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
  - **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
- - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
+ - **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)

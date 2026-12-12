@@ -355,6 +355,15 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 <!-- #;< DEV_AUDIT -->
 - **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
 <!-- #;> DEV_AUDIT -->
+<!-- #;< DEV_RELEASE_DRAFTER -->
+- **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)
+<!-- #;> DEV_RELEASE_DRAFTER -->
+<!-- #;< DEV_ASSIGN_AUTHOR -->
+- **Pull request assignment**: `.github/workflows/assign-author.yml` assigns each pull request without an assignee to its author
+<!-- #;> DEV_ASSIGN_AUTHOR -->
+<!-- #;< DEV_PR_TEMPLATE -->
+- **Pull request template**: `.github/PULL_REQUEST_TEMPLATE.md` prefills the description of a new pull request
+<!-- #;> DEV_PR_TEMPLATE -->
 - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
 - **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
 

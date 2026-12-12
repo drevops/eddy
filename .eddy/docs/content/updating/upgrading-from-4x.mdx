@@ -158,7 +158,7 @@ A project that was never on 4.18.0 or 4.19.0 never had these hooks.
 
 From 4.8.0, the 4.x installer asked which CI provider to use. A CircleCI project got `.circleci/config.yml` instead of the GitHub Actions workflows and kept its deployment key in CircleCI, with the key's fingerprint in the config. It deployed every branch that passed its tests.
 
-In 5.x, GitHub Actions is the only CI, and every project gets `.github/workflows/test.yml`, `deploy.yml`, `draft-release-notes.yml` and `assign-author.yml`.
+In 5.x, GitHub Actions is the only CI, and every project gets `.github/workflows/test.yml` and `deploy.yml`. `draft-release-notes.yml` and `assign-author.yml` come with the Release Drafter and Assign author tools, which the upgrade keeps only when your project has their workflow files.
 
 What to do, if your project ran on CircleCI:
 

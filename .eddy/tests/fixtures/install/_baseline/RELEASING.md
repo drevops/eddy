@@ -4,7 +4,7 @@ Follow this page to release a new version of Force Crystal. It's for maintainers
 
 ## How a release works
 
-A release starts from a version tag that a maintainer pushes from the default branch. 3 workflows take part:
+A release starts from a version tag that a maintainer pushes from the default branch. These workflows take part:
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Make sure you have the following:
 4. Click **Publish release**.
 5. On Drupal.org, open the project's page and add a release for the tag.
 
-Push 1 version tag at a time, and push the tag before you publish the draft. Publishing a draft whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
+Push 1 version tag at a time, and push the tag before you publish the release. Publishing a release whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
 
 ## Deployment secrets and variables
 

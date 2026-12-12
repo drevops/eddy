@@ -535,6 +535,30 @@ final class InstallProcessTest extends UnitTestCase {
       [],
       [],
     ];
+
+    yield 'release_drafter' => [
+      ['release_drafter'],
+      ['.github/workflows/draft-release-notes.yml', '.github/release-drafter.yml'],
+      [],
+      [],
+      [],
+    ];
+
+    yield 'assign_author' => [
+      ['assign_author'],
+      ['.github/workflows/assign-author.yml'],
+      [],
+      [],
+      [],
+    ];
+
+    yield 'pr_template' => [
+      ['pr_template'],
+      ['.github/PULL_REQUEST_TEMPLATE.md'],
+      [],
+      [],
+      [],
+    ];
   }
 
   /**
@@ -609,7 +633,7 @@ final class InstallProcessTest extends UnitTestCase {
     $functional_javascript = ['chromedriver', 'headful', 'lullabot', 'webdriver'];
     $renovate = ['renovatebot'];
     $audit = ['sarif', 'semgrep'];
-    $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
+    $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'no tool' => [[], []];
     yield 'phpcs' => [['phpcs'], $phpcs];
@@ -779,7 +803,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'no PHPCS' => [['phpcs'], 'PHP and JavaScript', 'Composer, npm, Drush'];
     yield 'no PHP lint tools' => [$php_lint, 'JavaScript', 'Composer, npm, Drush'];
     yield 'no PHP or JavaScript lint tools' => [[...$php_lint, 'eslint', 'stylelint'], '', 'Composer, npm, Drush'];
-    yield 'no tools' => [[...$php_lint, ...$npm, 'sdc_devel', 'phpunit', 'functional_javascript', 'renovate', 'audit'], '', 'Composer, Drush'];
+    yield 'no tools' => [[...$php_lint, ...$npm, 'sdc_devel', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'], '', 'Composer, Drush'];
   }
 
   /**
@@ -1130,7 +1154,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessLeavesNoDoubleBlankLines(): \Iterator {
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'both wrappers' => [['10', '11'], ['ahoy', 'makefile'], []];
     yield 'ahoy only' => [['10', '11'], ['ahoy'], []];
@@ -1175,7 +1199,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessKeepsInstaller(): \Iterator {
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'module, all majors, both wrappers, every tool' => ['module', ['10', '11', '12'], ['ahoy', 'makefile'], []];
     yield 'module, Drupal 12, no wrapper, no tools' => ['module', ['12'], [], $tools];
@@ -1251,6 +1275,43 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
+   * The GitHub automations and their notes go with their tools.
+   *
+   * @param array<string> $tools_remove
+   */
+  #[DataProvider('dataProviderProcessRemovesGithubAutomations')]
+  public function testProcessRemovesGithubAutomations(array $tools_remove, bool $expect_release_drafter, bool $expect_assign_author, bool $expect_pr_template): void {
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE);
+
+    $releasing = File::read(self::$sut . '/RELEASING.md');
+    $agents = File::read(self::$sut . '/AGENTS.md');
+
+    $this->assertSame($expect_release_drafter, File::exists(self::$sut . '/.github/workflows/draft-release-notes.yml'), 'draft-release-notes.yml presence mismatch.');
+    $this->assertSame($expect_release_drafter, File::exists(self::$sut . '/.github/release-drafter.yml'), 'release-drafter.yml presence mismatch.');
+    $this->assertSame($expect_release_drafter, str_contains($releasing, '| `Draft release notes` | `draft-release-notes.yml` |'), 'RELEASING.md Draft release notes row presence mismatch.');
+    $this->assertSame($expect_release_drafter, str_contains($releasing, 'click **Edit** on the draft release'), 'RELEASING.md draft release step presence mismatch.');
+    $this->assertSame(!$expect_release_drafter, str_contains($releasing, 'click **Draft a new release**'), 'RELEASING.md new release step presence mismatch.');
+    $this->assertSame(1, preg_match_all('/^3\. On the \*\*Releases\*\* page/m', $releasing), 'RELEASING.md holds more or fewer than 1 release step.');
+    $this->assertSame($expect_release_drafter, str_contains($agents, '`.github/workflows/draft-release-notes.yml`'), 'AGENTS.md release notes note presence mismatch.');
+
+    $this->assertSame($expect_assign_author, File::exists(self::$sut . '/.github/workflows/assign-author.yml'), 'assign-author.yml presence mismatch.');
+    $this->assertSame($expect_assign_author, str_contains($agents, '`.github/workflows/assign-author.yml`'), 'AGENTS.md pull request assignment note presence mismatch.');
+
+    $this->assertSame($expect_pr_template, File::exists(self::$sut . '/.github/PULL_REQUEST_TEMPLATE.md'), 'PULL_REQUEST_TEMPLATE.md presence mismatch.');
+    $this->assertSame($expect_pr_template, str_contains($agents, '`.github/PULL_REQUEST_TEMPLATE.md`'), 'AGENTS.md pull request template note presence mismatch.');
+
+    $this->assertStringNotContainsString('#;', $releasing . $agents, 'A file keeps a marker line.');
+  }
+
+  public static function dataProviderProcessRemovesGithubAutomations(): \Iterator {
+    yield 'every automation' => [[], TRUE, TRUE, TRUE];
+    yield 'no Release Drafter' => [['release_drafter'], FALSE, TRUE, TRUE];
+    yield 'no assign author' => [['assign_author'], TRUE, FALSE, TRUE];
+    yield 'no pull request template' => [['pr_template'], TRUE, TRUE, FALSE];
+    yield 'no automation' => [['release_drafter', 'assign_author', 'pr_template'], FALSE, FALSE, FALSE];
+  }
+
+  /**
    * The npm manifests and the Node.js lint setup stay while any npm tool does.
    *
    * @param array<string> $tools_remove
@@ -1276,7 +1337,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function dataProviderProcessRemovesNpm(): \Iterator {
     yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], FALSE];
-    yield 'every tool' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'], FALSE];
+    yield 'every tool' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'], FALSE];
     yield 'all npm tools but ESLint' => [['stylelint', 'cspell', 'jest'], TRUE];
     yield 'all npm tools but Stylelint' => [['eslint', 'cspell', 'jest'], TRUE];
     yield 'all npm tools but CSpell' => [['eslint', 'stylelint', 'jest'], TRUE];
@@ -1758,7 +1819,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function dataProviderProcessNamesOwnCustomDirectory(): \Iterator {
     $configs = ['.twig-cs-fixer.php', 'AGENTS.md', 'CONTRIBUTING.md', 'jest.config.js', 'package.json', 'phpcs.xml', 'phpstan.neon', 'phpunit.d10.xml', 'phpunit.xml', 'rector.php'];
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'module' => ['module', [], $configs];
     yield 'theme' => ['theme', [], $configs];

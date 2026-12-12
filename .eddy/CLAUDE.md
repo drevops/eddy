@@ -53,6 +53,7 @@ Neither leaves a run of blank lines behind. When the lines they delete sit betwe
 | `DEV_AGENTS`                                        | "Keep AI agent files" is answered no         |
 | `DEV_COMMAND_WRAPPER`                               | No command wrapper is selected               |
 | `DEV_NO_COMMAND_WRAPPER`                            | At least 1 command wrapper is selected       |
+| `DEV_NO_RELEASE_DRAFTER`                            | Release Drafter is selected                  |
 | `META`                                              | Always, since it wraps scaffold-only content |
 
 Dropping PHPUnit drops FunctionalJavascript with it, since those tests run on PHPUnit. Functional tests run on Mink and its BrowserKit driver too, so those packages belong to PHPUnit, and dropping FunctionalJavascript removes only the Selenium driver. Dropping every tool in `npm_specs()` (ESLint, Stylelint, CSpell and Jest) also deletes `package.json` and `package-lock.json`, since nothing runs npm any more, and removes the npm configuration from `renovate.json`.
@@ -167,6 +168,8 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 - Otherwise the project gets `1.x`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
 
 The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to both renders. A branch filter that a release adds to those 3 files then names the project's branches, and the 3-way merge leaves the filters the project has as they are.
+
+`draft-release-notes.yml` and `audit.yml` ship only with their tools, Release Drafter and Code scanning, and `set_workflow_branches()` skips a file that's gone.
 
 Keep `main` the only branch in those filters: a second branch there ships to every generated project. The `feature/**` pull request filter of `audit.yml` sits in a `META` block, so it stays in the scaffold. A new workflow that filters on branches needs a `set_workflow_branches()` call in `process_workflow_branches()`, or it ships `main` to every project: `InstallProcessTest` fails until the branch filters of every shipped workflow hold the branches the installer sets.
 

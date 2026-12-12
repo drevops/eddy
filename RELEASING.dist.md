@@ -4,11 +4,13 @@ Follow this page to release a new version of Your Extension. It's for maintainer
 
 ## How a release works
 
-A release starts from a version tag that a maintainer pushes from the default branch. 3 workflows take part:
+A release starts from a version tag that a maintainer pushes from the default branch. These workflows take part:
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
+<!-- #;< DEV_RELEASE_DRAFTER -->
 | `Draft release notes` | `draft-release-notes.yml` | Every push to a branch in its `push` filter, which must include the default branch | Keeps a draft release with notes for the merged pull requests |
+<!-- #;> DEV_RELEASE_DRAFTER -->
 | `Test` | `test.yml` | The pushed tag | Lints and tests the tagged commit |
 | `Deploy` | `deploy.yml` | `Test` passing on the tag | Checks that the tag is a version on the default branch, then pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
 
@@ -32,11 +34,16 @@ Make sure you have the following:
    ```
 
 2. On the **Actions** tab, confirm that the `Test` and `Deploy` runs for the tag pass. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
+<!-- #;< DEV_RELEASE_DRAFTER -->
 3. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
+<!-- #;> DEV_RELEASE_DRAFTER -->
+<!-- #;< DEV_NO_RELEASE_DRAFTER -->
+3. On the **Releases** page, click **Draft a new release**. Select the tag you pushed, set the title to the version, click **Generate release notes** and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
+<!-- #;> DEV_NO_RELEASE_DRAFTER -->
 4. Click **Publish release**.
 5. On Drupal.org, open the project's page and add a release for the tag.
 
-Push 1 version tag at a time, and push the tag before you publish the draft. Publishing a draft whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
+Push 1 version tag at a time, and push the tag before you publish the release. Publishing a release whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
 
 ## Deployment secrets and variables
 
