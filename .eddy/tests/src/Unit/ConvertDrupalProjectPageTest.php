@@ -15,6 +15,7 @@ use function DrevOps\Eddy\ProjectPage\derive_title;
 use function DrevOps\Eddy\ProjectPage\main;
 use function DrevOps\Eddy\ProjectPage\normalize_repository;
 use function DrevOps\Eddy\ProjectPage\problems;
+use function DrevOps\Eddy\ProjectPage\template_section;
 
 /**
  * Tests for the 'convert-drupal-project-page' skill's converter.
@@ -24,6 +25,10 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
 
   protected const string REPOSITORY = 'https://github.com/owner/repo';
 
+  protected const string BANNER = '{banner}';
+
+  protected const string PLACEHOLDER_PROBLEM = 'The page holds placeholder text from the README that Eddy generates. Fill each placeholder in README.md or delete its section.';
+
   protected function setUp(): void {
     parent::setUp();
 
@@ -32,6 +37,9 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
 
   /**
    * The README of a generated project, which 'update-snapshots' keeps current.
+   *
+   * It fills every section of the Drupal.org page template with placeholder
+   * text, which the check reports.
    */
   public function testConvertGeneratedReadme(): void {
     $markdown = File::read(self::fixturesDir() . '/install/_baseline/README.md');
@@ -39,7 +47,13 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     $html = (new Converter())->convert($markdown);
 
     $this->assertSame(File::read(self::fixture('baseline/project-page.html')), $html);
-    $this->assertSame([], problems($html));
+    $this->assertSame([self::PLACEHOLDER_PROBLEM], problems($html));
+
+    // The coding standard removes a 'use const' line, so the constant is read
+    // by name.
+    foreach (array_keys(constant('DrevOps\\Eddy\\ProjectPage\\TEMPLATE_SECTIONS')) as $key) {
+      $this->assertStringContainsString('<h3 id="module-project--' . $key . '">', $html, sprintf('The generated README fills the %s section of the template.', $key));
+    }
   }
 
   /**
@@ -52,102 +66,154 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     $this->assertSame([], problems($html));
   }
 
+  /**
+   * @param list<string> $expected
+   *   The expected blocks. The banner goes where a self::BANNER block is, or
+   *   first when there is none.
+   */
   #[DataProvider('dataProviderConvert')]
   public function testConvert(string $markdown, array $expected): void {
-    $this->assertSame(implode("\n\n", [banner(self::REPOSITORY), ...$expected]) . "\n", (new Converter())->convert($markdown, self::REPOSITORY));
+    $expected = in_array(self::BANNER, $expected, TRUE) ? $expected : [self::BANNER, ...$expected];
+    $expected = array_map(static fn(string $block): string => $block === self::BANNER ? banner(self::REPOSITORY) : $block, $expected);
+
+    $this->assertSame(implode("\n\n", $expected) . "\n", (new Converter())->convert($markdown, self::REPOSITORY));
   }
 
   public static function dataProviderConvert(): \Iterator {
     yield 'empty' => ['', []];
-    yield 'no sections' => ["Only an introduction.\n", []];
-    yield 'preamble left out' => ["![Badge](https://img.shields.io/x.svg)\n\nIntro.\n\n## Usage\n\nRun it.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
-    yield 'section without a body' => ["## Empty\n\n## Next\n\nText.\n", ['<h2 id="empty">Empty</h2>', '<h2 id="next">Next</h2>', '<p>Text.</p>']];
-    yield 'windows line endings' => ["## Usage\r\n\r\nLine 1\r\nline 2.\r\n", ['<h2 id="usage">Usage</h2>', '<p>Line 1 line 2.</p>']];
+    yield 'no sections' => ["Only an introduction.\n", ['<p>Only an introduction.</p>', self::BANNER]];
+    yield 'preamble prose as the intro' => ["![Badge](https://img.shields.io/x.svg)\n\nIntro.\n\n## Run\n\nRun it.\n", ['<p>Intro.</p>', self::BANNER, '<h3 id="run">Run</h3>', '<p>Run it.</p>']];
+    yield 'section without a body' => ["## Empty\n\n## Next\n\nText.\n", ['<h3 id="empty">Empty</h3>', '<h3 id="next">Next</h3>', '<p>Text.</p>']];
+    // The Drupal.org page template.
+    yield 'template sections in template order, then the rest' => ["## Similar projects\n\nB.\n\n## FAQ\n\nQ.\n\n## ✨ Features\n\n- F\n\n## Requirements\n\nR.\n", ['<h3 id="module-project--features">Features</h3>', "<ul>\n  <li>F</li>\n</ul>", '<h3 id="module-project--additional-requirements">Additional Requirements</h3>', '<p>R.</p>', '<h3 id="module-project--similar-projects">Similar projects</h3>', '<p>B.</p>', '<h3 id="faq">FAQ</h3>', '<p>Q.</p>']];
+    yield 'several README sections in 1 template section' => ["## Installation\n\nI.\n\n## Usage\n\nU.\n", ['<h3 id="module-project--post-installation">Post-Installation</h3>', '<h4 id="installation">Installation</h4>', '<p>I.</p>', '<h4 id="usage">Usage</h4>', '<p>U.</p>']];
+    yield 'in-page links to template sections' => ["## Overview\n\nSee [Features](#features), [FAQ](#faq) and `#features`.\n\n## Features\n\nF.\n\n## FAQ\n\nQ.\n", ['<h3 id="module-project--features">Features</h3>', '<p>F.</p>', '<h3 id="overview">Overview</h3>', '<p>See <a href="#module-project--features">Features</a>, <a href="#faq">FAQ</a> and <code>#features</code>.</p>', '<h3 id="faq">FAQ</h3>', '<p>Q.</p>']];
+    yield 'empty template section' => ["## Requirements\n\n## Features\n\nF.\n", ['<h3 id="module-project--features">Features</h3>', '<p>F.</p>', '<h3 id="module-project--additional-requirements">Additional Requirements</h3>']];
+    yield 'windows line endings' => ["## Run\r\n\r\nLine 1\r\nline 2.\r\n", ['<h3 id="run">Run</h3>', '<p>Line 1 line 2.</p>']];
 
     // Where the user-facing part ends.
-    yield 'END marker' => ["## Usage\n\nRun it.\n\n[//]: # (END)\n\n## Maintenance\n\nMore.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
-    yield 'Contributing' => ["## Usage\n\nRun it.\n\n## Contributing\n\nSee CONTRIBUTING.md.\n\n## After\n\nMore.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
-    yield 'Security' => ["## Usage\n\nRun it.\n\n## Security\n\nReport it.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
-    yield 'Contributing with an emoji' => ["## Usage\n\nRun it.\n\n## 🤝 Contributing\n\nMore.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
-    yield 'a heading that only starts with Contributing' => ["## Contributing guide for users\n\nText.\n", ['<h2 id="contributing-guide-for-users">Contributing guide for users</h2>', '<p>Text.</p>']];
-    yield 'a section heading inside a fence' => ["## Usage\n\n```bash\n## Contributing\necho 1\n```\n", ['<h2 id="usage">Usage</h2>', "<pre><code>## Contributing\necho 1\n</code></pre>"]];
-    yield 'a section heading inside an HTML comment' => ["## Usage\n\n<!--\n## Security\n[//]: # (END)\n-->\n\nRun it.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
-    yield 'a 1-line HTML comment before a heading' => ["## Usage\n\n<!-- note -->\n## Next\n\nText.\n", ['<h2 id="usage">Usage</h2>', '<h2 id="next">Next</h2>', '<p>Text.</p>']];
-    yield 'an END marker inside a fence' => ["## Usage\n\n```\n[//]: # (END)\n```\n", ['<h2 id="usage">Usage</h2>', "<pre><code>[//]: # (END)\n</code></pre>"]];
+    yield 'END marker' => ["## Run\n\nRun it.\n\n[//]: # (END)\n\n## Maintenance\n\nMore.\n", ['<h3 id="run">Run</h3>', '<p>Run it.</p>']];
+    yield 'Contributing' => ["## Run\n\nRun it.\n\n## Contributing\n\nSee CONTRIBUTING.md.\n\n## After\n\nMore.\n", ['<h3 id="run">Run</h3>', '<p>Run it.</p>']];
+    yield 'Security' => ["## Run\n\nRun it.\n\n## Security\n\nReport it.\n", ['<h3 id="run">Run</h3>', '<p>Run it.</p>']];
+    yield 'Contributing with an emoji' => ["## Run\n\nRun it.\n\n## 🤝 Contributing\n\nMore.\n", ['<h3 id="run">Run</h3>', '<p>Run it.</p>']];
+    yield 'a heading that only starts with Contributing' => ["## Contributing guide for users\n\nText.\n", ['<h3 id="contributing-guide-for-users">Contributing guide for users</h3>', '<p>Text.</p>']];
+    yield 'a section heading inside a fence' => ["## Run\n\n```bash\n## Contributing\necho 1\n```\n", ['<h3 id="run">Run</h3>', "<pre><code>## Contributing\necho 1\n</code></pre>"]];
+    yield 'a section heading inside an HTML comment' => ["## Run\n\n<!--\n## Security\n[//]: # (END)\n-->\n\nRun it.\n", ['<h3 id="run">Run</h3>', '<p>Run it.</p>']];
+    yield 'a 1-line HTML comment before a heading' => ["## Run\n\n<!-- note -->\n## Next\n\nText.\n", ['<h3 id="run">Run</h3>', '<h3 id="next">Next</h3>', '<p>Text.</p>']];
+    yield 'an END marker inside a fence' => ["## Run\n\n```\n[//]: # (END)\n```\n", ['<h3 id="run">Run</h3>', "<pre><code>[//]: # (END)\n</code></pre>"]];
 
     // Code is emitted verbatim.
-    yield 'fence' => ["## Code\n\n```php\n\$a->b('<p>' . \$c && \$d);\n```\n", ['<h2 id="code">Code</h2>', "<pre><code>\$a->b('<p>' . \$c && \$d);\n</code></pre>"]];
-    yield 'tilde fence' => ["## Code\n\n~~~\na ~~ b\n~~~\n", ['<h2 id="code">Code</h2>', "<pre><code>a ~~ b\n</code></pre>"]];
-    yield 'longer closing fence' => ["## Code\n\n```\n```js\n````\n", ['<h2 id="code">Code</h2>', "<pre><code>```js\n</code></pre>"]];
-    yield 'unclosed fence' => ["## Code\n\n```\nrest\n", ['<h2 id="code">Code</h2>', "<pre><code>rest\n</code></pre>"]];
-    yield 'empty fence' => ["## Code\n\n```\n```\n", ['<h2 id="code">Code</h2>', "<pre><code>\n</code></pre>"]];
-    yield 'indented fence' => ["## Code\n\n  ```\n    nested\n  top\n  ```\n", ['<h2 id="code">Code</h2>', "<pre><code>  nested\ntop\n</code></pre>"]];
-    yield 'dashes kept in code' => ["## Code\n\nA — b – c `x — y`\n\n```\np — q\n```\n", ['<h2 id="code">Code</h2>', '<p>A - b - c <code>x — y</code></p>', "<pre><code>p — q\n</code></pre>"]];
-    yield 'tabs kept in code' => ["## Code\n\n```makefile\nbuild:\n\tmake all\n```\n", ['<h2 id="code">Code</h2>', "<pre><code>build:\n\tmake all\n</code></pre>"]];
-    yield 'attributes kept in code' => ["## Code\n\n```html\n<div class=\"x\">y</div>\n```\n", ['<h2 id="code">Code</h2>', "<pre><code><div class=\"x\">y</div>\n</code></pre>"]];
+    yield 'fence' => ["## Code\n\n```php\n\$a->b('<p>' . \$c && \$d);\n```\n", ['<h3 id="code">Code</h3>', "<pre><code>\$a->b('<p>' . \$c && \$d);\n</code></pre>"]];
+    yield 'tilde fence' => ["## Code\n\n~~~\na ~~ b\n~~~\n", ['<h3 id="code">Code</h3>', "<pre><code>a ~~ b\n</code></pre>"]];
+    yield 'longer closing fence' => ["## Code\n\n```\n```js\n````\n", ['<h3 id="code">Code</h3>', "<pre><code>```js\n</code></pre>"]];
+    yield 'unclosed fence' => ["## Code\n\n```\nrest\n", ['<h3 id="code">Code</h3>', "<pre><code>rest\n</code></pre>"]];
+    yield 'empty fence' => ["## Code\n\n```\n```\n", ['<h3 id="code">Code</h3>', "<pre><code>\n</code></pre>"]];
+    yield 'indented fence' => ["## Code\n\n  ```\n    nested\n  top\n  ```\n", ['<h3 id="code">Code</h3>', "<pre><code>  nested\ntop\n</code></pre>"]];
+    yield 'dashes kept in code' => ["## Code\n\nA — b – c `x — y`\n\n```\np — q\n```\n", ['<h3 id="code">Code</h3>', '<p>A - b - c <code>x — y</code></p>', "<pre><code>p — q\n</code></pre>"]];
+    yield 'tabs kept in code' => ["## Code\n\n```makefile\nbuild:\n\tmake all\n```\n", ['<h3 id="code">Code</h3>', "<pre><code>build:\n\tmake all\n</code></pre>"]];
+    yield 'attributes kept in code' => ["## Code\n\n```html\n<div class=\"x\">y</div>\n```\n", ['<h3 id="code">Code</h3>', "<pre><code><div class=\"x\">y</div>\n</code></pre>"]];
 
     // GitHub-only lines.
-    yield 'horizontal rules' => ["## A\n\nOne.\n\n---\n\n***\n\n_ _ _\n\nTwo.\n", ['<h2 id="a">A</h2>', '<p>One.</p>', '<p>Two.</p>']];
-    yield 'div wrappers' => ["## A\n\n<div align=\"center\">\n\nText.\n\n</div>\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'Markdown comment' => ["## A\n\n[//]: # (Note to self)\nText.\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'HTML comment' => ["## A\n\n<!-- line 1\nline 2 -->\nText.\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'unclosed HTML comment' => ["## A\n\nText.\n\n<!-- open\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'Eddy footer' => ["## A\n\nText.\n\n---\n_This repository was created using the [Eddy](https://github.com/drevops/eddy) project template_\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'images' => ["## A\n\n![Logo](logo.png)\n[![Badge](b.svg)](https://ci.example.com)\n<img src=\"x.png\">\n\nText ![icon](i.png) here.\n", ['<h2 id="a">A</h2>', '<p>Text  here.</p>']];
+    yield 'horizontal rules' => ["## A\n\nOne.\n\n---\n\n***\n\n_ _ _\n\nTwo.\n", ['<h3 id="a">A</h3>', '<p>One.</p>', '<p>Two.</p>']];
+    yield 'div wrappers' => ["## A\n\n<div align=\"center\">\n\nText.\n\n</div>\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'Markdown comment' => ["## A\n\n[//]: # (Note to self)\nText.\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'HTML comment' => ["## A\n\n<!-- line 1\nline 2 -->\nText.\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'unclosed HTML comment' => ["## A\n\nText.\n\n<!-- open\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'Eddy footer' => ["## A\n\nText.\n\n---\n_This repository was created using the [Eddy](https://github.com/drevops/eddy) project template_\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'images' => ["## A\n\n![Logo](logo.png)\n[![Badge](b.svg)](https://ci.example.com)\n<img src=\"x.png\">\n\nText ![icon](i.png) here.\n", ['<h3 id="a">A</h3>', '<p>Text  here.</p>']];
 
     // Headings.
-    yield 'heading levels' => ["# Title\n\n## A\n\n# One\n\n### Three ###\n\n#### Four\n\n###### Six\n", ['<h1>Title</h1>', '<h2 id="a">A</h2>', '<h3 id="one">One</h3>', '<h3 id="three">Three</h3>', '<h4 id="four">Four</h4>', '<h6 id="six">Six</h6>']];
-    yield 'heading emoji' => ["## 🚀 Launch it\n\n### :wrench: Tools\n\n### 🚀\n", ['<h2 id="-launch-it">Launch it</h2>', '<h3 id="-tools">Tools</h3>', '<h3 id="">🚀</h3>']];
-    yield 'heading markup' => ["## Use `drush` & **more**!\n", ['<h2 id="use-drush--more">Use <code>drush</code> & <strong>more</strong>!</h2>']];
-    yield 'duplicate headings' => ["## Notes\n\n### Notes\n\n### Notes\n", ['<h2 id="notes">Notes</h2>', '<h3 id="notes-1">Notes</h3>', '<h3 id="notes-2">Notes</h3>']];
-    yield 'a heading named like a numbered duplicate' => ["## Install\n\n### Install-1\n\n### Install\n", ['<h2 id="install">Install</h2>', '<h3 id="install-1">Install-1</h3>', '<h3 id="install-2">Install</h3>']];
-    yield 'Markdown title' => ["# **My** `module`\n", ['<h1><strong>My</strong> <code>module</code></h1>']];
+    yield 'heading levels' => ["# Title\n\n## A\n\n# One\n\n### Three ###\n\n#### Four\n\n###### Six\n", ['<p>Title</p>', self::BANNER, '<h3 id="a">A</h3>', '<h4 id="one">One</h4>', '<h4 id="three">Three</h4>', '<h5 id="four">Four</h5>', '<h6 id="six">Six</h6>']];
+    yield 'heading emoji' => ["## 🚀 Launch it\n\n### :wrench: Tools\n\n### 🚀\n", ['<h3 id="-launch-it">Launch it</h3>', '<h4 id="-tools">Tools</h4>', '<h4 id="">🚀</h4>']];
+    yield 'heading markup' => ["## Use `drush` & **more**!\n", ['<h3 id="use-drush--more">Use <code>drush</code> & <strong>more</strong>!</h3>']];
+    yield 'duplicate headings' => ["## Notes\n\n### Notes\n\n### Notes\n", ['<h3 id="notes">Notes</h3>', '<h4 id="notes-1">Notes</h4>', '<h4 id="notes-2">Notes</h4>']];
+    yield 'a heading named like a numbered duplicate' => ["## Setup\n\n### Setup-1\n\n### Setup\n", ['<h3 id="setup">Setup</h3>', '<h4 id="setup-1">Setup-1</h4>', '<h4 id="setup-2">Setup</h4>']];
+    yield 'Markdown title' => ["# **My** `module`\n", ['<p><strong>My</strong> <code>module</code></p>', self::BANNER]];
 
     // Tables.
-    yield 'table' => ["## A\n\n| Name | Value |\n|:---|---:|\n| `a\\|b` | [Docs](docs/README.md) |\n| x | y |\n", ['<h2 id="a">A</h2>', "<table>\n  <thead>\n  <tr><th>Name</th><th>Value</th></tr>\n  </thead>\n  <tbody>\n  <tr><td><code>a|b</code></td><td><a href=\"" . self::REPOSITORY . "/blob/HEAD/docs/README.md\">Docs</a></td></tr>\n  <tr><td>x</td><td>y</td></tr>\n  </tbody>\n</table>"]];
-    yield 'table without rows' => ["## A\n\n| Name |\n| --- |\n", ['<h2 id="a">A</h2>', "<table>\n  <thead>\n  <tr><th>Name</th></tr>\n  </thead>\n</table>"]];
-    yield 'table without outer pipes' => ["## A\n\nName | Value\n--- | ---\nKey | Text\n\nAfter.\n", ['<h2 id="a">A</h2>', "<table>\n  <thead>\n  <tr><th>Name</th><th>Value</th></tr>\n  </thead>\n  <tbody>\n  <tr><td>Key</td><td>Text</td></tr>\n  </tbody>\n</table>", '<p>After.</p>']];
-    yield 'separator with a different number of cells' => ["## A\n\nName | Value\n| --- |\n", ['<h2 id="a">A</h2>', '<p>Name | Value | --- |</p>']];
-    yield 'pipe line without a separator' => ["## A\n\n| not a table |\n", ['<h2 id="a">A</h2>', '<p>| not a table |</p>']];
+    yield 'table' => ["## A\n\n| Name | Value |\n|:---|---:|\n| `a\\|b` | [Docs](docs/README.md) |\n| x | y |\n", ['<h3 id="a">A</h3>', "<table>\n  <thead>\n  <tr><th>Name</th><th>Value</th></tr>\n  </thead>\n  <tbody>\n  <tr><td><code>a|b</code></td><td><a href=\"" . self::REPOSITORY . "/blob/HEAD/docs/README.md\">Docs</a></td></tr>\n  <tr><td>x</td><td>y</td></tr>\n  </tbody>\n</table>"]];
+    yield 'table without rows' => ["## A\n\n| Name |\n| --- |\n", ['<h3 id="a">A</h3>', "<table>\n  <thead>\n  <tr><th>Name</th></tr>\n  </thead>\n</table>"]];
+    yield 'table without outer pipes' => ["## A\n\nName | Value\n--- | ---\nKey | Text\n\nAfter.\n", ['<h3 id="a">A</h3>', "<table>\n  <thead>\n  <tr><th>Name</th><th>Value</th></tr>\n  </thead>\n  <tbody>\n  <tr><td>Key</td><td>Text</td></tr>\n  </tbody>\n</table>", '<p>After.</p>']];
+    yield 'separator with a different number of cells' => ["## A\n\nName | Value\n| --- |\n", ['<h3 id="a">A</h3>', '<p>Name | Value | --- |</p>']];
+    yield 'pipe line without a separator' => ["## A\n\n| not a table |\n", ['<h3 id="a">A</h3>', '<p>| not a table |</p>']];
 
     // Lists.
-    yield 'bullet list' => ["## A\n\n* One\n+ Two\n- Three\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n  <li>Two</li>\n  <li>Three</li>\n</ul>"]];
-    yield 'numbered list' => ["## A\n\n3. Three\n4) Four\n", ['<h2 id="a">A</h2>', "<ol start=\"3\">\n  <li>Three</li>\n  <li>Four</li>\n</ol>"]];
-    yield 'numbered list from 1' => ["## A\n\n1. One\n1. Two\n", ['<h2 id="a">A</h2>', "<ol>\n  <li>One</li>\n  <li>Two</li>\n</ol>"]];
-    yield 'nested list' => ["## A\n\n- One\n  - One A\n  - One B\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One\n\n<ul>\n  <li>One A</li>\n  <li>One B</li>\n</ul></li>\n  <li>Two</li>\n</ul>"]];
-    yield 'nested list indented with a tab' => ["## A\n\n- One\n\t- One A\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One\n\n<ul>\n  <li>One A</li>\n</ul></li>\n  <li>Two</li>\n</ul>"]];
-    yield 'loose list' => ["## A\n\n- One\n\n- Two\n\n  More about two.\n\nAfter.\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n  <li>Two\n\n<p>More about two.</p></li>\n</ul>", '<p>After.</p>']];
-    yield 'paragraph indented short of the item text' => ["## A\n\n- Item\n\n Outside.\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>Item</li>\n</ul>", '<p>Outside.</p>']];
-    yield 'sibling item indented by 1 space' => ["## A\n\n- One\n - Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n  <li>Two</li>\n</ul>"]];
-    yield 'items with markers of different widths' => ["## A\n\n9. Nine\n10. Ten\n\n    More about ten.\n", ['<h2 id="a">A</h2>', "<ol start=\"9\">\n  <li>Nine</li>\n  <li>Ten\n\n<p>More about ten.</p></li>\n</ol>"]];
-    yield 'lazy continuation' => ["## A\n\n- One\ncontinued\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One continued</li>\n  <li>Two</li>\n</ul>"]];
-    yield 'list then another kind of list' => ["## A\n\n- One\n1. Two\n\n- Three\n\n1. Four\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n</ul>", "<ol>\n  <li>Two</li>\n</ol>", "<ul>\n  <li>Three</li>\n</ul>", "<ol>\n  <li>Four</li>\n</ol>"]];
-    yield 'list ended by a block' => ["## A\n\n- One\n### Next\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n</ul>", '<h3 id="next">Next</h3>']];
-    yield 'list with code' => ["## A\n\n- Run:\n\n  ```bash\n  ahoy build\n  ```\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>Run:\n\n<pre><code>ahoy build\n</code></pre></li>\n</ul>"]];
-    yield 'empty item' => ["## A\n\n-\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li></li>\n  <li>Two</li>\n</ul>"]];
-    yield 'rule of dashes with spaces' => ["## A\n\n- - -\n\nText.\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'rule of dashes with spaces after a list' => ["## A\n\n- One\n- - -\nText.\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n</ul>", '<p>Text.</p>']];
+    yield 'bullet list' => ["## A\n\n* One\n+ Two\n- Three\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One</li>\n  <li>Two</li>\n  <li>Three</li>\n</ul>"]];
+    yield 'numbered list' => ["## A\n\n3. Three\n4) Four\n", ['<h3 id="a">A</h3>', "<ol start=\"3\">\n  <li>Three</li>\n  <li>Four</li>\n</ol>"]];
+    yield 'numbered list from 1' => ["## A\n\n1. One\n1. Two\n", ['<h3 id="a">A</h3>', "<ol>\n  <li>One</li>\n  <li>Two</li>\n</ol>"]];
+    yield 'nested list' => ["## A\n\n- One\n  - One A\n  - One B\n- Two\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One\n\n<ul>\n  <li>One A</li>\n  <li>One B</li>\n</ul></li>\n  <li>Two</li>\n</ul>"]];
+    yield 'nested list indented with a tab' => ["## A\n\n- One\n\t- One A\n- Two\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One\n\n<ul>\n  <li>One A</li>\n</ul></li>\n  <li>Two</li>\n</ul>"]];
+    yield 'loose list' => ["## A\n\n- One\n\n- Two\n\n  More about two.\n\nAfter.\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One</li>\n  <li>Two\n\n<p>More about two.</p></li>\n</ul>", '<p>After.</p>']];
+    yield 'paragraph indented short of the item text' => ["## A\n\n- Item\n\n Outside.\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>Item</li>\n</ul>", '<p>Outside.</p>']];
+    yield 'sibling item indented by 1 space' => ["## A\n\n- One\n - Two\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One</li>\n  <li>Two</li>\n</ul>"]];
+    yield 'items with markers of different widths' => ["## A\n\n9. Nine\n10. Ten\n\n    More about ten.\n", ['<h3 id="a">A</h3>', "<ol start=\"9\">\n  <li>Nine</li>\n  <li>Ten\n\n<p>More about ten.</p></li>\n</ol>"]];
+    yield 'lazy continuation' => ["## A\n\n- One\ncontinued\n- Two\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One continued</li>\n  <li>Two</li>\n</ul>"]];
+    yield 'list then another kind of list' => ["## A\n\n- One\n1. Two\n\n- Three\n\n1. Four\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One</li>\n</ul>", "<ol>\n  <li>Two</li>\n</ol>", "<ul>\n  <li>Three</li>\n</ul>", "<ol>\n  <li>Four</li>\n</ol>"]];
+    yield 'list ended by a block' => ["## A\n\n- One\n### Next\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One</li>\n</ul>", '<h4 id="next">Next</h4>']];
+    yield 'list with code' => ["## A\n\n- Run:\n\n  ```bash\n  ahoy build\n  ```\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>Run:\n\n<pre><code>ahoy build\n</code></pre></li>\n</ul>"]];
+    yield 'empty item' => ["## A\n\n-\n- Two\n", ['<h3 id="a">A</h3>', "<ul>\n  <li></li>\n  <li>Two</li>\n</ul>"]];
+    yield 'rule of dashes with spaces' => ["## A\n\n- - -\n\nText.\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'rule of dashes with spaces after a list' => ["## A\n\n- One\n- - -\nText.\n", ['<h3 id="a">A</h3>', "<ul>\n  <li>One</li>\n</ul>", '<p>Text.</p>']];
 
     // Quotes.
-    yield 'quote' => ["## A\n\n> Line 1\nline 2\n>\n> Line 3\n", ['<h2 id="a">A</h2>', "<blockquote>\n<p>Line 1 line 2</p>\n\n<p>Line 3</p>\n</blockquote>"]];
-    yield 'quote ended by a block' => ["## A\n\n> Quote\n- Item\n", ['<h2 id="a">A</h2>', "<blockquote>\n<p>Quote</p>\n</blockquote>", "<ul>\n  <li>Item</li>\n</ul>"]];
-    yield 'GitHub alert' => ["## A\n\n> [!WARNING]\n> Back up first.\n", ['<h2 id="a">A</h2>', "<blockquote>\n<p><strong>Warning</strong></p>\n\n<p>Back up first.</p>\n</blockquote>"]];
+    yield 'quote' => ["## A\n\n> Line 1\nline 2\n>\n> Line 3\n", ['<h3 id="a">A</h3>', "<blockquote>\n<p>Line 1 line 2</p>\n\n<p>Line 3</p>\n</blockquote>"]];
+    yield 'quote ended by a block' => ["## A\n\n> Quote\n- Item\n", ['<h3 id="a">A</h3>', "<blockquote>\n<p>Quote</p>\n</blockquote>", "<ul>\n  <li>Item</li>\n</ul>"]];
+    yield 'GitHub alert' => ["## A\n\n> [!WARNING]\n> Back up first.\n", ['<h3 id="a">A</h3>', "<blockquote>\n<p><strong>Warning</strong></p>\n\n<p>Back up first.</p>\n</blockquote>"]];
 
     // Inline Markdown.
-    yield 'links' => ["## A\n\n[Rel](docs/a.md), [Dot](./b.md), [Root](/c.md), [Abs](https://example.com/a_b_c), [Anchor](#usage), [Mail](mailto:a@example.com), [Title](https://example.com \"Title\") and <https://example.com/x_y_z>.\n", ['<h2 id="a">A</h2>', '<p><a href="' . self::REPOSITORY . '/blob/HEAD/docs/a.md">Rel</a>, <a href="' . self::REPOSITORY . '/blob/HEAD/b.md">Dot</a>, <a href="' . self::REPOSITORY . '/blob/HEAD/c.md">Root</a>, <a href="https://example.com/a_b_c">Abs</a>, <a href="#usage">Anchor</a>, <a href="mailto:a@example.com">Mail</a>, <a href="https://example.com">Title</a> and <a href="https://example.com/x_y_z">https://example.com/x_y_z</a>.</p>']];
-    yield 'emphasis' => ["## A\n\n**Bold**, __bold__, *em*, _em_, snake_case_name, 2 * 3 * 4 and \\*literal\\*.\n", ['<h2 id="a">A</h2>', '<p><strong>Bold</strong>, <strong>bold</strong>, <em>em</em>, <em>em</em>, snake_case_name, 2 * 3 * 4 and &#42;literal&#42;.</p>']];
-    yield 'code spans' => ["## A\n\n`a_b_c`, `` x`y ``, `*not em*` and ` padded `.\n", ['<h2 id="a">A</h2>', '<p><code>a_b_c</code>, <code>x`y</code>, <code>*not em*</code> and <code>padded</code>.</p>']];
-    yield 'raw HTML' => ["## A\n\n<p align=\"center\">Centered</p>\n\nText <span class=\"x\" style='y' width=10>here</span>.\n", ['<h2 id="a">A</h2>', '<p>Centered</p>', '<p>Text <span>here</span>.</p>']];
+    yield 'links' => ["## A\n\n[Rel](docs/a.md), [Dot](./b.md), [Root](/c.md), [Abs](https://example.com/a_b_c), [Anchor](#usage), [Mail](mailto:a@example.com), [Title](https://example.com \"Title\") and <https://example.com/x_y_z>.\n", ['<h3 id="a">A</h3>', '<p><a href="' . self::REPOSITORY . '/blob/HEAD/docs/a.md">Rel</a>, <a href="' . self::REPOSITORY . '/blob/HEAD/b.md">Dot</a>, <a href="' . self::REPOSITORY . '/blob/HEAD/c.md">Root</a>, <a href="https://example.com/a_b_c">Abs</a>, <a href="#usage">Anchor</a>, <a href="mailto:a@example.com">Mail</a>, <a href="https://example.com">Title</a> and <a href="https://example.com/x_y_z">https://example.com/x_y_z</a>.</p>']];
+    yield 'emphasis' => ["## A\n\n**Bold**, __bold__, *em*, _em_, snake_case_name, 2 * 3 * 4 and \\*literal\\*.\n", ['<h3 id="a">A</h3>', '<p><strong>Bold</strong>, <strong>bold</strong>, <em>em</em>, <em>em</em>, snake_case_name, 2 * 3 * 4 and &#42;literal&#42;.</p>']];
+    yield 'code spans' => ["## A\n\n`a_b_c`, `` x`y ``, `*not em*` and ` padded `.\n", ['<h3 id="a">A</h3>', '<p><code>a_b_c</code>, <code>x`y</code>, <code>*not em*</code> and <code>padded</code>.</p>']];
+    yield 'raw HTML' => ["## A\n\n<p align=\"center\">Centered</p>\n\nText <span class=\"x\" style='y' width=10>here</span>.\n", ['<h3 id="a">A</h3>', '<p>Centered</p>', '<p>Text <span>here</span>.</p>']];
 
     // Collapsible blocks.
-    yield 'details with a plain summary' => ["## A\n\n<details>\n<summary>More about `x`</summary>\n\nText.\n</details>\n", ['<h2 id="a">A</h2>', '<h3>More about <code>x</code></h3>', '<p>Text.</p>']];
-    yield 'details without a summary' => ["## A\n\n<details>\nText.\n</details>\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
-    yield 'details on 1 line' => ["## A\n\n<details><summary>🎯 <strong>Goal</strong></summary>Text.</details>\n", ['<h2 id="a">A</h2>', '<h3>Goal</h3>', '<p>Text.</p>']];
-    yield 'nested details' => ["## A\n\n<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\nDeep.\n</details>\n\nAfter.\n</details>\n\nOut.\n", ['<h2 id="a">A</h2>', '<h3>Outer</h3>', '<h3>Inner</h3>', '<p>Deep.</p>', '<p>After.</p>', '<p>Out.</p>']];
-    yield 'details tags inside a fence' => ["## A\n\n<details>\n<summary>Example</summary>\n\n```html\n<details>\n</details>\n```\n\nAfter.\n</details>\n\nOut.\n", ['<h2 id="a">A</h2>', '<h3>Example</h3>', "<pre><code><details>\n</details>\n</code></pre>", '<p>After.</p>', '<p>Out.</p>']];
-    yield 'unclosed details' => ["## A\n\n<details>\n<summary>Open</summary>\n\nText.\n", ['<h2 id="a">A</h2>', '<h3>Open</h3>', '<p>Text.</p>']];
-    yield 'methods section with examples in code' => ["## Available methods\n\n```html\n<table></table>\n[Source](src/A.php)\n```\n\n| Helper |\n| --- |\n| [A](#a) |\n\n### A\n\n[Source](src/A.php)\n\n> Does A.\n>\n> More.\n", ['<h2 id="available-methods">Available methods</h2>', "<pre><code><table></table>\n[Source](src/A.php)\n</code></pre>\n\n<table>\n  <thead>\n  <tr><th>Helper</th></tr>\n  </thead>\n  <tbody>\n  <tr><td><a href=\"#a\">A</a></td></tr>\n  </tbody>\n</table>\n\n<hr/>\n\n<h3 id=\"a\">A</h3>\n\n<blockquote>\n<p>Does A.</p>\n\n<p>More.</p>\n</blockquote>"]];
-    yield 'method without a description' => ["## A\n\n<details>\n<summary><br/><code>run(): void</code></summary>\n</details>\n", ['<h2 id="a">A</h2>', '<h4><code>run(): void</code></h4>']];
+    yield 'details with a plain summary' => ["## A\n\n<details>\n<summary>More about `x`</summary>\n\nText.\n</details>\n", ['<h3 id="a">A</h3>', '<h4>More about <code>x</code></h4>', '<p>Text.</p>']];
+    yield 'details without a summary' => ["## A\n\n<details>\nText.\n</details>\n", ['<h3 id="a">A</h3>', '<p>Text.</p>']];
+    yield 'details on 1 line' => ["## A\n\n<details><summary>🎯 <strong>Goal</strong></summary>Text.</details>\n", ['<h3 id="a">A</h3>', '<h4>Goal</h4>', '<p>Text.</p>']];
+    yield 'nested details' => ["## A\n\n<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\nDeep.\n</details>\n\nAfter.\n</details>\n\nOut.\n", ['<h3 id="a">A</h3>', '<h4>Outer</h4>', '<h4>Inner</h4>', '<p>Deep.</p>', '<p>After.</p>', '<p>Out.</p>']];
+    yield 'details tags inside a fence' => ["## A\n\n<details>\n<summary>Example</summary>\n\n```html\n<details>\n</details>\n```\n\nAfter.\n</details>\n\nOut.\n", ['<h3 id="a">A</h3>', '<h4>Example</h4>', "<pre><code><details>\n</details>\n</code></pre>", '<p>After.</p>', '<p>Out.</p>']];
+    yield 'unclosed details' => ["## A\n\n<details>\n<summary>Open</summary>\n\nText.\n", ['<h3 id="a">A</h3>', '<h4>Open</h4>', '<p>Text.</p>']];
+    yield 'methods section with examples in code' => ["## Available methods\n\n```html\n<table></table>\n[Source](src/A.php)\n```\n\n| Helper |\n| --- |\n| [A](#a) |\n\n### A\n\n[Source](src/A.php)\n\n> Does A.\n>\n> More.\n", ['<h3 id="available-methods">Available methods</h3>', "<pre><code><table></table>\n[Source](src/A.php)\n</code></pre>\n\n<table>\n  <thead>\n  <tr><th>Helper</th></tr>\n  </thead>\n  <tbody>\n  <tr><td><a href=\"#a\">A</a></td></tr>\n  </tbody>\n</table>\n\n<hr/>\n\n<h4 id=\"a\">A</h4>\n\n<blockquote>\n<p>Does A.</p>\n\n<p>More.</p>\n</blockquote>"]];
+    yield 'method without a description' => ["## A\n\n<details>\n<summary><br/><code>run(): void</code></summary>\n</details>\n", ['<h3 id="a">A</h3>', '<h5><code>run(): void</code></h5>']];
+  }
+
+  #[DataProvider('dataProviderTemplateSection')]
+  public function testTemplateSection(string $heading, ?string $expected): void {
+    $this->assertSame($expected, template_section($heading));
+  }
+
+  public static function dataProviderTemplateSection(): \Iterator {
+    yield 'Features' => ['Features', 'features'];
+    yield 'features with an emoji' => ['🚀 Features', 'features'];
+    yield 'Post-installation' => ['Post-installation', 'post-installation'];
+    yield 'Installation' => ['Installation', 'post-installation'];
+    yield 'Install' => ['Install', 'post-installation'];
+    yield 'Usage' => ['Usage', 'post-installation'];
+    yield 'Configuration' => ['Configuration', 'post-installation'];
+    yield 'Getting started' => ['Getting started', 'post-installation'];
+    yield 'Additional requirements' => ['Additional Requirements', 'additional-requirements'];
+    yield 'Requirements' => ['Requirements', 'additional-requirements'];
+    yield 'Dependencies' => ['Dependencies', 'additional-requirements'];
+    yield 'Recommended modules/libraries' => ['Recommended modules/libraries', 'recommended-libraries'];
+    yield 'Recommended modules' => ['Recommended modules', 'recommended-libraries'];
+    yield 'Recommended libraries' => ['Recommended libraries', 'recommended-libraries'];
+    yield 'Recommended' => ['Recommended', 'recommended-libraries'];
+    yield 'Similar projects' => ['Similar projects', 'similar-projects'];
+    yield 'Similar modules' => ['Similar modules', 'similar-projects'];
+    yield 'Alternatives' => ['Alternatives', 'similar-projects'];
+    yield 'Supporting this module' => ['Supporting this Module', 'support'];
+    yield 'Supporting this project' => ['Supporting this project', 'support'];
+    yield 'Support' => ['Support', 'support'];
+    yield 'Sponsors' => ['Sponsors', 'support'];
+    yield 'Funding' => ['Funding', 'support'];
+    yield 'Community documentation' => ['Community Documentation', 'community-documentation'];
+    yield 'Documentation' => ['Documentation', 'community-documentation'];
+    yield 'Links' => ['Links', 'community-documentation'];
+    yield 'Demo' => ['Demo', 'community-documentation'];
+    yield 'Resources' => ['Resources', 'community-documentation'];
+    yield 'heading with markup' => ['`Usage`', 'post-installation'];
+    yield 'unmatched' => ['FAQ', NULL];
+    yield 'partial match' => ['Features and limits', NULL];
   }
 
   #[DataProvider('dataProviderConvertTitle')]
@@ -210,7 +276,7 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
   public function testConvertUsesRepositoryOverride(): void {
     $html = (new Converter())->convert("[x](https://github.com/a/b)\n\n## A\n\n[Docs](docs.md)\n", 'https://github.com/c/d.git');
 
-    $this->assertStringStartsWith('<p><strong>Development of this project takes place on <a href="https://github.com/c/d">GitHub</a>.</strong>', $html);
+    $this->assertStringContainsString('<p><strong>Development of this project takes place on <a href="https://github.com/c/d">GitHub</a>.</strong>', $html);
     $this->assertStringContainsString('<a href="https://github.com/c/d/blob/HEAD/docs.md">Docs</a>', $html);
   }
 
@@ -228,6 +294,10 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'document' => ['<html><body>A</body></html>', ['The page holds document markup; it must be a fragment.']];
     yield 'Markdown' => ['<p>[a](b) and **c</p>', ['The page holds Markdown that did not convert.']];
     yield 'placeholder' => ['<p><a href="https://github.com/OWNER/REPO/issues">Issues</a></p>', ['The README names no GitHub repository.']];
+    yield 'placeholder intro' => ['<p>Few lines describing your project.</p>', [self::PLACEHOLDER_PROBLEM]];
+    yield 'placeholder feature' => ["<ul>\n  <li>Your second feature as a list item</li>\n</ul>", [self::PLACEHOLDER_PROBLEM]];
+    yield 'placeholder with the extension name' => ['<p>Describe how Force Crystal differs from projects with similar functionality.</p>', [self::PLACEHOLDER_PROBLEM]];
+    yield 'sentence that starts like a placeholder' => ['<p>Describe how to configure the cache.</p><p>List what you need.</p>', []];
     yield 'escaped Markdown markers' => ['<p>&#42;&#42;bold&#42;&#42;</p>', []];
     yield 'anchor matched only by an id in code' => ['<pre><code><h2 id="setup"></code></pre><a href="#setup">Setup</a>', ['The link to #setup points at no heading.']];
     yield 'broken anchors' => ['<h2 id="a">A</h2><a href="#b">B</a><a href="#b">B</a><a href="#c">C</a>', ['The link to #b points at no heading.', 'The link to #c points at no heading.']];

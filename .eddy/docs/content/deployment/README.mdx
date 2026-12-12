@@ -115,6 +115,8 @@ Deployment pushes your code and tags. The description on your Drupal.org project
 
 The skill keeps the sections of `README.md` up to `## Contributing`, `## Security` or a `[//]: # (END)` line. It turns each `<details>` block into a heading and drops the logo, the badges and the CSS classes.
 
+The page follows the template that Drupal.org starts every project page from. The README's title, or the prose before its first section, becomes the intro. Drupal.org shows its first 200 characters when people browse projects. Each README section fills the template section of the same topic, such as `## Requirements` for "Additional Requirements", and the template order applies. The README of a new project has a section for each topic, with placeholder text: fill each one or delete it before you convert.
+
 1. In your project, ask Claude Code to "update the Drupal.org project page". Claude follows your project's `AGENTS.md`: it fetches the skill and its converter script with these commands, then runs the skill:
 
    ```bash

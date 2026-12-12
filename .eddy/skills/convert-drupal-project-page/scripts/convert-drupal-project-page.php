@@ -51,6 +51,65 @@ const STOP_HEADINGS = ['contributing', 'security'];
 const METHODS_HEADING = 'available methods';
 
 /**
+ * The patterns of the placeholder sentences in the README that Eddy generates.
+ *
+ * The installer puts the extension name in some of them, so the name is
+ * matched as any text.
+ */
+const README_PLACEHOLDERS = [
+  'Few lines describing your project\.',
+  'Your (?:first|second|third) feature as a list item',
+  'Describe what to do after installing [^<]*, such as the configuration page to visit',
+  'List what [^<]* needs beyond Drupal core',
+  'List the modules and libraries that work well with ',
+  'Describe how [^<]* differs from projects with similar functionality',
+  'Link to where people can support the development of ',
+  'Link to walkthroughs, external documentation or a demo site',
+];
+
+/**
+ * The prefix of the ids of the sections of the Drupal.org page template.
+ */
+const TEMPLATE_ID_PREFIX = 'module-project--';
+
+/**
+ * The sections of the Drupal.org project page template, in its order.
+ *
+ * Each is keyed by its id without TEMPLATE_ID_PREFIX, with its heading and the
+ * README headings that fill it, in the form normalize_heading() returns.
+ */
+const TEMPLATE_SECTIONS = [
+  'features' => [
+    'heading' => 'Features',
+    'readme' => ['features'],
+  ],
+  'post-installation' => [
+    'heading' => 'Post-Installation',
+    'readme' => ['post installation', 'installation', 'install', 'usage', 'configuration', 'getting started'],
+  ],
+  'additional-requirements' => [
+    'heading' => 'Additional Requirements',
+    'readme' => ['additional requirements', 'requirements', 'dependencies'],
+  ],
+  'recommended-libraries' => [
+    'heading' => 'Recommended modules/libraries',
+    'readme' => ['recommended modules libraries', 'recommended modules', 'recommended libraries', 'recommended'],
+  ],
+  'similar-projects' => [
+    'heading' => 'Similar projects',
+    'readme' => ['similar projects', 'similar modules', 'alternatives'],
+  ],
+  'support' => [
+    'heading' => 'Supporting this Module',
+    'readme' => ['supporting this module', 'supporting this project', 'support', 'sponsors', 'funding'],
+  ],
+  'community-documentation' => [
+    'heading' => 'Community Documentation',
+    'readme' => ['community documentation', 'documentation', 'links', 'demo', 'resources'],
+  ],
+];
+
+/**
  * The pattern of the code elements, whose content is emitted verbatim.
  */
 const CODE_PATTERN = '~(<pre><code>.*?</code></pre>|<code>.*?</code>)~s';
@@ -166,7 +225,18 @@ final class Converter {
   protected array $slugs = [];
 
   /**
+   * The ids that replace the GitHub anchors of the README in in-page links.
+   *
+   * @var array<string, string>
+   */
+  protected array $anchors = [];
+
+  /**
    * Convert README Markdown into the fragment.
+   *
+   * The fragment follows the Drupal.org project page template: the intro, the
+   * GitHub banner, the template sections that the README fills, in the order
+   * of the template, then the README sections that fill none.
    *
    * @param string $markdown
    *   The README source.
@@ -183,25 +253,133 @@ final class Converter {
     $markdown = str_replace(["\r\n", "\r"], "\n", $markdown);
     $this->repository = $repository === '' ? derive_repository($markdown) : normalize_repository($repository);
     $this->slugs = [];
+    $this->anchors = [];
 
-    $blocks = [banner($this->repository)];
-    $title = derive_title($markdown);
+    $readme = sections($markdown);
+    $blocks = $this->intro($readme['preamble'], derive_title($markdown));
+    $blocks[] = banner($this->repository);
 
-    if ($title !== '') {
-      $blocks[] = '<h1>' . $this->inline($title) . '</h1>';
-    }
+    $slots = array_fill_keys(array_keys(TEMPLATE_SECTIONS), []);
+    $extra = [];
 
-    foreach (sections($markdown) as $section) {
-      $blocks[] = $this->heading(2, $section['heading']);
-      $is_methods = strtolower(heading_text($section['heading'])) === METHODS_HEADING;
-      $body = $is_methods ? $this->renderMethods($section['body']) : $this->renderBlocks($section['body']);
+    foreach ($readme['sections'] as $section) {
+      $key = template_section($section['heading']);
 
-      if ($body !== '') {
-        $blocks[] = $body;
+      if ($key === NULL) {
+        $extra[] = $section;
+      }
+      else {
+        $slots[$key][] = $section;
       }
     }
 
-    return clean(implode("\n\n", $blocks)) . "\n";
+    foreach ($slots as $key => $group) {
+      if ($group !== []) {
+        array_push($blocks, ...$this->renderSlot($key, $group));
+      }
+    }
+
+    foreach ($extra as $section) {
+      $blocks[] = $this->heading(3, $section['heading']);
+      $blocks[] = $this->renderSection($section);
+    }
+
+    $html = implode("\n\n", array_filter($blocks, static fn(string $block): bool => $block !== ''));
+
+    return clean($this->remapAnchors($html)) . "\n";
+  }
+
+  /**
+   * Point in-page links at the template ids that replaced GitHub anchors.
+   *
+   * @param string $html
+   *   The HTML.
+   *
+   * @return string
+   *   The HTML with the links outside code pointing at the template ids.
+   */
+  protected function remapAnchors(string $html): string {
+    $links = [];
+
+    foreach ($this->anchors as $slug => $id) {
+      $links['href="#' . $slug . '"'] = 'href="#' . $id . '"';
+    }
+
+    return outside_code($html, static fn(string $part): string => strtr($part, $links));
+  }
+
+  /**
+   * Build the intro: the prose before the first section, or else the title.
+   *
+   * Drupal.org shows the first 200 characters of the intro when people browse
+   * projects, so the intro comes before anything else.
+   *
+   * @param string $preamble
+   *   The Markdown before the first section.
+   * @param string $title
+   *   The title of the README.
+   *
+   * @return list<string>
+   *   The paragraphs of the intro.
+   */
+  protected function intro(string $preamble, string $title): array {
+    $paragraphs = array_values(array_filter($this->blockList($preamble), static fn(string $block): bool => str_starts_with($block, '<p>')));
+
+    if ($paragraphs !== [] || $title === '') {
+      return $paragraphs;
+    }
+
+    return ['<p>' . $this->inline($title) . '</p>'];
+  }
+
+  /**
+   * Render a section of the template from the README sections that fill it.
+   *
+   * A section filled by several README sections keeps each README heading as
+   * a subheading.
+   *
+   * @param string $key
+   *   The key of the section in TEMPLATE_SECTIONS.
+   * @param list<array{heading: string, body: string}> $group
+   *   The README sections, in README order.
+   *
+   * @return list<string>
+   *   The HTML blocks.
+   */
+  protected function renderSlot(string $key, array $group): array {
+    $id = TEMPLATE_ID_PREFIX . $key;
+    $blocks = [sprintf('<h3 id="%s">%s</h3>', $id, TEMPLATE_SECTIONS[$key]['heading'])];
+
+    foreach ($group as $section) {
+      if (count($group) > 1) {
+        $blocks[] = $this->heading(4, $section['heading']);
+      }
+      else {
+        // The README links to the section by its GitHub anchor.
+        $this->anchors[$this->reserveSlug($section['heading'])] = $id;
+      }
+
+      $blocks[] = $this->renderSection($section);
+    }
+
+    return $blocks;
+  }
+
+  /**
+   * Render the body of a README section.
+   *
+   * @param array{heading: string, body: string} $section
+   *   The section.
+   *
+   * @return string
+   *   The HTML blocks.
+   */
+  protected function renderSection(array $section): string {
+    if (strtolower(heading_text($section['heading'])) === METHODS_HEADING) {
+      return $this->renderMethods($section['body']);
+    }
+
+    return $this->renderBlocks($section['body']);
   }
 
   /**
@@ -209,14 +387,12 @@ final class Converter {
    *
    * @param string $text
    *   The Markdown.
-   * @param int $min_level
-   *   The lowest heading level to emit, so a body cannot repeat the title.
    *
    * @return string
    *   The HTML blocks, separated by blank lines.
    */
-  protected function renderBlocks(string $text, int $min_level = 3): string {
-    return implode("\n\n", $this->blockList($text, $min_level));
+  protected function renderBlocks(string $text): string {
+    return implode("\n\n", $this->blockList($text));
   }
 
   /**
@@ -224,13 +400,11 @@ final class Converter {
    *
    * @param string $text
    *   The Markdown.
-   * @param int $min_level
-   *   The lowest heading level to emit.
    *
    * @return list<string>
    *   The HTML blocks.
    */
-  protected function blockList(string $text, int $min_level = 3): array {
+  protected function blockList(string $text): array {
     $lines = explode("\n", $text);
     $count = count($lines);
     $blocks = [];
@@ -248,7 +422,7 @@ final class Converter {
         'details' => $this->readDetails($lines, $i),
         'comment' => read_comment($lines, $i),
         'chrome' => ['', $i + 1],
-        'heading' => $this->readHeading($lines, $i, $min_level),
+        'heading' => $this->readHeading($lines, $i),
         'table' => $this->readTable($lines, $i),
         'list' => $this->readList($lines, $i),
         'quote' => $this->readQuote($lines, $i),
@@ -361,7 +535,7 @@ final class Converter {
     $blocks = [];
 
     if (preg_match('~^(.*?)<br\s*/?>\s*<code>(.*?)</code>$~s', $summary, $matches)) {
-      $blocks[] = '<h4><code>' . trim($matches[2]) . '</code></h4>';
+      $blocks[] = '<h5><code>' . trim($matches[2]) . '</code></h5>';
       $description = trim($matches[1]);
 
       if ($description !== '') {
@@ -370,7 +544,7 @@ final class Converter {
     }
     elseif ($summary !== '') {
       $title = preg_match('~<strong>(.*?)</strong>~s', $summary, $matches) ? $matches[1] : $summary;
-      $blocks[] = '<h3>' . $this->inline(heading_text(strip_tags($title, '<code>'))) . '</h3>';
+      $blocks[] = '<h4>' . $this->inline(heading_text(strip_tags($title, '<code>'))) . '</h4>';
     }
 
     $content = $this->renderBlocks($body);
@@ -383,22 +557,24 @@ final class Converter {
   }
 
   /**
-   * Read an ATX heading.
+   * Read an ATX heading inside a section.
+   *
+   * Sections are <h3> on Drupal.org, so a heading inside one moves 1 level
+   * down, to <h4> at least and <h6> at most.
    *
    * @param list<string> $lines
    *   The lines of the Markdown.
    * @param int $i
    *   The index of the heading line.
-   * @param int $min_level
-   *   The lowest heading level to emit.
    *
    * @return array{0: string, 1: int}
    *   The HTML and the index of the next line.
    */
-  protected function readHeading(array $lines, int $i, int $min_level): array {
+  protected function readHeading(array $lines, int $i): array {
     preg_match('/^\s*(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/', $lines[$i], $matches);
+    $level = min(6, max(strlen($matches[1] ?? '') + 1, 4));
 
-    return [$this->heading(max(strlen($matches[1] ?? ''), $min_level), $matches[2] ?? ''), $i + 1];
+    return [$this->heading($level, $matches[2] ?? ''), $i + 1];
   }
 
   /**
@@ -416,6 +592,19 @@ final class Converter {
    *   The HTML heading.
    */
   protected function heading(int $level, string $text): string {
+    return sprintf('<h%d id="%s">%s</h%1$d>', $level, $this->reserveSlug($text), $this->inline(heading_text($text)));
+  }
+
+  /**
+   * Reserve the anchor that GitHub gives a heading.
+   *
+   * @param string $text
+   *   The heading Markdown.
+   *
+   * @return string
+   *   The anchor, with a suffix when another heading already uses it.
+   */
+  protected function reserveSlug(string $text): string {
     $slug = slug(strip_tags($this->inline($text)));
     $id = $slug;
 
@@ -428,7 +617,7 @@ final class Converter {
 
     $this->slugs[$id] = 0;
 
-    return sprintf('<h%d id="%s">%s</h%1$d>', $level, $id, $this->inline(heading_text($text)));
+    return $id;
   }
 
   /**
@@ -778,16 +967,17 @@ function derive_title(string $markdown): string {
  * Split the user-facing part of the README into its '##' sections.
  *
  * The part ends at the END marker, or at the first Contributing or Security
- * section. What comes before the first section, such as the logo and the
- * badges, is left out.
+ * section.
  *
  * @param string $markdown
  *   The README source.
  *
- * @return list<array{heading: string, body: string}>
- *   Each section's heading Markdown and its body.
+ * @return array{preamble: string, sections: list<array{heading: string, body: string}>}
+ *   The Markdown before the first section, such as the logo, the badges and
+ *   an introduction, and each section's heading Markdown and body.
  */
 function sections(string $markdown): array {
+  $preamble = '';
   $sections = [];
   $heading = NULL;
   $body = '';
@@ -807,8 +997,10 @@ function sections(string $markdown): array {
       break;
     }
 
-    // The body collected before the first heading is the preamble.
-    if ($heading !== NULL) {
+    if ($heading === NULL) {
+      $preamble = $body;
+    }
+    else {
       $sections[] = ['heading' => $heading, 'body' => $body];
     }
 
@@ -816,11 +1008,42 @@ function sections(string $markdown): array {
     $body = '';
   }
 
-  if ($heading !== NULL) {
+  if ($heading === NULL) {
+    $preamble = $body;
+  }
+  else {
     $sections[] = ['heading' => $heading, 'body' => $body];
   }
 
-  return $sections;
+  return ['preamble' => $preamble, 'sections' => $sections];
+}
+
+/**
+ * Find the section of the Drupal.org page template that a README section fills.
+ *
+ * @param string $heading
+ *   The heading Markdown of the README section.
+ *
+ * @return string|null
+ *   The key of the section in TEMPLATE_SECTIONS, or NULL when it fills none.
+ */
+function template_section(string $heading): ?string {
+  $name = normalize_heading($heading);
+
+  foreach (TEMPLATE_SECTIONS as $key => $section) {
+    if (in_array($name, $section['readme'], TRUE)) {
+      return $key;
+    }
+  }
+
+  return NULL;
+}
+
+/**
+ * Reduce a heading to lowercase words, without emoji or punctuation.
+ */
+function normalize_heading(string $heading): string {
+  return trim(replace('/[^a-z0-9]+/', ' ', strtolower(heading_text(strip_tags($heading)))));
 }
 
 /**
@@ -1248,6 +1471,7 @@ function problems(string $html): array {
     '~<(!doctype|html|head|body)\b~i' => 'The page holds document markup; it must be a fragment.',
     '~\]\(|\*\*~' => 'The page holds Markdown that did not convert.',
     '~' . preg_quote(REPOSITORY_PLACEHOLDER, '~') . '~' => 'The README names no GitHub repository.',
+    '~<(?:p|li)>(?:' . implode('|', README_PLACEHOLDERS) . ')~' => 'The page holds placeholder text from the README that Eddy generates. Fill each placeholder in README.md or delete its section.',
   ];
 
   $problems = [];
