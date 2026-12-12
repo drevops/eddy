@@ -8,6 +8,7 @@ use function DrevOps\Eddy\Tooling\render_package_json;
 use function DrevOps\Eddy\Tooling\render_tool_config;
 use function DrevOps\Eddy\Tooling\tool_specs;
 use function npm_specs as install_npm_specs;
+use function remove_cspell_eddy_paths as install_remove_cspell_eddy_paths;
 use function remove_npm as install_remove_npm;
 use function tool_options as install_tool_options;
 use function tool_specs as install_tool_specs;
@@ -76,8 +77,9 @@ final class ToolingDefaultsTest extends UnitTestCase {
   }
 
   public function testConfigFilesAreShipped(): void {
-    // Every tool that runs on npm takes the npm manifest and its lock file.
-    $listed = [...array_merge(...array_column(tool_specs(), 'config_files')), 'package.json', 'package-lock.json'];
+    // Every tool that runs on npm takes the npm manifest and its lock file, and
+    // 'eddy-lint-spell' reads the CSpell configuration.
+    $listed = [...array_merge(...array_column(tool_specs(), 'config_files')), 'package.json', 'package-lock.json', '.cspell.json'];
     $shipped = array_map(basename(...), glob(self::toolingDir() . '/assets/{,.}*', GLOB_BRACE) ?: []);
     $shipped = array_values(array_diff($shipped, ['.', '..', 'composer.dev.json']));
 
@@ -162,6 +164,15 @@ final class ToolingDefaultsTest extends UnitTestCase {
         $this->assertContains($file, $install_spec['files'], sprintf('The tooling ships %s for %s, which the installer does not remove with the tool.', $file, $tool));
       }
     }
+  }
+
+  public function testCspellConfigMatchesInstaller(): void {
+    File::copy(self::rootDir() . '/.cspell.json', self::$sut . '/.cspell.json');
+    chdir(self::$sut);
+
+    install_remove_cspell_eddy_paths();
+
+    $this->assertSame(File::read(self::$sut . '/.cspell.json'), File::read(self::toolingDir() . '/assets/.cspell.json'), 'The tooling copy of .cspell.json differs from the one that the installer writes to a project.');
   }
 
   #[DataProvider('dataProviderPackageJsonRendersAsInstaller')]

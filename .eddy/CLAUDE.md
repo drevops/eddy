@@ -261,6 +261,7 @@ The tooling ships the standard dev dependencies, the tool configuration files an
 Every asset is a copy of a template file, and `ToolingDefaultsTest` fails until each copy matches its source:
 
 - `.eddy/tooling/assets/composer.dev.json` holds the root `composer.dev.json` without `drevops/eddy-tooling`, `extra.eddy` and `extra.patches`. A change to the root dependencies goes into both files.
+- `.eddy/tooling/assets/.cspell.json` holds the root `.cspell.json` as `remove_cspell_eddy_paths()` in `install.php` writes it to a project, without the `.eddy/` ignore paths.
 - Every other file in `.eddy/tooling/assets/` holds the root file of the same name without its `META` blocks. It keeps the `EXTENSION_<TYPE>` and `DEV_<TOOL>` blocks, which `render_tool_config()` strips at assemble time. Its rendering for a module with every default tool must match the `_baseline` fixture.
 - `render_package_json()` must render `package.json` as `remove_npm()` in `install.php` does for every set of deselected npm tools. A change to `package.json` or `package-lock.json`, such as a Renovate update, goes into both copies.
 - `tool_specs()` in `.eddy/tooling/src/helpers.php` lists the same tools as `tool_options()` in `install.php`, with the same tokens, packages, plugins, `extra` keys and scaffold mappings as its `tool_specs()`, and the same npm packages and scripts as `npm_specs()`.

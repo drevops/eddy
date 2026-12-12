@@ -1,0 +1,56 @@
+{
+    "files": [
+        "**"
+    ],
+    "dictionaryDefinitions": [
+        {
+            "name": "project-words",
+            "path": "./.cspell-project-words.txt",
+            "addWords": true
+        }
+    ],
+    "dictionaries": [
+        "bash",
+        "misc",
+        "node",
+        "php",
+        "softwareTerms",
+        "project-words"
+    ],
+    "ignorePaths": [
+        ".git/",
+        ".logs/",
+        ".artifacts/",
+        ".idea/",
+        "build/",
+        "node_modules/",
+        "vendor/",
+        "*.lock",
+        "package-lock.json",
+        "*.patch",
+        "*.svg",
+        "*.png",
+        "*.jpg",
+        "*.gif",
+        "*.ico",
+        "*.min.*",
+        "*.cast",
+        "LICENSE.txt",
+        "LICENSE"
+    ],
+    "useGitignore": true,
+    "overrides": [
+        {
+            "filename": "**/*.{engine,inc,install,module,profile,theme}",
+            "languageId": "php"
+        }
+    ],
+    "languageSettings": [
+        {
+            "languageId": "markdown",
+            "ignoreRegExpList": [
+                "/^\\s*```(.|\\n)+?^\\s*```/gm"
+            ]
+        }
+    ]
+}

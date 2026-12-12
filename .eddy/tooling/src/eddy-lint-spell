@@ -8,9 +8,10 @@
  * - Runs the CSpell that 'eddy-assemble' installs into 'build/node_modules'
  *   from 'package.json' and 'package-lock.json' of the build, which come from
  *   the tooling when the project has none.
- * - Runs from the project root, where CSpell reads '.cspell.json'.
- * - Fails before CSpell runs when the project has no '.cspell.json' or the
- *   build has no CSpell.
+ * - Runs from the project root with the project's '.cspell.json', or with the
+ *   tooling's copy and the words of '.cspell-project-words.txt' when the
+ *   project has no '.cspell.json'.
+ * - Fails before CSpell runs when the build has no CSpell.
  */
 
 declare(strict_types=1);
@@ -22,16 +23,27 @@ require_once __DIR__ . '/helpers.php';
 // The entry point of the 'cspell' package, which 'node' runs on every system.
 $cspell = 'build/node_modules/cspell/bin.mjs';
 
-TASK('Checking spelling.');
+$build_config = 'build/.cspell.json';
 
-if (!is_file('.cspell.json')) {
-  FAIL('The project has no .cspell.json. Add it to the project root, then run this command again.');
-}
+TASK('Checking spelling.');
 
 if (!is_file($cspell)) {
   FAIL('The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, remove .skip_npm_build when the project has it, then run assemble again.');
 }
 
-passthru_verbose_or_fail(nvm_prefix() . 'node ' . escapeshellarg($cspell) . ' --no-progress', 'CSpell found spelling issues.');
+$arguments = '--no-progress';
+
+if (!is_file('.cspell.json')) {
+  // The configuration is written on every run, so a word added to the words
+  // file applies without another assemble.
+  json_file_write($build_config, cspell_config(__DIR__ . '/../assets/.cspell.json', CSPELL_WORDS_FILE));
+  NOTE('Used the tooling copy of .cspell.json.');
+
+  // The root resolves the 'files' and 'ignorePaths' of the configuration
+  // against the project instead of the build.
+  $arguments .= ' --config ' . escapeshellarg($build_config) . ' --root .';
+}
+
+passthru_verbose_or_fail(nvm_prefix() . 'node ' . escapeshellarg($cspell) . ' ' . $arguments, 'CSpell found spelling issues.');
 
 PASS('Spelling checked.');

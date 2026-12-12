@@ -13,11 +13,16 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[Group('p0')]
 final class LintSpellTest extends UnitTestCase {
 
+  /**
+   * The project directory of the current test.
+   */
+  protected string $dir;
+
   #[DataProvider('dataProviderLintSpell')]
   public function testLintSpell(bool $windows): void {
     $this->createProject();
     $this->mockWindows($windows);
-    $this->mockPassthru(['cmd' => self::cspellCommand($windows), 'output' => "CSpell: Files checked: 12, Issues found: 0 in 0 files.\n"]);
+    $this->mockPassthru(['cmd' => self::cspellCommand($windows, FALSE), 'output' => "CSpell: Files checked: 12, Issues found: 0 in 0 files.\n"]);
 
     $output = $this->runCommand('eddy-lint-spell');
 
@@ -26,6 +31,7 @@ final class LintSpellTest extends UnitTestCase {
       'CSpell: Files checked: 12, Issues found: 0 in 0 files.',
       '[ OK ] Spelling checked.',
     ]) . "\n", $output);
+    $this->assertFileDoesNotExist($this->dir . '/build/.cspell.json', 'The project configuration needs no copy in the build.');
   }
 
   public static function dataProviderLintSpell(): \Iterator {
@@ -33,9 +39,40 @@ final class LintSpellTest extends UnitTestCase {
     yield 'Windows' => [TRUE];
   }
 
+  #[DataProvider('dataProviderLintSpellWithToolingConfig')]
+  public function testLintSpellWithToolingConfig(?string $words, array $expected_words): void {
+    $this->createProject(FALSE);
+
+    if ($words !== NULL) {
+      File::dump($this->dir . '/.cspell-project-words.txt', $words);
+    }
+
+    $this->mockPassthru(['cmd' => self::cspellCommand(FALSE, TRUE), 'output' => "CSpell: Files checked: 12, Issues found: 0 in 0 files.\n"]);
+
+    $output = $this->runCommand('eddy-lint-spell');
+
+    $this->assertSame(implode("\n", [
+      '[TASK] Checking spelling.',
+      '       Used the tooling copy of .cspell.json.',
+      'CSpell: Files checked: 12, Issues found: 0 in 0 files.',
+      '[ OK ] Spelling checked.',
+    ]) . "\n", $output);
+
+    $config = json_decode(File::read($this->dir . '/build/.cspell.json'), TRUE);
+    $this->assertIsArray($config);
+    $this->assertSame($expected_words, $config['words'] ?? [], 'The configuration holds the words of the words file.');
+    $this->assertArrayNotHasKey('dictionaryDefinitions', $config, 'The configuration reads no dictionary file.');
+    $this->assertNotContains('project-words', (array) ($config['dictionaries'] ?? []));
+  }
+
+  public static function dataProviderLintSpellWithToolingConfig(): \Iterator {
+    yield 'no words file' => [NULL, []];
+    yield 'words file' => ["# Words of the extension.\nforcecrystal\n\nkyber\n", ['forcecrystal', 'kyber']];
+  }
+
   public function testLintSpellFailsOnIssues(): void {
     $this->createProject();
-    $this->mockPassthru(['cmd' => self::cspellCommand(FALSE), 'output' => "README.md:3:5 - Unknown word (qwzzxk)\n", 'result_code' => 1]);
+    $this->mockPassthru(['cmd' => self::cspellCommand(FALSE, FALSE), 'output' => "README.md:3:5 - Unknown word (qwzzxk)\n", 'result_code' => 1]);
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-lint-spell', 1);
@@ -43,24 +80,23 @@ final class LintSpellTest extends UnitTestCase {
     $this->assertStringEndsWith("README.md:3:5 - Unknown word (qwzzxk)\n[FAIL] CSpell found spelling issues.\n", $output);
   }
 
-  #[DataProvider('dataProviderLintSpellFailsBeforeCspell')]
-  public function testLintSpellFailsBeforeCspell(bool $config, bool $cspell, string $expected): void {
-    $this->createProject($config, $cspell);
+  #[DataProvider('dataProviderLintSpellFailsWithoutCspell')]
+  public function testLintSpellFailsWithoutCspell(bool $config): void {
+    $this->createProject($config, FALSE);
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-lint-spell', 1);
 
-    $this->assertSame('[TASK] Checking spelling.' . "\n" . $expected . "\n", $output);
+    $this->assertSame(implode("\n", [
+      '[TASK] Checking spelling.',
+      '[FAIL] The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, remove .skip_npm_build when the project has it, then run assemble again.',
+    ]) . "\n", $output);
   }
 
-  public static function dataProviderLintSpellFailsBeforeCspell(): \Iterator {
-    $no_config = '[FAIL] The project has no .cspell.json. Add it to the project root, then run this command again.';
-    $no_cspell = '[FAIL] The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, remove .skip_npm_build when the project has it, then run assemble again.';
-
-    yield 'no .cspell.json' => [FALSE, TRUE, $no_config];
-    yield 'no .cspell.json and no CSpell' => [FALSE, FALSE, $no_config];
-    yield 'no CSpell' => [TRUE, FALSE, $no_cspell];
+  public static function dataProviderLintSpellFailsWithoutCspell(): \Iterator {
+    yield 'project configuration' => [TRUE];
+    yield 'tooling configuration' => [FALSE];
   }
 
   /**
@@ -72,27 +108,33 @@ final class LintSpellTest extends UnitTestCase {
    *   Whether the build installs CSpell.
    */
   protected function createProject(bool $config = TRUE, bool $cspell = TRUE): void {
-    $dir = self::$tmp . '/lint_spell_' . uniqid();
-    File::mkdir($dir . '/build');
+    $this->dir = self::$tmp . '/lint_spell_' . uniqid();
+    File::mkdir($this->dir . '/build');
 
     if ($config) {
-      File::dump($dir . '/.cspell.json', '{"files": ["**"]}');
+      File::dump($this->dir . '/.cspell.json', '{"files": ["**"]}');
     }
 
     if ($cspell) {
-      File::dump($dir . '/build/node_modules/cspell/bin.mjs', '');
+      File::dump($this->dir . '/build/node_modules/cspell/bin.mjs', '');
     }
 
-    chdir($dir);
+    chdir($this->dir);
   }
 
   /**
    * Build the CSpell command.
+   *
+   * @param bool $windows
+   *   Whether the command runs on Windows.
+   * @param bool $tooling_config
+   *   Whether the command uses the tooling's configuration.
    */
-  protected static function cspellCommand(bool $windows): string {
+  protected static function cspellCommand(bool $windows, bool $tooling_config): string {
     $quote = $windows ? static fn(string $argument): string => '"' . $argument . '"' : self::shellQuote(...);
+    $command = 'node ' . $quote('build/node_modules/cspell/bin.mjs') . ' --no-progress';
 
-    return 'node ' . $quote('build/node_modules/cspell/bin.mjs') . ' --no-progress';
+    return $tooling_config ? $command . ' --config ' . $quote('build/.cspell.json') . ' --root .' : $command;
   }
 
 }

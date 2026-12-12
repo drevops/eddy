@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\array_filter_empty;
+use function DrevOps\Eddy\Tooling\cspell_config;
 use function DrevOps\Eddy\Tooling\dev_manifest;
 use function DrevOps\Eddy\Tooling\dev_removals;
 use function DrevOps\Eddy\Tooling\project_tools;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\render_tool_config')]
 #[CoversFunction('DrevOps\Eddy\Tooling\render_package_json')]
 #[CoversFunction('DrevOps\Eddy\Tooling\strip_marker_blocks')]
+#[CoversFunction('DrevOps\Eddy\Tooling\cspell_config')]
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
 final class HelpersToolsTest extends UnitTestCase {
@@ -474,6 +476,64 @@ final class HelpersToolsTest extends UnitTestCase {
       ['jest'],
       "{\n  \"scripts\": {\n    \"build\": \"echo\"\n  }\n}\n",
     ];
+  }
+
+  #[DataProvider('dataProviderCspellConfig')]
+  public function testCspellConfig(array $config, ?string $words, array $expected): void {
+    $config_file = self::$tmp . '/cspell.json';
+    $words_file = self::$tmp . '/.cspell-project-words.txt';
+    File::dump($config_file, json_encode($config, JSON_THROW_ON_ERROR));
+
+    if ($words !== NULL) {
+      File::dump($words_file, $words);
+    }
+
+    $this->assertSame($expected, cspell_config($config_file, $words_file));
+  }
+
+  public static function dataProviderCspellConfig(): \Iterator {
+    $definition = ['name' => 'project-words', 'path' => './.cspell-project-words.txt', 'addWords' => TRUE];
+    $other = ['name' => 'other', 'path' => './other.txt'];
+
+    yield 'words replace the dictionary' => [
+      ['dictionaryDefinitions' => [$definition], 'dictionaries' => ['php', 'project-words']],
+      "forcecrystal\nkyber\n",
+      ['dictionaries' => ['php'], 'words' => ['forcecrystal', 'kyber']],
+    ];
+
+    yield 'comments and empty lines are skipped' => [
+      ['dictionaryDefinitions' => [$definition], 'dictionaries' => ['project-words']],
+      "# Words.\n\n  forcecrystal  \n",
+      ['dictionaries' => [], 'words' => ['forcecrystal']],
+    ];
+
+    yield 'a missing words file adds no words' => [
+      ['dictionaryDefinitions' => [$definition], 'dictionaries' => ['project-words']],
+      NULL,
+      ['dictionaries' => []],
+    ];
+
+    yield 'other dictionaries stay' => [
+      ['dictionaryDefinitions' => [$definition, $other], 'dictionaries' => ['other', 'project-words']],
+      "kyber\n",
+      ['dictionaryDefinitions' => [$other], 'dictionaries' => ['other'], 'words' => ['kyber']],
+    ];
+
+    yield 'configured words come first without duplicates' => [
+      ['words' => ['kyber', 'drupal']],
+      "forcecrystal\nkyber\n",
+      ['words' => ['kyber', 'drupal', 'forcecrystal']],
+    ];
+  }
+
+  public function testCspellConfigFailsOnInvalidConfig(): void {
+    $config_file = self::$tmp . '/cspell.json';
+    File::dump($config_file, '{');
+    $this->mockQuit(1);
+
+    $output = $this->capture(fn(): array => cspell_config($config_file, self::$tmp . '/words.txt'), 1);
+
+    $this->assertStringContainsString(sprintf('Unable to decode %s.', $config_file), $output);
   }
 
   /**

@@ -3025,6 +3025,72 @@ function render_package_json(string $content, array $specs): string {
 }
 
 /**
+ * The project's CSpell words, as Drupal.org GitLab CI names the file.
+ */
+const CSPELL_WORDS_FILE = '.cspell-project-words.txt';
+
+/**
+ * Build the CSpell configuration that the tooling supplies to a project.
+ *
+ * CSpell loads no dictionary file through a configuration outside the
+ * project root, so the words of the project's words file replace the
+ * dictionary definition that reads it.
+ *
+ * @param string $config_file
+ *   The tooling's '.cspell.json'.
+ * @param string $words_file
+ *   The project's words file, which may be missing.
+ *
+ * @return array<mixed>
+ *   The configuration, with the words of the file in 'words', 1 per line,
+ *   without empty lines and '#' comments.
+ */
+function cspell_config(string $config_file, string $words_file): array {
+  $config = json_decode(file_read_or_fail($config_file), TRUE);
+
+  if (!is_array($config)) {
+    FAIL('Unable to decode %s.', $config_file);
+
+    // @codeCoverageIgnoreStart
+    return [];
+    // @codeCoverageIgnoreEnd
+  }
+
+  $definitions = is_array($config['dictionaryDefinitions'] ?? NULL) ? $config['dictionaryDefinitions'] : [];
+  $kept = [];
+  $removed = [];
+
+  foreach ($definitions as $definition) {
+    if (is_array($definition) && is_string($definition['path'] ?? NULL) && basename($definition['path']) === basename($words_file)) {
+      $removed[] = $definition['name'] ?? NULL;
+
+      continue;
+    }
+
+    $kept[] = $definition;
+  }
+
+  $config['dictionaryDefinitions'] = $kept;
+
+  if ($kept === []) {
+    unset($config['dictionaryDefinitions']);
+  }
+
+  if (is_array($config['dictionaries'] ?? NULL)) {
+    $config['dictionaries'] = array_values(array_filter($config['dictionaries'], static fn(mixed $name): bool => !in_array($name, $removed, TRUE)));
+  }
+
+  $words = array_filter(array_map(trim(...), explode("\n", file_read($words_file))), static fn(string $word): bool => $word !== '' && !str_starts_with($word, '#'));
+  $words = [...array_filter(is_array($config['words'] ?? NULL) ? $config['words'] : [], is_string(...)), ...$words];
+
+  if ($words !== []) {
+    $config['words'] = array_values(array_unique($words));
+  }
+
+  return $config;
+}
+
+/**
  * Remove marker blocks and marker lines from content.
  *
  * A block opens with a line that holds '#;< TOKEN' and closes with a line that
