@@ -375,7 +375,7 @@ Then move the project's own CSpell words, when the project's `.cspell.json` hold
 1. List the project's own words: the `words` of `git show HEAD:.cspell.json` that the `words` of the base render's `.cspell.json` don't hold. Without a base, take every word.
 2. Add each of them to `.cspell-project-words.txt` in lowercase, 1 per line. When the project already had its own `.cspell-project-words.txt`, an `AA` conflict, keep every word of both sides.
 3. Remove duplicates and sort the lines byte by byte, as `LC_ALL=C sort -u` does. The GitLab CI templates write their `_cspell_updated_project_words.txt` artifact in that order, so the artifact can later replace the file as it is.
-4. Remove the `words` list from `.cspell.json`, so the project keeps 1 word list, and keep the project's other changes there, such as its own `ignorePaths`.
+4. Remove the `words` list from `.cspell.json`, so the project keeps 1 word list, and keep the project's other changes there, such as its own `ignorePaths`. When the project keeps its own `.cspell.json`, make it load the words file: add the `project-words` entry of the template's `.cspell.json` to its `dictionaryDefinitions` and `project-words` to its `dictionaries`, unless it holds them already.
 
 Stage each file once it is resolved (`git add <file>`), until the listing above prints nothing.
 

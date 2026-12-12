@@ -397,6 +397,22 @@ final class HelpersToolsTest extends UnitTestCase {
       [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE], ['package.json', 'package.json', FALSE], ['package-lock.json', 'package-lock.json', FALSE]],
     ];
 
+    yield 'a project manifest without a lock file takes no tooling lock file' => [
+      ['jest'],
+      ['package.json'],
+      [...$shipped, 'jest.config.js', 'package.json', 'package-lock.json'],
+      '11',
+      [['ASSETS_DIR/jest.config.js', 'jest.config.js', TRUE], ['package.json', 'package.json', FALSE]],
+    ];
+
+    yield 'a project lock file without a manifest leaves the tooling pair' => [
+      ['cspell'],
+      ['package-lock.json'],
+      ['package.json', 'package-lock.json'],
+      '11',
+      [['ASSETS_DIR/package.json', 'package.json', TRUE], ['ASSETS_DIR/package-lock.json', 'package-lock.json', TRUE]],
+    ];
+
     yield 'without npm tools the tooling npm files are left out' => [
       ['phpcs'],
       [],
