@@ -1,46 +1,28 @@
 {
     "require-dev": {
-        "behat/mink": "__VERSION__",
-        "behat/mink-browserkit-driver": "__VERSION__",
-        "cweagans/composer-patches": "__VERSION__",
-        "dealerdirect/phpcodesniffer-composer-installer": "__VERSION__",
-        "drevops/eddy-tooling": "__VERSION__",
-        "drevops/phpcs-standard": "__VERSION__",
-        "drupal/coder": "__VERSION__",
-        "drupal/sdc_devel": "__VERSION__",
-        "drush/drush": "__VERSION__",
-        "jangregor/phpstan-prophecy": "__VERSION__",
-        "lullabot/mink-selenium2-driver": "__VERSION__",
-        "mglaman/phpstan-drupal": "__VERSION__",
-        "mikey179/vfsstream": "__VERSION__",
-        "palantirnet/drupal-rector": "__VERSION__",
-        "phpcompatibility/php-compatibility": "__VERSION__",
-        "phpspec/prophecy-phpunit": "__VERSION__",
-        "phpstan/extension-installer": "__VERSION__",
-        "phpstan/phpstan-phpunit": "__VERSION__",
-        "phpunit/phpunit": "__VERSION__",
-        "symfony/browser-kit": "__VERSION__",
-        "symfony/css-selector": "__VERSION__",
-        "symfony/dom-crawler": "__VERSION__",
-        "vincentlanglet/twig-cs-fixer": "__VERSION__"
-    },
-    "config": {
-        "allow-plugins": {
-            "cweagans/composer-patches": true,
-            "dealerdirect/phpcodesniffer-composer-installer": true,
-            "phpstan/extension-installer": true
-        }
+        "drevops/eddy-tooling": "__VERSION__"
     },
     "extra": {
         "eddy": {
-            "drupal-version": "__VERSION__"
-        },
-        "phpcodesniffer-search-depth": 10,
-        "patches": {},
-        "drupal-scaffold": {
-            "file-mapping": {
-                "[web-root]/.eslintrc.json": false
-            }
+            "drupal-version": "__VERSION__",
+            "tools": [
+                "phpcs",
+                "phpstan",
+                "rector",
+                "twigcs",
+                "sdc_devel",
+                "eslint",
+                "stylelint",
+                "cspell",
+                "jest",
+                "phpunit",
+                "functional_javascript",
+                "renovate",
+                "audit",
+                "release_drafter",
+                "assign_author",
+                "pr_template"
+            ]
         }
     }
 }

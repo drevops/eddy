@@ -1,6 +1,6 @@
 @@ -89,26 +89,6 @@
-         env:
-           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+         run: vendor/bin/eddy-lint-spell
+         continue-on-error: ${{ vars.CI_CSPELL_IGNORE_FAILURE == '1' }}
  
 -      - name: Lint code with PHPCS
 -        working-directory: build

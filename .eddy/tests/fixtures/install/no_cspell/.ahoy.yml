@@ -1,10 +1,9 @@
-@@ -63,9 +63,6 @@
+@@ -63,8 +63,6 @@
        vendor/bin/twig-cs-fixer
        [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint)
        popd >/dev/null || exit 1
 -      ahoy title "Running CSpell"
--      [ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
--      npm run lint-spell
+-      vendor/bin/eddy-lint-spell
  
    lint-fix:
      usage: Fix violations in coding standards.

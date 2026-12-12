@@ -6,15 +6,15 @@
  - **PHPUnit**: `ahoy test` / `ahoy test-unit` / `ahoy test-kernel` / `ahoy test-functional` - never `vendor/bin/phpunit`.
  - **Jest**: `ahoy test-javascript` - never `npx jest`.
  - **Drush**: `ahoy drush <command>` - never `build/vendor/bin/drush` directly.
-@@ -107,7 +106,6 @@
+@@ -109,7 +108,6 @@
  
- ## Code Quality Tools
+ The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` places it in `build/`. A file of the same name committed to the project root replaces the tooling's copy as a whole.
  
--- **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
+-- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
- - **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+ - **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
  - **Rector**: Automated refactoring and deprecation fixes
-@@ -137,7 +135,6 @@
+@@ -139,7 +137,6 @@
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `/tmp/site_force_crystal.sqlite`, or in `build/site_force_crystal.sqlite` on Windows
  - The PHP and JavaScript quality tools run from within the `build/` directory

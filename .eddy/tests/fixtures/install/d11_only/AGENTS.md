@@ -1,4 +1,4 @@
-@@ -120,7 +120,6 @@
+@@ -122,7 +122,6 @@
  
  - **GitHub Actions**: `.github/workflows/test.yml` and deployment
  - **Matrix testing**:

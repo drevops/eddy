@@ -17,18 +17,18 @@
  
  **Testing:**
  - `ahoy test` - Run all tests
-@@ -108,10 +103,6 @@
- ## Code Quality Tools
+@@ -110,10 +105,6 @@
+ The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` places it in `build/`. A file of the same name committed to the project root replaces the tooling's copy as a whole.
  
- - **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
+ - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
 -- **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
--- **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+-- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 -- **Rector**: Automated refactoring and deprecation fixes
 -- **Twig CS Fixer**: Twig template formatting
  - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
- - **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
- - **Stylelint**: CSS linting (config at `.stylelintrc.js`)
-@@ -136,7 +127,7 @@
+ - **ESLint**: JavaScript linting with Prettier formatting
+ - **Stylelint**: CSS linting
+@@ -138,7 +129,7 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `/tmp/site_force_crystal.sqlite`, or in `build/site_force_crystal.sqlite` on Windows
