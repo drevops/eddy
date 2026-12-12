@@ -222,6 +222,8 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'phpstan alone drops Rector' => [[], ['phpstan', 'phpunit'], ['rector/rector']];
     yield 'a package set to false is removed even for a selected tool' => [['require-dev' => ['phpunit/phpunit' => FALSE]], ['phpunit', 'phpstan', 'rector'], ['phpunit/phpunit']];
     yield 'a package is listed once' => [['require-dev' => ['rector/rector' => FALSE]], ['phpunit'], ['rector/rector', 'phpstan/phpstan']];
+    yield 'a build package the project requires stays' => [['require-dev' => ['phpunit/phpunit' => '^11']], ['phpcs'], ['phpstan/phpstan', 'rector/rector', 'symfony/phpunit-bridge']];
+    yield 'a build package the project sets to false goes' => [['require-dev' => ['phpstan/phpstan' => FALSE, 'phpunit/phpunit' => '^11']], ['rector'], ['phpstan/phpstan', 'symfony/phpunit-bridge']];
   }
 
   #[DataProvider('dataProviderArrayFilterEmpty')]
