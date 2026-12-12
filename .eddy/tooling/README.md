@@ -35,6 +35,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-provision`     | Install Drupal on the assembled site and enable the extension.                                                          |
 | `eddy-login`         | Print a one-time login link without opening it in a browser, and draw it as a QR code when `LOGIN_QRCODE` is on.         |
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
+| `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`, using the project's `.cspell.json`. |
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
@@ -85,7 +86,7 @@ A project uses them when its `composer.dev.json` lists its tools in `extra.eddy.
 }
 ```
 
-The names are the tool options of the Eddy installer: `phpcs`, `phpstan`, `rector`, `twigcs`, `sdc_devel`, `eslint`, `stylelint`, `cspell`, `jest`, `phpunit`, `functional_javascript`, `renovate` and `audit`. An unknown name fails the build, so a typo can't drop a tool. Without `extra.eddy.tools`, `eddy-assemble` builds from the project's own `composer.dev.json` and configuration files alone.
+The names are the tool options of the Eddy installer: `phpcs`, `phpstan`, `rector`, `twigcs`, `sdc_devel`, `eslint`, `stylelint`, `cspell`, `jest`, `phpunit`, `functional_javascript`, `renovate`, `audit`, `release_drafter`, `assign_author` and `pr_template`. An unknown name fails the build, so a typo can't drop a tool. Without `extra.eddy.tools`, `eddy-assemble` builds from the project's own `composer.dev.json` and configuration files alone.
 
 With `extra.eddy.tools` set, `eddy-assemble` merges the package's `assets/composer.dev.json` first and the project's over it. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added.
 
@@ -98,7 +99,7 @@ Each configuration file of a listed tool comes from the first of these files tha
 
 A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension type and the listed tools, and names each copy it uses in its output. In `package.json`, the adaptation removes the packages and scripts of the npm tools that aren't listed.
 
-CSpell runs from the project root, so it reads the project's own `package.json`.
+`eddy-lint-spell` runs the CSpell of `build/node_modules` from the project root, where CSpell reads `.cspell.json`. So a project that lints only spelling needs no `package.json` of its own.
 
 To opt out, pick the level that matches what you want to change:
 

@@ -59,6 +59,7 @@ The package installs the following commands into `vendor/bin`:
 | `eddy-provision`     | Installs Drupal on the assembled site and enables the extension.                                                        |
 | `eddy-login`         | Prints a one-time login link without opening it in a browser, and draws it as a QR code when `LOGIN_QRCODE` is on.       |
 | `eddy-lint-sdc`      | Validates the extension's Single Directory Components with `drupal/sdc_devel`, and fails on findings at `SDC_DEVEL_FAIL_LEVEL` or worse. |
+| `eddy-lint-spell`    | Checks your project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`.                 |
 | `eddy-phpstan-baseline` | Writes every error that PHPStan reports to `phpstan-baseline.neon` in the project root.                              |
 | `eddy-deploy`        | Mirrors the extension to a remote git repository, such as Drupal.org. CI runs it.                                       |
 | `eddy-browser-start` | Starts the WebDriver backend for FunctionalJavascript tests. When neither your shell nor `.env` sets `WEBDRIVER_PORT`, discovers a free port from 4444 to 4543 and writes it to `.env`. |
@@ -122,6 +123,15 @@ The command works as follows:
 - It fails with a hint to run `provision` when Drupal finds no components of your extension. That happens while the extension isn't enabled, or before a cache rebuild picks up new components.
 
 It saves the report to `.logs/sdc-devel.json` and the Drush log to `.logs/sdc-devel.log`.
+
+### `eddy-lint-spell`
+
+`vendor/bin/eddy-lint-spell` runs CSpell from your project root, where CSpell reads your `.cspell.json`. CSpell comes from `build/node_modules`, which `eddy-assemble` installs from the `package.json` and `package-lock.json` of the build. So the CSpell version is the one the build locks.
+
+The command fails before CSpell runs in either of these cases:
+
+- Your project has no `.cspell.json`.
+- The build has no CSpell. That happens when the build's `package.json` doesn't list CSpell, or when a `.skip_npm_build` file in your project root skips the npm install.
 
 ### `eddy-phpstan-baseline`
 
