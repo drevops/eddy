@@ -9,7 +9,7 @@
      name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
  
      env:
-@@ -139,32 +135,6 @@
+@@ -137,32 +133,6 @@
              drupal-version: 10
              php-version: 8.4
              php-bound: max
