@@ -79,7 +79,7 @@ RUN version=1.0.12 && \
 # headers stay out: node-gyp downloads the headers of the running version.
 # @see https://nodejs.org/download/release/
 # renovate: datasource=node depName=node versioning=node
-RUN version=22.23.5 && \
+RUN version=22.24.0 && \
     arch="$(dpkg --print-architecture)" && \
     if [ "${arch}" = "amd64" ]; then arch="x64"; fi && \
     dir="node-v${version}-linux-${arch}" && \
