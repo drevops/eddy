@@ -1,8 +1,0 @@
-@@ -124,7 +124,6 @@
-             <directory>web/modules/custom/*/tests</directory>
-             <directory suffix=".module">web/modules/custom/*/tests</directory>
-             <directory suffix=".install">web/modules/custom/*/tests</directory>
--            <file>web/modules/custom/force_crystal/rector.php</file>
-             <directory>**/node_modules/**</directory>
-         </exclude>
-     </source>

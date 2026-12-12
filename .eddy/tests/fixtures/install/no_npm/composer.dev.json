@@ -1,13 +1,11 @@
-@@ -36,11 +36,6 @@
-             "drupal-version": "__VERSION__"
-         },
-         "phpcodesniffer-search-depth": 10,
--        "patches": {},
--        "drupal-scaffold": {
--            "file-mapping": {
--                "[web-root]/.eslintrc.json": false
--            }
--        }
-+        "patches": {}
-     }
- }
+@@ -11,10 +11,6 @@
+                 "rector",
+                 "twigcs",
+                 "sdc_devel",
+-                "eslint",
+-                "stylelint",
+-                "cspell",
+-                "jest",
+                 "phpunit",
+                 "functional_javascript",
+                 "renovate",

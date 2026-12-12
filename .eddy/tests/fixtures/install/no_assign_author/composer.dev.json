@@ -1,0 +1,8 @@
+@@ -20,7 +20,6 @@
+                 "renovate",
+                 "audit",
+                 "release_drafter",
+-                "assign_author",
+                 "pr_template"
+             ]
+         }

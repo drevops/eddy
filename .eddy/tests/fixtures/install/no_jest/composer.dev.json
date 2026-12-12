@@ -1,0 +1,8 @@
+@@ -14,7 +14,6 @@
+                 "eslint",
+                 "stylelint",
+                 "cspell",
+-                "jest",
+                 "phpunit",
+                 "functional_javascript",
+                 "renovate",

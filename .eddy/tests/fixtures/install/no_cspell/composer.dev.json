@@ -1,0 +1,8 @@
+@@ -13,7 +13,6 @@
+                 "sdc_devel",
+                 "eslint",
+                 "stylelint",
+-                "cspell",
+                 "jest",
+                 "phpunit",
+                 "functional_javascript",

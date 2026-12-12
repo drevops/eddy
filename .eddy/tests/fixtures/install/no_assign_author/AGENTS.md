@@ -1,4 +1,4 @@
-@@ -125,7 +125,6 @@
+@@ -127,7 +127,6 @@
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
  - **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
  - **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)

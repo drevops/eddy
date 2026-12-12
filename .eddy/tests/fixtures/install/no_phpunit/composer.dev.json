@@ -1,27 +1,9 @@
-@@ -1,7 +1,5 @@
- {
-     "require-dev": {
--        "behat/mink": "__VERSION__",
--        "behat/mink-browserkit-driver": "__VERSION__",
-         "cweagans/composer-patches": "__VERSION__",
-         "dealerdirect/phpcodesniffer-composer-installer": "__VERSION__",
-         "drevops/eddy-tooling": "__VERSION__",
-@@ -10,18 +8,11 @@
-         "drupal/sdc_devel": "__VERSION__",
-         "drush/drush": "__VERSION__",
-         "jangregor/phpstan-prophecy": "__VERSION__",
--        "lullabot/mink-selenium2-driver": "__VERSION__",
-         "mglaman/phpstan-drupal": "__VERSION__",
--        "mikey179/vfsstream": "__VERSION__",
-         "palantirnet/drupal-rector": "__VERSION__",
-         "phpcompatibility/php-compatibility": "__VERSION__",
--        "phpspec/prophecy-phpunit": "__VERSION__",
-         "phpstan/extension-installer": "__VERSION__",
-         "phpstan/phpstan-phpunit": "__VERSION__",
--        "phpunit/phpunit": "__VERSION__",
--        "symfony/browser-kit": "__VERSION__",
--        "symfony/css-selector": "__VERSION__",
--        "symfony/dom-crawler": "__VERSION__",
-         "vincentlanglet/twig-cs-fixer": "__VERSION__"
-     },
-     "config": {
+@@ -15,8 +15,6 @@
+                 "stylelint",
+                 "cspell",
+                 "jest",
+-                "phpunit",
+-                "functional_javascript",
+                 "renovate",
+                 "audit",
+                 "release_drafter",

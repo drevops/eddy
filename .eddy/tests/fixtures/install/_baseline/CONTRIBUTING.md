@@ -7,7 +7,7 @@ This guide is for developers working on this extension. Follow it to build a loc
 1. Install the following tools:
    - PHP with SQLite support
    - Composer
-   - Node.js with npm, for the packages in `package.json`
+   - Node.js with npm, for the JavaScript tools that the build installs
    - [Ahoy](https://github.com/ahoy-cli/ahoy)
 2. Clone this repository.
 3. Build the site:
@@ -135,7 +135,7 @@ With XDebug on, every request starts a debug session, so a browser extension tha
 
 ## Coding standards
 
-The following tools check the codebase, each with its configuration file in the root of the project:
+The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and places it in the build. To change a tool's configuration, commit your own copy of its file to the project root, which replaces the tooling's copy as a whole:
 - PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
 - PHPStan analyzes PHP code statically.
 - Drupal Rector finds deprecated PHP code and fixes it.
@@ -192,7 +192,7 @@ To run every test:
 ahoy test
 ```
 
-The PHPUnit tests live in the `tests/src` directory. The `phpunit.xml` file configures PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run.
+The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
 
 To run 1 test suite:
 

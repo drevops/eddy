@@ -1,0 +1,8 @@
+@@ -17,7 +17,6 @@
+                 "jest",
+                 "phpunit",
+                 "functional_javascript",
+-                "renovate",
+                 "audit",
+                 "release_drafter",
+                 "assign_author",
