@@ -84,7 +84,13 @@ function main(array $argv): int {
       throw new \RuntimeException(sprintf('%s does not exist.', $input));
     }
 
-    $html = (new Converter())->convert((string) file_get_contents($input), $args[2] ?? '');
+    $markdown = @file_get_contents($input);
+
+    if ($markdown === FALSE) {
+      throw new \RuntimeException(sprintf('Could not read %s.', $input));
+    }
+
+    $html = (new Converter())->convert($markdown, $args[2] ?? '');
 
     $dir = dirname($output);
 
@@ -153,7 +159,7 @@ final class Converter {
   protected string $repository = REPOSITORY_PLACEHOLDER;
 
   /**
-   * How many times each heading anchor has been used.
+   * The heading anchors in use, each with the last suffix tried for it.
    *
    * @var array<string, int>
    */
@@ -182,7 +188,7 @@ final class Converter {
     $title = derive_title($markdown);
 
     if ($title !== '') {
-      $blocks[] = '<h1>' . $title . '</h1>';
+      $blocks[] = '<h1>' . $this->inline($title) . '</h1>';
     }
 
     foreach (sections($markdown) as $section) {
@@ -210,6 +216,21 @@ final class Converter {
    *   The HTML blocks, separated by blank lines.
    */
   protected function renderBlocks(string $text, int $min_level = 3): string {
+    return implode("\n\n", $this->blockList($text, $min_level));
+  }
+
+  /**
+   * Render Markdown blocks into a list of HTML blocks.
+   *
+   * @param string $text
+   *   The Markdown.
+   * @param int $min_level
+   *   The lowest heading level to emit.
+   *
+   * @return list<string>
+   *   The HTML blocks.
+   */
+  protected function blockList(string $text, int $min_level = 3): array {
     $lines = explode("\n", $text);
     $count = count($lines);
     $blocks = [];
@@ -239,7 +260,7 @@ final class Converter {
       }
     }
 
-    return implode("\n\n", $blocks);
+    return $blocks;
   }
 
   /**
@@ -252,14 +273,25 @@ final class Converter {
    *   The HTML blocks.
    */
   protected function renderMethods(string $text): string {
-    // The source links point into the repository, not at user documentation.
-    $text = replace('/^\s*\[Source\]\([^)]*\)\s*$/mi', '', $text);
-    $html = $this->renderBlocks($text);
+    $blocks = [];
+    $separated = FALSE;
 
-    // A helper's description is a 1-line quote in the README.
-    $html = replace('~<blockquote>\n<p>((?:(?!</p>).)*)</p>\n</blockquote>~s', '<p><em>$1</em></p>', $html);
+    foreach ($this->blockList($text) as $block) {
+      // The source links point into the repository, not at user documentation.
+      if (preg_match('~^<p><a href="[^"]*">Source</a></p>$~', $block)) {
+        continue;
+      }
 
-    return replace('~</table>~', "</table>\n\n<hr/>", $html, 1);
+      // A helper's description is a 1-line quote in the README.
+      $blocks[] = replace('~^<blockquote>\n<p>((?:(?!</p>).)*)</p>\n</blockquote>$~s', '<p><em>$1</em></p>', $block);
+
+      if (!$separated && str_starts_with($block, '<table>')) {
+        $blocks[] = '<hr/>';
+        $separated = TRUE;
+      }
+    }
+
+    return implode("\n\n", $blocks);
   }
 
   /**
@@ -277,10 +309,26 @@ final class Converter {
     $count = count($lines);
     $chunk = [];
     $depth = 0;
+    $fence = NULL;
 
     while ($i < $count) {
       $line = $lines[$i++];
       $chunk[] = $line;
+      $trimmed = trim($line);
+
+      // A tag inside fenced code is an example, not markup.
+      if ($fence !== NULL) {
+        $fence = is_fence_close($trimmed, $fence) ? NULL : $fence;
+
+        continue;
+      }
+
+      if (preg_match('/^(`{3,}|~{3,})/', $trimmed, $matches)) {
+        $fence = $matches[1];
+
+        continue;
+      }
+
       $depth += substr_count(strtolower($line), '<details') - substr_count(strtolower($line), '</details>');
 
       if ($depth <= 0) {
@@ -369,9 +417,16 @@ final class Converter {
    */
   protected function heading(int $level, string $text): string {
     $slug = slug(strip_tags($this->inline($text)));
-    $count = $this->slugs[$slug] ?? 0;
-    $this->slugs[$slug] = $count + 1;
-    $id = $count === 0 ? $slug : $slug . '-' . $count;
+    $id = $slug;
+
+    // A repeated anchor takes the next suffix that no heading uses yet, the
+    // way GitHub numbers them.
+    while (isset($this->slugs[$id])) {
+      $this->slugs[$slug]++;
+      $id = $slug . '-' . $this->slugs[$slug];
+    }
+
+    $this->slugs[$id] = 0;
 
     return sprintf('<h%d id="%s">%s</h%1$d>', $level, $id, $this->inline(heading_text($text)));
   }
@@ -393,7 +448,7 @@ final class Converter {
     $i += 2;
     $rows = [];
 
-    while ($i < $count && str_starts_with(trim($lines[$i]), '|')) {
+    while ($i < $count && trim($lines[$i]) !== '' && str_contains($lines[$i], '|')) {
       $rows[] = table_cells($lines[$i++]);
     }
 
@@ -439,6 +494,8 @@ final class Converter {
 
     $items = [];
     $previous_blank = FALSE;
+    // The column where the text of the current item starts.
+    $offset = $first['offset'];
 
     while ($i < $count) {
       $line = $lines[$i];
@@ -446,7 +503,7 @@ final class Converter {
       if (trim($line) === '') {
         $next = next_non_blank($lines, $i);
 
-        if ($next === NULL || !continues_list($lines[$next], $first)) {
+        if ($next === NULL || !continues_list($lines[$next], $first['ordered'], $offset)) {
           break;
         }
 
@@ -459,15 +516,16 @@ final class Converter {
 
       $marker = list_marker($line);
 
-      if ($marker !== NULL && $marker['indent'] <= $first['indent']) {
+      if ($marker !== NULL && $marker['indent'] < $offset) {
         if ($marker['ordered'] !== $first['ordered']) {
           break;
         }
 
         $items[] = [$marker['text']];
+        $offset = $marker['offset'];
       }
-      elseif (indent($line) > $first['indent']) {
-        $items[count($items) - 1][] = dedent($line, $first['offset']);
+      elseif (indent($line) >= $offset) {
+        $items[count($items) - 1][] = dedent($line, $offset);
       }
       elseif (!$previous_blank && block_type($lines, $i) === 'paragraph') {
         $items[count($items) - 1][] = trim($line);
@@ -584,7 +642,9 @@ final class Converter {
     };
 
     $text = replace_callback('/(`+)(.+?)(?<!`)\1(?!`)/s', fn(array $m): string => $protect('<code>' . code_span($m[2]) . '</code>'), $text);
-    $text = replace_callback('/\\\\([\\\\`*_{}\[\]()#+\-.!|<>~])/', fn(array $m): string => $protect($m[1]), $text);
+    // An escaped character becomes an entity, so problems() reads an escaped
+    // '\*\*' as text and not as an unconverted marker.
+    $text = replace_callback('/\\\\([\\\\`*_{}\[\]()#+\-.!|<>~])/', fn(array $m): string => $protect('&#' . ord($m[1]) . ';'), $text);
     $text = strip_images($text);
     $text = replace_callback('~<(https?://[^\s>]+)>~', fn(array $m): string => $protect(sprintf('<a href="%s">%1$s</a>', $m[1])), $text);
     $text = replace_callback('/\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)/', fn(array $m): string => $protect('<a href="' . $this->resolveUrl($m[2]) . '">') . $m[1] . $protect('</a>'), $text);
@@ -636,8 +696,10 @@ function banner(string $repository): string {
 /**
  * Derive the GitHub repository URL from the README.
  *
+ * The badges of a README link to its own repository several times, so the
+ * repository linked most often wins, and the first one linked breaks a tie.
  * The Eddy attribution footer links to Eddy's own repository, so it is left
- * out of the search.
+ * out of the count.
  *
  * @param string $markdown
  *   The README source.
@@ -647,12 +709,26 @@ function banner(string $repository): string {
  */
 function derive_repository(string $markdown): string {
   $lines = array_filter(explode("\n", $markdown), static fn(string $line): bool => !str_contains($line, ATTRIBUTION));
+  preg_match_all('~https?://github\.com/([\w.-]+)/([\w.-]+)~', implode("\n", $lines), $matches, PREG_SET_ORDER);
 
-  if (!preg_match('~https?://github\.com/([\w.-]+)/([\w.-]+)~', implode("\n", $lines), $matches)) {
-    return REPOSITORY_PLACEHOLDER;
+  $counts = [];
+
+  foreach ($matches as $match) {
+    $url = 'https://github.com/' . $match[1] . '/' . replace('/\.git$/', '', $match[2]);
+    $counts[$url] = ($counts[$url] ?? 0) + 1;
   }
 
-  return 'https://github.com/' . $matches[1] . '/' . replace('/\.git$/', '', $matches[2]);
+  $repository = REPOSITORY_PLACEHOLDER;
+  $most = 0;
+
+  foreach ($counts as $url => $count) {
+    if ($count > $most) {
+      $repository = $url;
+      $most = $count;
+    }
+  }
+
+  return $repository;
 }
 
 /**
@@ -689,8 +765,8 @@ function derive_title(string $markdown): string {
     return trim(strip_tags($matches[1]));
   }
 
-  foreach (markdown_lines($markdown) as [$line, $in_fence]) {
-    if (!$in_fence && preg_match('/^#\s+(.*?)(?:\s+#+)?\s*$/', $line, $matches)) {
+  foreach (markdown_lines($markdown) as [$line, $hidden]) {
+    if (!$hidden && preg_match('/^#\s+(.*?)(?:\s+#+)?\s*$/', $line, $matches)) {
       return trim($matches[1]);
     }
   }
@@ -716,12 +792,12 @@ function sections(string $markdown): array {
   $heading = NULL;
   $body = '';
 
-  foreach (markdown_lines($markdown) as [$line, $in_fence]) {
-    if (!$in_fence && trim($line) === END_MARKER) {
+  foreach (markdown_lines($markdown) as [$line, $hidden]) {
+    if (!$hidden && trim($line) === END_MARKER) {
       break;
     }
 
-    if ($in_fence || !preg_match('/^##\s+(.*?)(?:\s+#+)?\s*$/', $line, $matches)) {
+    if ($hidden || !preg_match('/^##\s+(.*?)(?:\s+#+)?\s*$/', $line, $matches)) {
       $body .= $line . "\n";
 
       continue;
@@ -748,20 +824,39 @@ function sections(string $markdown): array {
 }
 
 /**
- * Split Markdown into lines, flagging the lines inside fenced code.
+ * Split Markdown into lines, flagging the lines of code and comments.
+ *
+ * A heading or an END marker on a flagged line is an example or a note, not
+ * a boundary.
  *
  * @param string $markdown
  *   The Markdown.
  *
  * @return list<array{0: string, 1: bool}>
- *   Each line and whether it is inside a fence, the fence lines included.
+ *   Each line and whether it is inside a fence or an HTML comment that spans
+ *   several lines, the fence lines and the comment's own lines included.
  */
 function markdown_lines(string $markdown): array {
   $result = [];
   $fence = NULL;
+  $in_comment = FALSE;
 
   foreach (explode("\n", $markdown) as $line) {
     $trimmed = trim($line);
+
+    if ($in_comment) {
+      $result[] = [$line, TRUE];
+      $in_comment = !str_contains($line, '-->');
+
+      continue;
+    }
+
+    if ($fence === NULL && preg_match('/<!--(?!.*-->)/', $line)) {
+      $result[] = [$line, TRUE];
+      $in_comment = TRUE;
+
+      continue;
+    }
 
     if ($fence === NULL && preg_match('/^(`{3,}|~{3,})/', $trimmed, $matches)) {
       $fence = $matches[1];
@@ -821,7 +916,7 @@ function block_type(array $lines, int $i): string {
     str_starts_with($trimmed, '<!--') => 'comment',
     is_chrome($trimmed) => 'chrome',
     (bool) preg_match('/^#{1,6}\s+\S/', $trimmed) => 'heading',
-    str_starts_with($trimmed, '|') && isset($lines[$i + 1]) && is_table_separator($lines[$i + 1]) => 'table',
+    is_table_start($lines, $i) => 'table',
     list_marker($lines[$i]) !== NULL => 'list',
     str_starts_with($trimmed, '>') => 'quote',
     default => 'paragraph',
@@ -848,16 +943,29 @@ function is_chrome(string $trimmed): bool {
 }
 
 /**
- * Check whether a line is the separator row of a table.
+ * Check whether a table starts at a line.
  *
- * @param string $line
- *   The line.
+ * A table is a header row with pipes, followed by a separator row such as
+ * '|---|:---:|' with as many cells. The outer pipes are optional.
+ *
+ * @param list<string> $lines
+ *   The lines of the Markdown.
+ * @param int $i
+ *   The index of the line.
  *
  * @return bool
- *   TRUE for a row such as '|---|:---:|'.
+ *   TRUE when the line is the header row of a table.
  */
-function is_table_separator(string $line): bool {
-  return (bool) preg_match('/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/', $line);
+function is_table_start(array $lines, int $i): bool {
+  if (!str_contains($lines[$i], '|') || !isset($lines[$i + 1])) {
+    return FALSE;
+  }
+
+  if (!preg_match('/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/', $lines[$i + 1])) {
+    return FALSE;
+  }
+
+  return count(table_cells($lines[$i])) === count(table_cells($lines[$i + 1]));
 }
 
 /**
@@ -898,7 +1006,7 @@ function list_marker(string $line): ?array {
     return NULL;
   }
 
-  $indent = strlen($matches[1]);
+  $indent = indent($matches[1]);
   $space = strlen($matches[4] ?? '') - strlen($matches[5] ?? '');
 
   return [
@@ -915,20 +1023,23 @@ function list_marker(string $line): ?array {
  *
  * @param string $line
  *   The next non-blank line.
- * @param array{indent: int, ordered: bool, start: int, offset: int, text: string} $first
- *   The marker of the first item.
+ * @param bool $ordered
+ *   Whether the list is numbered.
+ * @param int $offset
+ *   The column where the text of the last item starts.
  *
  * @return bool
- *   TRUE for an item of the same list or a line indented into the last item.
+ *   TRUE for an item of the same list or a line indented to the text of the
+ *   last item.
  */
-function continues_list(string $line, array $first): bool {
+function continues_list(string $line, bool $ordered, int $offset): bool {
   $marker = list_marker($line);
 
-  if ($marker !== NULL && $marker['indent'] <= $first['indent']) {
-    return $marker['ordered'] === $first['ordered'];
+  if ($marker !== NULL && $marker['indent'] < $offset) {
+    return $marker['ordered'] === $ordered;
   }
 
-  return indent($line) > $first['indent'];
+  return indent($line) >= $offset;
 }
 
 /**
@@ -1010,21 +1121,36 @@ function next_non_blank(array $lines, int $i): ?int {
 }
 
 /**
- * Count the leading spaces of a line, a tab counting as 4.
+ * Count the columns of the leading whitespace, with a tab stop every 4.
  */
 function indent(string $line): int {
-  $expanded = str_replace("\t", '    ', $line);
+  $columns = 0;
+  $length = strlen($line);
 
-  return strlen($expanded) - strlen(ltrim($expanded, ' '));
+  for ($i = 0; $i < $length && ($line[$i] === ' ' || $line[$i] === "\t"); $i++) {
+    $columns += $line[$i] === "\t" ? 4 - $columns % 4 : 1;
+  }
+
+  return $columns;
 }
 
 /**
- * Remove up to a number of leading spaces from a line.
+ * Remove up to a number of columns of leading whitespace from a line.
+ *
+ * Whitespace past those columns stays as it is, so a fence at the margin
+ * keeps the tab that starts a Makefile recipe.
  */
 function dedent(string $line, int $columns): string {
-  $expanded = str_replace("\t", '    ', $line);
+  $removed = 0;
+  $length = strlen($line);
+  $i = 0;
 
-  return substr($expanded, min($columns, indent($expanded)));
+  while ($i < $length && $removed < $columns && ($line[$i] === ' ' || $line[$i] === "\t")) {
+    $removed += $line[$i] === "\t" ? 4 - $removed % 4 : 1;
+    $i++;
+  }
+
+  return substr($line, $i);
 }
 
 /**
@@ -1132,7 +1258,7 @@ function problems(string $html): array {
     }
   }
 
-  preg_match_all('/\sid="([^"]+)"/', $html, $ids);
+  preg_match_all('/\sid="([^"]+)"/', $text, $ids);
   preg_match_all('/\shref="#([^"]+)"/', $text, $anchors);
 
   foreach (array_unique(array_diff($anchors[1], $ids[1])) as $anchor) {

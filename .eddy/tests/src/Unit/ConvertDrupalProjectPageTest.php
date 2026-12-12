@@ -71,6 +71,8 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'Contributing with an emoji' => ["## Usage\n\nRun it.\n\n## 🤝 Contributing\n\nMore.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
     yield 'a heading that only starts with Contributing' => ["## Contributing guide for users\n\nText.\n", ['<h2 id="contributing-guide-for-users">Contributing guide for users</h2>', '<p>Text.</p>']];
     yield 'a section heading inside a fence' => ["## Usage\n\n```bash\n## Contributing\necho 1\n```\n", ['<h2 id="usage">Usage</h2>', "<pre><code>## Contributing\necho 1\n</code></pre>"]];
+    yield 'a section heading inside an HTML comment' => ["## Usage\n\n<!--\n## Security\n[//]: # (END)\n-->\n\nRun it.\n", ['<h2 id="usage">Usage</h2>', '<p>Run it.</p>']];
+    yield 'a 1-line HTML comment before a heading' => ["## Usage\n\n<!-- note -->\n## Next\n\nText.\n", ['<h2 id="usage">Usage</h2>', '<h2 id="next">Next</h2>', '<p>Text.</p>']];
     yield 'an END marker inside a fence' => ["## Usage\n\n```\n[//]: # (END)\n```\n", ['<h2 id="usage">Usage</h2>', "<pre><code>[//]: # (END)\n</code></pre>"]];
 
     // Code is emitted verbatim.
@@ -81,6 +83,7 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'empty fence' => ["## Code\n\n```\n```\n", ['<h2 id="code">Code</h2>', "<pre><code>\n</code></pre>"]];
     yield 'indented fence' => ["## Code\n\n  ```\n    nested\n  top\n  ```\n", ['<h2 id="code">Code</h2>', "<pre><code>  nested\ntop\n</code></pre>"]];
     yield 'dashes kept in code' => ["## Code\n\nA — b – c `x — y`\n\n```\np — q\n```\n", ['<h2 id="code">Code</h2>', '<p>A - b - c <code>x — y</code></p>', "<pre><code>p — q\n</code></pre>"]];
+    yield 'tabs kept in code' => ["## Code\n\n```makefile\nbuild:\n\tmake all\n```\n", ['<h2 id="code">Code</h2>', "<pre><code>build:\n\tmake all\n</code></pre>"]];
     yield 'attributes kept in code' => ["## Code\n\n```html\n<div class=\"x\">y</div>\n```\n", ['<h2 id="code">Code</h2>', "<pre><code><div class=\"x\">y</div>\n</code></pre>"]];
 
     // GitHub-only lines.
@@ -97,10 +100,14 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'heading emoji' => ["## 🚀 Launch it\n\n### :wrench: Tools\n\n### 🚀\n", ['<h2 id="-launch-it">Launch it</h2>', '<h3 id="-tools">Tools</h3>', '<h3 id="">🚀</h3>']];
     yield 'heading markup' => ["## Use `drush` & **more**!\n", ['<h2 id="use-drush--more">Use <code>drush</code> & <strong>more</strong>!</h2>']];
     yield 'duplicate headings' => ["## Notes\n\n### Notes\n\n### Notes\n", ['<h2 id="notes">Notes</h2>', '<h3 id="notes-1">Notes</h3>', '<h3 id="notes-2">Notes</h3>']];
+    yield 'a heading named like a numbered duplicate' => ["## Install\n\n### Install-1\n\n### Install\n", ['<h2 id="install">Install</h2>', '<h3 id="install-1">Install-1</h3>', '<h3 id="install-2">Install</h3>']];
+    yield 'Markdown title' => ["# **My** `module`\n", ['<h1><strong>My</strong> <code>module</code></h1>']];
 
     // Tables.
     yield 'table' => ["## A\n\n| Name | Value |\n|:---|---:|\n| `a\\|b` | [Docs](docs/README.md) |\n| x | y |\n", ['<h2 id="a">A</h2>', "<table>\n  <thead>\n  <tr><th>Name</th><th>Value</th></tr>\n  </thead>\n  <tbody>\n  <tr><td><code>a|b</code></td><td><a href=\"" . self::REPOSITORY . "/blob/HEAD/docs/README.md\">Docs</a></td></tr>\n  <tr><td>x</td><td>y</td></tr>\n  </tbody>\n</table>"]];
     yield 'table without rows' => ["## A\n\n| Name |\n| --- |\n", ['<h2 id="a">A</h2>', "<table>\n  <thead>\n  <tr><th>Name</th></tr>\n  </thead>\n</table>"]];
+    yield 'table without outer pipes' => ["## A\n\nName | Value\n--- | ---\nKey | Text\n\nAfter.\n", ['<h2 id="a">A</h2>', "<table>\n  <thead>\n  <tr><th>Name</th><th>Value</th></tr>\n  </thead>\n  <tbody>\n  <tr><td>Key</td><td>Text</td></tr>\n  </tbody>\n</table>", '<p>After.</p>']];
+    yield 'separator with a different number of cells' => ["## A\n\nName | Value\n| --- |\n", ['<h2 id="a">A</h2>', '<p>Name | Value | --- |</p>']];
     yield 'pipe line without a separator' => ["## A\n\n| not a table |\n", ['<h2 id="a">A</h2>', '<p>| not a table |</p>']];
 
     // Lists.
@@ -110,6 +117,9 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'nested list' => ["## A\n\n- One\n  - One A\n  - One B\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One\n\n<ul>\n  <li>One A</li>\n  <li>One B</li>\n</ul></li>\n  <li>Two</li>\n</ul>"]];
     yield 'nested list indented with a tab' => ["## A\n\n- One\n\t- One A\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One\n\n<ul>\n  <li>One A</li>\n</ul></li>\n  <li>Two</li>\n</ul>"]];
     yield 'loose list' => ["## A\n\n- One\n\n- Two\n\n  More about two.\n\nAfter.\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n  <li>Two\n\n<p>More about two.</p></li>\n</ul>", '<p>After.</p>']];
+    yield 'paragraph indented short of the item text' => ["## A\n\n- Item\n\n Outside.\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>Item</li>\n</ul>", '<p>Outside.</p>']];
+    yield 'sibling item indented by 1 space' => ["## A\n\n- One\n - Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n  <li>Two</li>\n</ul>"]];
+    yield 'items with markers of different widths' => ["## A\n\n9. Nine\n10. Ten\n\n    More about ten.\n", ['<h2 id="a">A</h2>', "<ol start=\"9\">\n  <li>Nine</li>\n  <li>Ten\n\n<p>More about ten.</p></li>\n</ol>"]];
     yield 'lazy continuation' => ["## A\n\n- One\ncontinued\n- Two\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One continued</li>\n  <li>Two</li>\n</ul>"]];
     yield 'list then another kind of list' => ["## A\n\n- One\n1. Two\n\n- Three\n\n1. Four\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n</ul>", "<ol>\n  <li>Two</li>\n</ol>", "<ul>\n  <li>Three</li>\n</ul>", "<ol>\n  <li>Four</li>\n</ol>"]];
     yield 'list ended by a block' => ["## A\n\n- One\n### Next\n", ['<h2 id="a">A</h2>', "<ul>\n  <li>One</li>\n</ul>", '<h3 id="next">Next</h3>']];
@@ -125,7 +135,7 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
 
     // Inline Markdown.
     yield 'links' => ["## A\n\n[Rel](docs/a.md), [Dot](./b.md), [Root](/c.md), [Abs](https://example.com/a_b_c), [Anchor](#usage), [Mail](mailto:a@example.com), [Title](https://example.com \"Title\") and <https://example.com/x_y_z>.\n", ['<h2 id="a">A</h2>', '<p><a href="' . self::REPOSITORY . '/blob/HEAD/docs/a.md">Rel</a>, <a href="' . self::REPOSITORY . '/blob/HEAD/b.md">Dot</a>, <a href="' . self::REPOSITORY . '/blob/HEAD/c.md">Root</a>, <a href="https://example.com/a_b_c">Abs</a>, <a href="#usage">Anchor</a>, <a href="mailto:a@example.com">Mail</a>, <a href="https://example.com">Title</a> and <a href="https://example.com/x_y_z">https://example.com/x_y_z</a>.</p>']];
-    yield 'emphasis' => ["## A\n\n**Bold**, __bold__, *em*, _em_, snake_case_name, 2 * 3 * 4 and \\*literal\\*.\n", ['<h2 id="a">A</h2>', '<p><strong>Bold</strong>, <strong>bold</strong>, <em>em</em>, <em>em</em>, snake_case_name, 2 * 3 * 4 and *literal*.</p>']];
+    yield 'emphasis' => ["## A\n\n**Bold**, __bold__, *em*, _em_, snake_case_name, 2 * 3 * 4 and \\*literal\\*.\n", ['<h2 id="a">A</h2>', '<p><strong>Bold</strong>, <strong>bold</strong>, <em>em</em>, <em>em</em>, snake_case_name, 2 * 3 * 4 and &#42;literal&#42;.</p>']];
     yield 'code spans' => ["## A\n\n`a_b_c`, `` x`y ``, `*not em*` and ` padded `.\n", ['<h2 id="a">A</h2>', '<p><code>a_b_c</code>, <code>x`y</code>, <code>*not em*</code> and <code>padded</code>.</p>']];
     yield 'raw HTML' => ["## A\n\n<p align=\"center\">Centered</p>\n\nText <span class=\"x\" style='y' width=10>here</span>.\n", ['<h2 id="a">A</h2>', '<p>Centered</p>', '<p>Text <span>here</span>.</p>']];
 
@@ -134,7 +144,9 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'details without a summary' => ["## A\n\n<details>\nText.\n</details>\n", ['<h2 id="a">A</h2>', '<p>Text.</p>']];
     yield 'details on 1 line' => ["## A\n\n<details><summary>🎯 <strong>Goal</strong></summary>Text.</details>\n", ['<h2 id="a">A</h2>', '<h3>Goal</h3>', '<p>Text.</p>']];
     yield 'nested details' => ["## A\n\n<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\nDeep.\n</details>\n\nAfter.\n</details>\n\nOut.\n", ['<h2 id="a">A</h2>', '<h3>Outer</h3>', '<h3>Inner</h3>', '<p>Deep.</p>', '<p>After.</p>', '<p>Out.</p>']];
+    yield 'details tags inside a fence' => ["## A\n\n<details>\n<summary>Example</summary>\n\n```html\n<details>\n</details>\n```\n\nAfter.\n</details>\n\nOut.\n", ['<h2 id="a">A</h2>', '<h3>Example</h3>', "<pre><code><details>\n</details>\n</code></pre>", '<p>After.</p>', '<p>Out.</p>']];
     yield 'unclosed details' => ["## A\n\n<details>\n<summary>Open</summary>\n\nText.\n", ['<h2 id="a">A</h2>', '<h3>Open</h3>', '<p>Text.</p>']];
+    yield 'methods section with examples in code' => ["## Available methods\n\n```html\n<table></table>\n[Source](src/A.php)\n```\n\n| Helper |\n| --- |\n| [A](#a) |\n\n### A\n\n[Source](src/A.php)\n\n> Does A.\n>\n> More.\n", ['<h2 id="available-methods">Available methods</h2>', "<pre><code><table></table>\n[Source](src/A.php)\n</code></pre>\n\n<table>\n  <thead>\n  <tr><th>Helper</th></tr>\n  </thead>\n  <tbody>\n  <tr><td><a href=\"#a\">A</a></td></tr>\n  </tbody>\n</table>\n\n<hr/>\n\n<h3 id=\"a\">A</h3>\n\n<blockquote>\n<p>Does A.</p>\n\n<p>More.</p>\n</blockquote>"]];
     yield 'method without a description' => ["## A\n\n<details>\n<summary><br/><code>run(): void</code></summary>\n</details>\n", ['<h2 id="a">A</h2>', '<h4><code>run(): void</code></h4>']];
   }
 
@@ -160,7 +172,8 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
   }
 
   public static function dataProviderDeriveRepository(): \Iterator {
-    yield 'first GitHub link' => ['[![Issues](https://img.shields.io/github/issues/a/b.svg)](https://github.com/a/b/issues) https://github.com/c/d', 'https://github.com/a/b'];
+    yield 'first GitHub link on a tie' => ['[![Issues](https://img.shields.io/github/issues/a/b.svg)](https://github.com/a/b/issues) https://github.com/c/d', 'https://github.com/a/b'];
+    yield 'GitHub repository linked most often' => ['Built on https://github.com/c/d. [Issues](https://github.com/a/b/issues) [Pulls](https://github.com/a/b/pulls) [CI](https://github.com/a/b/actions)', 'https://github.com/a/b'];
     yield 'clone URL' => ['git clone https://github.com/a/b.git', 'https://github.com/a/b'];
     yield 'Eddy footer only' => ['_This repository was created using the [Eddy](https://github.com/drevops/eddy) project template_', 'https://github.com/OWNER/REPO'];
     yield 'Eddy footer before the repository' => ["_This repository was created using the [Eddy](https://github.com/drevops/eddy) project template_\nhttps://github.com/a/b", 'https://github.com/a/b'];
@@ -215,6 +228,8 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
     yield 'document' => ['<html><body>A</body></html>', ['The page holds document markup; it must be a fragment.']];
     yield 'Markdown' => ['<p>[a](b) and **c</p>', ['The page holds Markdown that did not convert.']];
     yield 'placeholder' => ['<p><a href="https://github.com/OWNER/REPO/issues">Issues</a></p>', ['The README names no GitHub repository.']];
+    yield 'escaped Markdown markers' => ['<p>&#42;&#42;bold&#42;&#42;</p>', []];
+    yield 'anchor matched only by an id in code' => ['<pre><code><h2 id="setup"></code></pre><a href="#setup">Setup</a>', ['The link to #setup points at no heading.']];
     yield 'broken anchors' => ['<h2 id="a">A</h2><a href="#b">B</a><a href="#b">B</a><a href="#c">C</a>', ['The link to #b points at no heading.', 'The link to #c points at no heading.']];
   }
 
@@ -244,6 +259,25 @@ final class ConvertDrupalProjectPageTest extends UnitTestCase {
 
     $this->assertFileExists(self::$tmp . '/page.html');
     $this->assertStringContainsString("Warning: The README names no GitHub repository.\nWarning: The link to #nowhere points at no heading.\nFix the README, or pass the repository URL, and run the converter again.\n", $stdout);
+  }
+
+  #[Group('posix')]
+  public function testMainFailsOnUnreadableInput(): void {
+    $input = self::$tmp . '/README.md';
+    $output = self::$tmp . '/page.html';
+    File::dump($input, "## A\n");
+    File::dump($output, 'Previous page.');
+    chmod($input, 0000);
+
+    try {
+      $stdout = $this->capture(fn() => $this->assertSame(1, main(['convert', $input, $output, 'https://github.com/a/b'])));
+    }
+    finally {
+      chmod($input, 0644);
+    }
+
+    $this->assertSame('Error: Could not read ' . $input . ".\n", $stdout);
+    $this->assertSame('Previous page.', File::read($output), 'The previous page stays when the README cannot be read.');
   }
 
   #[DataProvider('dataProviderMainHelp')]
