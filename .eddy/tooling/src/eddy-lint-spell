@@ -27,8 +27,14 @@ $build_config = 'build/.cspell.json';
 
 TASK('Checking spelling.');
 
+// The other npm tools skip a build without 'node_modules' the same way.
+if (!is_file($cspell) && is_file('.skip_npm_build')) {
+  PASS('Skipped, as .skip_npm_build skips the npm install that CSpell comes from.');
+  quit(0);
+}
+
 if (!is_file($cspell)) {
-  FAIL('The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, remove .skip_npm_build when the project has it, then run assemble again.');
+  FAIL('The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, then run assemble again.');
 }
 
 $arguments = '--no-progress';

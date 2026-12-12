@@ -75,8 +75,7 @@ commands:
       popd >/dev/null || exit 1
       #;< DEV_CSPELL
       ahoy title "Running CSpell"
-      [ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
-      npm run lint-spell
+      vendor/bin/eddy-lint-spell
       #;> DEV_CSPELL
 
   lint-fix:

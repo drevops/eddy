@@ -755,6 +755,7 @@ function install_steps(): array {
     'install_drupal_versions' => ['Targeting the Drupal versions', install_drupal_versions(...)],
     'install_command_wrapper' => ['Setting up the command wrappers', install_command_wrapper(...)],
     'install_tools' => ['Removing the unselected tools', install_tools(...)],
+    'install_tooling_defaults' => ['Leaving the tool configuration to the tooling', install_tooling_defaults(...)],
     'install_devcontainer' => ['Setting up the dev container', install_devcontainer(...)],
     'install_extension' => ['Renaming the template', install_extension(...)],
     'install_workflow_branches' => ['Setting the workflow branches', install_workflow_branches(...)],
@@ -887,6 +888,77 @@ function install_tools(array $settings): string {
   $removed = array_intersect_key(tool_options(), array_flip(add_dependent_tools($settings['tools_remove'])));
 
   return $removed === [] ? 'Kept every tool' : 'Removed ' . join_list($removed);
+}
+
+/**
+ * Leave the dev dependencies and the tool configuration to the tooling.
+ *
+ * The tooling ships the standard dev dependencies and a copy of every file
+ * in 'tooling_default_files()', and 'eddy-assemble' uses them for a project
+ * whose 'composer.dev.json' lists its tools in 'extra.eddy.tools'. So the
+ * project keeps only the tooling constraint and 'extra.eddy' in that file.
+ *
+ * @param array $settings
+ *   The settings that 'install_settings()' builds.
+ *
+ * @return string
+ *   What the project leaves to the tooling.
+ */
+function install_tooling_defaults(array $settings): string {
+  foreach (tooling_default_files() as $file) {
+    @unlink($file);
+  }
+
+  // Without 'package.json', the project has no npm dependencies to update.
+  remove_renovate_manager('npm');
+
+  $config = read_composer_dev_json();
+
+  if ($config === NULL) {
+    // @codeCoverageIgnoreStart
+    return '';
+    // @codeCoverageIgnoreEnd
+  }
+
+  $tools = array_values(array_diff(array_keys(tool_options()), add_dependent_tools($settings['tools_remove'])));
+  $extra = is_array($config['extra'] ?? NULL) ? $config['extra'] : [];
+  $eddy = is_array($extra['eddy'] ?? NULL) ? $extra['eddy'] : [];
+  $eddy['tools'] = $tools;
+  $require_dev = is_array($config['require-dev'] ?? NULL) ? $config['require-dev'] : [];
+
+  write_json_file('composer.dev.json', [
+    'require-dev' => ['drevops/eddy-tooling' => $require_dev['drevops/eddy-tooling'] ?? ''],
+    'extra' => ['eddy' => $eddy],
+  ]);
+
+  return 'Left the dev dependencies and the tool configuration to the tooling';
+}
+
+/**
+ * List the files that the tooling supplies to a project.
+ *
+ * @return list<string>
+ *   The file names, relative to the project root.
+ */
+function tooling_default_files(): array {
+  return [
+    '.cspell.json',
+    '.eslintignore',
+    '.eslintrc.json',
+    '.npmrc',
+    '.prettierignore',
+    '.prettierrc.json',
+    '.stylelintrc.js',
+    '.twig-cs-fixer.php',
+    'jest.config.js',
+    'package-lock.json',
+    'package.json',
+    'phpcs.xml',
+    'phpstan.neon',
+    'phpunit.d10.xml',
+    'phpunit.xml',
+    'rector.php',
+  ];
 }
 
 /**

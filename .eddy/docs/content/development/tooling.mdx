@@ -126,14 +126,14 @@ It saves the report to `.logs/sdc-devel.json` and the Drush log to `.logs/sdc-de
 
 ### `eddy-lint-spell`
 
-`vendor/bin/eddy-lint-spell` checks the spelling of your project root with CSpell. CSpell comes from `build/node_modules`, which `eddy-assemble` installs from the `package.json` and `package-lock.json` of the build. So the CSpell version is the one the build locks.
+`vendor/bin/eddy-lint-spell` checks the spelling of your project root with CSpell. The `lint` command of `make` and Ahoy runs it, and so does the CI lint job, after `assemble`. CSpell comes from `build/node_modules`, which `eddy-assemble` installs from the `package.json` and `package-lock.json` of the build. So the CSpell version is the one the build locks.
 
 The command picks its configuration as follows:
 
 - When your project has a `.cspell.json`, CSpell reads it.
 - Otherwise the command writes the tooling's `.cspell.json` to `build/.cspell.json` on every run. It adds the words of your `.cspell-project-words.txt`, the file that Drupal.org GitLab CI reads, so a word you add there applies on the next run.
 
-The command fails before CSpell runs when the build has no CSpell. That happens when the build's `package.json` doesn't list CSpell, or when a `.skip_npm_build` file in your project root skips the npm install.
+When a `.skip_npm_build` file in your project root skips the npm install, the build has no CSpell, and the command skips the check and passes, like the other npm tools. Otherwise it fails before CSpell runs when the build has no CSpell, such as when `extra.eddy.tools` leaves out `cspell`.
 
 ### `eddy-phpstan-baseline`
 
@@ -142,6 +142,60 @@ The command fails before CSpell runs when the build has no CSpell. That happens 
 The command fails before PHPStan runs when the build has no `vendor/bin/phpstan` or no `phpstan.neon`, and asks you to run `assemble`.
 
 `eddy-assemble` writes `build/phpstan-baseline.neon`, which the `phpstan.neon` of your project includes. That file includes your baseline through the extension's directory in the build, or stays empty when your project has no baseline. PHPStan fails on a missing include, so the empty file keeps `lint` working. After you delete `phpstan-baseline.neon`, run `assemble` before `lint`, so the build drops the include.
+
+## Tool defaults
+
+The package supplies the standard development dependencies and the configuration file of each tool, in its `assets/` directory. Your project's `composer.dev.json` holds the package's version constraint and `extra.eddy`. Its `extra.eddy.tools` lists the tools you kept in the installer:
+
+```json
+"extra": {
+    "eddy": {
+        "tools": ["phpcs", "phpstan", "rector", "twigcs", "phpunit", "functional_javascript"]
+    }
+}
+```
+
+`eddy-assemble` merges the package's `assets/composer.dev.json` under your `composer.dev.json`:
+
+- A constraint in your file replaces the package's constraint.
+- Your own packages, patches and `config` settings are added.
+- A `require-dev` entry set to `false`, such as `"drupal/coder": false`, removes that package.
+- The packages of a tool that `extra.eddy.tools` leaves out stay out of the build.
+
+`eddy-assemble` then places the configuration files of the listed tools in `build`:
+
+| Tool                              | Files                                                                    |
+|-----------------------------------|--------------------------------------------------------------------------|
+| PHPCS                             | `phpcs.xml`                                                              |
+| PHPStan                           | `phpstan.neon`                                                           |
+| Rector                            | `rector.php`                                                             |
+| Twig CS Fixer                     | `.twig-cs-fixer.php`                                                     |
+| PHPUnit                           | `phpunit.xml`                                                            |
+| ESLint                            | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| Stylelint                         | `.stylelintrc.js`                                                        |
+| Jest                              | `jest.config.js`                                                         |
+| ESLint, Stylelint, CSpell or Jest | `package.json`, `package-lock.json`                                      |
+
+Each file comes from the first of these files that exists:
+
+1. Your project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
+2. Your project's `<name>.<ext>`
+3. The package's `assets/<name>.d<major>.<ext>`
+4. The package's `assets/<name>.<ext>`
+
+`eddy-assemble` adapts the package's copies to your extension type and the listed tools, and its output names each copy it uses. In `package.json`, it removes the packages and scripts of the npm tools you left out. A file in your project replaces the package's copy as a whole. CSpell reads its configuration from the project root instead (see [`eddy-lint-spell`](#eddy-lint-spell)).
+
+### Override a tool's configuration
+
+To change a tool's settings, commit your own copy of its configuration file:
+
+1. Copy the file from `build` to the root of your project, such as `cp build/phpcs.xml .`. The copy in `build` is already adapted to your extension, and the package's originals in `vendor/drevops/eddy-tooling/assets/` still hold the template's marker lines.
+
+   In a Drupal 10 build, `build/phpunit.xml` comes from `phpunit.d10.xml`, so save it as `phpunit.d10.xml`. For CSpell, copy `vendor/drevops/eddy-tooling/assets/.cspell.json`.
+2. Change the settings in your copy and commit it.
+3. Run `assemble` again.
+
+A tooling release no longer changes a file that your project holds.
 
 ## Command output
 

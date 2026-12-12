@@ -216,11 +216,11 @@ The installer rewrites the template in its directory. It makes these changes:
   - FunctionalJavascript tests that run with the theme as the default theme
 
   A module drops the `.theme` file and its Unit test.
-- Points the linter and test configurations at 1 custom directory: `web/modules/custom` for a module or `web/themes/custom` for a theme. To ship an extension of the other type with yours, see [Bundled extensions](development/bundled-extensions.mdx).
+- Leaves the standard dev dependencies and the tool configuration files to the [tooling package](development/tooling.mdx#tool-defaults), so `composer.dev.json` holds only the tooling's version constraint and `extra.eddy`. The tooling points the linter and test configurations at 1 custom directory: `web/modules/custom` for a module or `web/themes/custom` for a theme. To ship an extension of the other type with yours, see [Bundled extensions](development/bundled-extensions.mdx).
 - Removes what you didn't select:
 
-  - A Drupal major: its CI jobs, its README badge and its part of `core_version_requirement`. Without Drupal 10, `phpunit.d10.xml` goes too.
-  - A tool: its configuration and its CI steps. Dropping PHPUnit also drops the FunctionalJavascript tests, which run on PHPUnit.
+  - A Drupal major: its CI jobs, its README badge and its part of `core_version_requirement`.
+  - A tool: its entry in `extra.eddy.tools` and its CI steps. Dropping PHPUnit also drops the FunctionalJavascript tests, which run on PHPUnit.
   - A command wrapper: its file and its command permission in `.claude/settings.json`.
   - The example lifecycle scripts, unless you keep them.
   - The AI agent files `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, unless you keep them.

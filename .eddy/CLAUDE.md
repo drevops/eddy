@@ -256,7 +256,9 @@ Generated projects get a new patch with the next tooling release that the templa
 
 ## Tool defaults
 
-The tooling ships the standard dev dependencies, the tool configuration files and the npm manifest with its lock file in `.eddy/tooling/assets/`. `eddy-assemble` places them in `build/` only for a project whose `composer.dev.json` sets `extra.eddy.tools`. The template sets none yet, so generated projects still build from their own files. The tooling's README describes the precedence and the opt-out rules.
+The tooling ships the standard dev dependencies, the tool configuration files and the npm manifest with its lock file in `.eddy/tooling/assets/`. `eddy-assemble` places them in `build/` for a project whose `composer.dev.json` sets `extra.eddy.tools`, and `eddy-lint-spell` reads the CSpell configuration. The tooling's README describes the precedence and the opt-out rules.
+
+The scaffold keeps its own copies of these files in the root, with the `META` blocks that keep `install.php` out of its linters, and its `composer.dev.json` sets no `extra.eddy.tools`. So the scaffold builds from its own files. `install_tooling_defaults()` in `install.php` deletes every file of `tooling_default_files()` from a generated project and cuts its `composer.dev.json` down to the `drevops/eddy-tooling` constraint and `extra.eddy`, which gains the selected tools in `tools`. A new file that the tooling supplies goes into both `.eddy/tooling/assets/` and `tooling_default_files()`.
 
 Every asset is a copy of a template file, and `ToolingDefaultsTest` fails until each copy matches its source:
 

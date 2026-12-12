@@ -389,10 +389,18 @@ final class HelpersToolsTest extends UnitTestCase {
       ],
     ];
 
-    yield 'the npm files of a project without npm tools are left out' => [
+    yield 'the npm files of a project without npm tools serve its own build' => [
       ['phpcs'],
       ['package.json', 'package-lock.json'],
       $shipped,
+      '11',
+      [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE], ['package.json', 'package.json', FALSE], ['package-lock.json', 'package-lock.json', FALSE]],
+    ];
+
+    yield 'without npm tools the tooling npm files are left out' => [
+      ['phpcs'],
+      [],
+      [...$shipped, 'package.json', 'package-lock.json'],
       '11',
       [['ASSETS_DIR/phpcs.xml', 'phpcs.xml', TRUE]],
     ];

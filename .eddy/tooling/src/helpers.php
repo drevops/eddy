@@ -2897,9 +2897,12 @@ function tool_config_files(?array $tools, string $assets_dir, string $drupal_maj
   $selected = array_intersect_key(tool_specs(), array_flip($tools));
   $config_files = array_merge([], ...array_column($selected, 'config_files'));
 
-  if (array_merge([], ...array_column($selected, 'npm_packages')) !== []) {
-    $config_files[] = 'package.json';
-    $config_files[] = 'package-lock.json';
+  // A project's own npm files serve its own frontend build as well, so they
+  // apply without an npm tool. The tooling's copies serve the npm tools.
+  foreach (['package.json', 'package-lock.json'] as $file) {
+    if (array_merge([], ...array_column($selected, 'npm_packages')) !== [] || is_file($file)) {
+      $config_files[] = $file;
+    }
   }
 
   foreach ($config_files as $file) {

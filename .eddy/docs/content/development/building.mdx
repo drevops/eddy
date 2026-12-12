@@ -61,20 +61,16 @@ To reinstall the website on the codebase you already have, run `provision` on it
 5. Stops the webserver when it still serves an earlier build of this project. Like the `stop` command, it first runs your `scripts/stop-*.sh` [lifecycle scripts](lifecycle-scripts.mdx). This step comes after the checks, so a failed check leaves your site running.
 6. Removes the old `build` directory, or empties it when a volume holds it, as in the [dev container](dev-container.mdx#the-build-directory). Then it creates a Drupal project from [drupal/recommended-project](https://www.drupal.org/docs/develop/using-composer/starting-a-site-using-drupal-composer-project-templates), with core pinned to the resolved release.
 7. Sets the stability that resolves the other dependencies (see [How versions are resolved](drupal-versions.mdx#how-versions-are-resolved)), and the versions of the test tools that fit the Drupal major. A Drupal 12 build also gets PHPUnit 12 and installs `drupal/core` from source.
-8. Merges the development dependencies and settings of `composer.dev.json` into the project, then those of your extension's `composer.json`. Then it pins the PHP platform.
+8. Merges the development dependencies and settings of `composer.dev.json` into the project, over the standard ones of the [tooling package](tooling.mdx#tool-defaults). Then it merges those of your extension's `composer.json` and pins the PHP platform.
 9. Copies your `patches` directory into `build` and installs the dependencies, which applies your [patches](dependencies.mdx#patch-dependencies). Then it adds the extensions you [`suggest`](dependencies.mdx#optional-dependencies).
 10. Applies the patches that the tooling package carries for defects in dependency releases, such as Robo 5.2.1 to 5.2.3 breaking Drush 13 on Drupal 10. It dry-runs each patch first and applies it only when the dry run succeeds. A release that already has the fix stays as installed, and the output names each patch it applied or skipped.
 11. Lists every dependency it installed from a development branch, so you can see when a build relies on unreleased code.
 12. Turns off deprecation notices when `SYMFONY_DEPRECATIONS_HELPER` is `disabled` (see [Deprecated code](../testing/README.mdx#deprecated-code)). It writes the setting into the site's `index.php` and `default.settings.php`, and into the core copy of `default.settings.php` that Functional test sites start from.
-13. Copies the configuration files of the tools into `build`, because some tools misread a symlinked configuration file. Edit these files in your project, and run `assemble` again to apply a change. It copies each of the following files that your project has:
-    - `phpcs.xml`, `phpstan.neon`, `rector.php` and `.twig-cs-fixer.php`, for the PHP linters
-    - `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` and `.stylelintrc.js`, for the JavaScript and CSS linters
-    - `phpunit.xml`, or `phpunit.d10.xml` in its place in a Drupal 10 build
-    - `jest.config.js`, `package.json` and `package-lock.json`, for Jest and npm
+13. Copies the configuration files of the tools in `extra.eddy.tools` into `build`, because some tools misread a symlinked configuration file. Each file comes from your project when it has one, and from the tooling package otherwise. [Tool defaults](tooling.mdx#tool-defaults) lists the files and the order it picks them in. To apply a change to a file in your project, run `assemble` again.
 14. Creates your extension's directory in the site: `build/web/modules/custom/<your_extension>` for a module or `build/web/themes/custom/<your_extension>` for a theme. It symlinks every top-level file and directory of your project into that directory, apart from `build`, `vendor` and the names that start with a dot.
 
     A file you add inside a linked directory, such as `css`, reaches the site straight away. A new top-level file or directory, such as a theme's first `components` or `templates` directory, reaches it only after you run `build` again. `build` ends with `provision`, which [reinstalls the site](provisioning.mdx#the-database) in a fresh database.
-15. Runs `npm ci --ignore-scripts` and `npm run build` in `build` when your project has a `package-lock.json` and no `.skip_npm_build` file (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
+15. Runs `npm ci --ignore-scripts` and `npm run build` in `build` when the build has a `package-lock.json` and your project has no `.skip_npm_build` file (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
 16. Runs your `scripts/assemble-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
 
 ## Other commands along the way
