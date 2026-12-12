@@ -2798,7 +2798,8 @@ function dev_manifest(array $dev_manifest, ?array $tools, string $base_file): ar
  *
  * @return list<string>
  *   The packages that the project sets to FALSE in 'require-dev', and with
- *   selected tools, the build packages that no selected tool names.
+ *   selected tools, the build packages that no selected tool names and the
+ *   project does not require.
  */
 function dev_removals(array $dev_manifest, ?array $tools): array {
   $require_dev = is_array($dev_manifest['require-dev'] ?? NULL) ? $dev_manifest['require-dev'] : [];
@@ -2809,7 +2810,8 @@ function dev_removals(array $dev_manifest, ?array $tools): array {
     $selected = array_intersect_key($specs, array_flip($tools));
     $kept = array_merge([], ...array_column($selected, 'build_packages'));
     $built = array_merge([], ...array_column($specs, 'build_packages'));
-    $removals = array_merge($removals, array_diff($built, $kept));
+    $required = array_keys(array_diff_key($require_dev, array_flip($removals)));
+    $removals = array_merge($removals, array_diff($built, $kept, $required));
   }
 
   /** @var list<string> $removals */
