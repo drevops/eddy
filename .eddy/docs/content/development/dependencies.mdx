@@ -10,7 +10,7 @@ This page covers patches, extensions you test against, frontend packages and the
 
 - `require` in your extension's `composer.json`: what the extension needs to run.
 - `require-dev` in the same file: the packages your tests use, such as a module that a test enables. Drupal.org's own CI installs them too.
-- `composer.dev.json`: the tools that only the Eddy build runs, such as the linters, PHPUnit and Drush.
+- `composer.dev.json`: the packages that only the Eddy build installs. The [tooling package](tooling.mdx#tool-defaults) adds the standard ones for your tools, such as the linters, PHPUnit and Drush.
 
 Neither `require-dev` nor `composer.dev.json` reaches a site that installs your extension. The build merges `composer.json` and `composer.dev.json` into the site, and `composer.dev.json` wins where both set the same key. A few keys belong to the build itself and win over both files: the core version pins, `minimum-stability`, `prefer-stable` and the versions of the test tools that fit the Drupal major.
 
@@ -51,13 +51,13 @@ Provisioning enables a suggested `drupal/*` package as a theme when its Composer
 
 ## Frontend dependencies
 
-Add the frontend dependencies your tests need to `package.json`, and commit `package-lock.json` with it. When your project has a `package-lock.json`, `assemble` runs `npm ci --ignore-scripts` and `npm run build` in the `build` directory. So `package.json` needs a `build` script, even one that does nothing: the template's `build` script prints `Would run build`.
+When you keep ESLint, Stylelint, CSpell or Jest, the [tooling package](tooling.mdx#tool-defaults) supplies `package.json` and `package-lock.json`, and `assemble` places them in `build`. It removes the packages and scripts of the npm tools you left out from that `package.json`. When the build has a `package-lock.json`, `assemble` runs `npm ci --ignore-scripts` and `npm run build` in the `build` directory.
 
 When your project has an `.nvmrc`, `assemble` runs both commands on the Node.js version it names, using [nvm](https://github.com/nvm-sh/nvm). It loads nvm from `NVM_DIR`, or from the directory nvm installs to by default: `$XDG_CONFIG_HOME/nvm`, or `~/.nvm`. When nvm doesn't have that version yet, `nvm install` fetches it. Without nvm, or on Windows, `assemble` prints a note and runs npm with the Node.js on your `PATH`.
 
-To skip both commands, commit an empty `.skip_npm_build` file to the root of your project. The file also turns off the JavaScript and CSS linting and the Jest tests, because those tools run from the build's `node_modules`. The linting covers ESLint, Stylelint and Prettier, which runs through ESLint. CSpell still runs from the project root, and `lint` installs the dependencies of the root `package.json` for it when they're missing.
+To skip both commands, commit an empty `.skip_npm_build` file to the root of your project. The file also turns off ESLint, Stylelint, CSpell and the Jest tests, because those tools run from the build's `node_modules`. Prettier runs through ESLint, so it's off too. `lint` passes without running ESLint, Stylelint and CSpell.
 
-Every npm install runs with install scripts turned off, so a compromised dependency can't run code on your machine or in CI when it installs. `assemble`, `lint` and CI pass `--ignore-scripts`, and the project's `.npmrc` sets `ignore-scripts=true` for an `npm install` you run yourself. `npm run` and `npm test` still run the scripts of `package.json`.
+Every npm install that the build runs passes `--ignore-scripts`, so a compromised dependency can't run code on your machine or in CI when it installs. `npm run` and `npm test` still run the scripts of `package.json`.
 
 `assemble` runs `npm run build` before any lifecycle script. To install a dependency that needs its install script, such as one that compiles a native module, move the npm steps out of `assemble`:
 
@@ -70,11 +70,13 @@ Every npm install runs with install scripts turned off, so a compromised depende
    npm --prefix build run build
    ```
 
-When you keep none of ESLint, Stylelint, CSpell and Jest, the installer removes `package.json`, `package-lock.json` and `.npmrc`. It also removes the Node.js steps of the CI lint job and the npm configuration of `renovate.json`. To add frontend dependencies later:
+To add frontend dependencies of your own, such as for your tests, commit your own `package.json` and `package-lock.json`. They replace the tooling's files as a whole. `assemble` uses them whichever tools you keep. Without ESLint, Stylelint, CSpell and Jest, the installer removes the Node.js steps of the CI lint job, so add them back when your build needs Node.js in CI. To add your own `package.json`:
 
-1. Add an `.npmrc` that holds `ignore-scripts=true`, before your first `npm install`.
-2. Add your own `package.json` with a `build` script, plus its `package-lock.json`.
-3. With Renovate, copy the npm parts of Eddy's [`renovate.json`](https://github.com/drevops/eddy/blob/main/renovate.json) into yours: `"npm"` in `enabledManagers`, the 3 `packageRules` that match `npm` and the `lockFileMaintenance` block.
+1. Add an `.npmrc` that holds `ignore-scripts=true` to the root of your project, before your first `npm install`.
+2. Copy `build/package.json` and `build/package-lock.json` to the root of your project. Keep the `build` script, which `assemble` runs: the tooling's `build` script prints `Would run build`. Keep the scripts of the tools you kept too: `lint`, `lint-fix`, `lint-js`, `lint-css`, `lint-fix-js`, `lint-fix-css` and `test`.
+3. Add your dependencies with `npm install`, and commit the 3 files.
+4. With Renovate, copy the npm parts of Eddy's [`renovate.json`](https://github.com/drevops/eddy/blob/main/renovate.json) into yours: `"npm"` in `enabledManagers`, the 3 `packageRules` that match `npm` and the `lockFileMaintenance` block.
+5. Run `assemble` again.
 
 ## Set `GITHUB_TOKEN`
 

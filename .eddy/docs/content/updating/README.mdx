@@ -41,7 +41,8 @@ The merge leaves out your extension's own code, the paths that step 4 of [Update
 
 - It takes `scripts/eddy-tooling` from the release, even when you changed it. The pull request lists your change as one that belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
 - It removes a template file that the release removed, even when you changed it, and lists it in the pull request.
-- It keeps your `package-lock.json`, and regenerates it when the merged `package.json` changed.
+- It removes your copies of the [files that the tooling supplies](../development/tooling.mdx#tool-defaults) that you didn't change, such as `phpcs.xml`. It keeps a file you changed as your project's override, and lists it in the pull request.
+- When you keep your `package.json`, it keeps your `package-lock.json` and regenerates it when the merged `package.json` changed.
 - It moves your own CSpell words from the `words` of `.cspell.json` to [`.cspell-project-words.txt`](../development/coding-standards.mdx#spelling).
 - In the docs and configuration files, it points each reference to an example file your project doesn't have at your own file, or removes the reference.
 - For a project from 4.x, it removes `.devtools/`, `.circleci/` and the Cloudflare tunnel hooks.
@@ -65,20 +66,20 @@ To update without Claude Code:
    - Machine name: the name of that `.info.yml` file
    - Command wrappers: which of `.ahoy.yml` and `Makefile` it has
    - Drupal majors: the `drupal-version` values of `.github/workflows/test.yml`
-   - Tools: their configuration files, such as `phpcs.xml` for PHPCS and `renovate.json` for Renovate
+   - Tools: `extra.eddy.tools` in `composer.dev.json`, or without that list, their configuration files, such as `phpcs.xml` for PHPCS and `renovate.json` for Renovate
    - Dev container: whether it has `.devcontainer/devcontainer.json`
    - AI agent files: whether it has `AGENTS.md`
 3. Create a new branch in your extension's repository.
 4. Copy the new files into your extension's directory, apart from your extension's own code: `src`, `tests`, `config`, `css`, `js`, `composer.json`, `logo.png`, the files named after your machine name and `scripts/*-example.sh`. In the new directory, those paths hold the example extension under your machine name, so copying them would overwrite your code.
 5. Remove the template files that the new release dropped:
    1. [Install from a download](../installation.mdx#install-from-a-download) of the release your project is on into another new directory, with the same answers.
-   2. Find each file that this directory holds and the directory from step 2 lacks. Remove it from your project, apart from the paths that step 4 leaves out.
+   2. Find each file that this directory holds and the directory from step 2 lacks. Remove it from your project, apart from the paths that step 4 leaves out. Keep a file that the [tooling supplies](../development/tooling.mdx#tool-defaults), or `.npmrc`, when your copy differs from this directory's: your copy replaces the tooling's.
 6. Resolve the differences between the new files and yours:
    - Unless you passed them in step 2, keep your own branches in the workflow branch filters and your repository in the README badges.
-   - Keep the `extra.eddy.version` of the new `composer.dev.json`. The next update reads the release you're on from it.
+   - Take the new `composer.dev.json`. The next update reads the release you're on from its `extra.eddy.version`. Then add back what you added or changed in yours: your own packages and constraints, a package you set to `false`, your `extra.patches` and your `config`.
    - Take `scripts/eddy-tooling` as the release ships it, and drop any change you made to it. To change what a tooling command does, [patch the package](../development/tooling.mdx#patch-the-package) instead.
-   - When your `.cspell.json` has a `words` list, take the new `.cspell.json` and add each of your own words to `.cspell-project-words.txt`, 1 per line.
-7. When your project has a `package-lock.json`, restore your own copy with `git checkout HEAD -- package-lock.json`.
+   - When your `.cspell.json` has a `words` list, move each of your own words to `.cspell-project-words.txt`, 1 per line.
+7. When you keep your own `package.json`, restore your `package-lock.json` with `git checkout HEAD -- package-lock.json`.
 8. If `package.json` changed, run `npm install --package-lock-only` to bring the lock file in line with it.
 9. [Build the site](../development/building.mdx).
 10. [Check coding standards](../development/coding-standards.mdx).
@@ -97,4 +98,4 @@ To add or drop a Drupal major by hand:
 Between scaffold updates, these parts get updates of their own:
 
 - The [tooling package](../development/tooling.mdx): CI installs its newest patch release within the `~` constraint in `composer.dev.json` on every run. A local checkout installs that release after [`reset`](../development/README.mdx#commands-at-a-glance). A scaffold update raises the constraint for a new minor version, or when the new scaffold needs a newer release. The next run of `scripts/eddy-tooling` then installs a release that the new constraint allows.
-- When you keep Renovate, it updates the GitHub Actions and Docker images, and the npm packages within their major versions (see [Dependency updates](renovate.mdx)).
+- When you keep Renovate, it updates the GitHub Actions and Docker images (see [Dependency updates](renovate.mdx)). The npm packages of the build come with the tooling package.

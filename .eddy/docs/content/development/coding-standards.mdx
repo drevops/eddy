@@ -24,15 +24,14 @@ vendor/bin/rector --clear-cache --dry-run
 vendor/bin/twig-cs-fixer
 npm run lint
 cd ..
-npm ci --ignore-scripts
-npm run lint-spell`}
+vendor/bin/eddy-lint-spell`}
 />
 
 ![ahoy lint running the linters on the extension in a terminal](../../../assets/lint.svg)
 
 ## The tools
 
-To change a rule on your machine and in CI, edit the tool's configuration file in your project root. Locally, `lint` runs the tools in the order of the following table. CI runs CSpell first (see [In CI](#in-ci)).
+The [tooling package](tooling.mdx#tool-defaults) supplies the configuration file of each tool. To change a rule on your machine and in CI, [commit your own copy](tooling.mdx#override-a-tools-configuration) of the file. Locally, `lint` runs the tools in the order of the following table. CI runs CSpell first (see [In CI](#in-ci)).
 
 | Tool                                                            | What it checks                                                                                  | Configuration                         | Fixes |
 |-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------|---------------------------------------|-------|
@@ -48,11 +47,11 @@ To change a rule on your machine and in CI, edit the tool's configuration file i
 
 Run `assemble`, or [build the site](building.mdx), before you lint. The PHP and JavaScript tools run from the `build` directory, where the assembled site holds Drupal core and your dependencies.
 
-These tools read copies of their configuration files, which [`assemble`](building.mdx#what-assemble-does) makes in `build`. After you edit 1 of these files in your project root, run `assemble` again to refresh its copy.
+These tools read the configuration files that [`assemble`](building.mdx#what-assemble-does) places in `build`. After you add or edit 1 of these files in your project root, run `assemble` again to refresh its copy.
 
 ESLint and Stylelint check the extension through its directory in the site. They run only when the build installed the frontend dependencies, and `lint` and `lint-fix` skip them without a warning otherwise (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
 
-CSpell runs from the project root and reads `.cspell.json` in place. When `node_modules` is missing, `lint` installs the root `package.json` dependencies first. CSpell checks every text file that git doesn't ignore, apart from these:
+CSpell comes from the build's `node_modules` and runs from the project root. It reads your `.cspell.json` in place, or the tooling's copy when your project has none (see [`eddy-lint-spell`](tooling.mdx#eddy-lint-spell)). CSpell checks every text file that git doesn't ignore, apart from these:
 
 - Hidden files and directories, such as `.github`
 - The paths in the `ignorePaths` of `.cspell.json`
@@ -71,11 +70,11 @@ vendor/bin/twig-cs-fixer --no-cache --fix
 npm run lint-fix`}
 />
 
-Review the changes before you commit them. When an automatic fix is wrong, adjust the tool's configuration to suppress the issue or change the fix.
+Review the changes before you commit them. When an automatic fix is wrong, adjust [the tool's configuration](tooling.mdx#override-a-tools-configuration) to suppress the issue or change the fix.
 
 ## PHPStan baseline
 
-A [baseline](https://phpstan.org/user-guide/baseline) lists the PHPStan errors to ignore, so you can adopt a stricter level and fix the existing errors over time. Your `phpstan.neon` includes `phpstan-baseline.neon` from the project root. [Drupal.org CI](../continuous-integration/drupal-ci.mdx) reads the same file, so both CIs ignore the same errors.
+A [baseline](https://phpstan.org/user-guide/baseline) lists the PHPStan errors to ignore, so you can adopt a stricter level and fix the existing errors over time. The tooling's `phpstan.neon` includes `phpstan-baseline.neon` from the project root, so keep that include in a `phpstan.neon` of your own. [Drupal.org CI](../continuous-integration/drupal-ci.mdx) reads the same file, so both CIs ignore the same errors.
 
 To write every error that PHPStan reports into the baseline, assemble the codebase, then run the following command:
 

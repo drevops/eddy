@@ -1,14 +1,14 @@
 ---
 title: Dependency updates
 sidebar_position: 2
-description: How the bundled Renovate configuration keeps npm packages, GitHub Actions and Docker images up to date.
+description: How the bundled Renovate configuration keeps GitHub Actions and Docker images up to date.
 ---
 
 # Dependency updates
 
-Eddy includes `renovate.json`, a configuration for [Renovate](https://docs.renovatebot.com/). With it, Renovate updates the GitHub Actions and Docker images in `.github/workflows/*.yml`, and the npm packages in `package.json` within their major versions. This page covers what Renovate does with this configuration and what it leaves to you.
+Eddy includes `renovate.json`, a configuration for [Renovate](https://docs.renovatebot.com/). With it, Renovate updates the GitHub Actions and Docker images in `.github/workflows/*.yml`. The npm packages of the build come from the [tooling package](../development/tooling.mdx#tool-defaults), so tooling releases update them. This page covers what Renovate does with this configuration and what it leaves to you.
 
-To turn Renovate on, install the [Renovate GitHub app](https://github.com/apps/renovate) on your repository. Your extension already has `renovate.json` when you kept Renovate in the installer. An extension without any of ESLint, Stylelint, CSpell and Jest has no `package.json`, so its `renovate.json` leaves out the npm manager, its package rules and lock file maintenance.
+To turn Renovate on, install the [Renovate GitHub app](https://github.com/apps/renovate) on your repository. Your extension already has `renovate.json` when you kept Renovate in the installer. Your extension has no `package.json`, so its `renovate.json` leaves out the npm manager, its package rules and lock file maintenance. To have Renovate update a [`package.json` of your own](../development/dependencies.mdx#frontend-dependencies), add those parts back.
 
 To add Renovate to an extension that left it out in the installer:
 
@@ -27,7 +27,7 @@ To add Renovate to an extension that left it out in the installer:
 
 ## What it does
 
-With this configuration, Renovate works like this:
+With this configuration, Renovate works like this. The parts about `package.json` and `package-lock.json` apply after you add the npm parts back:
 
 - Renovate waits 3 days after a release before it offers the new version, so a compromised release has time to be found and pulled first. Renovate applies the same wait to npm when it rebuilds `package-lock.json`. 2 kinds of update skip the wait:
   - A security fix that a GitHub vulnerability alert raises
@@ -57,14 +57,13 @@ To merge every Renovate pull request yourself, set the top-level `automerge` of 
 Update these dependencies by hand:
 
 - The Composer packages in `composer.json`, keeping them compatible with Drupal.org packaging
-- Major versions of npm packages
-- The `node` and `yarn` versions of `package.json`, such as `engines.node`
+- In a `package.json` of your own, major versions of npm packages and the `node` and `yarn` versions, such as `engines.node`
 
-In your extension, the configuration enables only Renovate's npm, GitHub Actions and dev container managers:
+In your extension, the configuration enables only Renovate's GitHub Actions and dev container managers:
 
 - The GitHub Actions manager also updates the Docker images that the workflows use.
 - The dev container manager updates any features that you add to `.devcontainer/devcontainer.json`. It also moves the image tag to each later Eddy release with the same major version, pinned to a SHA digest. The PHP version is part of the image name, so the image stays on the PHP version that your Drupal majors set (see [Dev container](../development/dev-container.mdx)). An extension without the dev container has no dev container manager in `renovate.json`.
 
-Every `assemble` resolves the ranges in `composer.dev.json` to their newest releases, so the packages listed there stay current without Renovate (see [How versions are resolved](../development/drupal-versions.mdx#how-versions-are-resolved)).
+Every `assemble` resolves the ranges of the development dependencies to their newest releases, so those packages stay current without Renovate (see [How versions are resolved](../development/drupal-versions.mdx#how-versions-are-resolved)).
 
 See the [Renovate documentation](https://docs.renovatebot.com/configuration-options/) for every option.

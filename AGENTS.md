@@ -313,14 +313,16 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 
 ## Code Quality Tools
 
+The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` places it in `build/`. A file of the same name committed to the project root replaces the tooling's copy as a whole.
+
 <!-- #;< DEV_CSPELL -->
-- **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
+- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
 <!-- #;> DEV_CSPELL -->
 <!-- #;< DEV_PHPCS -->
 - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
 <!-- #;> DEV_PHPCS -->
 <!-- #;< DEV_PHPSTAN -->
-- **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 <!-- #;> DEV_PHPSTAN -->
 <!-- #;< DEV_RECTOR -->
 - **Rector**: Automated refactoring and deprecation fixes
@@ -332,10 +334,10 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
 <!-- #;> DEV_SDC -->
 <!-- #;< DEV_ESLINT -->
-- **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
+- **ESLint**: JavaScript linting with Prettier formatting
 <!-- #;> DEV_ESLINT -->
 <!-- #;< DEV_STYLELINT -->
-- **Stylelint**: CSS linting (config at `.stylelintrc.js`)
+- **Stylelint**: CSS linting
 <!-- #;> DEV_STYLELINT -->
 
 ## CI/CD Support

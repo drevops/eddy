@@ -69,9 +69,9 @@ final class InstallMainTest extends UnitTestCase {
   public static function dataProviderMain(): \Iterator {
     yield 'default answers' => [
       [],
-      ['acme_widgets.info.yml', 'acme_widgets.module', '.ahoy.yml', 'phpstan.neon', 'install.php'],
-      ['your_extension.info.yml', 'Makefile', 'phpunit.d10.xml', 'scripts/assemble-example.sh'],
-      ['Drupal 11', 'Kept Ahoy', 'Kept every tool', 'Named the module acme_widgets', 'Removed the example scripts', '2. Build: ahoy build', 'Acme Widgets (acme_widgets) is ready.'],
+      ['acme_widgets.info.yml', 'acme_widgets.module', '.ahoy.yml', 'composer.dev.json', 'install.php'],
+      ['your_extension.info.yml', 'Makefile', 'phpunit.d10.xml', 'phpstan.neon', 'package.json', '.cspell.json', 'scripts/assemble-example.sh'],
+      ['Drupal 11', 'Kept Ahoy', 'Kept every tool', 'Left the dev dependencies and the tool configuration to the tooling', 'Named the module acme_widgets', 'Removed the example scripts', '2. Build: ahoy build', 'Acme Widgets (acme_widgets) is ready.'],
     ];
     yield 'machine name derived from an empty answer' => [
       ['machine_name' => ''],
@@ -81,8 +81,8 @@ final class InstallMainTest extends UnitTestCase {
     ];
     yield 'theme with tools removed' => [
       ['machine_name' => 'acme_theme', 'type' => 'theme', 'drupal_version' => '10,11', 'command_wrapper' => 'makefile', 'tools' => 'phpcs,phpunit'],
-      ['acme_theme.info.yml', 'acme_theme.theme', 'Makefile', 'phpcs.xml', 'phpunit.xml', 'phpunit.d10.xml'],
-      ['acme_theme.module', '.ahoy.yml', 'phpstan.neon', 'rector.php'],
+      ['acme_theme.info.yml', 'acme_theme.theme', 'Makefile', 'composer.dev.json'],
+      ['acme_theme.module', '.ahoy.yml', 'phpcs.xml', 'phpunit.xml', 'phpunit.d10.xml', 'phpstan.neon', 'rector.php'],
       ['Drupal 10 and Drupal 11', 'Kept Makefile', 'Removed PHPStan, Rector, Twig CS Fixer', 'Named the theme acme_theme', '2. Build: make build'],
     ];
     yield 'no command wrapper' => [
@@ -219,7 +219,7 @@ final class InstallMainTest extends UnitTestCase {
     // 'remove_self' stays answered, so the repository copy is kept.
     yield 'every prompt but remove_self' => [
       ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'agents', 'proceed'],
-      ['my_extension.info.yml', 'my_extension.module', 'phpstan.neon', 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
+      ['my_extension.info.yml', 'my_extension.module', 'composer.dev.json', 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
       ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
       ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'Kept the agent files', 'My Extension (my_extension) is ready.'],
     ];

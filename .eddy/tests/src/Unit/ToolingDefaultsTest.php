@@ -7,13 +7,14 @@ namespace DrevOps\Eddy\Tests\Unit;
 use function DrevOps\Eddy\Tooling\render_package_json;
 use function DrevOps\Eddy\Tooling\render_tool_config;
 use function DrevOps\Eddy\Tooling\tool_specs;
+use function add_dependent_tools as install_add_dependent_tools;
+use function install_steps;
 use function npm_specs as install_npm_specs;
 use function remove_cspell_eddy_paths as install_remove_cspell_eddy_paths;
 use function remove_npm as install_remove_npm;
 use function tool_options as install_tool_options;
 use function tool_specs as install_tool_specs;
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -27,8 +28,6 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversNothing]
 #[Group('p0')]
 final class ToolingDefaultsTest extends UnitTestCase {
-
-  use VersionReplacerTrait;
 
   /**
    * The configuration files that the tooling ships.
@@ -106,31 +105,70 @@ final class ToolingDefaultsTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderConfigFileRendersAsBaseline')]
-  public function testConfigFileRendersAsBaseline(string $file): void {
-    // The baseline fixture is a module with every tool that a module starts
-    // with selected.
-    $tools = array_values(array_diff(array_keys(tool_specs()), ['sdc_devel']));
-    $rendered = render_tool_config($file, File::read(self::toolingDir() . '/assets/' . $file), 'module', 'force_crystal', $tools);
-    $expected = File::read(self::fixturesDir() . '/install/_baseline/' . $file);
+  /**
+   * The tooling renders its copies as the installer renders the template's.
+   *
+   * The installer runs every step but the one that leaves the files to the
+   * tooling, so the template's files stay, rendered for the answers.
+   *
+   * @param array<string> $tools_remove
+   *   The tools that the installer removes.
+   */
+  #[DataProvider('dataProviderToolingRendersAsInstaller')]
+  public function testToolingRendersAsInstaller(string $type, array $tools_remove): void {
+    self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build', '.eddy']);
+    chdir(self::$sut);
 
+    $settings = [
+      'name' => 'Force Crystal',
+      'machine_name' => 'force_crystal',
+      'type' => $type,
+      'drupal_versions' => ['10', '11'],
+      'command_wrapper' => ['ahoy'],
+      'tools_remove' => $tools_remove,
+      'renovate_automerge' => TRUE,
+      'remove_examples' => TRUE,
+      'remove_devcontainer' => TRUE,
+      'remove_agents' => FALSE,
+      'remove_self' => FALSE,
+      'branches' => [],
+      'version' => NULL,
+      'repository' => 'drevops/force_crystal',
+    ];
+
+    foreach (install_steps() as $key => [, $action]) {
+      if ($key !== 'install_tooling_defaults') {
+        $action($settings);
+      }
+    }
+
+    $tools = array_values(array_diff(array_keys(tool_specs()), install_add_dependent_tools($tools_remove)));
     // The installer names the selected Drupal majors in the opening comment of
     // 'phpunit.xml', and the tooling copy names every major that uses it.
     $majors = '/<!-- Drupal [\d a-z]+ PHPUnit configuration\. -->/';
-    $rendered = (string) preg_replace($majors, '', $rendered);
-    $expected = (string) preg_replace($majors, '', $expected);
+    $compared = [];
 
-    // The fixture holds placeholders for the versions that Renovate moves.
-    self::versionReplacer()->replace($rendered);
+    foreach (self::CONFIG_FILES as $file) {
+      // The installer removes the files of the tools it removes.
+      if (!File::exists(self::$sut . '/' . $file)) {
+        continue;
+      }
 
-    $this->assertSame($expected, $rendered);
+      $rendered = render_tool_config($file, File::read(self::toolingDir() . '/assets/' . $file), $type, 'force_crystal', $tools);
+      $expected = File::read(self::$sut . '/' . $file);
+
+      $this->assertSame((string) preg_replace($majors, '', $expected), (string) preg_replace($majors, '', $rendered), sprintf('The tooling renders %s differently from the installer.', $file));
+      $compared[] = $file;
+    }
+
+    $this->assertNotEmpty($compared, 'The installer left no file to compare.');
   }
 
-  public static function dataProviderConfigFileRendersAsBaseline(): \Iterator {
-    // The baseline fixture ignores the content of the lock file.
-    foreach (array_diff(self::CONFIG_FILES, ['package-lock.json']) as $file) {
-      yield $file => [$file];
-    }
+  public static function dataProviderToolingRendersAsInstaller(): \Iterator {
+    yield 'module with every tool' => ['module', []];
+    yield 'theme with every tool' => ['theme', []];
+    yield 'module without FunctionalJavascript and Rector' => ['module', ['functional_javascript', 'rector']];
+    yield 'theme without PHPUnit and ESLint' => ['theme', ['phpunit', 'eslint']];
   }
 
   public function testConfigFilesUseKnownTokens(): void {

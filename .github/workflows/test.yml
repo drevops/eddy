@@ -54,21 +54,15 @@ jobs:
           persist-credentials: false
       #;< DEV_NPM
 
+      # The tooling supplies the npm lock file, so its constraint in
+      # 'composer.dev.json' keys the cache.
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: ${{ github.event_name == 'push' && 'npm' || '' }}
-
-      - name: Install Node.js dependencies
-        run: npm ci --ignore-scripts
+          cache-dependency-path: composer.dev.json
       #;> DEV_NPM
-
-      #;< DEV_CSPELL
-      - name: Lint code with CSpell
-        run: npm run lint-spell
-        continue-on-error: ${{ vars.CI_CSPELL_IGNORE_FAILURE == '1' }}
-      #;> DEV_CSPELL
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -102,6 +96,12 @@ jobs:
         run: vendor/bin/eddy-assemble
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      #;< DEV_CSPELL
+      - name: Lint code with CSpell
+        run: vendor/bin/eddy-lint-spell
+        continue-on-error: ${{ vars.CI_CSPELL_IGNORE_FAILURE == '1' }}
+      #;> DEV_CSPELL
 
       #;< DEV_PHPCS
       - name: Lint code with PHPCS

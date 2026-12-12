@@ -90,13 +90,27 @@ final class LintSpellTest extends UnitTestCase {
 
     $this->assertSame(implode("\n", [
       '[TASK] Checking spelling.',
-      '[FAIL] The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, remove .skip_npm_build when the project has it, then run assemble again.',
+      '[FAIL] The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, then run assemble again.',
     ]) . "\n", $output);
   }
 
   public static function dataProviderLintSpellFailsWithoutCspell(): \Iterator {
     yield 'project configuration' => [TRUE];
     yield 'tooling configuration' => [FALSE];
+  }
+
+  public function testLintSpellSkipsWithSkipNpmBuild(): void {
+    $this->createProject(TRUE, FALSE);
+    File::dump($this->dir . '/.skip_npm_build', '');
+    $this->mockPassthruNever();
+    $this->mockQuit(0);
+
+    $output = $this->runCommand('eddy-lint-spell', 0);
+
+    $this->assertSame(implode("\n", [
+      '[TASK] Checking spelling.',
+      '[ OK ] Skipped, as .skip_npm_build skips the npm install that CSpell comes from.',
+    ]) . "\n", $output);
   }
 
   /**

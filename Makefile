@@ -119,6 +119,9 @@ browser-start browser-stop test test-functional-javascript: tooling
 #;< DEV_SDC
 lint-sdc: tooling
 #;> DEV_SDC
+#;< DEV_CSPELL
+lint: tooling
+#;> DEV_CSPELL
 #;< DEV_PHPSTAN
 phpstan-baseline: tooling
 #;> DEV_PHPSTAN
@@ -199,8 +202,7 @@ lint:
 	@#;> DEV_NODEJS_LINT
 	@#;< DEV_CSPELL
 	$(call title,Running CSpell)
-	[ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
-	npm run lint-spell
+	$(TOOLING)/eddy-lint-spell
 	@#;> DEV_CSPELL
 
 lint-fix:

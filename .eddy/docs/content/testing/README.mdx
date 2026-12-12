@@ -40,9 +40,9 @@ The PHPUnit tests live in `tests/src`, 1 directory per suite. The installer adds
 
 To run the tests of an extension you bundle with yours, see [Bundled extensions](../development/bundled-extensions.mdx#what-the-tooling-covers).
 
-`phpunit.xml` configures PHPUnit. A Drupal 10 build uses `phpunit.d10.xml` in its place, and the installer removes `phpunit.d10.xml` when you don't select Drupal 10. Both files bootstrap Drupal with core's `web/core/tests/bootstrap.php` and fail a run on a PHPUnit warning.
+`phpunit.xml` configures PHPUnit. A Drupal 10 build uses `phpunit.d10.xml` in its place. Both files bootstrap Drupal with core's `web/core/tests/bootstrap.php` and fail a run on a PHPUnit warning.
 
-After you edit either file or `jest.config.js`, run `assemble` again. The tests read the copies that `assemble` makes in `build`. In a Drupal 10 build, `assemble` copies `phpunit.d10.xml` to `build/phpunit.xml`.
+The [tooling package](../development/tooling.mdx#tool-defaults) supplies both files and `jest.config.js`, and the tests read the copies that `assemble` makes in `build`. In a Drupal 10 build, `assemble` copies `phpunit.d10.xml` to `build/phpunit.xml`. To change 1 of these files, [commit your own copy](../development/tooling.mdx#override-a-tools-configuration) and run `assemble` again. A Drupal 10 build uses your `phpunit.xml` while your project has no `phpunit.d10.xml`, so when you test Drupal 10, commit both.
 
 ## Run 1 suite
 
@@ -143,8 +143,8 @@ How a deprecation affects a run depends on the Drupal major:
 To ignore some deprecations, list them in a file of your own. Each line holds a regular expression, and a deprecation whose message matches a line is ignored. A line that starts with `#` is a comment. While `SYMFONY_DEPRECATIONS_HELPER` is unset, core ignores the deprecations that its own `web/core/.deprecation-ignore.txt` lists. Your file replaces that list. See [the change record](https://www.drupal.org/node/3285162) for details.
 
 1. Add a `.deprecation-ignore.txt` file to the root of your project.
-2. In `phpunit.xml`, uncomment the line that sets `SYMFONY_DEPRECATIONS_HELPER` to `ignoreFile=../.deprecation-ignore.txt`. PHPUnit runs from the `build` directory, so the path is relative to `build`.
-3. If your project has `phpunit.d10.xml`, uncomment the same line there.
+2. [Commit your own copy](../development/tooling.mdx#override-a-tools-configuration) of `phpunit.xml`. In it, uncomment the line that sets `SYMFONY_DEPRECATIONS_HELPER` to `ignoreFile=../.deprecation-ignore.txt`. PHPUnit runs from the `build` directory, so the path is relative to `build`.
+3. If you test Drupal 10, do the same in your own copy of `phpunit.d10.xml`.
 4. Run `assemble` to copy the changed files into `build`.
 
 A Drupal 10 build then doesn't count an ignored deprecation toward failing the run, and Drupal 11 and 12 builds leave it out of the report.
