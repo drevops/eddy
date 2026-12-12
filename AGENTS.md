@@ -398,3 +398,26 @@ When the user asks to update this project's scaffold (e.g. "update scaffold" or 
 3. Invoke the `update-consumer-eddy` skill and follow its steps.
 
 The skill directory is git-ignored - it is fetched on demand and not committed to the project.
+
+## Drupal.org project page
+
+When the user asks to update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), fetch the skill and its converter script from GitHub into the local `.claude/skills/` directory, then invoke it:
+
+1. Create the target directory if it does not exist:
+
+   ```bash
+   mkdir -p .claude/skills/convert-drupal-project-page/scripts
+   ```
+
+2. Download the skill and its converter script:
+
+   ```bash
+   curl -fsSL -o .claude/skills/convert-drupal-project-page/SKILL.md \
+     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/SKILL.md
+   curl -fsSL -o .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php \
+     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
+   ```
+
+3. Invoke the `convert-drupal-project-page` skill and follow its steps. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.
+
+The skill directory is git-ignored - it is fetched on demand and not committed to the project.

@@ -7,7 +7,7 @@ description: How Eddy mirrors your extension and its tags to Drupal.org, or any 
 
 # Deployment
 
-You develop on GitHub, and CI pushes to Drupal.org. After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on.
+You develop on GitHub, and CI pushes to Drupal.org. After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on. It ends with updating your Drupal.org project page.
 
 To see a destination at work, look at [drevops/eddy_destination](https://github.com/drevops/eddy_destination), where Eddy deploys itself the same way.
 
@@ -108,3 +108,33 @@ To move the value to a variable:
 1. Under **Settings > Secrets and variables > Actions > Variables**, add a `DEPLOY_PROCEED` repository variable with the value of the secret.
 2. On the **Secrets** tab of the same page, delete the `DEPLOY_PROCEED` secret. The log stays masked until the secret is gone.
 3. Confirm that the next `Deploy` run shows no warning about `DEPLOY_PROCEED`.
+
+## Update the Drupal.org project page
+
+Deployment pushes your code and tags. The description on your Drupal.org project page stays as you last pasted it, because Drupal.org has no API for editing it. The `convert-drupal-project-page` skill writes that description from your `README.md` as a fragment of HTML that Drupal.org accepts.
+
+The skill keeps the sections of `README.md` up to `## Contributing`, `## Security` or a `[//]: # (END)` line. It turns each `<details>` block into a heading and drops the logo, the badges and the CSS classes.
+
+The page follows the template that Drupal.org starts every project page from. The README's title, or the prose before its first section, becomes the intro. Drupal.org shows its first 200 characters when people browse projects. Each README section fills the template section of the same topic, such as `## Requirements` for "Additional Requirements", and the template order applies. The README of a new project has a section for each topic, with placeholder text: fill each one or delete it before you convert.
+
+1. In your project, ask Claude Code to "update the Drupal.org project page". Claude follows your project's `AGENTS.md`: it fetches the skill and its converter script with these commands, then runs the skill:
+
+   ```bash
+   mkdir -p .claude/skills/convert-drupal-project-page/scripts
+   ```
+
+   ```bash
+   curl -fsSL -o .claude/skills/convert-drupal-project-page/SKILL.md \
+     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/SKILL.md
+   curl -fsSL -o .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php \
+     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
+   ```
+
+   A project installed without the AI agent files has no `AGENTS.md`. In that project, run the commands yourself, then run `/convert-drupal-project-page` in Claude Code. To convert without Claude Code, run the script after the commands:
+
+   ```bash
+   php .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php README.md .logs/project-page.html
+   ```
+
+2. Confirm that the conversion printed `Wrote .logs/project-page.html` and no `Warning:` lines. The skill fixes each warning in `README.md`. When you run the script yourself, fix them and run it again.
+3. On Drupal.org, edit your project and replace its description with the content of `.logs/project-page.html`.

@@ -42,6 +42,9 @@ Make sure you have the following:
 <!-- #;> DEV_NO_RELEASE_DRAFTER -->
 4. Click **Publish release**.
 5. On Drupal.org, open the project's page and add a release for the tag.
+<!-- #;< DEV_AGENTS -->
+6. If `README.md` changed since the last release, ask Claude Code to "update the Drupal.org project page". Then replace the description of the project page with the content of `.logs/project-page.html`, as [Update the Drupal.org project page](https://eddy.drevops.com/deployment#update-the-drupalorg-project-page) shows.
+<!-- #;> DEV_AGENTS -->
 
 Push 1 version tag at a time, and push the tag before you publish the release. Publishing a release whose tag doesn't exist yet creates the tag from the default branch's tip, which `Test` never ran on.
 

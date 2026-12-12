@@ -1,0 +1,59 @@
+<p>Helpers for everyday Drupal work</p>
+
+<p><strong>Development of this project takes place on <a href="https://github.com/example/helpers">GitHub</a>.</strong>
+Please <a href="https://github.com/example/helpers/issues">submit issues</a> there.</p>
+
+<h3 id="module-project--features">Features</h3>
+
+<h4>Fast lookups</h4>
+
+<p>Loads entities with <code>Helper::entity()</code> - no boilerplate.</p>
+
+<pre><code>$node = Helper::entity()->load('node', 1);
+if ($node && $node->id() > 0) {
+  echo '<p>' . $node->label() . '</p>';
+}
+</code></pre>
+
+<h4>Safe strings</h4>
+
+<ul>
+  <li>Escapes markup & entities</li>
+  <li>Keeps <code>-></code> arrows</li>
+</ul>
+
+<h3 id="available-methods">Available methods</h3>
+
+<table>
+  <thead>
+  <tr><th>Helper</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><a href="#entity">Entity</a></td><td>Load and save entities.</td></tr>
+  <tr><td><a href="#text">Text</a></td><td>Work with <code>string</code> values.</td></tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<h4 id="entity">Entity</h4>
+
+<p><em>Load and save entities.</em></p>
+
+<h5><code>load(string $type, int $id): ?EntityInterface</code></h5>
+
+<p>Load an entity.</p>
+
+<pre><code>Helper::entity()->load('node', 1);
+</code></pre>
+
+<h4 id="text">Text</h4>
+
+<p><em>Work with <code>string</code> values.</em></p>
+
+<h5><code>trim(string $value): string</code></h5>
+
+<p>Trim a value.</p>
+
+<pre><code>Helper::text()->trim(' alpha & beta ');
+</code></pre>

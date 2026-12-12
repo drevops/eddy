@@ -32,6 +32,30 @@
 - Your second feature as a list item
 - Your third feature as a list item
 
+## Post-installation
+
+Describe what to do after installing Force Crystal, such as the configuration page to visit or the permissions to grant.
+
+## Requirements
+
+List what Force Crystal needs beyond Drupal core, such as modules, libraries or APIs.
+
+## Recommended modules
+
+List the modules and libraries that work well with Force Crystal.
+
+## Similar projects
+
+Describe how Force Crystal differs from projects with similar functionality.
+
+## Support
+
+Link to where people can support the development of Force Crystal, such as Open Collective.
+
+## Documentation
+
+Link to walkthroughs, external documentation or a demo site.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests. Maintainers release new versions as [RELEASING.md](RELEASING.md) describes.

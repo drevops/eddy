@@ -178,26 +178,57 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public static function dataProviderUpgradeGuideFetchesUpdateSkill(): \Iterator {
+    foreach (self::agentsSectionCommands('Updating the scaffold') as $line) {
+      yield $line => ['line' => $line];
+    }
+  }
+
+  #[DataProvider('dataProviderDeploymentGuideFetchesProjectPageSkill')]
+  public function testDeploymentGuideFetchesProjectPageSkill(string $line): void {
+    $guide = File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx');
+
+    $lines = array_map(trim(...), explode("\n", $guide));
+
+    $this->assertContains($line, $lines, sprintf('The deployment guide does not fetch the project page skill the way AGENTS.md does: `%s` is missing.', $line));
+  }
+
+  public static function dataProviderDeploymentGuideFetchesProjectPageSkill(): \Iterator {
+    foreach (self::agentsSectionCommands('Drupal.org project page') as $line) {
+      yield $line => ['line' => $line];
+    }
+  }
+
+  /**
+   * List the lines of the bash blocks in a section of 'AGENTS.md'.
+   *
+   * @return list<string>
+   *   The trimmed lines that are not empty.
+   */
+  protected static function agentsSectionCommands(string $heading): array {
     $agents = File::read(self::rootDir() . '/AGENTS.md');
 
-    preg_match('/^## Updating the scaffold\n(.*?)(?=^## |\z)/ms', $agents, $matches);
+    preg_match('/^## ' . preg_quote($heading, '/') . '\n(.*?)(?=^## |\z)/ms', $agents, $matches);
     $section = $matches[1] ?? '';
 
-    self::assertNotSame('', $section, 'AGENTS.md has no "Updating the scaffold" section.');
+    self::assertNotSame('', $section, sprintf('AGENTS.md has no "%s" section.', $heading));
 
     preg_match_all('/```bash\n(.*?)```/s', $section, $blocks);
 
-    self::assertNotSame([], $blocks[1], 'The "Updating the scaffold" section of AGENTS.md has no bash blocks.');
+    self::assertNotSame([], $blocks[1], sprintf('The "%s" section of AGENTS.md has no bash blocks.', $heading));
+
+    $lines = [];
 
     foreach ($blocks[1] as $block) {
       foreach (explode("\n", $block) as $line) {
         $line = trim($line);
 
         if ($line !== '') {
-          yield $line => ['line' => $line];
+          $lines[] = $line;
         }
       }
     }
+
+    return $lines;
   }
 
   #[DataProvider('dataProviderUpdateSkillAnswersInstallPrompt')]

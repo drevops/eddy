@@ -2458,6 +2458,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'composer lock' => ['composer.lock', FALSE, TRUE];
     yield 'claude local settings' => ['.claude/settings.local.json', FALSE, TRUE];
     yield 'update skill' => ['.claude/skills/update-consumer-eddy', TRUE, TRUE];
+    yield 'project page skill' => ['.claude/skills/convert-drupal-project-page', TRUE, TRUE];
     yield 'claude directory' => ['.claude', TRUE, FALSE];
     yield 'claude settings' => ['.claude/settings.json', FALSE, FALSE];
     yield 'claude skills' => ['.claude/skills', TRUE, FALSE];

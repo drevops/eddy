@@ -68,6 +68,10 @@ final class AgentFilesTest extends UnitTestCase {
     $this->assertStringNotContainsString("\n\n\n", $gitattributes, '.gitattributes holds a double blank line.');
     $this->assertStringStartsNotWith("\n", $gitattributes, '.gitattributes starts with a blank line.');
 
+    $releasing = File::read(self::$sut . '/RELEASING.md');
+    $this->assertSame(!$remove, str_contains($releasing, 'update the Drupal.org project page'), 'The release step that refreshes the project page through the agent presence mismatch.');
+    $this->assertStringNotContainsString('#;', $releasing, 'RELEASING.md keeps a marker line.');
+
     if (!$remove) {
       $agents = File::read(self::$sut . '/AGENTS.md');
       $this->assertStringContainsString('My Extension (`my_extension`) is a Drupal module.', $agents, 'AGENTS.md is rendered for the extension.');
