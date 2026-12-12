@@ -6,6 +6,7 @@ parameters:
     - src
     - ../assets/update-assets.php
     - ../installer/verify-release.php
+    - ../skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
     - ../tooling/src/eddy-assemble
     - ../tooling/src/eddy-browser-start
     - ../tooling/src/eddy-browser-stop

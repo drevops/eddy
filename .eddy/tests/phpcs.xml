@@ -15,6 +15,7 @@
     <file>src</file>
     <file>../assets/update-assets.php</file>
     <file>../installer/verify-release.php</file>
+    <file>../skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php</file>
     <file>../tooling/src/eddy-assemble</file>
     <file>../tooling/src/eddy-browser-start</file>
     <file>../tooling/src/eddy-browser-stop</file>
@@ -46,6 +47,12 @@
     <!-- Allow file description in scripts. -->
     <rule ref="Drupal.Commenting.FileComment.NamespaceNoFileDoc">
         <exclude-pattern>install\.php</exclude-pattern>
+        <exclude-pattern>*/convert-drupal-project-page\.php</exclude-pattern>
+    </rule>
+
+    <!-- The converter script holds its class next to its entry point. -->
+    <rule ref="Squiz.Classes.ClassFileName">
+        <exclude-pattern>*/convert-drupal-project-page\.php</exclude-pattern>
     </rule>
 
     <!-- Allow a blank line after the section dividers in tooling scripts. -->

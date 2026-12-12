@@ -31,6 +31,7 @@ The `.eddy/` directory holds these parts:
 - `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)).
 - `.eddy/skills/` - the Claude Code skills:
   - `update-consumer-eddy` - generated projects fetch it to update themselves.
+  - `convert-drupal-project-page` - generated projects fetch it and its converter script to [update their Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page) from `README.md`. `ConvertDrupalProjectPageTest` tests the script.
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
   - `prepare-eddy-release` - writes the notes of the latest tooling release, then updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
 
