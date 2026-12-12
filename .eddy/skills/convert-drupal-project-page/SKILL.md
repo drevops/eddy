@@ -17,7 +17,7 @@ This skill converts the extension's `README.md` into that fragment with a small 
 The project's `AGENTS.md` fetches this skill and its script into the git-ignored `.claude/skills/convert-drupal-project-page/`:
 
 - `.claude/skills/convert-drupal-project-page/SKILL.md` - this file.
-- `.claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php` - the converter. It needs PHP 8.3 or newer and nothing else.
+- `.claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php` - the converter. It needs PHP 8.3 or newer with the `mbstring` extension, which Drupal needs too.
 
 If the script is missing, fetch it with the commands in the "Drupal.org project page" section of `AGENTS.md`.
 
@@ -79,8 +79,8 @@ The riskiest transformation is the method entry. The signature becomes the headi
    php .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php README.md .logs/project-page.html
    ```
 
-   It derives the GitHub repository URL and the title from the README. When the README names no GitHub repository, pass its URL as a third argument, such as `https://github.com/OWNER/REPO`.
-3. Read the output. The converter checks the page and exits with code 1 when it finds a problem, listing each one as a `Warning:` line. It checks for:
+   It derives the title from the README, and the GitHub repository URL from the repository that the README links to most often. Check that the banner names this project's repository. When it names another one, or the README links to none, pass the URL as a third argument, such as `https://github.com/OWNER/REPO`.
+3. Read the output. An `Error:` line means the converter wrote nothing: fix the cause and run it again. Otherwise it checks the page, and exits with code 1 when it finds a problem, listing each one as a `Warning:` line. It checks for:
    - CSS classes, `<details>`, `<summary>`, images and `<div>` outside code.
    - Document markup such as `<html>` or `<body>`.
    - Markdown that didn't convert, such as `**` or `](`.
@@ -96,7 +96,7 @@ The riskiest transformation is the method entry. The signature becomes the headi
 | Symptom in the output | Fix |
 | --- | --- |
 | A section is missing | It's after `## Contributing`, `## Security` or the END marker. Move it before them in the README |
-| The banner links to `OWNER/REPO` | Pass the repository URL as the third argument |
+| The banner links to `OWNER/REPO` or to another project | Pass the repository URL as the third argument |
 | A link points at no heading | Fix the anchor in the README, so it works on GitHub too |
 | Code shows `-&gt;` or `&amp;` | The README holds escaped code. Write the code as it runs |
 | A method shows up as a plain heading | Its summary needs the description, a `<br/>` and then the `<code>` signature |

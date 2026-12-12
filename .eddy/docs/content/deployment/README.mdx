@@ -134,5 +134,5 @@ The skill keeps the sections of `README.md` up to `## Contributing`, `## Securit
    php .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php README.md .logs/project-page.html
    ```
 
-2. Confirm that the conversion printed no `Warning:` lines. The skill fixes each one in `README.md`. When you run the script yourself, fix them and run it again.
+2. Confirm that the conversion printed `Wrote .logs/project-page.html` and no `Warning:` lines. The skill fixes each warning in `README.md`. When you run the script yourself, fix them and run it again.
 3. On Drupal.org, edit your project and replace its description with the content of `.logs/project-page.html`.
