@@ -35,7 +35,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-provision`     | Install Drupal on the assembled site and enable the extension.                                                          |
 | `eddy-login`         | Print a one-time login link without opening it in a browser, and draw it as a QR code when `LOGIN_QRCODE` is on.         |
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
-| `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`, using the project's `.cspell.json`. |
+| `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
@@ -74,6 +74,7 @@ The package ships the standard dev dependencies and the tool configuration files
 | ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
 | Stylelint                                | `.stylelintrc.js`                                                     |
 | Jest                                     | `jest.config.js`                                                      |
+| CSpell                                   | `.cspell.json`, read by `eddy-lint-spell`                             |
 | ESLint, Stylelint, CSpell and Jest       | `package.json`, `package-lock.json`                                   |
 
 A project uses them when its `composer.dev.json` lists its tools in `extra.eddy.tools`:
@@ -99,7 +100,7 @@ Each configuration file of a listed tool comes from the first of these files tha
 
 A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension type and the listed tools, and names each copy it uses in its output. In `package.json`, the adaptation removes the packages and scripts of the npm tools that aren't listed.
 
-`eddy-lint-spell` runs the CSpell of `build/node_modules` from the project root, where CSpell reads `.cspell.json`. So a project that lints only spelling needs no `package.json` of its own.
+`eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` when the project has one. Otherwise it writes the package's copy to `build/.cspell.json` on every run, with the words of the project's `.cspell-project-words.txt`, the file that Drupal.org GitLab CI reads. So a project that lints its spelling needs only that words file.
 
 To opt out, pick the level that matches what you want to change:
 
