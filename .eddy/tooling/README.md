@@ -17,7 +17,7 @@ The installer installs the releases that the constraint in `scripts/.eddy-toolin
 ~1.4.0
 ```
 
-Each scaffold update raises the constraint. To hold a project on other releases, change the line and commit the file.
+A new project has no such file. Its first run of the installer installs the newest stable release and writes that release's `~X.Y.Z` constraint to the file. Commit the file: until you do, every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold a project on other releases, change the line and commit the file.
 
 Keep the `~` constraint. It accepts patch releases but holds the minor version, so a new minor release reaches your project with the next scaffold update rather than in the middle of a CI run.
 

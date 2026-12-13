@@ -16,7 +16,7 @@ The workflow also mirrors each `drevops/eddy` branch whose name contains `eddy-t
 
 To try a published branch in a generated project before it merges:
 
-1. In `scripts/.eddy-tooling-version`, replace the constraint with the branch name with Composer's `dev-` prefix:
+1. Write the branch name with Composer's `dev-` prefix as the only line of `scripts/.eddy-tooling-version`:
 
    ```text
    dev-feature/123-eddy-tooling-fix
@@ -24,7 +24,7 @@ To try a published branch in a generated project before it merges:
 
 2. Run `scripts/eddy-tooling`, or any command that runs it, such as `ahoy build`. The changed constraint makes it install the branch (see [Tooling package](../development/tooling.mdx#how-its-installed)).
 
-To switch back, restore the file with `git checkout -- scripts/.eddy-tooling-version` and run `scripts/eddy-tooling` again.
+To switch back, restore the file with `git checkout -- scripts/.eddy-tooling-version`, or delete it when the project hasn't committed it, and run `scripts/eddy-tooling` again.
 
 Each run of the workflow adds 1 commit to the mirror branch, with the subject of the pushed commit. The runs follow these rules:
 
@@ -85,7 +85,7 @@ The verify job warns when Packagist doesn't list the version within 5 minutes. C
 
 ## Raise the constraint
 
-`scripts/.eddy-tooling-version` holds the `drevops/eddy-tooling` constraint that generated projects get. Raise it to a new release, such as `~1.1.0`, in any of these cases:
+In the scaffold, `scripts/.eddy-tooling-version` holds the lowest `drevops/eddy-tooling` release that the template calls. Generated projects don't get the file: each records the newest release on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes it. Raise the scaffold's constraint to a new release, such as `~1.1.0`, in any of these cases:
 
 - The release is a new minor or major version.
 - The command wrappers, the workflows or the docs of a generated project call a command or an `eddy-info` field that the release ships.
@@ -93,9 +93,7 @@ The verify job warns when Packagist doesn't list the version within 5 minutes. C
 
 Then update the examples on the [Tooling package](../development/tooling.mdx#how-its-installed) page and in the package's `README.md` to match.
 
-Publish the release before you raise the constraint. `~1.1.0` matches release tags only, so a project with it can't install the tooling until 1.1.0 is out. Generated projects receive the new constraint with their next scaffold update. The changed constraint makes `scripts/eddy-tooling` install the release on its next run. Without the raise, a project's checkout keeps the release it installed, even one that lacks what the new scaffold calls.
-
-The `Eddy - Release` workflow enforces this order before it builds the installer:
+Publish the release before you raise the constraint. The `Eddy - Release` workflow enforces this order before it builds the installer:
 
 - On every version tag, it stops unless the release that the constraint starts from is published.
 - On a minor or major version, such as `5.4.0` or `5.4.0-rc.1`, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag. The check leaves out `README.md` and the dependency manifests in `assets/`, because the release preparation and Renovate change them after the tooling release. That release must also pass the [provenance check](#verify-a-release), which only releases from `Eddy - Mirror tooling` have.

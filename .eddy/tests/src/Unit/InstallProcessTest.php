@@ -895,7 +895,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessRendersWrapperText(): \Iterator {
-    $tooling = static fn(string $runners): string => '- `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows. ' . $runners . ' before the tooling commands';
+    $tooling = static fn(string $runners): string => '- `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and records the newest release there when the file is missing. ' . $runners . ' before the tooling commands';
     $wrapper_rule = static fn(string $binaries): array => ['When ' . $binaries . ' exposes a command for a task', 'extend the ' . $binaries . ' target'];
 
     yield 'both wrappers' => [
@@ -1651,16 +1651,15 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * A generated project keeps no 'composer.dev.json', and pins the tooling in
-   * the version file it takes from the template.
+   * A generated project keeps no 'composer.dev.json' and no tooling version
+   * file, which the first run of 'scripts/eddy-tooling' writes.
    */
-  public function testProcessKeepsToolingVersionFile(): void {
-    $template = File::read(self::$sut . '/scripts/.eddy-tooling-version');
-
+  public function testProcessLeavesToolingVersionToInstaller(): void {
     process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE);
 
     $this->assertFileDoesNotExist(self::$sut . '/composer.dev.json');
-    $this->assertSame($template, File::read(self::$sut . '/scripts/.eddy-tooling-version'));
+    $this->assertFileDoesNotExist(self::$sut . '/scripts/.eddy-tooling-version');
+    $this->assertFileExists(self::$sut . '/scripts/eddy-tooling');
   }
 
   /**

@@ -97,7 +97,7 @@ final class GeneratedProjectTest extends ToolingTestCase {
   }
 
   /**
-   * Install the in-tree tooling as the release the project requires.
+   * Install the in-tree tooling as the newest release.
    *
    * 'install.php' removes '.eddy', so the generated project installs the
    * tooling from a release, as every project created from the template does.

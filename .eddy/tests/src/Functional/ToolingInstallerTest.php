@@ -78,6 +78,20 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertSame('1.1.0', $this->lockedVersion(), 'A raised constraint installs the newer release.');
   }
 
+  public function testRecordsNewestRelease(): void {
+    self::composerHomeWrite('1.0.0', FALSE);
+
+    $this->runInstaller();
+    $this->assertProcessSuccessful();
+    $this->assertProcessOutputContains('[INFO] Installing the newest release of drevops/eddy-tooling.');
+    $this->assertProcessOutputContains('[ OK ] Recorded ~1.0.0 in scripts/.eddy-tooling-version. Commit it to keep this release.');
+    $this->assertStringEqualsFile(self::$sut . '/scripts/.eddy-tooling-version', "~1.0.0\n");
+
+    $this->runInstaller();
+    $this->assertProcessSuccessful();
+    $this->assertSame('', $this->processGet()->getOutput(), 'The recorded release is current, so the next run prints nothing.');
+  }
+
   public function testPatches(): void {
     // The patch plugin comes from Packagist.
     self::composerHomeWrite('1.0.0', TRUE);

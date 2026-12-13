@@ -24,9 +24,9 @@ The installer reads the version constraint from `scripts/.eddy-tooling-version`,
 ~1.4.0
 ```
 
-To hold your project on other releases, change the line and commit the file.
+A new project has no such file. The first run of the installer installs the newest stable release, writes that release's constraint to the file and prints the constraint it recorded. Commit the file. Until you do, every fresh checkout and CI run installs the newest release on its own. To hold your project on other releases, change the line and commit the file.
 
-Keep the `~` constraint, which accepts patch releases and holds the minor version. CI then picks up fixes on its own. A new minor version arrives only with the next [scaffold update](../updating/README.mdx), which raises the constraint whenever the new scaffold needs a newer release. The next run of the installer then replaces an installed release that lacks what the scaffold calls.
+Keep the `~` constraint, which accepts patch releases and holds the minor version. CI then picks up fixes on its own. A new minor version arrives only with the next [scaffold update](../updating/README.mdx), which refreshes the constraint to the newest release. The next run of the installer then installs a release that the new constraint allows.
 
 The installer records what it installed in `vendor/eddy-tooling.json`, and runs Composer only in these cases:
 

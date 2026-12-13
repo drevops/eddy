@@ -396,34 +396,75 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertFileDoesNotExist('vendor/eddy-tooling.json', 'A failed removal stops the install before the manifest is written.');
   }
 
-  #[DataProvider('dataProviderFailsWithoutConstraint')]
-  public function testFailsWithoutConstraint(?string $version, ?string $dev_manifest, string $expected_message): void {
-    File::remove('scripts/.eddy-tooling-version');
-
-    if ($version !== NULL) {
-      File::dump('scripts/.eddy-tooling-version', $version);
-    }
-
-    if ($dev_manifest !== NULL) {
-      File::dump('composer.dev.json', $dev_manifest);
-    }
+  #[DataProvider('dataProviderUnreadableDevManifest')]
+  public function testUnreadableDevManifest(string $dev_manifest): void {
+    File::dump('composer.dev.json', $dev_manifest);
 
     $this->mockPassthruNever(self::NAMESPACE);
 
     $output = $this->runMain(1);
 
-    $this->assertStringContainsString('[FAIL] ' . $expected_message, $output);
+    $this->assertStringContainsString('[FAIL] Unable to read composer.dev.json.', $output);
     $this->assertFileDoesNotExist('vendor/eddy-tooling.json');
   }
 
-  public static function dataProviderFailsWithoutConstraint(): \Iterator {
-    $no_constraint = 'scripts/.eddy-tooling-version holds no version constraint for drevops/eddy-tooling.';
-    $unreadable = 'Unable to read composer.dev.json.';
+  public static function dataProviderUnreadableDevManifest(): \Iterator {
+    yield 'invalid JSON' => ['{'];
+    yield 'not an object' => ['"text"'];
+  }
 
-    yield 'missing version file' => [NULL, NULL, $no_constraint];
-    yield 'empty version file' => ["\n", NULL, $no_constraint];
-    yield 'invalid dev manifest' => ["~1.0.0\n", '{', $unreadable];
-    yield 'dev manifest that is not an object' => ["~1.0.0\n", '"text"', $unreadable];
+  #[DataProvider('dataProviderRecordsNewestRelease')]
+  public function testRecordsNewestRelease(?string $version_file, string $installed_version): void {
+    File::remove('scripts/.eddy-tooling-version');
+
+    if ($version_file !== NULL) {
+      File::dump('scripts/.eddy-tooling-version', $version_file);
+    }
+
+    $this->mockComposer(0, '', self::BINS, [], json_encode(['packages' => [['name' => 'drevops/eddy-tooling', 'version' => $installed_version]]], JSON_THROW_ON_ERROR));
+
+    $output = $this->runMain(0);
+
+    $this->assertStringContainsString('[INFO] Installing the newest release of drevops/eddy-tooling.', $output);
+    $this->assertStringContainsString('[ OK ] Recorded ~1.4.2 in scripts/.eddy-tooling-version. Commit it to keep this release.', $output);
+    $this->assertSame("~1.4.2\n", File::read('scripts/.eddy-tooling-version'));
+    $this->assertSame(['require' => ['drevops/eddy-tooling' => '~1.4.2']], json_decode(File::read('vendor/eddy-tooling.json'), TRUE));
+    $this->assertStringContainsString("'vendor/eddy-tooling.json'", $this->commands[0]);
+
+    $this->runMain(0);
+
+    $this->assertCount(1, $this->commands, 'The recorded constraint matches the manifest, so the next run installs nothing.');
+  }
+
+  public static function dataProviderRecordsNewestRelease(): \Iterator {
+    yield 'missing version file' => [NULL, '1.4.2'];
+    yield 'empty version file' => ["\n", '1.4.2'];
+    yield 'version with a prefix' => [NULL, 'v1.4.2'];
+  }
+
+  #[DataProvider('dataProviderRecordFailure')]
+  public function testRecordFailure(?string $installed_version, bool $directory): void {
+    File::remove('scripts/.eddy-tooling-version');
+
+    // A directory where the file belongs reads as empty and can't be written.
+    if ($directory) {
+      File::mkdir('scripts/.eddy-tooling-version', 0755);
+    }
+
+    $installed = $installed_version === NULL ? NULL : json_encode(['packages' => [['name' => 'drevops/eddy-tooling', 'version' => $installed_version]]], JSON_THROW_ON_ERROR);
+    $this->mockComposer(0, '', self::BINS, [], $installed);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString('[FAIL] Unable to record the installed release of drevops/eddy-tooling in scripts/.eddy-tooling-version.', $output);
+    $this->assertFalse(is_file('scripts/.eddy-tooling-version'), 'No constraint is recorded.');
+  }
+
+  public static function dataProviderRecordFailure(): \Iterator {
+    yield 'no installed version' => [NULL, FALSE];
+    yield 'development version' => ['dev-main', FALSE];
+    yield 'pre-release' => ['1.5.0-rc.1', FALSE];
+    yield 'unwritable version file' => ['1.4.2', TRUE];
   }
 
   public function testIgnoresDevManifestConstraint(): void {

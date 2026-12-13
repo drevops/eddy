@@ -60,7 +60,7 @@ git switch -c feature/release-5-4-0 origin/main
 
 ## Step 3: Raise the tooling constraint
 
-Generated projects install the tooling from the releases that the constraint in `scripts/.eddy-tooling-version` allows. A checkout keeps the release it installed until the constraint changes, so raising it to the latest release makes every updated project reinstall the tooling.
+`scripts/.eddy-tooling-version` holds the lowest tooling release that the template calls, and `Eddy - Release`, `ToolingConstraintTest` and `DocumentationTest` read it. Generated projects don't get the file: each records the newest tooling release on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes it.
 
 1. Read the latest release of the tooling:
 
