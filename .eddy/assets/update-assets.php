@@ -243,8 +243,11 @@ function main(array $only = [], string $assets_dir = __DIR__, ?string $project_d
   $cleanups = [];
 
   try {
+    $tooling_env = prepare_tooling($project_dir, $workspace_dir);
+
     foreach ($run as $name) {
       $job = $jobs[$name];
+      $job['env'] = [...$tooling_env, ...($job['env'] ?? [])];
 
       info('--- Recording: ' . $name . ' ---');
 
@@ -471,6 +474,103 @@ function create_workspace(string $project_dir): string {
   }
 
   return $workspace_dir;
+}
+
+/**
+ * Serve the tooling of the exported commit to Composer in the recordings.
+ *
+ * A recorded build installs the tooling as a new project does, from the
+ * newest release. The tooling of the commit is offered as the release that
+ * 'scripts/.eddy-tooling-version' names, so the recordings show the tooling
+ * the template ships with, before that release is published.
+ *
+ * The tooling and a Composer home go into 'vendor/' of the workspace, which
+ * 'assemble' and the linters leave out. The home keeps the global
+ * configuration, credentials and cache.
+ *
+ * @param string $project_dir
+ *   Path to the project root.
+ * @param string $workspace_dir
+ *   Path to the workspace directory.
+ *
+ * @return array<string, string>
+ *   The environment variables that point Composer at the home.
+ */
+function prepare_tooling(string $project_dir, string $workspace_dir): array {
+  $tooling_dir = $workspace_dir . '/vendor/.eddy-assets/tooling';
+  $home_dir = $workspace_dir . '/vendor/.eddy-assets/composer';
+
+  mkdir($tooling_dir, 0755, TRUE);
+  mkdir($home_dir, 0755, TRUE);
+
+  info('Exporting the tooling to workspace...');
+
+  $output = shell_exec(sprintf('cd %s && git archive HEAD:.eddy/tooling | tar -x -C %s 2>&1', escapeshellarg($project_dir), escapeshellarg($tooling_dir)));
+
+  if (!file_exists($tooling_dir . '/composer.json')) {
+    throw new \RuntimeException('Failed to export the tooling: ' . (is_string($output) ? $output : 'unknown error'));
+  }
+
+  $version = tooling_version((string) @file_get_contents($project_dir . '/scripts/.eddy-tooling-version'));
+  $global_home = trim((string) shell_exec('composer config --global home 2>/dev/null'));
+  $cache_dir = trim((string) shell_exec('composer config --global cache-dir 2>/dev/null'));
+
+  $config = $global_home === '' ? NULL : json_decode((string) @file_get_contents($global_home . '/config.json'), TRUE);
+  file_put_contents($home_dir . '/config.json', json_encode(tooling_composer_config(is_array($config) ? $config : [], $tooling_dir, $version), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+
+  if ($global_home !== '' && is_file($global_home . '/auth.json')) {
+    copy($global_home . '/auth.json', $home_dir . '/auth.json');
+  }
+
+  return array_filter(['COMPOSER_HOME' => $home_dir, 'COMPOSER_CACHE_DIR' => $cache_dir], static fn(string $value): bool => $value !== '');
+}
+
+/**
+ * Read the tooling version that a constraint starts from.
+ *
+ * @param string $constraint
+ *   The constraint, such as '~1.4.0'.
+ *
+ * @return string
+ *   The version, such as '1.4.0'.
+ *
+ * @throws \RuntimeException
+ *   When the constraint names no 'X.Y.Z' version.
+ */
+function tooling_version(string $constraint): string {
+  if (preg_match('/^\s*[~^]?v?(\d+\.\d+\.\d+)\s*$/', $constraint, $matches) !== 1) {
+    throw new \RuntimeException(sprintf("Unable to read a tooling version from '%s' in scripts/.eddy-tooling-version.", trim($constraint)));
+  }
+
+  return $matches[1];
+}
+
+/**
+ * Add a local copy of the tooling to a global Composer configuration.
+ *
+ * @param array<string, mixed> $config
+ *   The decoded global 'config.json'.
+ * @param string $tooling_dir
+ *   Path to the copy of the tooling.
+ * @param string $version
+ *   The version that the copy is offered as.
+ *
+ * @return array<string, mixed>
+ *   The configuration, with the copy as its first repository.
+ */
+function tooling_composer_config(array $config, string $tooling_dir, string $version): array {
+  $repositories = isset($config['repositories']) && is_array($config['repositories']) ? array_values($config['repositories']) : [];
+
+  // The first repository that holds a package is the only one Composer reads
+  // it from, so Packagist's releases don't compete with the copy.
+  $repository = [
+    'type' => 'path',
+    'url' => $tooling_dir,
+    'options' => ['symlink' => FALSE, 'versions' => ['drevops/eddy-tooling' => $version]],
+  ];
+  $config['repositories'] = [$repository, ...$repositories];
+
+  return $config;
 }
 
 /**

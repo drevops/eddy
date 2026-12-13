@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 use function DrevOps\Eddy\Assets\main;
+use function DrevOps\Eddy\Assets\prepare_tooling;
 
 /**
  * Tests the asset generator's main flow with its commands mocked.
@@ -49,6 +50,16 @@ final class UpdateAssetsMainTest extends UnitTestCase {
    */
   protected ?string $failingRecording = NULL;
 
+  /**
+   * Whether the export of the tooling leaves no tooling behind.
+   */
+  protected bool $isToolingExportFailing = FALSE;
+
+  /**
+   * The global Composer home, or '' when Composer reports none.
+   */
+  protected string $composerHome = '';
+
   protected string $assetsDir;
 
   protected string $projectDir;
@@ -66,7 +77,11 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $this->projectDir = self::$sut . '/project';
     $this->recordingsDir = $this->projectDir . '/.artifacts/tmp/asciinema';
     File::mkdir($this->assetsDir . '/node_modules/svg-term');
-    File::mkdir($this->projectDir);
+    File::dump($this->projectDir . '/scripts/.eddy-tooling-version', "~1.4.0\n");
+
+    $this->composerHome = self::$sut . '/composer-home';
+    File::dump($this->composerHome . '/config.json', '{"config": {"platform": {"php": "8.3.0"}}}');
+    File::dump($this->composerHome . '/auth.json', '{"github-oauth": {"github.com": "token"}}');
   }
 
   /**
@@ -105,17 +120,17 @@ final class UpdateAssetsMainTest extends UnitTestCase {
 
     yield 'every asset' => [
       [],
-      ['export', ...$install, ...$build, ...$lint, ...$test, 'run: ahoy browser-stop', 'run: ahoy stop', 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', ...$install, ...$build, ...$lint, ...$test, 'run: ahoy browser-stop', 'run: ahoy stop', 'remove: workspace', 'remove: recordings'],
       ['install', 'build', 'lint', 'test'],
     ];
     yield 'the first asset' => [
       ['install'],
-      ['export', ...$install, 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', ...$install, 'remove: workspace', 'remove: recordings'],
       ['install'],
     ];
     yield 'a later asset records the ones before it' => [
       ['lint'],
-      ['export', 'record: install', 'record: build', ...$lint, 'run: ahoy stop', 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', 'record: install', 'record: build', ...$lint, 'run: ahoy stop', 'remove: workspace', 'remove: recordings'],
       ['lint'],
     ];
   }
@@ -124,14 +139,61 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     self::envSet('SCRIPT_KEEP_CASTS', '1');
     $this->mockCommands();
 
-    $output = $this->capture(fn() => main(['install'], $this->assetsDir, $this->projectDir));
+    $output = $this->capture(fn() => main(['build'], $this->assetsDir, $this->projectDir));
 
-    $this->assertSame(['export', 'record: install', 'render: install', 'remove: workspace'], $this->steps);
+    $this->assertSame(['export', 'export: tooling', 'record: install', 'record: build', 'render: build', 'run: ahoy stop', 'remove: workspace'], $this->steps);
     $this->assertStringContainsString('Keeping recordings: ' . $this->recordingsDir, $output);
 
-    foreach (['install.exp', 'install.cast', 'install.canonical.cast'] as $file) {
+    foreach (['install.exp', 'install.cast', 'build.exp', 'build.cast', 'build.canonical.cast'] as $file) {
       $this->assertFileExists($this->recordingsDir . '/' . $file);
     }
+
+    // Every session reads the tooling through the Composer home, and a job
+    // keeps its own variables.
+    foreach (['install', 'build'] as $name) {
+      $script = File::read($this->recordingsDir . '/' . $name . '.exp');
+      $this->assertStringContainsString('set env(COMPOSER_HOME) {' . $this->workspaceDir . '/vendor/.eddy-assets/composer}', $script);
+      $this->assertStringContainsString('set env(COMPOSER_CACHE_DIR) {' . $this->composerHome . '/cache}', $script);
+    }
+
+    $this->assertStringContainsString('set env(WEBSERVER_HOST) {0.0.0.0}', File::read($this->recordingsDir . '/build.exp'));
+  }
+
+  #[DataProvider('dataProviderPrepareTooling')]
+  public function testPrepareTooling(bool $has_global_home): void {
+    if (!$has_global_home) {
+      $this->composerHome = '';
+    }
+
+    $this->mockCommands();
+    $workspace_dir = self::$sut . '/workspace';
+    $home_dir = $workspace_dir . '/vendor/.eddy-assets/composer';
+    $tooling_dir = $workspace_dir . '/vendor/.eddy-assets/tooling';
+
+    $env = [];
+    $output = $this->capture(function () use ($workspace_dir, &$env): void {
+      $env = prepare_tooling($this->projectDir, $workspace_dir);
+    });
+
+    $this->assertSame(['export: tooling'], $this->steps);
+    $this->assertStringContainsString('Exporting the tooling to workspace...', $output);
+    $this->assertSame($has_global_home ? ['COMPOSER_HOME' => $home_dir, 'COMPOSER_CACHE_DIR' => $this->composerHome . '/cache'] : ['COMPOSER_HOME' => $home_dir], $env);
+
+    $repository = ['type' => 'path', 'url' => $tooling_dir, 'options' => ['symlink' => FALSE, 'versions' => ['drevops/eddy-tooling' => '1.4.0']]];
+    $expected_config = $has_global_home ? ['config' => ['platform' => ['php' => '8.3.0']], 'repositories' => [$repository]] : ['repositories' => [$repository]];
+    $this->assertSame($expected_config, json_decode(File::read($home_dir . '/config.json'), TRUE));
+
+    if ($has_global_home) {
+      $this->assertFileEquals($this->composerHome . '/auth.json', $home_dir . '/auth.json');
+    }
+    else {
+      $this->assertFileDoesNotExist($home_dir . '/auth.json');
+    }
+  }
+
+  public static function dataProviderPrepareTooling(): \Iterator {
+    yield 'global home' => [TRUE];
+    yield 'no global home' => [FALSE];
   }
 
   public function testMainQuiet(): void {
@@ -159,15 +221,28 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   /**
    * @param array<string, array{0: int, 1: list<string>}> $results
    *   The exit code and output lines of each workspace command.
+   * @param string|null $failing_recording
+   *   The asset whose recording exits with an error, if any.
+   * @param bool $is_tooling_export_failing
+   *   Whether the export of the tooling leaves no tooling behind.
+   * @param string|null $version_constraint
+   *   The content of the project's tooling version file, or NULL to keep the
+   *   default.
    * @param non-empty-string $expected_start
    *   The start of the exception message.
    * @param list<string> $expected_steps
    *   The steps expected, in order.
    */
   #[DataProvider('dataProviderMainFails')]
-  public function testMainFails(array $results, ?string $failing_recording, string $expected_start, array $expected_steps): void {
+  public function testMainFails(array $results, ?string $failing_recording, bool $is_tooling_export_failing, ?string $version_constraint, string $expected_start, array $expected_steps): void {
     $this->results = $results;
     $this->failingRecording = $failing_recording;
+    $this->isToolingExportFailing = $is_tooling_export_failing;
+
+    if ($version_constraint !== NULL) {
+      File::dump($this->projectDir . '/scripts/.eddy-tooling-version', $version_constraint);
+    }
+
     $this->mockCommands();
 
     try {
@@ -185,10 +260,28 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   }
 
   public static function dataProviderMainFails(): \Iterator {
-    $before_lint = ['export', 'record: install', 'render: install', 'record: build', 'render: build'];
+    $before_lint = ['export', 'export: tooling', 'record: install', 'render: install', 'record: build', 'render: build'];
 
+    yield 'exporting the tooling fails' => [
+      [],
+      NULL,
+      TRUE,
+      NULL,
+      'Failed to export the tooling: fatal: not a tree object',
+      ['export', 'export: tooling', 'remove: workspace'],
+    ];
+    yield 'the tooling version is unreadable' => [
+      [],
+      NULL,
+      FALSE,
+      '*',
+      "Unable to read a tooling version from '*' in scripts/.eddy-tooling-version.",
+      ['export', 'export: tooling', 'remove: workspace'],
+    ];
     yield 'preparing an asset fails' => [
       ['npm install --no-audit --no-fund' => [1, ['npm error code E404']]],
+      NULL,
+      FALSE,
       NULL,
       "Preparing 'lint' failed:\nnpm error code E404",
       [...$before_lint, 'run: npm install --no-audit --no-fund', 'run: ahoy stop', 'remove: workspace'],
@@ -196,8 +289,10 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     yield 'recording an asset fails' => [
       [],
       'build',
+      FALSE,
+      NULL,
       "Recording 'build' failed. The session exited with code 1. Its last output:\n\$ ahoy build",
-      ['export', 'record: install', 'render: install', 'record: build', 'run: ahoy stop', 'remove: workspace'],
+      ['export', 'export: tooling', 'record: install', 'render: install', 'record: build', 'run: ahoy stop', 'remove: workspace'],
     ];
   }
 
@@ -225,6 +320,27 @@ final class UpdateAssetsMainTest extends UnitTestCase {
         File::dump($this->workspaceDir . '/.eddy/installer/install.php', '<?php');
 
         return '';
+      }
+
+      if (preg_match("/^cd '([^']+)' && git archive HEAD:\\.eddy\\/tooling \\| tar -x -C '([^']+)' 2>&1$/", $command, $matches) === 1) {
+        $this->assertSame($this->projectDir, $matches[1]);
+        $this->steps[] = 'export: tooling';
+
+        if ($this->isToolingExportFailing) {
+          return 'fatal: not a tree object';
+        }
+
+        File::dump($matches[2] . '/composer.json', '{"name": "drevops/eddy-tooling"}');
+
+        return '';
+      }
+
+      if ($command === 'composer config --global home 2>/dev/null') {
+        return $this->composerHome === '' ? '' : $this->composerHome . "\n";
+      }
+
+      if ($command === 'composer config --global cache-dir 2>/dev/null') {
+        return $this->composerHome === '' ? '' : $this->composerHome . "/cache\n";
       }
 
       throw new \RuntimeException('Unexpected command: ' . $command);
