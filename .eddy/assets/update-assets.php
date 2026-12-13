@@ -641,6 +641,8 @@ cd {{$workspace_dir}}
 set env(PS1) {\$ }
 set env(TERM) xterm-256color
 set env(BASH_SILENCE_DEPRECATION_WARNING) 1
+# A GitHub setup token adds the GitHub questions to the installer.
+unset -nocomplain env(EDDY_GITHUB_TOKEN)
 spawn -noecho bash --norc --noprofile
 
 # Tcl's UTF-8 decoding mangles characters beyond U+FFFF, such as emoji, so

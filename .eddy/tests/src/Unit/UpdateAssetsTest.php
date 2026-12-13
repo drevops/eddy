@@ -655,13 +655,17 @@ final class UpdateAssetsTest extends UnitTestCase {
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {
     $install = File::read(self::installerPath());
-    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'\w+',\s*'([^']+)'/m", $install, $labels);
+    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)',\s*'([^']+)'/m", $install, $matches);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
 
-    $this->assertNotSame([], $labels[1]);
-    $this->assertCount(count($labels[1]), $patterns[1], 'Every install prompt has 1 expect statement, in order.');
+    // The recording runs without EDDY_GITHUB_TOKEN, so the GitHub questions
+    // never show.
+    $labels = array_values(array_filter($matches[2], static fn(int $index): bool => !str_starts_with($matches[1][$index], 'github'), ARRAY_FILTER_USE_KEY));
 
-    foreach ($labels[1] as $index => $label) {
+    $this->assertNotSame([], $labels);
+    $this->assertCount(count($labels), $patterns[1], 'Every install prompt has 1 expect statement, in order.');
+
+    foreach ($labels as $index => $label) {
       $this->assertStringStartsWith($patterns[1][$index], $label);
     }
   }
