@@ -30,9 +30,9 @@ final class VariableNamesTest extends UnitTestCase {
    *
    * 'EDDY_' followed by 'TOOLING' spells the 'eddy-tooling' package, and
    * followed by 'PUBLISHER' the 'DrevOps Eddy Publisher' App, so neither is a
-   * project segment. 'EDDY_GITHUB_TOKEN' is allowed as a whole name only.
+   * project segment.
    */
-  protected const string PROJECT_SEGMENT = '/\b(?:[A-Z0-9]+_)*(?:DREVOPS_|VORTEX_|EDDY_(?!(?:TOOLING|PUBLISHER)(?:_|\b)|GITHUB_TOKEN\b))\w*/';
+  protected const string PROJECT_SEGMENT = '/\b(?:[A-Z0-9]+_)*(?:DREVOPS_|VORTEX_|EDDY_(?!(?:TOOLING|PUBLISHER)(?:_|\b)))\w*/';
 
   #[DataProvider('dataProviderNoProjectSegment')]
   public function testNoProjectSegment(string $path): void {
@@ -105,6 +105,7 @@ final class VariableNamesTest extends UnitTestCase {
     yield 'installer token' => ['export EDDY_GITHUB_TOKEN=github_pat_a', []];
     yield 'longer name after the installer token' => ['EDDY_GITHUB_TOKEN_A', ['EDDY_GITHUB_TOKEN_A']];
     yield 'other GitHub name' => ['EDDY_GITHUB_A', ['EDDY_GITHUB_A']];
+    yield 'prefix before the installer token' => ['CI_EDDY_GITHUB_TOKEN', ['CI_EDDY_GITHUB_TOKEN']];
     yield 'functional prefixes' => ['CI_PHPCS_IGNORE_FAILURE INSTALL_NAME', []];
   }
 
@@ -146,7 +147,8 @@ final class VariableNamesTest extends UnitTestCase {
   protected static function projectNames(string $content): array {
     preg_match_all(self::PROJECT_SEGMENT, $content, $matches);
 
-    return array_values(array_unique($matches[0]));
+    // The installer's setup token keeps its name as a whole name only.
+    return array_values(array_unique(array_diff($matches[0], ['EDDY_GITHUB_TOKEN'])));
   }
 
   /**

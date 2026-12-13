@@ -76,17 +76,22 @@ final class InstallMainTest extends UnitTestCase {
     $this->assertStringContainsString('Configured the GitHub repository', $output);
     $this->assertStringContainsString('Acme Widgets (acme_widgets) is ready.', $output);
     $this->assertStringContainsString('https://codecov.io/gh/acme/widgets/graph/badge.svg', File::read(self::$sut . '/README.md'));
-    $this->assertSame(['GET repos/acme/widgets', 'GET repos/acme/widgets', 'PATCH repos/acme/widgets'], array_column($this->githubApiRequests(), 'key'));
+    $this->assertSame(['GET repos/acme/widgets', 'GET repos/acme/widgets', 'GET repos/acme/widgets/branches?per_page=1', 'PATCH repos/acme/widgets'], array_column($this->githubApiRequests(), 'key'));
   }
 
   public function testMainGithubFails(): void {
     $url = $this->githubApiStart(['GET repos/acme/widgets' => [500, ['message' => 'Server Error']]]);
     self::envSetMultiple(self::answers(['github' => 'true', 'github_repository' => 'acme/widgets', 'github_create' => 'false']) + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url]);
 
-    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php'])));
+    // An installer in an empty directory removes the project of a failed
+    // install, so a failed GitHub step keeps the exit code at 0.
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
 
     $this->assertStringContainsString('HTTP 500 Server Error', $output);
-    $this->assertFileExists(self::$sut . '/acme_widgets.info.yml', 'The project files are final before the GitHub step.');
+    $this->assertStringContainsString('GitHub repository setup finished with errors', $output);
+    $this->assertStringContainsString('To retry, run the github command of the installer', $output);
+    $this->assertStringContainsString('1. Commit: git init', $output);
+    $this->assertFileExists(self::$sut . '/acme_widgets.info.yml');
   }
 
   public function testGithubCommand(): void {
@@ -98,13 +103,26 @@ final class InstallMainTest extends UnitTestCase {
       'GET repos/acme/widgets/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'read']],
     ]);
     self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'security']);
+    $files = ['README.md', 'your_extension.info.yml', '.github/workflows/test.yml'];
+    $before = array_map(static fn(string $file): string => File::read(self::$sut . '/' . $file), $files);
 
     $output = $this->capture(fn() => $this->assertSame(0, main(['install.php', 'github'])));
 
     $this->assertStringContainsString('Eddy - GitHub repository setup', $output);
     $this->assertStringContainsString('Workflow token: unchanged', $output);
     $this->assertStringContainsString('GitHub repository settings complete.', $output);
-    $this->assertFileExists(self::$sut . '/your_extension.info.yml', 'The command leaves the project files untouched.');
+    $this->assertSame($before, array_map(static fn(string $file): string => File::read(self::$sut . '/' . $file), $files), 'The command leaves the project files untouched.');
+  }
+
+  public function testGithubCommandMissingRepository(): void {
+    $url = $this->githubApiStart([]);
+    self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets']);
+
+    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php', 'github'])));
+
+    $this->assertStringContainsString('Create the repository', $output);
+    $this->assertStringContainsString('does not exist, holds no commits', $output);
+    $this->assertNotContains('POST user/repos', array_column($this->githubApiRequests(), 'key'), 'An existing project publishes nothing without an explicit answer.');
   }
 
   public function testGithubCommandFails(): void {

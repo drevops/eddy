@@ -22,11 +22,17 @@ use function github_apply_secret_scanning;
 use function github_apply_vulnerability_reporting;
 use function github_apply_workflow_token;
 use function github_branch_ruleset;
+use function github_committed;
 use function github_configure;
 use function github_default_repository;
 use function github_expect;
 use function github_git_url;
+use function github_initial_branch;
+use function github_install_step;
 use function github_labels;
+use function github_lines_failed;
+use function github_list;
+use function github_redirect;
 use function github_release_environment_body;
 use function github_repository_error;
 use function github_repository_exists;
@@ -37,6 +43,7 @@ use function github_role_actor;
 use function github_settings;
 use function github_settings_options;
 use function github_tag_ruleset;
+use function workflow_branches_match;
 use function workflow_check_names;
 use function workflow_has_pull_request_trigger;
 use function workflow_job_name;
@@ -272,8 +279,11 @@ final class InstallGithubTest extends UnitTestCase {
   public function testRequiredChecks(): void {
     chdir(self::rootDir());
 
-    $public = github_required_checks(FALSE);
-    $private = github_required_checks(TRUE);
+    $public = github_required_checks(FALSE, 'main');
+    $private = github_required_checks(TRUE, 'main');
+
+    // The test workflow runs on pull requests to 'main' only.
+    $this->assertNotContains('Lint Drupal 12, PHP 8.5', github_required_checks(FALSE, '1.x'));
 
     $this->assertContains('Audit code with CodeQL and Semgrep', $public);
     $this->assertNotContains('Audit repository with OpenSSF Scorecard', $public);
@@ -285,7 +295,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testRequiredChecksWithoutWorkflows(): void {
     chdir(self::$sut);
 
-    $this->assertSame([], github_required_checks(FALSE));
+    $this->assertSame([], github_required_checks(FALSE, 'main'));
   }
 
   /**
@@ -413,7 +423,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderApplyLabels')]
   public function testApplyLabels(array $existing, bool $prune, string $expected, array $expected_writes): void {
-    $responses = ['GET repos/acme/widgets/labels?per_page=100' => [200, $existing], 'POST repos/acme/widgets/labels' => [201, []]];
+    $responses = ['GET repos/acme/widgets/labels?per_page=100&page=1' => [200, $existing], 'POST repos/acme/widgets/labels' => [201, []]];
 
     foreach ($existing as $label) {
       $responses['PATCH repos/acme/widgets/labels/' . rawurlencode($label['name'])] = [200, []];
@@ -621,7 +631,7 @@ final class InstallGithubTest extends UnitTestCase {
     $request = $this->fakeRequest($responses + [
       'GET user' => [200, ['login' => 'jane', 'id' => 42]],
       'PUT ' . $path => [200, []],
-      'GET ' . $path . '/deployment-branch-policies?per_page=100' => [200, ['branch_policies' => []]],
+      'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
       'POST ' . $path . '/deployment-branch-policies' => [200, []],
     ]);
 
@@ -637,9 +647,9 @@ final class InstallGithubTest extends UnitTestCase {
     $post = ['POST ' . $path . '/deployment-branch-policies', ['name' => '1.x', 'type' => 'branch']];
 
     yield 'missing' => [[], 'created release for 1.x with a required review', [$put, $post]];
-    yield 'configured' => [['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
+    yield 'configured' => [['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
     yield 'tag policy only' => [
-      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'tag']]]]],
+      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'tag']]]]],
       'updated release for 1.x with a required review',
       [$post],
     ];
@@ -664,7 +674,7 @@ final class InstallGithubTest extends UnitTestCase {
   #[DataProvider('dataProviderApplyRuleset')]
   public function testApplyRuleset(array $ruleset, array $list, ?array $existing, string $expected, array $expected_writes): void {
     $request = $this->fakeRequest([
-      'GET repos/acme/widgets/rulesets?per_page=100&includes_parents=false' => [200, $list],
+      'GET repos/acme/widgets/rulesets?includes_parents=false&per_page=100&page=1' => [200, $list],
       'GET repos/acme/widgets/rulesets/9' => [200, $existing],
       'POST repos/acme/widgets/rulesets' => [201, []],
       'PUT repos/acme/widgets/rulesets/9' => [200, []],
@@ -757,15 +767,16 @@ final class InstallGithubTest extends UnitTestCase {
 
     return [
       'GET ' . $path => [200, $state],
+      'GET ' . $path . '/branches?per_page=1' => [200, [['name' => '1.x']]],
       'GET user' => [200, ['login' => 'jane', 'id' => 42]],
-      'GET ' . $path . '/labels?per_page=100' => [200, $labels],
+      'GET ' . $path . '/labels?per_page=100&page=1' => [200, $labels],
       'GET ' . $path . '/vulnerability-alerts' => [204, NULL],
       'GET ' . $path . '/private-vulnerability-reporting' => [200, ['enabled' => TRUE]],
       'GET ' . $path . '/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'read']],
       'GET ' . $path . '/immutable-releases' => [200, ['enabled' => TRUE, 'enforced_by_owner' => FALSE]],
       'GET ' . $path . '/environments/release' => [200, ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], 'protection_rules' => [['type' => 'required_reviewers', 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]]]]],
-      'GET ' . $path . '/environments/release/deployment-branch-policies?per_page=100' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]],
-      'GET ' . $path . '/rulesets?per_page=100&includes_parents=false' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch']]],
+      'GET ' . $path . '/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]],
+      'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch']]],
       'GET ' . $path . '/rulesets/1' => [200, github_tag_ruleset()['body']],
       'GET ' . $path . '/rulesets/2' => [200, github_branch_ruleset([])['body']],
     ];
@@ -827,19 +838,32 @@ final class InstallGithubTest extends UnitTestCase {
       [],
       "Secret scanning: unchanged\nDependabot alerts: unchanged\nPrivate vulnerability reporting: unchanged\nWorkflow token: failed (HTTP 500 Server Error)",
     ];
-    yield 'missing repository' => [['GET repos/acme/widgets' => [404, ['message' => 'Not Found']]], $all, ["Repository: skipped (acme/widgets does not exist, or the token can't access it)"], NULL];
+    yield 'missing repository' => [['GET repos/acme/widgets' => [404, ['message' => 'Not Found']]], $all, [], "GitHub repository acme/widgets does not exist, holds no commits, or the token can't access it."];
+    yield 'empty repository' => [['GET repos/acme/widgets/branches?per_page=1' => [200, []]], $all, [], 'holds no commits'];
+    yield 'rate limited' => [['GET repos/acme/widgets/actions/permissions/workflow' => [403, ['message' => 'API rate limit exceeded']]], ['security'], [], 'Workflow token: failed (rate limited (HTTP 403 API rate limit exceeded), so run the setup again later)'];
     yield 'unreadable repository' => [['GET repos/acme/widgets' => [401, ['message' => 'Bad credentials']]], $all, [], 'HTTP 401 Bad credentials'];
   }
 
-  public function testConfigureOriginMismatch(): void {
+  #[DataProvider('dataProviderConfigureOrigin')]
+  public function testConfigureOrigin(string $origin, ?string $git_url, bool $expected_error): void {
     chdir(self::$sut);
     self::gitInit(self::$sut);
-    self::gitRun(self::$sut, ['remote', 'add', 'origin', 'git@github.com:acme/other.git']);
+    self::gitRun(self::$sut, ['remote', 'add', 'origin', $origin]);
+    self::envSet('INSTALL_GITHUB_URL', (string) $git_url);
 
-    $this->expectException(\Exception::class);
-    $this->expectExceptionMessage("GitHub repository acme/widgets does not match the 'origin' remote acme/other. Change the answer or the remote.");
+    if ($expected_error) {
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage(sprintf("GitHub repository acme/widgets does not match the 'origin' remote %s. Change the answer or the remote.", $origin));
+    }
 
-    github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest([]));
+    $this->assertSame([], github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest(self::configuredResponses())));
+  }
+
+  public static function dataProviderConfigureOrigin(): \Iterator {
+    yield 'same repository' => ['git@github.com:Acme/Widgets.git', NULL, FALSE];
+    yield 'other repository' => ['git@github.com:acme/other.git', NULL, TRUE];
+    yield 'remote off GitHub' => ['https://git.example.com/acme/widgets.git', NULL, TRUE];
+    yield 'enterprise server' => ['https://ghe.example.com/acme/widgets.git', 'https://ghe.example.com', FALSE];
   }
 
   /**
@@ -866,7 +890,7 @@ final class InstallGithubTest extends UnitTestCase {
     $request = $this->fakeRequest($responses + [
       'GET repos/' . $repository => [[404, ['message' => 'Not Found']], $state],
       'GET user' => [200, ['login' => 'jane', 'id' => 42]],
-      'GET repos/' . $repository . '/rulesets?per_page=100&includes_parents=false' => [200, []],
+      'GET repos/' . $repository . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, []],
       'POST repos/' . $repository . '/rulesets' => [201, []],
     ]);
 
@@ -906,6 +930,131 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectExceptionMessage('Set your git email');
 
     github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $request);
+  }
+
+  public function testConfigurePushesToEmptyRepository(): void {
+    $remote = self::$sut . '/remote';
+    File::mkdir($remote . '/jane');
+    self::gitRun($remote, ['init', '--bare', '--quiet', 'jane/widgets.git']);
+    File::dump(self::$sut . '/project/README.md', 'Widgets');
+    File::dump(self::$sut . '/project/SHA256SUMS', 'checksums');
+    chdir(self::$sut . '/project');
+
+    $remote_url = 'file://' . (str_starts_with($remote, '/') ? '' : '/') . str_replace('\\', '/', $remote);
+    self::envSetMultiple(['INSTALL_GITHUB_URL' => $remote_url, 'GIT_CONFIG_GLOBAL' => self::$sut . '/gitconfig', 'GIT_CONFIG_SYSTEM' => '/dev/null']);
+    File::dump(self::$sut . '/gitconfig', "[user]\n  name = Test User\n  email = test@example.com\n");
+
+    $request = $this->fakeRequest([
+      'GET repos/jane/widgets' => [200, ['private' => FALSE, 'default_branch' => 'main']],
+      'GET repos/jane/widgets/branches?per_page=1' => [200, []],
+    ]);
+
+    $lines = github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $request);
+
+    $this->assertSame(['Push: pushed main, committed the project'], $lines);
+    $this->assertNotContains('POST user/repos', array_column($this->requests, 0), 'An existing repository is not created again.');
+    $this->assertSame('README.md', self::gitRun($remote . '/jane/widgets.git', ['ls-tree', '--name-only', 'main']), 'The checksum files stay out of the commit.');
+    $this->assertTrue(github_committed());
+  }
+
+  #[DataProvider('dataProviderInitialBranch')]
+  public function testInitialBranch(?string $workflow, string $expected): void {
+    chdir(self::$sut);
+
+    if ($workflow !== NULL) {
+      File::dump(self::$sut . '/.github/workflows/test.yml', $workflow);
+    }
+
+    $this->assertSame($expected, github_initial_branch());
+  }
+
+  public static function dataProviderInitialBranch(): \Iterator {
+    yield 'no workflow' => [NULL, 'main'];
+    yield 'first branch' => ["on:\n  push:\n    branches:\n      - 1.x\n      - 2.x\n", '1.x'];
+    yield 'quoted branch' => ["on:\n  push:\n    branches:\n      - '2.x'\n", '2.x'];
+    yield 'pattern before a branch' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n      - develop\n", 'develop'];
+    yield 'patterns only' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n", 'main'];
+  }
+
+  public function testInitialBranchInRepository(): void {
+    chdir(self::$sut);
+    self::gitInit(self::$sut, ['--initial-branch=trunk']);
+
+    $this->assertSame('trunk', github_initial_branch());
+  }
+
+  /**
+   * @param array<int, string> $patterns
+   */
+  #[DataProvider('dataProviderBranchesMatch')]
+  public function testBranchesMatch(array $patterns, string $branch, bool $expected): void {
+    $this->assertSame($expected, workflow_branches_match($patterns, $branch));
+  }
+
+  public static function dataProviderBranchesMatch(): \Iterator {
+    yield 'no filter' => [[], 'main', TRUE];
+    yield 'exact' => [['1.x', '2.x'], '2.x', TRUE];
+    yield 'other branch' => [['main'], '1.x', FALSE];
+    yield 'single star' => [['releases/*'], 'releases/1', TRUE];
+    yield 'single star across a slash' => [['releases/*'], 'releases/a/b', FALSE];
+    yield 'double star' => [['releases/**'], 'releases/a/b', TRUE];
+    yield 'question mark' => [['?.x'], '1.x', TRUE];
+    yield 'dot is literal' => [['1.x'], '1-x', FALSE];
+  }
+
+  #[DataProvider('dataProviderRedirect')]
+  public function testRedirect(array $headers, string $expected_url, ?string $expected): void {
+    self::envSet('INSTALL_GITHUB_API_URL', 'https://api.github.com');
+
+    $this->assertSame($expected, github_redirect($headers, $expected_url));
+  }
+
+  public static function dataProviderRedirect(): \Iterator {
+    $url = 'https://api.github.com/repos/acme/old';
+
+    yield 'no redirect' => [['HTTP/1.1 200 OK'], $url, NULL];
+    yield 'same origin' => [['HTTP/1.1 301 Moved', 'Location: https://api.github.com/repositories/1'], $url, 'https://api.github.com/repositories/1'];
+    yield 'relative' => [['HTTP/1.1 307 Temporary', 'location: /repositories/1'], $url, 'https://api.github.com/repositories/1'];
+    yield 'other origin' => [['HTTP/1.1 302 Found', 'Location: https://evil.example.com/steal'], $url, NULL];
+    yield 'no location' => [['HTTP/1.1 308 Permanent'], $url, NULL];
+  }
+
+  public function testRequestFollowsRedirect(): void {
+    $url = $this->githubApiStart([
+      'GET repos/acme/old' => [301, NULL, ['Location: /repos/acme/new']],
+      'GET repos/acme/new' => [200, ['name' => 'new']],
+      'GET repos/acme/away' => [302, NULL, ['Location: https://example.com/steal']],
+      'GET repos/acme/loop' => [307, NULL, ['Location: /repos/acme/loop']],
+    ]);
+    self::envSetMultiple(['INSTALL_GITHUB_API_URL' => $url, 'EDDY_GITHUB_TOKEN' => 'secret']);
+
+    $this->assertSame(['name' => 'new'], github_request('GET', 'repos/acme/old')['body']);
+    $this->assertSame(302, github_request('GET', 'repos/acme/away')['status'], 'A redirect to another origin is not followed.');
+    $this->assertSame('too many redirects', github_request('GET', 'repos/acme/loop')['message']);
+    $this->assertSame(['GET repos/acme/old', 'GET repos/acme/new', 'GET repos/acme/away'], array_slice(array_column($this->githubApiRequests(), 'key'), 0, 3));
+  }
+
+  public function testInstallStep(): void {
+    chdir(self::$sut);
+    self::envSet('INSTALL_GITHUB_API_URL', 'http://127.0.0.1:1');
+
+    $lines = github_install_step(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
+
+    $this->assertTrue(github_lines_failed($lines));
+    $this->assertSame('To retry, run the github command of the installer: https://eddy.drevops.com/installation#configure-an-existing-project', end($lines));
+    $this->assertFalse(github_lines_failed(['General settings: unchanged']));
+  }
+
+  public function testList(): void {
+    $first = array_map(static fn(int $id): array => ['id' => $id], range(1, 100));
+    $request = $this->fakeRequest([
+      'GET repos/acme/widgets/labels?per_page=100&page=1' => [200, $first],
+      'GET repos/acme/widgets/labels?per_page=100&page=2' => [200, [['id' => 101], 'not a map']],
+      'GET repos/acme/widgets/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => 'main']]]],
+    ]);
+
+    $this->assertCount(101, github_list($request, 'repos/acme/widgets/labels', 'Issues: read'));
+    $this->assertSame([['name' => 'main']], github_list($request, 'repos/acme/widgets/environments/release/deployment-branch-policies', 'Actions: read', 'branch_policies'));
   }
 
 }

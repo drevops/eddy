@@ -249,7 +249,7 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testUpdateSkillSkipsGithubSetup(): void {
-    $this->assertStringContainsString("INSTALL_GITHUB=false \\\n", File::read(self::updateSkillPath()), 'The update skill renders without INSTALL_GITHUB=false, so a render can change the project\'s GitHub repository.');
+    $this->assertStringContainsString("INSTALL_GITHUB=false \\\n", File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
   }
 
   #[DataProvider('dataProviderUpdateSkillVariableIsInstallVariable')]

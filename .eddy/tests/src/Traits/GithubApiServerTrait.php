@@ -28,9 +28,9 @@ trait GithubApiServerTrait {
   /**
    * Start the server.
    *
-   * @param array<string, array{int, mixed}> $responses
-   *   Map of 'METHOD path' to the status and body to answer with. Any other
-   *   request answers 404.
+   * @param array<string, array{0: int, 1: mixed, 2?: list<string>}> $responses
+   *   Map of 'METHOD path' to the status, the body and any headers to answer
+   *   with. Any other request answers 404.
    *
    * @return string
    *   The base URL of the server.
@@ -44,8 +44,11 @@ trait GithubApiServerTrait {
       $entry = ['key' => $key, 'body' => file_get_contents('php://input'), 'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? '', 'length' => $_SERVER['CONTENT_LENGTH'] ?? $_SERVER['HTTP_CONTENT_LENGTH'] ?? NULL];
       file_put_contents(__DIR__ . '/requests.log', json_encode($entry) . "\n", FILE_APPEND);
       $responses = json_decode((string) file_get_contents(__DIR__ . '/responses.json'), TRUE);
-      [$status, $body] = $responses[$key] ?? [404, ['message' => 'Not Found']];
+      [$status, $body, $headers] = ($responses[$key] ?? [404, ['message' => 'Not Found']]) + [2 => []];
       http_response_code($status);
+      foreach ($headers as $header) {
+        header($header);
+      }
       header('Content-Type: application/json');
       if ($body !== NULL) {
         echo json_encode($body);

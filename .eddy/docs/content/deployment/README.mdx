@@ -62,6 +62,8 @@ A tag's `Deploy` job waits for the approval even while deployment is off. After 
 
 When the installer [configures your GitHub repository](../installation.mdx#configure-the-github-repository), it creates `release` with the token's user as its required reviewer. Without that setup, GitHub creates `release` with no reviewers on the first tag deployment, and tags deploy without an approval. To add reviewers yourself, open **Settings > Environments > release** and select **Required reviewers**.
 
+Required reviewers work on every public repository. On a private repository, they need a GitHub plan that offers them. Without reviewers, a tag deploys without waiting.
+
 To approve a tag's deployment:
 
 1. On the **Actions** tab of your repository, open the tag's `Deploy` run. Its status shows **Waiting**.
