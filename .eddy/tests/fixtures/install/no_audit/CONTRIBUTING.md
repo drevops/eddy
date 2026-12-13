@@ -1,6 +1,6 @@
-@@ -284,5 +284,3 @@
- | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
+@@ -293,5 +293,3 @@
+ ```
  
- Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
+ [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
 -
 -The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.
