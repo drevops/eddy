@@ -132,6 +132,23 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
     ];
 
+    yield 'dev container tool release with a pinned checksum' => [
+      ['manager' => 'custom.regex', 'datasource' => 'github-release-attachments', 'depType' => '', 'depName' => 'php/pie', 'updateType' => 'minor', 'currentValue' => '1.6.4'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
+    ];
+
+    yield 'workflow image digest' => [
+      ['manager' => 'custom.regex', 'datasource' => 'docker', 'depType' => '', 'depName' => 'kjanat/actionlint', 'updateType' => 'digest', 'currentValue' => '1.17.0'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
+    ];
+
+    // The keyring decides which releasers the image trusts, so a change to
+    // it is reviewed rather than merged with the other updates.
+    yield 'dev container Node.js release keys' => [
+      ['manager' => 'custom.regex', 'datasource' => 'git-refs', 'depType' => '', 'depName' => 'nodejs/release-keys', 'updateType' => 'digest', 'currentValue' => 'main'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'node-release-keys'],
+    ];
+
     yield 'dev container feature' => [
       ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],

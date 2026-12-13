@@ -75,6 +75,7 @@ With the other tools, change the image in `.devcontainer/devcontainer.json` and 
 - PHP with Composer and the extensions that Drupal needs, `gd`, `pdo_sqlite` and `sodium` among them. It also has `zip`, which Composer unpacks packages with.
 - No PHP memory limit, as in CI, so PHPStan's workers have the memory they need.
 - pcov for code coverage, and Xdebug installed but off. `XDEBUG=1` turns step debugging on, as it does on your machine (see [Debug your extension](debugging.mdx)).
+- [PIE](https://github.com/php/pie), the PHP extension installer that built pcov. To add a PHP extension, run `sudo pie install <vendor>/<package>`.
 - Node.js 22 with npm, the version that CI runs.
 - Ahoy, for a project that uses Ahoy as its command wrapper.
 - Chromium and chromedriver for [FunctionalJavascript tests](../testing/functional-javascript.mdx). Chromium runs headless, since a container has no screen, and `browser-start` finds both on `PATH`.
