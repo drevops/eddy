@@ -992,7 +992,7 @@ final class InstallHelpersTest extends UnitTestCase {
     self::envSet('INSTALL_NAME', 'Force Crystal');
 
     $this->assertSame($exit_code, run_installer(self::$sut, ['--first', 'second']));
-    $this->assertSame(['args' => ['--first', 'second'], 'cwd' => self::locationsRealpath(self::$sut), 'name' => 'Force Crystal', 'downloaded' => '1'], array_diff_key(self::stubInstallerRun(self::$sut), ['entries' => TRUE]));
+    $this->assertSame(['args' => ['--first', 'second'], 'cwd' => self::locationsRealpath(self::$sut), 'name' => 'Force Crystal', 'downloaded' => '1'], self::stubInstallerRun(self::$sut));
     $this->assertFalse(getenv('INSTALL_DOWNLOADED'), 'The variable for the installer of the template is left set.');
   }
 
@@ -1018,10 +1018,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, $installer_path, ['--first'])));
 
     self::assertDownloadOutput($output, TRUE);
-    $run = self::stubInstallerRun(self::$sut);
-    $this->assertSame(['--first'], $run['args']);
-    $this->assertIsArray($run['entries']);
-    $this->assertNotContains(basename($installer), $run['entries'], 'The installer of the template runs without the downloaded installer in the directory.');
+    $this->assertSame(['--first'], self::stubInstallerRun(self::$sut)['args']);
     $this->assertSame(self::stubInstaller(), File::read(self::$sut . '/.eddy/installer/install.php'));
     $this->assertSame(!$expected_removed, File::exists($installer_path));
   }
@@ -1299,7 +1296,7 @@ final class InstallHelpersTest extends UnitTestCase {
    *   The PHP code of the installer.
    */
   protected static function stubInstaller(int $exit_code = 0): string {
-    return sprintf('<?php file_put_contents("run.json", json_encode(["args" => array_slice($argv, 1), "cwd" => getcwd(), "name" => getenv("INSTALL_NAME"), "downloaded" => getenv("INSTALL_DOWNLOADED"), "entries" => scandir(".")])); exit(%d);', $exit_code);
+    return sprintf('<?php file_put_contents("run.json", json_encode(["args" => array_slice($argv, 1), "cwd" => getcwd(), "name" => getenv("INSTALL_NAME"), "downloaded" => getenv("INSTALL_DOWNLOADED")])); exit(%d);', $exit_code);
   }
 
   /**
@@ -1309,9 +1306,9 @@ final class InstallHelpersTest extends UnitTestCase {
    *   The directory the installer ran in.
    *
    * @return array<mixed>
-   *   The arguments, the working directory, the 'INSTALL_NAME' and
-   *   'INSTALL_DOWNLOADED' values and the entries of the working directory,
-   *   keyed 'args', 'cwd', 'name', 'downloaded' and 'entries'.
+   *   The arguments, the working directory and the 'INSTALL_NAME' and
+   *   'INSTALL_DOWNLOADED' values, keyed 'args', 'cwd', 'name' and
+   *   'downloaded'.
    */
   protected static function stubInstallerRun(string $dir): array {
     $run = json_decode(File::read($dir . '/run.json'), TRUE);

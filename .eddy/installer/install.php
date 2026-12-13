@@ -2323,19 +2323,14 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 
   $entries = array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
   $is_installer_in_dir = realpath(dirname($installer)) === realpath($dir);
+  // The installer of the template rewrites every file in the directory, this
+  // copy included.
   $installer_content = $is_installer_in_dir ? (string) file_get_contents($installer) : NULL;
 
   // An empty directory takes the download path again on the next run, so a
   // run that fails at any point restores it.
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
-
-    // The installer of the template rewrites every file in the directory and
-    // keeps the words that any of them uses, so this copy leaves first.
-    if ($is_installer_in_dir) {
-      unlink($installer);
-    }
-
     $exit_code = run_installer($dir, $args);
   }
   catch (\Exception $exception) {
@@ -2354,11 +2349,15 @@ function install_from_archive(string $dir, string $installer, array $args): int 
     return $exit_code;
   }
 
-  // The checksums describe the release installer, which left the directory.
+  // The checksums describe this installer, which goes with them.
   foreach (RELEASE_CHECKSUM_FILES as $file) {
     if (is_file($dir . DIRECTORY_SEPARATOR . $file)) {
       unlink($dir . DIRECTORY_SEPARATOR . $file);
     }
+  }
+
+  if ($is_installer_in_dir) {
+    unlink($installer);
   }
 
   return 0;
