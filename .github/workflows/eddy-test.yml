@@ -87,11 +87,15 @@ jobs:
 
       - name: Upgrade sqlite3 (Linux)
         if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'Linux'
+        env:
+          SQLITE_RELEASE_YEAR: 2024
+          SQLITE_VERSION: 3450300
+          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
         run: |
-          wget https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz -O /tmp/sqlite.tar.gz
-          echo "b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531  /tmp/sqlite.tar.gz" | sha256sum -c -
+          wget "https://www.sqlite.org/${SQLITE_RELEASE_YEAR}/sqlite-autoconf-${SQLITE_VERSION}.tar.gz" -O /tmp/sqlite.tar.gz
+          echo "${SQLITE_SHA256}  /tmp/sqlite.tar.gz" | sha256sum -c -
           tar -xzf /tmp/sqlite.tar.gz -C /tmp
-          cd /tmp/sqlite-autoconf-3450300
+          cd "/tmp/sqlite-autoconf-${SQLITE_VERSION}"
           ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
           make
           sudo make install
@@ -131,8 +135,11 @@ jobs:
 
       - name: Start Chromium (selenium backend, Linux only)
         if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
+        env:
+          # renovate: datasource=docker depName=selenium/standalone-chromium
+          SELENIUM_IMAGE: selenium/standalone-chromium:latest@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3
         run: |
-          docker run -d --name chromium -p 4444:4444 selenium/standalone-chromium:latest@sha256:8c5a8629c96104c0d73df94c6437af9ab9059c4e16aa32e35b330b7d77defe0b
+          docker run -d --name chromium -p 4444:4444 "${SELENIUM_IMAGE}"
           for _ in $(seq 1 30); do curl -s http://localhost:4444/status | grep -q '"ready": true' && break; sleep 1; done
           curl -s http://localhost:4444/status | grep -q '"ready": true' || { echo 'ERROR: Chromium failed to become ready after 30 seconds.'; exit 1; }
 
@@ -409,7 +416,10 @@ jobs:
         continue-on-error: ${{ vars.CI_YAMLLINT_IGNORE_FAILURE == '1' }}
 
       - name: Check coding standards with actionlint
-        run: docker run --rm -v "${GITHUB_WORKSPACE:-.}":/app --workdir /app kjanat/actionlint:1.17.0@sha256:d484cccadf56b6a356466ade9af4c8e05c5dce1badaf0a9ecd0d7639d68d9c92 -ignore 'SC2002:' -ignore 'SC2155:'
+        env:
+          # renovate: datasource=docker depName=kjanat/actionlint
+          ACTIONLINT_IMAGE: kjanat/actionlint:1.17.0@sha256:d484cccadf56b6a356466ade9af4c8e05c5dce1badaf0a9ecd0d7639d68d9c92
+        run: docker run --rm -v "${GITHUB_WORKSPACE:-.}":/app --workdir /app "${ACTIONLINT_IMAGE}" -ignore 'SC2002:' -ignore 'SC2155:'
         continue-on-error: ${{ vars.CI_ACTIONLINT_IGNORE_FAILURE == '1' }}
 
       - name: Check GitHub Actions security with Zizmor

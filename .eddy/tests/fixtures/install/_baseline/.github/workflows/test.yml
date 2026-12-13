@@ -190,11 +190,15 @@ jobs:
           persist-credentials: false
 
       - name: Upgrade sqlite3
+        env:
+          SQLITE_RELEASE_YEAR: 2024
+          SQLITE_VERSION: 3450300
+          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
         run: |
-          wget https://www.sqlite.org/2024/sqlite-autoconf-__VERSION__.tar.gz -O /tmp/sqlite.tar.gz
-          echo "b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531  /tmp/sqlite.tar.gz" | sha256sum -c -
+          wget "https://www.sqlite.org/${SQLITE_RELEASE_YEAR}/sqlite-autoconf-${SQLITE_VERSION}.tar.gz" -O /tmp/sqlite.tar.gz
+          echo "${SQLITE_SHA256}  /tmp/sqlite.tar.gz" | sha256sum -c -
           tar -xzf /tmp/sqlite.tar.gz -C /tmp
-          cd /tmp/sqlite-autoconf-__VERSION__
+          cd "/tmp/sqlite-autoconf-${SQLITE_VERSION}"
           ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
           make && sudo make install
           sudo ldconfig

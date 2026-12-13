@@ -54,6 +54,14 @@
             "groupSlug": "all"
         },
         {
+            "matchManagers": ["custom.regex"],
+            "matchDepNames": ["nodejs/release-keys"],
+            "groupName": "Node.js release keys",
+            "groupSlug": "node-release-keys",
+            "automerge": false,
+            "minimumReleaseAgeBehaviour": "timestamp-optional"
+        },
+        {
             "matchManagers": ["npm"],
             "matchDepTypes": ["dependencies"],
             "groupName": "runtime dependencies",
@@ -64,8 +72,17 @@
     "customManagers": [
         {
             "customType": "regex",
-            "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/", "/^\\.github/workflows/eddy-publish-devcontainer\\.yml$/", "/^\\.github/workflows/eddy-test\\.yml$/", "/^\\.eddy/tooling/src/eddy-[a-z-]+$/"],
-            "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:.*\\n)*?.*?(?:ENV|ARG|RUN)\\s+.*?version=(?<currentValue>[^\\s&]+)", "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z_]+_VERSION:\\s*(?<currentValue>\\S+)", "//\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\nconst\\s+[A-Z_]+_VERSION\\s*=\\s*'(?<currentValue>[^']+)';"]
+            "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/", "/^\\.github/workflows/audit\\.yml$/", "/^\\.github/workflows/eddy-publish-devcontainer\\.yml$/", "/^\\.github/workflows/eddy-test\\.yml$/", "/^\\.eddy/tooling/src/eddy-[a-z-]+$/"],
+            "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:\\s*#.*\\n)*?\\s*(?:ENV|ARG|RUN)\\s+.*?version=(?<currentValue>[^\\s&]+)(?: && \\\\\\n\\s*sha256=(?<currentDigest>[0-9a-f]{64}))?", "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z_]+_VERSION:\\s*(?<currentValue>\\S+)(?:\\n\\s*[A-Z0-9_]+_SHA256:\\s*(?<currentDigest>[0-9a-f]{64}))?", "#\\s*renovate:\\s*datasource=(?<datasource>docker)\\s+depName=(?<depName>\\S+)\\s*\\n(?:\\s*#.*\\n)*?\\s*[A-Z_]+_IMAGE:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[0-9a-f]{64})", "//\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\nconst\\s+[A-Z_]+_VERSION\\s*=\\s*'(?<currentValue>[^']+)';"]
+        },
+        {
+            "customType": "regex",
+            "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/"],
+            "matchStrings": ["\\bkeys=(?<currentDigest>[0-9a-f]{40})\\b"],
+            "currentValueTemplate": "main",
+            "depNameTemplate": "nodejs/release-keys",
+            "packageNameTemplate": "https://github.com/nodejs/release-keys",
+            "datasourceTemplate": "git-refs"
         }
     ]
 }

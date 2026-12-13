@@ -322,18 +322,22 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * Renovate finds every version that a '# renovate:' comment marks.
+   * Renovate finds every version and checksum that a 'renovate:' comment marks.
+   *
+   * A checksum pinned next to a version is captured as the digest of that
+   * version, so a version update also updates the checksum.
    *
    * @param string $file
    *   The file, relative to the repository root.
+   * @param int $expected_digests
+   *   The number of pinned checksums and image digests in the file that
+   *   Renovate updates.
+   * @param array<int, string> $untracked
+   *   The checksum variables that no Renovate datasource serves.
    */
   #[DataProvider('dataProviderRenovateTracksEveryVersion')]
-  public function testRenovateTracksEveryVersion(string $file): void {
-    $renovate = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
-    $this->assertIsArray($renovate);
-    $managers = array_values(array_filter((array) ($renovate['customManagers'] ?? []), static fn(mixed $manager): bool => is_array($manager) && ($manager['customType'] ?? NULL) === 'regex'));
-    $this->assertCount(1, $managers, 'renovate.json must hold 1 regex custom manager.');
-    $manager = $managers[0];
+  public function testRenovateTracksEveryVersion(string $file, int $expected_digests, array $untracked = []): void {
+    $manager = self::renovateCommentManager();
 
     $file_patterns = array_filter((array) ($manager['managerFilePatterns'] ?? []), static fn(mixed $pattern): bool => is_string($pattern) && preg_match('#' . str_replace('#', '\#', trim($pattern, '/')) . '#', $file) === 1);
     $this->assertNotSame([], $file_patterns, sprintf('The regex custom manager must read %s.', $file));
@@ -344,29 +348,69 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertGreaterThan(0, $comments);
 
     $values = [];
+    $digests = [];
 
     foreach ((array) ($manager['matchStrings'] ?? []) as $match_string) {
       $this->assertIsString($match_string);
       preg_match_all('~' . str_replace('~', '\~', $match_string) . '~', $content, $matches);
       $values = array_merge($values, $matches['currentValue']);
+      $digests = array_merge($digests, array_filter($matches['currentDigest'] ?? [], static fn(string $digest): bool => $digest !== ''));
     }
 
     $this->assertCount($comments, $values, sprintf('Every "# renovate:" comment in %s must mark a version that the custom manager finds.', $file));
 
     foreach ($values as $value) {
-      $this->assertMatchesRegularExpression('/^v?\d+(\.\d+)*$/', $value, 'The custom manager must read a version.');
+      $this->assertMatchesRegularExpression('/^(v?\d+(\.\d+)*|latest)$/', $value, 'The custom manager must read a version.');
+    }
+
+    preg_match_all('/^\s*(?<name>sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
+    $names = array_map(static fn(string $name): string => (string) preg_replace('/[=:].*$/', '', $name), $matches['name']);
+    $this->assertSame($untracked, array_values(array_intersect($names, $untracked)), sprintf('%s must pin every untracked checksum that the test lists.', $file));
+    $pins = count(array_diff($names, $untracked));
+    $this->assertSame($expected_digests, $pins, sprintf('%s must pin %d checksums and image digests that Renovate updates.', $file, $expected_digests));
+    $this->assertCount($pins, $digests, sprintf('Every checksum and image digest pinned in %s must follow a version that a "# renovate:" comment marks.', $file));
+
+    foreach ($digests as $digest) {
+      $this->assertMatchesRegularExpression('/^(sha256:)?[0-9a-f]{64}$/', $digest, 'The custom manager must read a SHA-256 digest.');
     }
   }
 
   public static function dataProviderRenovateTracksEveryVersion(): \Iterator {
-    yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile'];
-    yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml'];
-    yield 'test workflow' => ['.github/workflows/eddy-test.yml'];
-    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start'];
+    yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile', 2];
+    yield 'audit workflow' => ['.github/workflows/audit.yml', 1];
+    yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml', 2];
+    // sqlite.org has no Renovate datasource, and the version is the lowest
+    // that Drupal 12 supports.
+    yield 'test workflow' => ['.github/workflows/eddy-test.yml', 2, ['SQLITE_SHA256']];
+    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start', 0];
+  }
+
+  /**
+   * Renovate moves the commit of the Node.js release keys of the image.
+   */
+  public function testRenovateTracksNodeReleaseKeys(): void {
+    $renovate = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
+    $this->assertIsArray($renovate);
+    $managers = array_values(array_filter((array) ($renovate['customManagers'] ?? []), static fn(mixed $manager): bool => is_array($manager) && ($manager['depNameTemplate'] ?? NULL) === 'nodejs/release-keys'));
+    $this->assertCount(1, $managers, 'renovate.json must hold 1 regex custom manager for the Node.js release keys.');
+    $manager = $managers[0];
+
+    $this->assertSame('git-refs', $manager['datasourceTemplate'] ?? NULL);
+    $this->assertSame('https://github.com/nodejs/release-keys', $manager['packageNameTemplate'] ?? NULL);
+    $this->assertSame('main', $manager['currentValueTemplate'] ?? NULL);
+    $this->assertSame(['/^\.eddy/devcontainer/Dockerfile$/'], $manager['managerFilePatterns'] ?? NULL);
+
+    $dockerfile = File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile');
+    $match_strings = (array) ($manager['matchStrings'] ?? []);
+    $this->assertCount(1, $match_strings);
+    $this->assertIsString($match_strings[0]);
+    preg_match_all('~' . str_replace('~', '\~', $match_strings[0]) . '~', $dockerfile, $matches);
+    $this->assertCount(1, $matches['currentDigest'], 'The manager must find the release keys commit once.');
+    $this->assertStringContainsString('/nodejs/release-keys/${keys}/', $dockerfile, 'The image must download the keyring of the pinned commit.');
   }
 
   public function testTestWorkflowInstallsImageAhoy(): void {
-    $found = preg_match('#depName=ahoy-cli/ahoy .*\nRUN version=(\d+\.\d+\.\d+) #', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
+    $found = preg_match('#depName=ahoy-cli/ahoy\n(?:\#.*\n)*RUN version=v(\d+\.\d+\.\d+) #', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
     $this->assertSame(1, $found, 'The image must install a pinned Ahoy release.');
     $image_version = $matches[1];
 
@@ -428,7 +472,7 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertArrayNotHasKey('features', self::devcontainer(), 'The image must install Ahoy, so the dev container needs no feature.');
 
     $dir = self::rootDir() . '/.eddy/devcontainer';
-    $this->assertMatchesRegularExpression('#depName=ahoy-cli/ahoy .*\nRUN version=\d+\.\d+\.\d+ #', File::read($dir . '/Dockerfile'), 'The image must install a Renovate-tracked Ahoy release.');
+    $this->assertMatchesRegularExpression('#depName=ahoy-cli/ahoy\nRUN version=v\d+\.\d+\.\d+ #', File::read($dir . '/Dockerfile'), 'The image must install a Renovate-tracked Ahoy release.');
     $this->assertStringContainsString('for tool in ahoy ', File::read($dir . '/goss.yaml'), 'The image test must find Ahoy.');
   }
 
@@ -591,6 +635,30 @@ final class DevcontainerTest extends UnitTestCase {
    */
   protected static function devcontainer(): array {
     return self::jsonc(File::read(self::$sut . '/.devcontainer/devcontainer.json'));
+  }
+
+  /**
+   * Read the regex custom manager that reads the '# renovate:' comments.
+   *
+   * The other regex managers name their dependency with templates.
+   *
+   * @return array<mixed>
+   *   The manager.
+   */
+  protected static function renovateCommentManager(): array {
+    $renovate = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
+
+    if (!is_array($renovate)) {
+      self::fail('renovate.json does not parse to an object.');
+    }
+
+    $managers = array_values(array_filter((array) ($renovate['customManagers'] ?? []), static fn(mixed $manager): bool => is_array($manager) && ($manager['customType'] ?? NULL) === 'regex' && !array_key_exists('datasourceTemplate', $manager)));
+
+    if (count($managers) !== 1) {
+      self::fail('renovate.json must hold 1 regex custom manager that reads the datasource from a "# renovate:" comment.');
+    }
+
+    return $managers[0];
   }
 
   /**

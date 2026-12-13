@@ -50,12 +50,27 @@ RUN apt-get update -qq && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# Install PIE, the PHP Foundation's extension installer, which builds pcov in
+# the next step and stays on PATH for other extensions. The release assets
+# can be replaced after publication, so the checksum of 'pie.phar' is pinned.
+# Renovate updates the checksum with the version.
+# @see https://github.com/php/pie/releases
+# renovate: datasource=github-release-attachments depName=php/pie
+RUN version=1.6.4 && \
+    sha256=16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d && \
+    curl -fsSL -o /tmp/pie.phar "https://github.com/php/pie/releases/download/${version}/pie.phar" && \
+    echo "${sha256}  /tmp/pie.phar" | sha256sum -c - && \
+    install -m 0755 /tmp/pie.phar /usr/local/bin/pie && \
+    rm /tmp/pie.phar && \
+    pie --version
+
 # Install the gd extension, which Drupal core requires and the base image
 # leaves out, zip, which Composer unpacks dist archives with and extensions
 # may require, and pcov, which collects the code coverage of 'test'. The build
 # headers are purged once the extensions are built, and only the libraries
-# that the extensions link to stay installed. PECL signs no package, so the
-# checksum of the pcov package is pinned, and a new version needs its own.
+# that the extensions link to stay installed. PIE builds pcov from the commit
+# that Packagist lists for the release, and downloads it with 1 GitHub API
+# call. It needs the zip extension to unpack the download.
 # @see https://github.com/krakjoe/pcov/tags
 # renovate: datasource=github-tags depName=krakjoe/pcov extractVersion=^v(?<version>.*)$
 # hadolint ignore=DL3008
@@ -65,10 +80,7 @@ RUN version=1.0.12 && \
     apt-get install -y --no-install-recommends libfreetype-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev && \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
     docker-php-ext-install -j"$(nproc)" gd zip && \
-    curl -fsSL -o "/tmp/pcov-${version}.tgz" "https://pecl.php.net/get/pcov-${version}.tgz" && \
-    echo "23255c8c9335a9636ccb743f5302436a97a582a0bbde9869485be911bbc15da8  /tmp/pcov-${version}.tgz" | sha256sum -c - && \
-    pecl install "/tmp/pcov-${version}.tgz" && \
-    rm "/tmp/pcov-${version}.tgz" && \
+    pie install --no-interaction --skip-enable-extension "pecl/pcov:${version}" && \
     docker-php-ext-enable pcov && \
     apt-mark auto '.*' > /dev/null && \
     printf '%s\n' "${saved}" | xargs -r apt-mark manual > /dev/null && \
@@ -77,14 +89,17 @@ RUN version=1.0.12 && \
       | sort -u | xargs -r dpkg-query --search | cut -d: -f1 | sort -u | xargs -r apt-mark manual > /dev/null && \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/* /tmp/pear ~/.pearrc
+    rm -rf /var/lib/apt/lists/* ~/.config/pie ~/.cache/composer ~/.composer/.htaccess && \
+    find ~ -maxdepth 1 \( -name .cache -o -name .config \) -type d -empty -delete
 
 # Install Node.js, the major version that the CI of a project runs. The C
 # headers stay out: node-gyp downloads the headers of the running version.
 # The checksums file is verified against the keyring of the active Node.js
 # releasers, pinned to a commit of nodejs/release-keys, so a release signed by
-# a releaser who joins later fails until the commit moves. 'gpg --decrypt'
-# also passes a message with no signature, so the step needs a VALIDSIG line.
+# a releaser who joins later fails until the commit moves. A regex manager of
+# its own in 'renovate.json' moves the commit, as it has no version to follow.
+# 'gpg --decrypt' also passes a message with no signature, so the step needs a
+# VALIDSIG line.
 # @see https://nodejs.org/download/release/
 # @see https://github.com/nodejs/release-keys
 # renovate: datasource=node depName=node versioning=node
@@ -111,23 +126,24 @@ RUN version=22.24.0 && \
     npm --version
 
 # Install Ahoy, the command wrapper of a project's '.ahoy.yml'. The release
-# asset downloads with no GitHub API call, so no rate limit applies. The
-# release assets can be replaced after publication, so the checksum of each
-# architecture is pinned here, and a new version needs its own checksums.
+# assets download with no GitHub API call, so no rate limit applies. The
+# release assets can be replaced after publication, so the checksum of the
+# release's checksums file is pinned, and the binary is checked against that
+# file. Renovate updates the checksum with the version, which is the release
+# tag, as Renovate looks the release up by its tag.
 # @see https://github.com/ahoy-cli/ahoy/releases
-# renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
-RUN version=3.0.2 && \
-    arch="$(dpkg --print-architecture)" && \
-    case "${arch}" in \
-      amd64) sha256=50b9e33d243ba7e654d09a9ae48842c183026faeda570671751503cadb96aaa2 ;; \
-      arm64) sha256=207814735199a01e5bcf68d27ea4db5d7cf16f9f7a83c76445cc24deb12c956e ;; \
-      *) echo "No Ahoy checksum for ${arch}." >&2 && exit 1 ;; \
-    esac && \
-    file="ahoy-bin-linux-${arch}-static" && \
-    curl -fsSL -o "/tmp/${file}" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/${file}" && \
-    echo "${sha256}  /tmp/${file}" | sha256sum -c - && \
+# renovate: datasource=github-release-attachments depName=ahoy-cli/ahoy
+RUN version=v3.0.2 && \
+    sha256=8c6b75ca3ef763febed31a9ec85b7e1fd5ab4c3921abdd611ccf30ba1c9cf835 && \
+    base="https://github.com/ahoy-cli/ahoy/releases/download/${version}" && \
+    sums="ahoy_${version#v}_checksums.txt" && \
+    file="ahoy-bin-linux-$(dpkg --print-architecture)-static" && \
+    curl -fsSL -o "/tmp/${sums}" "${base}/${sums}" && \
+    echo "${sha256}  /tmp/${sums}" | sha256sum -c - && \
+    curl -fsSL -o "/tmp/${file}" "${base}/${file}" && \
+    grep " ${file}\$" "/tmp/${sums}" | sed "s| ${file}\$| /tmp/${file}|" | sha256sum -c - && \
     install -m 0755 "/tmp/${file}" /usr/local/bin/ahoy && \
-    rm "/tmp/${file}"
+    rm "/tmp/${sums}" "/tmp/${file}"
 
 # Install cloudflared, for the public tunnel that 'CLOUDFLARE_TUNNEL=1' opens,
 # from Cloudflare's signed package repository. The repository serves only the

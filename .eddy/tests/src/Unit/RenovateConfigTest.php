@@ -49,7 +49,13 @@ final class RenovateConfigTest extends UnitTestCase {
       $this->assertArrayNotHasKey('minimumReleaseAge', $rule, 'No package rule may shorten the release age.');
 
       if (array_key_exists('minimumReleaseAgeBehaviour', $rule)) {
-        $this->assertSame(['matchDatasources' => ['docker'], 'minimumReleaseAgeBehaviour' => 'timestamp-optional'], $rule, 'Only the docker datasource, which has release timestamps on Docker Hub alone, may skip the timestamp check.');
+        // Git refs have no timestamps, so the keyring commit skips the check
+        // and waits for a review instead.
+        $allowed = [
+          ['matchDatasources' => ['docker'], 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
+          ['matchManagers' => ['custom.regex'], 'matchDepNames' => ['nodejs/release-keys'], 'groupName' => 'Node.js release keys', 'groupSlug' => 'node-release-keys', 'automerge' => FALSE, 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
+        ];
+        $this->assertContains($rule, $allowed, 'Only the docker datasource, which has release timestamps on Docker Hub alone, and the Node.js release keys, which are reviewed by hand, may skip the timestamp check.');
       }
     }
   }
@@ -130,6 +136,23 @@ final class RenovateConfigTest extends UnitTestCase {
     yield 'dev container tool release' => [
       ['manager' => 'custom.regex', 'datasource' => 'github-tags', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'major', 'currentValue' => '1.0.12'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    yield 'dev container tool release with a pinned checksum' => [
+      ['manager' => 'custom.regex', 'datasource' => 'github-release-attachments', 'depType' => '', 'depName' => 'php/pie', 'updateType' => 'minor', 'currentValue' => '1.6.4'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
+    ];
+
+    yield 'workflow image digest' => [
+      ['manager' => 'custom.regex', 'datasource' => 'docker', 'depType' => '', 'depName' => 'kjanat/actionlint', 'updateType' => 'digest', 'currentValue' => '1.17.0'],
+      ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
+    ];
+
+    // The keyring decides which releasers the image trusts, so a change to
+    // it is reviewed rather than merged with the other updates.
+    yield 'dev container Node.js release keys' => [
+      ['manager' => 'custom.regex', 'datasource' => 'git-refs', 'depType' => '', 'depName' => 'nodejs/release-keys', 'updateType' => 'digest', 'currentValue' => 'main'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'node-release-keys', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
     ];
 
     yield 'dev container feature' => [
