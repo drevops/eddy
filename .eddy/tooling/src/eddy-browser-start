@@ -175,7 +175,7 @@ function chromedriver_start(string $port, string $root): void {
 
   NOTE('Waiting for chromedriver to be ready.');
 
-  if (webdriver_wait_ready($port, 'chromedriver')) {
+  if (webdriver_wait_ready($port, 'chromedriver', $binary)) {
     PASS('chromedriver is ready on port %s.', $port);
 
     return;
@@ -301,25 +301,28 @@ function webdriver_reusable(string $port, string $backend): bool {
  * Check whether the server on the port belongs to the backend.
  *
  * A Selenium server belongs when a container of the Docker daemon publishes
- * the port, whatever its name. A chromedriver belongs when a process that
- * listens on the port runs a 'chromedriver' executable.
+ * the port, whatever its name. A chromedriver belongs when a process of the
+ * current user listens on the port and runs a 'chromedriver' executable, or
+ * the binary that 'eddy-browser-start' launched.
  *
- * 'lsof' lists only the processes of the current user. Windows hides the
- * command line of another user's process. So a server of another user does
- * not belong. Without 'lsof', a listening socket of the current user in
- * '/proc/net/tcp' or '/proc/net/tcp6' belongs.
+ * 'ps' prints the command line unquoted, so a 'chromedriver' path with spaces
+ * matches only as the launched binary. Windows hides the command line of
+ * another user's process. Without 'lsof', a listening socket of the current
+ * user in '/proc/net/tcp' or '/proc/net/tcp6' belongs.
  *
  * @param string $port
  *   The WebDriver port.
  * @param string $backend
  *   The backend: 'chromedriver' or 'selenium'.
+ * @param string $binary
+ *   The chromedriver binary that this run launched, or '' for none.
  *
  * @return bool
  *   TRUE when the server on the port belongs to the backend.
  *
  * @phpstan-impure
  */
-function webdriver_owned(string $port, string $backend): bool {
+function webdriver_owned(string $port, string $backend, string $binary = ''): bool {
   if ($backend === 'selenium') {
     return trim((string) shell_exec(sprintf('docker ps -q --filter %s 2>%s', escapeshellarg('publish=' . $port), null_device()))) !== '';
   }
@@ -329,12 +332,35 @@ function webdriver_owned(string $port, string $backend): bool {
   }
 
   foreach (port_listener_pids($port) as $pid) {
-    if (is_chromedriver_command(process_command($pid))) {
+    $command = process_command($pid);
+    $launched = $binary !== '' && ($command === $binary || str_starts_with($command, $binary . ' '));
+
+    if (($launched || is_chromedriver_command($command)) && process_owned_by_current_user($pid)) {
       return TRUE;
     }
   }
 
   return FALSE;
+}
+
+/**
+ * Check whether a process belongs to the current user.
+ *
+ * Windows has no user ID to compare, and neither has a host without the posix
+ * extension. On both, a process counts as the current user's.
+ *
+ * @param int $pid
+ *   The process ID.
+ *
+ * @return bool
+ *   TRUE when 'ps' reports the user ID of the current user for the process.
+ */
+function process_owned_by_current_user(int $pid): bool {
+  if (is_windows() || !function_exists('posix_geteuid')) {
+    return TRUE;
+  }
+
+  return trim((string) shell_exec(sprintf('ps -o uid= -p %d 2>/dev/null', $pid))) === (string) posix_geteuid();
 }
 
 /**
@@ -380,17 +406,19 @@ function port_listened_by_current_user(string $port): bool {
  *   The WebDriver port.
  * @param string $backend
  *   The backend: 'chromedriver' or 'selenium'.
+ * @param string $binary
+ *   The chromedriver binary that this run launched, or '' for none.
  *
  * @return bool
  *   TRUE once the server on the port is of the backend and accepts sessions,
  *   FALSE when no probe succeeds within the 30 seconds.
  */
-function webdriver_wait_ready(string $port, string $backend): bool {
+function webdriver_wait_ready(string $port, string $backend, string $binary = ''): bool {
   for ($i = 0; $i < 30; $i++) {
     // A chromedriver that cannot bind the port exits, so a server that
     // answers in its place must not pass for it. A container that
     // 'docker run' started holds the port it published.
-    if (webdriver_ready($port, $backend) && ($backend === 'selenium' || webdriver_owned($port, $backend))) {
+    if (webdriver_ready($port, $backend) && ($backend === 'selenium' || webdriver_owned($port, $backend, $binary))) {
       return TRUE;
     }
 
