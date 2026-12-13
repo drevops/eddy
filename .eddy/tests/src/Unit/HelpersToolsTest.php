@@ -51,7 +51,7 @@ final class HelpersToolsTest extends UnitTestCase {
   ];
 
   public function testAssetsDir(): void {
-    $this->assertSame(self::toolingDir() . '/assets', assets_dir());
+    $this->assertSame(self::toolingDir() . '/assets', self::locationsRealpath(assets_dir()));
   }
 
   public function testAssetFiles(): void {
@@ -161,7 +161,7 @@ final class HelpersToolsTest extends UnitTestCase {
    *   The files the project has.
    * @param array<int, string> $tooling_files
    *   The files the tooling ships.
-   * @param array<string, array{0: string, 1: bool}> $overrides
+   * @param array<string, array{0: string|null, 1: bool}> $overrides
    *   The expected source and render flag of each file that doesn't come from
    *   the tooling's generic copy, keyed by destination. A NULL source leaves
    *   the file out.

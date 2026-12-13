@@ -35,7 +35,7 @@ parameters:
     - vendor/*
     - node_modules/*
     - ../*/node_modules/*
-    - web/modules/custom/your_extension/install.php
+    - web/*/custom/your_extension/install.php
 
   ignoreErrors:
     -

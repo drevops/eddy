@@ -330,7 +330,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'unordered' => [['12', '10'], 'core_version_requirement: ^10 || ^12'];
   }
 
-
   /**
    * @param array<int|string> $majors
    */
@@ -411,6 +410,7 @@ final class InstallHelpersTest extends UnitTestCase {
       ['test.info.yml' => $info('^10 || ^11'), 'README.md' => $readme('8.3', '8.4')],
     ];
   }
+
   /**
    * @param array<string> $majors
    * @param array<string, string> $files
@@ -674,9 +674,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'uppercase' => ['Force_Crystal', 'Machine name must start with a lowercase letter and contain only lowercase letters, digits, and underscores.'];
     yield 'leading digit' => ['2crystal', 'Machine name must start with a lowercase letter and contain only lowercase letters, digits, and underscores.'];
   }
-
-
-
 
   #[DataProvider('dataProviderTemplateVersion')]
   public function testTemplateVersion(string $describe, ?string $expected): void {
@@ -1476,6 +1473,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'some npm tools' => [['eslint', 'stylelint', 'cspell'], $agents];
     yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], "- `DEBUG` - Stream the output (Composer, Drush)\n"];
   }
+
   #[DataProvider('dataProviderRemoveRenovateManager')]
   public function testRemoveRenovateManager(string $manager, ?string $content, ?string $expected): void {
     chdir(self::$sut);
@@ -2544,7 +2542,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'empty file' => ['', ''];
     yield 'no file' => [NULL, NULL];
   }
-
 
   /**
    * @param array<string, string> $files

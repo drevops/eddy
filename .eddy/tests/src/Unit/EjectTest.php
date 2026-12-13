@@ -48,7 +48,7 @@ final class EjectTest extends UnitTestCase {
   public static function dataProviderEject(): \Iterator {
     yield 'module' => ['module', 'phpcs.xml', '<file>web/modules/custom</file>', '<file>web/themes/custom</file>'];
     yield 'theme' => ['theme', 'phpcs.xml', '<file>web/themes/custom</file>', '<file>web/modules/custom</file>'];
-    yield 'machine name' => ['module', 'phpstan.neon', 'web/modules/custom/force_crystal/install.php', 'your_extension'];
+    yield 'machine name' => ['module', 'phpstan.neon', 'web/*/custom/force_crystal/install.php', 'your_extension'];
     yield 'npm manifest' => ['theme', 'package.json', '"name": "@drupal/force_crystal"', 'web/modules/custom'];
     yield 'dev manifest' => ['module', 'composer.dev.json', '"drupal/coder"', 'drevops/eddy-tooling'];
   }

@@ -14,7 +14,6 @@ use Symfony\Component\Yaml\Yaml;
 use function get_files;
 use function main;
 use function process;
-use function tool_options;
 
 /**
  * In-process tests for the high-level orchestration functions in install.php.
@@ -1722,6 +1721,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'commit after a release' => ['5.0.0-3-g1a2b3c4', '5.0.0-3-g1a2b3c4'];
     yield 'unknown' => [NULL, ''];
   }
+
   /**
    * @param class-string<\Throwable> $exception
    *   The expected exception class.

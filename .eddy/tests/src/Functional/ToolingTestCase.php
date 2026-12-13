@@ -47,14 +47,19 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     $this->assertDirectoryContainsString(self::$sut, 'scaffold');
 
     // Drupal 12 requires PHP 8.5, so the project builds Drupal 11, which
-    // runs on every PHP version that the tests support.
+    // runs on every PHP version that the tests support. Symfony Process passes
+    // '$_ENV' to the commands it runs, and drops a variable that 'putenv()'
+    // alone sets.
     self::envSet('DRUPAL_VERSION', '11');
+    $_ENV['DRUPAL_VERSION'] = '11';
   }
 
   /**
    * {@inheritdoc}
    */
   protected function tearDown(): void {
+    unset($_ENV['DRUPAL_VERSION']);
+
     self::webserverStop(self::$sut, self::webserverPort());
     sleep(1);
 

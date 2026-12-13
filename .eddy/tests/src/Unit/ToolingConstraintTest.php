@@ -12,9 +12,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests that the tooling constraint allows only releases the template can use.
  *
  * A checkout keeps the tooling release it installed until the constraint in
- * 'scripts/eddy-tooling' changes, so it can hold any release that the constraint
- * allows, down to the lowest. Every command and 'eddy-info' field that the
- * template calls has to ship in that lowest release.
+ * 'scripts/eddy-tooling' changes, so it can hold any release that the
+ * constraint allows, down to the lowest. Every command and 'eddy-info' field
+ * that the template calls has to ship in that lowest release.
  *
  * The other tests install the in-tree package, so they pass while the lowest
  * release lacks a call.

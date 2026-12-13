@@ -442,8 +442,8 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $output = $this->runMain(0);
 
-    $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ' . self::constraint() . '.', $output);
-    $this->assertSame(['require' => ['drevops/eddy-tooling' => self::constraint()]], json_decode(File::read('vendor/eddy-tooling.json'), TRUE));
+    $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ' . self::toolingConstraint() . '.', $output);
+    $this->assertSame(['require' => ['drevops/eddy-tooling' => self::toolingConstraint()]], json_decode(File::read('vendor/eddy-tooling.json'), TRUE));
   }
 
   public static function dataProviderDefaultConstraint(): \Iterator {
@@ -451,15 +451,6 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'no require-dev' => ['{}'];
     yield 'require-dev is not a map' => ['{"require-dev": "drevops/eddy-tooling"}'];
     yield 'no constraint' => ['{"require-dev": {"drupal/coder": "^8"}}'];
-  }
-
-  /**
-   * Read the default constraint of the tooling installer.
-   */
-  protected static function constraint(): string {
-    $constraint = constant('DrevOps\Eddy\ToolingInstaller\CONSTRAINT');
-
-    return is_string($constraint) ? $constraint : '';
   }
 
   public function testComposerFailure(): void {

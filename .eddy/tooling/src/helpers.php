@@ -2609,7 +2609,7 @@ const TOOL_CONFIG_FILES = [
  *   The path to the 'assets' directory of the tooling package.
  */
 function assets_dir(): string {
-  return dirname(__DIR__) . '/assets';
+  return __DIR__ . '/../assets';
 }
 
 /**
@@ -2678,7 +2678,7 @@ function dev_manifest(array $dev_manifest, string $base_file): array {
 function dev_removals(array $dev_manifest): array {
   $require_dev = is_array($dev_manifest['require-dev'] ?? NULL) ? $dev_manifest['require-dev'] : [];
 
-  return array_values(array_map(strval(...), array_keys(array_filter($require_dev, static fn(mixed $constraint): bool => $constraint === FALSE))));
+  return array_map(strval(...), array_keys(array_filter($require_dev, static fn(mixed $constraint): bool => $constraint === FALSE)));
 }
 
 /**
