@@ -60,8 +60,9 @@ final class InfoTest extends UnitTestCase {
     });
 
     // The files of the tooling stay on disk, so the managed file list holds
-    // the real assets.
-    $this->mockFunction('is_file', fn(string $path): bool => $files[$path] ?? (str_starts_with($path, self::assetsDir() . '/') && \is_file($path)));
+    // the real assets. Windows paths mix both separators.
+    $assets_prefix = str_replace('\\', '/', self::assetsDir() . '/');
+    $this->mockFunction('is_file', fn(string $path): bool => $files[$path] ?? (str_starts_with(str_replace('\\', '/', $path), $assets_prefix) && \is_file($path)));
     $this->mockFunction('is_dir', fn(string $path): bool => $files[$path] ?? FALSE);
     $this->mockFunction('glob', fn(): array => $info_files);
     $this->mockFunction('file_get_contents', fn(string $file): string => $file_contents[$file] ?? '');
