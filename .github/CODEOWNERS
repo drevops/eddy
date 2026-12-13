@@ -2,10 +2,17 @@
 # installer or its line endings needs a review from a code owner, because the
 # workflows check the installer and a pull request runs its own copy of them.
 # The tooling ships to every project through its releases, which hold
-# '.eddy/tooling/' as merged.
+# '.eddy/tooling/' as merged. The dev container images, the release check and
+# the installer stamp ship too, and 'scripts/eddy-tooling' runs in every
+# project.
 /.github/workflows/ @AlexSkrypnyk
 /.eddy/ci/ @AlexSkrypnyk
 /.eddy/tooling/ @AlexSkrypnyk
+/.eddy/devcontainer/ @AlexSkrypnyk
+/.eddy/installer/ @AlexSkrypnyk
+/.eddy/docs/src/installer.js @AlexSkrypnyk
+/.eddy/docs/scripts/stamp-installer.mjs @AlexSkrypnyk
+/scripts/eddy-tooling @AlexSkrypnyk
 /.github/CODEOWNERS @AlexSkrypnyk
 /install.php @AlexSkrypnyk
 /.gitattributes @AlexSkrypnyk

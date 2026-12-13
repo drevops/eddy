@@ -29,6 +29,19 @@ final class BrowserStartTest extends UnitTestCase {
 
   protected string $installLogContent = "chromedriver@150.0.7871.129 /cache/chromedriver\n";
 
+  protected const int UID = 1000;
+
+  protected bool $posixAvailable = TRUE;
+
+  /**
+   * The '/proc/net/tcp' table that a host without 'lsof' reads.
+   *
+   * A socket of the current user listens on both ports the tests resolve, so
+   * a server that answers there belongs to the backend. A test replaces it to
+   * remove the socket or give it to another user.
+   */
+  protected string $procNetTcp = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n   0: 0100007F:115C 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1 0000000000000000 100 0 0 10 0\n   1: 0100007F:115D 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12346 1 0000000000000000 100 0 0 10 0\n";
+
   /**
    * The '/status' response body of each probe, or FALSE for no answer.
    *
@@ -66,15 +79,22 @@ final class BrowserStartTest extends UnitTestCase {
 
     // Nothing listens on either port the tests resolve, and neither has a
     // Selenium container. A test replaces these outputs to add either.
-    $this->mockPortListeners('4444', [], self::seleniumContainerOutputs('4444', NULL));
-    $this->mockPortListeners('4445', [], self::seleniumContainerOutputs('4445', NULL));
+    $this->mockPortListeners('4444', [], self::seleniumContainerOutputs('4444', NULL) + [self::seleniumPublishCommand('4444') => '']);
+    $this->mockPortListeners('4445', [], self::seleniumContainerOutputs('4445', NULL) + [self::seleniumPublishCommand('4445') => '']);
 
     // The mocked '.env' supplies port 4444, so the port resolves without the
     // free-port probe.
-    $this->mockIsFile(['.env' => TRUE, '.chromedriver/install.log' => TRUE]);
+    $this->mockIsFile(['.env' => TRUE, '.chromedriver/install.log' => TRUE, '/proc/net/tcp' => TRUE, '/proc/net/tcp6' => FALSE]);
+    // Windows has no posix extension, so its presence is mocked too.
+    $this->mockFunction('function_exists', fn(string $function): bool => $function === 'posix_geteuid' ? $this->posixAvailable : \function_exists($function));
+    $this->mockFunction('posix_geteuid', fn(): int => self::UID);
     $this->mockFunction('file_get_contents', function (string $file): string|false {
       if ($file === '.env') {
         return $this->envFileContent;
+      }
+
+      if ($file === '/proc/net/tcp') {
+        return $this->procNetTcp;
       }
 
       if (str_contains($file, 'install.log')) {
@@ -130,6 +150,7 @@ final class BrowserStartTest extends UnitTestCase {
     }
 
     $this->mockCommandPaths($commands_available);
+    $this->mockSeleniumPublished('4444');
     $this->mockStatus([$backend ?? 'chromedriver']);
 
     $output = $this->runBrowserStart();
@@ -156,6 +177,7 @@ final class BrowserStartTest extends UnitTestCase {
     $this->mockChrome(FALSE);
     $this->mockCommandPaths(['docker' => '/usr/bin/docker', 'google-chrome' => '/usr/bin/google-chrome', 'chromedriver' => '/usr/local/bin/chromedriver']);
     $this->mockVersions('Google Chrome 150.0.7871.129', 'ChromeDriver 150.0.7871.129 (abc)');
+    $this->mockSeleniumPublished('4444');
     $this->mockStatusBodies([$body]);
     $commands = [];
     $this->recordPassthru($commands);
@@ -328,6 +350,7 @@ final class BrowserStartTest extends UnitTestCase {
     self::envSet('WEBDRIVER_BACKEND', $backend);
     $this->mockCommandPaths(['docker' => '/usr/bin/docker']);
     $this->mockPortListeners('4444', $listeners, self::seleniumContainerOutputs('4444', $container));
+    $this->mockSeleniumPublished('4444');
     $this->mockStatus([$backend]);
     $commands = [];
     $this->recordPassthru($commands);
@@ -345,6 +368,108 @@ final class BrowserStartTest extends UnitTestCase {
     yield 'chromedriver of another project' => ['chromedriver', $driver, NULL, 'chromedriver is already running on port 4444'];
     yield 'container of another project' => ['selenium', $docker, '/www/other', 'Selenium is already running on port 4444'];
     yield 'container started under another name' => ['selenium', $docker, NULL, 'Selenium is already running on port 4444'];
+  }
+
+  /**
+   * A chromedriver of the current user that 'lsof' lists is reused, whichever
+   * project started it.
+   */
+  public function testBrowserStartReusesChromedriverOfThisUser(): void {
+    $this->mockCommandPaths(['lsof' => '/usr/sbin/lsof']);
+    $this->mockPortListeners('4444', [5678 => ['/usr/bin/chromedriver --port=4444', '/www/other']]);
+    $this->mockStatus(['chromedriver']);
+    $commands = [];
+    $this->recordPassthru($commands);
+
+    $output = $this->runBrowserStart();
+
+    $this->assertStringContainsString('chromedriver is already running on port 4444', $output);
+    $this->assertSame([], $commands, 'A chromedriver of the current user must be reused.');
+  }
+
+  /**
+   * A server that answers like the backend but does not belong to it fails
+   * the command and is left running.
+   *
+   * @param array<string, string> $commands_available
+   *   Command name => resolved path for the commands that are present.
+   * @param array<int, array{0: string, 1: string}> $listeners
+   *   The command line and the working directory of each process listening on
+   *   the port that 'lsof' lists, keyed by process ID.
+   */
+  #[DataProvider('dataProviderBrowserStartFailsWhenServerDoesNotBelongToBackend')]
+  public function testBrowserStartFailsWhenServerDoesNotBelongToBackend(string $backend, array $commands_available, array $listeners, string $expected): void {
+    self::envSet('WEBDRIVER_BACKEND', $backend);
+    $this->mockCommandPaths($commands_available);
+    $this->mockPortListeners('4444', $listeners);
+    $this->mockStatus([$backend]);
+    $commands = [];
+    $this->recordPassthru($commands);
+
+    $output = $this->runBrowserStart(1);
+
+    $this->assertStringContainsString($expected, $output);
+    $this->assertStringNotContainsString('already running', $output);
+    $this->assertSame([], $commands, 'A server that does not belong to the backend must not be stopped, removed or replaced.');
+  }
+
+  public static function dataProviderBrowserStartFailsWhenServerDoesNotBelongToBackend(): \Iterator {
+    $lsof = ['lsof' => '/usr/sbin/lsof'];
+    $chromedriver = 'Port 4444 answers as chromedriver, but no chromedriver process that this user runs holds it. Stop the server on the port, or set WEBDRIVER_PORT in .env to a free port.';
+    $selenium = 'Port 4444 answers as selenium, but no Docker container that this user runs holds it. Stop the server on the port, or set WEBDRIVER_PORT in .env to a free port.';
+
+    yield 'chromedriver backend, server of another user' => ['chromedriver', $lsof, [], $chromedriver];
+    yield 'chromedriver backend, process that is not chromedriver' => ['chromedriver', $lsof, [5678 => ['/usr/bin/python3 fake-driver.py', '/www/other']], $chromedriver];
+    yield 'selenium backend, no container publishes the port' => ['selenium', ['docker' => '/usr/bin/docker'], [], $selenium];
+  }
+
+  /**
+   * Without 'lsof', a chromedriver answer belongs to the backend only when a
+   * listening socket of the current user holds the port.
+   */
+  #[DataProvider('dataProviderBrowserStartWithoutLsofChecksSocketOwner')]
+  public function testBrowserStartWithoutLsofChecksSocketOwner(string $proc_net_tcp, bool $posix, bool $expected_reused): void {
+    $this->procNetTcp = $proc_net_tcp;
+    $this->posixAvailable = $posix;
+
+    $this->mockCommandPaths([]);
+    $this->mockStatus(['chromedriver']);
+    $commands = [];
+    $this->recordPassthru($commands);
+
+    $output = $this->runBrowserStart($expected_reused ? NULL : 1);
+
+    $this->assertStringContainsString($expected_reused ? 'chromedriver is already running on port 4444' : 'Port 4444 answers as chromedriver, but no chromedriver process that this user runs holds it.', $output);
+    $this->assertSame([], $commands);
+  }
+
+  public static function dataProviderBrowserStartWithoutLsofChecksSocketOwner(): \Iterator {
+    $socket = static fn(string $port, string $state, int $uid): string => sprintf("  sl  local_address rem_address   st\n   0: 0100007F:%s 00000000:0000 %s 00000000:00000000 00:00000000 00000000 %5d        0 12345\n", $port, $state, $uid);
+
+    yield 'socket of the current user' => [$socket('115C', '0A', self::UID), TRUE, TRUE];
+    yield 'socket of another user' => [$socket('115C', '0A', 1001), TRUE, FALSE];
+    yield 'socket that does not listen' => [$socket('115C', '01', self::UID), TRUE, FALSE];
+    yield 'socket on another port' => [$socket('115D', '0A', self::UID), TRUE, FALSE];
+    yield 'no socket table' => ['', TRUE, FALSE];
+    yield 'no posix extension' => [$socket('115C', '0A', self::UID), FALSE, FALSE];
+  }
+
+  /**
+   * A chromedriver that cannot bind the port exits, so a server that answers
+   * in its place does not pass for it.
+   */
+  public function testBrowserStartFailsWhenLaunchedChromedriverDoesNotHoldPort(): void {
+    $this->mockChrome(FALSE);
+    $this->mockCommandPaths(['lsof' => '/usr/sbin/lsof', 'google-chrome' => '/usr/bin/google-chrome', 'chromedriver' => '/usr/local/bin/chromedriver']);
+    $this->mockVersions('Google Chrome 150.0.7871.129', 'ChromeDriver 150.0.7871.129 (abc)');
+    $this->mockStatus([NULL, 'chromedriver']);
+    $commands = [];
+    $this->recordPassthru($commands);
+
+    $output = $this->runBrowserStart(1);
+
+    $this->assertStringContainsString('chromedriver failed to become ready on port 4444 after 30 seconds', $output);
+    $this->assertStringContainsString('nohup', $commands[0] ?? '', 'chromedriver must be launched.');
   }
 
   /**
@@ -520,7 +645,7 @@ final class BrowserStartTest extends UnitTestCase {
 
     $this->assertStringContainsString('does not match Chrome 150.0.7871.129', $output);
     $this->assertStringContainsString('chromedriver is ready on port 4444', $output);
-    $this->assertNotSame([], array_filter($commands, fn(string $c): bool => str_contains($c, 'npx')), 'A version mismatch must trigger an npx download.');
+    $this->assertNotSame([], array_filter($commands, fn(string $c): bool => preg_match("#npx -y --ignore-scripts '@puppeteer/browsers@\d+\.\d+\.\d+' install 'chromedriver@#", $c) === 1), 'A version mismatch must trigger a download through the pinned release, with install scripts off.');
     $this->assertNotSame([], array_filter($commands, fn(string $c): bool => str_contains($c, 'nohup') && str_contains($c, '/cache/chromedriver')), 'The freshly fetched binary must be launched.');
   }
 
@@ -723,6 +848,7 @@ final class BrowserStartTest extends UnitTestCase {
     self::envSet('WEBDRIVER_BACKEND', 'selenium');
     $this->mockCommandPaths(['docker' => '/usr/bin/docker']);
     $this->mockPortListeners('4444', [9999 => ['/Applications/Docker.app/Contents/MacOS/com.docker.backend', '/']], self::seleniumContainerOutputs('4444', $project));
+    $this->mockSeleniumPublished('4444');
     $this->mockStatus(['selenium']);
     $commands = [];
     $this->recordPassthru($commands);
@@ -834,7 +960,7 @@ final class BrowserStartTest extends UnitTestCase {
     $run_commands = array_filter($commands, fn(string $c): bool => str_contains($c, 'docker run'));
     $this->assertNotSame([], $run_commands, 'The Selenium container must be started.');
     $run_command = (string) reset($run_commands);
-    $this->assertStringContainsString("'4444':4444", $run_command, 'The container must publish the resolved WebDriver port.');
+    $this->assertStringContainsString("-p 127.0.0.1:'4444':4444 ", $run_command, 'The container must publish the resolved WebDriver port on the loopback interface only.');
     $this->assertStringContainsString('--shm-size=2g', $run_command, 'The container must get the shared memory size Chromium needs.');
     $this->assertStringContainsString("--label 'eddy.project=/test/project'", $run_command, 'The container must name the project that started it.');
     $this->assertStringContainsString('standalone-chromium', $run_command);
@@ -858,7 +984,7 @@ final class BrowserStartTest extends UnitTestCase {
     $run_commands = array_filter($commands, fn(string $c): bool => str_contains($c, 'docker run'));
     $this->assertNotSame([], $run_commands, 'The Selenium container must be started.');
     $run_command = (string) reset($run_commands);
-    $this->assertStringContainsString("'4445':4444", $run_command, 'The container must publish the discovered port, not the occupied default.');
+    $this->assertStringContainsString("-p 127.0.0.1:'4445':4444 ", $run_command, 'The container must publish the discovered port, not the occupied default.');
     $this->assertStringContainsString("--name 'selenium-4445'", $run_command, "The container name must be scoped to the endpoint port, or a second project removes the first project's container.");
     $this->assertNotSame([], array_filter($commands, fn(string $c): bool => str_contains($c, "docker rm -f 'selenium-4445'")), "Only this project's stale container may be removed before starting a new one.");
   }
@@ -928,6 +1054,20 @@ final class BrowserStartTest extends UnitTestCase {
   protected function mockStatusBodies(array $bodies): void {
     $this->statusBodies = $bodies;
     $this->statusIndex = 0;
+  }
+
+  /**
+   * Build the command that lists the containers publishing a port.
+   */
+  protected static function seleniumPublishCommand(string $port): string {
+    return sprintf('docker ps -q --filter %s 2>/dev/null', self::shellQuote('publish=' . $port));
+  }
+
+  /**
+   * Mock a container of the Docker daemon that publishes the port.
+   */
+  protected function mockSeleniumPublished(string $port): void {
+    $this->mockShellExecOutputs([self::seleniumPublishCommand($port) => "3f2a9c1b7d4e\n"]);
   }
 
   /**

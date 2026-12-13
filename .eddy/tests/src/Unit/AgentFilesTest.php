@@ -98,6 +98,35 @@ final class AgentFilesTest extends UnitTestCase {
     $this->assertFileExists(self::$sut . '/.claude/skills/project-skill/SKILL.md');
   }
 
+  /**
+   * Each rule allows 1 command of a wrapper, so a prompt injection cannot run
+   * an arbitrary Composer, Make or Drush command without a prompt.
+   */
+  public function testClaudeSettingsAllowOnlyWrapperCommands(): void {
+    $settings = json_decode(File::read(self::rootDir() . '/.claude/settings.json'), TRUE);
+    $this->assertIsArray($settings);
+    $permissions = $settings['permissions'] ?? NULL;
+    $this->assertIsArray($permissions);
+    $allow = $permissions['allow'] ?? NULL;
+    $this->assertIsArray($allow);
+    $this->assertNotSame([], $allow);
+
+    preg_match_all('/^  ([a-z][a-z-]*):$/m', File::read(self::rootDir() . '/.ahoy.yml'), $ahoy);
+    preg_match_all('/^([a-z][a-z-]*):/m', File::read(self::rootDir() . '/Makefile'), $make);
+    $commands = ['ahoy' => $ahoy[1], 'make' => $make[1]];
+
+    foreach ($allow as $rule) {
+      $this->assertIsString($rule);
+
+      if (preg_match('/^Bash\((ahoy|make) ([a-z][a-z-]*):\*\)$/', $rule, $matches) !== 1) {
+        $this->fail(sprintf('%s must allow 1 command of a wrapper.', $rule));
+      }
+
+      $this->assertContains($matches[2], $commands[$matches[1]], sprintf('%s must name a command of the wrapper.', $rule));
+      $this->assertNotSame('drush', $matches[2], 'Drush runs any PHP through php:eval, so it must prompt.');
+    }
+  }
+
   public function testKeep(): void {
     $this->assertSame('Kept the agent files', install_agents(['remove_agents' => FALSE]));
 

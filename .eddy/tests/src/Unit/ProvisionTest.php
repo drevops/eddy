@@ -30,7 +30,7 @@ final class ProvisionTest extends UnitTestCase {
    */
   protected static function drushCommands(string $prefix, string $db_file, string $site_url, string $drush_version = '13.8.0', string $uli_options = ' --no-browser', string $extension_name = 'test_extension', string $profile = 'standard'): array {
     return [
-      ['cmd' => $prefix . sprintf('site-install %s -y --db-url=%s --account-name=admin install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL', self::shellQuote($profile), self::shellQuote('sqlite://localhost/' . $db_file))],
+      ['cmd' => $prefix . sprintf('site-install %s -y --db-url=%s --account-name=admin install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL', self::shellQuote($profile), self::shellQuote('sqlite://localhost/../' . basename($db_file)))],
       ['cmd' => $prefix . 'status'],
       ['cmd' => $prefix . 'pm:enable ' . self::shellQuote($extension_name)],
       ['cmd' => $prefix . 'cr'],
@@ -122,7 +122,7 @@ final class ProvisionTest extends UnitTestCase {
     $prefix = self::drushPrefix($cwd);
     $passthru_responses = [];
 
-    $passthru_responses[] = ['cmd' => $prefix . sprintf('site-install %s -y --db-url=%s --account-name=admin install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL', escapeshellarg($drupal_profile), escapeshellarg('sqlite://localhost/' . $db_file))];
+    $passthru_responses[] = ['cmd' => $prefix . sprintf('site-install %s -y --db-url=%s --account-name=admin install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL', escapeshellarg($drupal_profile), escapeshellarg('sqlite://localhost/../' . basename($db_file)))];
 
     $passthru_responses[] = ['cmd' => $prefix . 'status'];
 
@@ -512,6 +512,36 @@ final class ProvisionTest extends UnitTestCase {
     $this->assertSame([['http' => ['ignore_errors' => TRUE]]], $contexts, 'An error status is a response, so the request reads it rather than failing.');
     $this->assertContains('[ OK ] Caches pre-warmed.', self::statusLines($output));
     $this->assertStringNotContainsString('does not answer', $output);
+  }
+
+  /**
+   * A database file that stays would keep its owner and its data, since Drush
+   * installs into a file that it finds.
+   */
+  #[DataProvider('dataProviderProvisionFailsWhenDatabaseIsNotRemoved')]
+  public function testProvisionFailsWhenDatabaseIsNotRemoved(bool $is_file, bool $is_link): void {
+    $extension_name = 'test_extension';
+
+    $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
+    $db_file = site_db_file($extension_name);
+    $this->assertStringStartsWith(self::PROJECT_ROOT . '/build/', $db_file, 'The path must come from the mocked working directory.');
+    $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
+    $this->mockFunction('file_get_contents', fn(string $file): string => str_ends_with($file, '.info.yml') ? "name: Test\ntype: module\n" : '');
+    $this->mockIsFile([$db_file => $is_file, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
+    $this->mockFunction('is_link', fn(string $path): bool => $path === $db_file ? $is_link : \is_link($path));
+    $this->mockFunction('unlink', fn(string $path): bool => $path === $db_file ? FALSE : \unlink($path));
+    $this->mockPassthruMultiple([]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringContainsString('Failed to remove the SQLite database ' . $db_file . '.', $output);
+    $this->assertStringNotContainsString('Drupal installed.', $output);
+  }
+
+  public static function dataProviderProvisionFailsWhenDatabaseIsNotRemoved(): \Iterator {
+    yield 'file' => [TRUE, FALSE];
+    yield 'link' => [FALSE, TRUE];
   }
 
   public static function dataProviderProvisionLoginLinkOptions(): \Iterator {

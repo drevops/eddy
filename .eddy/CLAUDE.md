@@ -472,6 +472,6 @@ The `eddy-*` workflows install npm packages with `npm ci --ignore-scripts`. So d
 
 `.github/workflows/deploy.yml` deploys `main` and release tags to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination) the way it deploys a generated project to Drupal.org. The `DEPLOY_BRANCH` repository variable sends `main` to `5.x` there, and the `DEPLOY_PROCEED` repository variable set to `1` lets the push through. Until Eddy 5.7.0, the workflow falls back to a `DEPLOY_PROCEED` secret and warns about it, and `DeployWorkflowConfigurationTest` fails until `RELEASING.dist.md`, the deployment and environment variables pages and the update skill name the release that its warning names.
 
-`install.php` deletes every `.github/workflows/eddy-*.yml` from a generated project, so a maintenance-only workflow takes the `eddy-` prefix and a workflow that ships to projects never does. It also deletes `.github/CODEOWNERS`, which requires a code owner's review for the workflows, `install.php`, `.gitattributes` and `.eddy/tooling/`.
+`install.php` deletes every `.github/workflows/eddy-*.yml` from a generated project, so a maintenance-only workflow takes the `eddy-` prefix and a workflow that ships to projects never does. It also deletes `.github/CODEOWNERS`, which requires a code owner's review for the workflows and their scripts, `install.php`, `.gitattributes`, `.eddy/tooling/`, `scripts/eddy-tooling`, the dev container, the release check and the installer stamp.
 
 <!-- cspell:ignore ignorecontent -->

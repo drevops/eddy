@@ -145,7 +145,7 @@ final class InstallProcessTest extends UnitTestCase {
       'My Extension', 'my_extension', 'module', ['ahoy'],
       array_merge($module_exists, ['.github/workflows', '.ahoy.yml']),
       array_merge($module_not_exists, ['.circleci', 'Makefile']),
-      ['Bash(ahoy:*)', 'Bash(composer:*)'],
+      self::claudeAllow(['ahoy']),
     ];
 
     yield 'theme' => [
@@ -184,29 +184,47 @@ final class InstallProcessTest extends UnitTestCase {
         '.circleci',
         'Makefile',
       ],
-      ['Bash(ahoy:*)', 'Bash(composer:*)'],
+      self::claudeAllow(['ahoy']),
     ];
 
     yield 'module, gha, makefile only' => [
       'My Extension', 'my_extension', 'module', ['makefile'],
       array_merge($module_exists, ['.github/workflows', 'Makefile']),
       array_merge($module_not_exists, ['.circleci', '.ahoy.yml']),
-      ['Bash(composer:*)', 'Bash(make:*)'],
+      self::claudeAllow(['make']),
     ];
 
     yield 'module, gha, both wrappers' => [
       'My Extension', 'my_extension', 'module', ['ahoy', 'makefile'],
       array_merge($module_exists, ['.github/workflows', '.ahoy.yml', 'Makefile']),
       array_merge($module_not_exists, ['.circleci']),
-      ['Bash(ahoy:*)', 'Bash(composer:*)', 'Bash(make:*)'],
+      self::claudeAllow(['ahoy', 'make']),
     ];
 
     yield 'module, gha, no wrappers' => [
       'My Extension', 'my_extension', 'module', [],
       array_merge($module_exists, ['.github/workflows']),
       array_merge($module_not_exists, ['.circleci', '.ahoy.yml', 'Makefile']),
-      ['Bash(composer:*)'],
+      self::claudeAllow([]),
     ];
+  }
+
+  /**
+   * List the template's Claude permission rules for the selected wrappers.
+   *
+   * @param array<int, string> $wrappers
+   *   The commands of the selected wrappers: 'ahoy', 'make' or both.
+   *
+   * @return array<int, string>
+   *   The rules of the template's '.claude/settings.json' for those wrappers,
+   *   in their order there.
+   */
+  protected static function claudeAllow(array $wrappers): array {
+    $settings = json_decode(File::read(self::rootDir() . '/.claude/settings.json'), TRUE);
+    $permissions = is_array($settings) ? ($settings['permissions'] ?? NULL) : NULL;
+    $allow = is_array($permissions) && is_array($permissions['allow'] ?? NULL) ? $permissions['allow'] : [];
+
+    return array_values(array_filter($allow, static fn(mixed $rule): bool => is_string($rule) && in_array(strtok(substr($rule, 5), ' '), $wrappers, TRUE)));
   }
 
   /**
@@ -1873,6 +1891,19 @@ final class InstallProcessTest extends UnitTestCase {
   public static function dataProviderProcessThrowsOnInvalidClaudeSettings(): \Iterator {
     yield 'invalid JSON' => ['{invalid json', \JsonException::class, NULL];
     yield 'invalid structure' => ['{"foo": "bar"}', \RuntimeException::class, 'Invalid .claude/settings.json structure.'];
+  }
+
+  /**
+   * A settings file of an earlier install allows each wrapper as a whole, and
+   * the rule of a wrapper that is not selected goes the same way.
+   */
+  public function testProcessTrimsWholeWrapperClaudeRules(): void {
+    File::dump(self::$sut . '/.claude/settings.json', '{"permissions": {"allow": ["Bash(ahoy:*)", "Bash(make:*)", "Bash(make build:*)", "Bash(git status)"], "deny": []}}');
+
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE);
+
+    $decoded = json_decode(File::read(self::$sut . '/.claude/settings.json'), TRUE);
+    $this->assertSame(['permissions' => ['allow' => ['Bash(ahoy:*)', 'Bash(git status)'], 'deny' => []]], $decoded);
   }
 
   public function testProcessSkipsWhenClaudeSettingsMissing(): void {
