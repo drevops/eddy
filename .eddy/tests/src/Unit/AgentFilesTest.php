@@ -105,7 +105,9 @@ final class AgentFilesTest extends UnitTestCase {
   public function testClaudeSettingsAllowOnlyWrapperCommands(): void {
     $settings = json_decode(File::read(self::rootDir() . '/.claude/settings.json'), TRUE);
     $this->assertIsArray($settings);
-    $allow = $settings['permissions']['allow'] ?? NULL;
+    $permissions = $settings['permissions'] ?? NULL;
+    $this->assertIsArray($permissions);
+    $allow = $permissions['allow'] ?? NULL;
     $this->assertIsArray($allow);
     $this->assertNotSame([], $allow);
 
@@ -115,8 +117,11 @@ final class AgentFilesTest extends UnitTestCase {
 
     foreach ($allow as $rule) {
       $this->assertIsString($rule);
-      $this->assertMatchesRegularExpression('/^Bash\((ahoy|make) [a-z][a-z-]*:\*\)$/', $rule, 'A rule must allow 1 command of a wrapper.');
-      preg_match('/^Bash\((ahoy|make) ([a-z-]+):\*\)$/', $rule, $matches);
+
+      if (preg_match('/^Bash\((ahoy|make) ([a-z][a-z-]*):\*\)$/', $rule, $matches) !== 1) {
+        $this->fail(sprintf('%s must allow 1 command of a wrapper.', $rule));
+      }
+
       $this->assertContains($matches[2], $commands[$matches[1]], sprintf('%s must name a command of the wrapper.', $rule));
       $this->assertNotSame('drush', $matches[2], 'Drush runs any PHP through php:eval, so it must prompt.');
     }

@@ -221,7 +221,8 @@ final class InstallProcessTest extends UnitTestCase {
    */
   protected static function claudeAllow(array $wrappers): array {
     $settings = json_decode(File::read(self::rootDir() . '/.claude/settings.json'), TRUE);
-    $allow = is_array($settings) && is_array($settings['permissions']['allow'] ?? NULL) ? $settings['permissions']['allow'] : [];
+    $permissions = is_array($settings) ? ($settings['permissions'] ?? NULL) : NULL;
+    $allow = is_array($permissions) && is_array($permissions['allow'] ?? NULL) ? $permissions['allow'] : [];
 
     return array_values(array_filter($allow, static fn(mixed $rule): bool => is_string($rule) && in_array(strtok(substr($rule, 5), ' '), $wrappers, TRUE)));
   }

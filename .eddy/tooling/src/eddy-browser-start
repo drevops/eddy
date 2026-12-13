@@ -48,7 +48,8 @@ const SELENIUM_IMAGE = 'selenium/standalone-chromium:latest';
 const VERSION_PROBE_TIMEOUT = 10;
 
 // The release of '@puppeteer/browsers' that fetches chromedriver. npx runs it
-// without a lock file, so it is pinned.
+// without a lock file, so it is pinned. Renovate reads the next line as is.
+// phpcs:ignore Drupal.Commenting.InlineComment.InvalidEndChar
 // renovate: datasource=npm depName=@puppeteer/browsers
 const PUPPETEER_BROWSERS_VERSION = '3.3.2';
 
