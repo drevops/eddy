@@ -31,6 +31,8 @@ final class BrowserStartTest extends UnitTestCase {
 
   protected const int UID = 1000;
 
+  protected bool $posixAvailable = TRUE;
+
   /**
    * The '/proc/net/tcp' table that a host without 'lsof' reads.
    *
@@ -83,6 +85,8 @@ final class BrowserStartTest extends UnitTestCase {
     // The mocked '.env' supplies port 4444, so the port resolves without the
     // free-port probe.
     $this->mockIsFile(['.env' => TRUE, '.chromedriver/install.log' => TRUE, '/proc/net/tcp' => TRUE, '/proc/net/tcp6' => FALSE]);
+    // Windows has no posix extension, so its presence is mocked too.
+    $this->mockFunction('function_exists', fn(string $function): bool => $function === 'posix_geteuid' ? $this->posixAvailable : \function_exists($function));
     $this->mockFunction('posix_geteuid', fn(): int => self::UID);
     $this->mockFunction('file_get_contents', function (string $file): string|false {
       if ($file === '.env') {
@@ -426,10 +430,7 @@ final class BrowserStartTest extends UnitTestCase {
   #[DataProvider('dataProviderBrowserStartWithoutLsofChecksSocketOwner')]
   public function testBrowserStartWithoutLsofChecksSocketOwner(string $proc_net_tcp, bool $posix, bool $expected_reused): void {
     $this->procNetTcp = $proc_net_tcp;
-
-    if (!$posix) {
-      $this->mockFunction('function_exists', fn(string $function): bool => $function !== 'posix_geteuid' && \function_exists($function));
-    }
+    $this->posixAvailable = $posix;
 
     $this->mockCommandPaths([]);
     $this->mockStatus(['chromedriver']);

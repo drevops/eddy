@@ -93,12 +93,14 @@ RUN version=22.24.0 && \
     if [ "${arch}" = "amd64" ]; then arch="x64"; fi && \
     dir="node-v${version}-linux-${arch}" && \
     file="${dir}.tar.xz" && \
+    GNUPGHOME="$(mktemp -d)" && \
+    export GNUPGHOME && \
     curl -fsSL -o /tmp/node-keys.kbx "https://raw.githubusercontent.com/nodejs/release-keys/${keys}/gpg-only-active-keys/pubring.kbx" && \
     curl -fsSL -o /tmp/node-sums.asc "https://nodejs.org/dist/v${version}/SHASUMS256.txt.asc" && \
-    gpgv --keyring /tmp/node-keys.kbx --output /tmp/node-sums-verified.txt /tmp/node-sums.asc && \
+    gpg --batch --no-default-keyring --keyring /tmp/node-keys.kbx --trust-model always --output /tmp/node-sums-verified.txt --decrypt /tmp/node-sums.asc && \
     curl -fsSL -o "/tmp/${file}" "https://nodejs.org/dist/v${version}/${file}" && \
     grep " ${file}\$" /tmp/node-sums-verified.txt | sed "s| ${file}\$| /tmp/${file}|" | sha256sum -c - && \
-    rm /tmp/node-keys.kbx /tmp/node-sums.asc /tmp/node-sums-verified.txt && \
+    rm -rf "${GNUPGHOME}" /tmp/node-keys.kbx /tmp/node-sums.asc /tmp/node-sums-verified.txt && \
     tar -xJ -C /usr/local --strip-components=1 --no-same-owner --anchored --no-wildcards-match-slash \
       --exclude="${dir}/*.md" --exclude="${dir}/LICENSE" --exclude="${dir}/include" --exclude="${dir}/share/doc" --exclude="${dir}/share/man" \
       -f "/tmp/${file}" && \
