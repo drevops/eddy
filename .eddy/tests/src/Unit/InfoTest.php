@@ -595,7 +595,7 @@ final class InfoTest extends UnitTestCase {
     $files = array_map(basename(...), File::scandir(self::assetsDir()));
     sort($files);
 
-    return array_values($files);
+    return $files;
   }
 
   protected function runInfoSummary(): string {
