@@ -88,7 +88,7 @@ describe('Home', () => {
     const list = container.querySelector('ol');
 
     expect(within(list).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Install', 'A real Drupal site', 'Coding standards', 'Tests', 'CI on every push', 'Drupal.org']);
-    expect(stops(container).map((stop) => stop.querySelector('.chip')?.textContent)).toEqual(['php install.php', 'ahoy build', 'ahoy lint', 'ahoy test', 'git push', undefined]);
+    expect(stops(container).map((stop) => stop.querySelector('.chip')?.textContent)).toEqual(['php .eddy/installer/install.php', 'ahoy build', 'ahoy lint', 'ahoy test', 'git push', undefined]);
   });
 
   test('plays a demo at each of the local stops', async () => {

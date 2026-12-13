@@ -15,7 +15,6 @@ This section is for people who work on the Eddy template itself. To work on an e
 
 The project root holds a working Drupal module, the demo extension. The rest of the repository turns it into a reusable template:
 
-- `install.php` - the one-off interactive installer that renames, rewrites and prunes the template files for a new project. In an empty directory, it downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
 - `scripts/eddy-tooling` - installs the `drevops/eddy-tooling` package into `vendor/`. The package's commands build, provision and deploy the extension. Generated projects get the package from Packagist. This repository installs `.eddy/tooling` as a symlink, so an edit there applies to the next command without a release.
 - `.eddy/` - everything used to develop and test the scaffold itself, including the source of the tooling package. `install.php` removes it from generated projects.
 - `.github/workflows/eddy-*.yml` - the workflows that test Eddy and publish the tooling and these docs. Name a workflow `eddy-*.yml` only when it stays in Eddy, because `install.php` deletes every such file from generated projects.
@@ -26,7 +25,9 @@ The `.eddy/` directory holds these parts:
 - `.eddy/ci/` - the shell scripts that the `eddy-*` workflows run, and their bats tests (see [Scaffold tests](scaffold-tests.mdx#test-the-ci-scripts)).
 - `.eddy/devcontainer/` - the `Dockerfile` of the [dev container](../development/dev-container.mdx) images and the `goss.yaml` that tests them. `eddy-publish-devcontainer.yml` builds, tests and pushes the images.
 - `.eddy/docs/` - the source of these docs (see [Documentation](documentation.mdx)).
-- `.eddy/installer/` - `verify-release.php`, which `eddy-release.yml` runs to check the signed checksums of a release.
+- `.eddy/installer/` - the installer and its release check:
+  - `install.php` - the one-off interactive installer that renames, rewrites and prunes the template files for a new project. Run it from the project root as `php .eddy/installer/install.php`. In an empty directory, it downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
+  - `verify-release.php` - `eddy-release.yml` runs it to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
 - `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)).
 - `.eddy/skills/` - the Claude Code skills:

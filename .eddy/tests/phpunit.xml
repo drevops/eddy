@@ -28,6 +28,7 @@
             ignoreIndirectDeprecations="true">
         <include>
             <file>../assets/update-assets.php</file>
+            <file>../installer/install.php</file>
             <file>../installer/verify-release.php</file>
             <file>../skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php</file>
             <file>../tooling/src/eddy-assemble</file>
@@ -43,7 +44,6 @@
             <file>../tooling/src/eddy-qrcode</file>
             <file>../tooling/src/eddy-start</file>
             <file>../tooling/src/eddy-stop</file>
-            <file>../../install.php</file>
             <file>../../scripts/eddy-tooling</file>
         </include>
     </source>

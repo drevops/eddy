@@ -25,9 +25,6 @@
     <!-- Exclude front-end assets. -->
     <exclude-pattern>.*\/node_modules\/.*</exclude-pattern>
     <exclude-pattern>*\.min\.*</exclude-pattern>
-    <exclude-pattern>install\.php</exclude-pattern>
-    <exclude-pattern>modules\/custom\/your_extension\/install\.php</exclude-pattern>
-    <exclude-pattern>web\/modules\/custom\/your_extension\/install\.php</exclude-pattern>
 
     <!-- Force no empty lines after function opening brace. -->
     <rule ref="Squiz.WhiteSpace.FunctionOpeningBraceSpace">

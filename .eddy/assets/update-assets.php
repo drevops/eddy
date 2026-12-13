@@ -110,7 +110,7 @@ const END_PAUSE = 3.0;
 function get_jobs(): array {
   return [
     'install' => [
-      'command' => 'php install.php',
+      'command' => 'php .eddy/installer/install.php',
       'frames' => 'redraws',
       'steps' => install_steps(),
       'timeout' => 60,
@@ -157,7 +157,7 @@ settle
 type_text "Your Extension"
 press "\r"
 
-# Text: Machine name - keep the default, which install.php derives from the
+# Text: Machine name - keep the default, which the installer derives from the
 # extension name.
 expect "Machine name"
 press "\r"
@@ -466,7 +466,7 @@ function create_workspace(string $project_dir): string {
 
   $output = shell_exec($command);
 
-  if (!file_exists($workspace_dir . '/install.php')) {
+  if (!file_exists($workspace_dir . '/.eddy/installer/install.php')) {
     throw new \RuntimeException('Failed to export git archive: ' . (is_string($output) ? $output : 'unknown error'));
   }
 
@@ -727,11 +727,21 @@ function canonicalize_cast(string $content, string $command, string $frames, arr
   };
 
   $previous = 0.0;
+  $is_first = TRUE;
 
-  foreach ($parts as $index => $part) {
+  foreach ($parts as $part) {
     $arrival = arrival_at($arrivals, $offset);
+    $offset += strlen($part);
 
-    if ($index === 0) {
+    // A spinner ticks on a timer, so the number of ticks follows how long the
+    // step took. The tick still counts as output for the next frame's delay.
+    if ($frames === 'redraws' && is_spinner_tick($part)) {
+      $previous = $arrival;
+
+      continue;
+    }
+
+    if ($is_first) {
       $delay = STEP_DELAY;
     }
     elseif ($frames === 'lines') {
@@ -743,7 +753,7 @@ function canonicalize_cast(string $content, string $command, string $frames, arr
 
     $canonical[] = ['text' => $part, 'delay' => $delay];
     $previous = $arrival;
-    $offset += strlen($part);
+    $is_first = FALSE;
   }
 
   $flags = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
@@ -799,6 +809,19 @@ function split_redraws(string $data): array {
   $parts = preg_split('/(?=\x1b\[\d+A)/', $data, -1, PREG_SPLIT_NO_EMPTY);
 
   return $parts === FALSE ? [$data] : $parts;
+}
+
+/**
+ * Check whether a redraw only advances the spinner of a running step.
+ *
+ * @param string $part
+ *   A redraw from 'split_redraws()'.
+ *
+ * @return bool
+ *   TRUE when the redraw rewrites 1 line with a spinner glyph and its label.
+ */
+function is_spinner_tick(string $part): bool {
+  return preg_match('/^\x1b\[1A\r(?:\x1b\[[\d;]*m)?[◐◓◑◒](?:\x1b\[[\d;]*m)?  [^\x1b\r\n]*\r\r\n$/u', $part) === 1;
 }
 
 /**

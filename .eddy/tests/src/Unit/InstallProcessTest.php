@@ -8,12 +8,12 @@ use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
 use function get_files;
 use function main;
 use function process;
+use function process_internal;
 
 /**
  * In-process tests for the high-level orchestration functions in install.php.
@@ -23,8 +23,8 @@ use function process;
  * this class run the same logic in-process so PCOV records it.
  *
  * 'remove_self' is always passed as FALSE: '__FILE__' inside 'install.php'
- * resolves to the path of the loaded project root copy, not the copy inside
- * SUT. Passing TRUE would delete the source 'install.php'.
+ * resolves to the repository copy, not a copy inside SUT. Passing TRUE would
+ * delete the source 'install.php'.
  */
 #[Group('p6')]
 final class InstallProcessTest extends UnitTestCase {
@@ -33,7 +33,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/install.php';
+    require_once self::installerPath();
     parent::setUpBeforeClass();
   }
 
@@ -117,7 +117,6 @@ final class InstallProcessTest extends UnitTestCase {
       'SECURITY.md',
       'scripts/eddy-tooling',
       '.github/workflows/audit.yml',
-      'install.php',
     ];
 
     // The tooling supplies these files, so no project keeps them.
@@ -1047,32 +1046,23 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * A kept 'install.php' keeps its marker syntax and stays valid PHP.
-   *
-   * @param array<string> $drupal_versions
-   * @param array<string> $command_wrapper
-   * @param array<string> $tools_remove
+   * A kept installer stays as it is, and the rest of '.eddy' goes.
    */
   #[DataProvider('dataProviderProcessKeepsInstaller')]
-  public function testProcessKeepsInstaller(string $type, array $drupal_versions, array $command_wrapper, array $tools_remove): void {
-    $expected = self::installerMarkerLines();
-    $this->assertNotSame([], $expected, 'install.php holds no "#;" line.');
+  public function testProcessKeepsInstaller(string $type): void {
+    $installer = self::$sut . '/.eddy/installer/install.php';
+    File::copy(self::installerPath(), $installer);
 
-    process('My Extension', 'my_extension', $type, $drupal_versions, $command_wrapper, $tools_remove, FALSE, FALSE);
+    process_internal('My Extension', 'my_extension', $type, NULL, $installer);
 
-    $this->assertSame($expected, self::installerMarkerLines(), 'install.php lost a line that holds "#;".');
-
-    $lint = new Process([PHP_BINARY, '-l', 'install.php'], self::$sut);
-    $lint->run();
-    $this->assertTrue($lint->isSuccessful(), 'install.php is not valid PHP: ' . $lint->getOutput() . $lint->getErrorOutput());
+    $this->assertSame(File::read(self::installerPath()), File::read($installer), 'The kept installer is left as it is.');
+    $remaining = array_map(static fn(string $file): string => str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen(self::$sut) + 1)), File::scandir(self::$sut . '/.eddy'));
+    $this->assertSame(['.eddy/installer/install.php'], $remaining, 'The rest of .eddy is removed.');
   }
 
   public static function dataProviderProcessKeepsInstaller(): \Iterator {
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
-
-    yield 'module, all majors, both wrappers, every tool' => ['module', ['10', '11', '12'], ['ahoy', 'makefile'], []];
-    yield 'module, Drupal 12, no wrapper, no tools' => ['module', ['12'], [], $tools];
-    yield 'theme, Drupal 11, Makefile' => ['theme', ['11'], ['makefile'], []];
+    yield 'module' => ['module'];
+    yield 'theme' => ['theme'];
   }
 
   /**
@@ -1368,9 +1358,6 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesDrupalVersionFiles')]
   public function testProcessRemovesDrupalVersionFiles(array $drupal_versions, bool $expect): void {
-    // The kept 'install.php' names every file it can remove.
-    File::remove(self::$sut . '/install.php');
-
     process('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE);
 
     $gitattributes = File::read(self::$sut . '/.gitattributes');
@@ -1571,9 +1558,6 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersCamelCaseName')]
   public function testProcessRendersCamelCaseName(string $type, string $machine_name, array $expected): void {
-    // The copy of 'install.php' holds the placeholder.
-    File::remove(self::$sut . '/install.php');
-
     process('My Extension', $machine_name, $type, ['10', '11'], ['ahoy'], [], FALSE, FALSE);
 
     foreach (get_files() as $file) {
@@ -1613,9 +1597,6 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessNamesOwnCustomDirectory')]
   public function testProcessNamesOwnCustomDirectory(string $type, array $tools_remove, array $expected): void {
-    // The copy of 'install.php' names both directories.
-    File::remove(self::$sut . '/install.php');
-
     process('My Extension', 'my_extension', $type, ['10', '11'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE);
 
     $own = $type === 'theme' ? 'web/themes/custom' : 'web/modules/custom';
@@ -1758,18 +1739,6 @@ final class InstallProcessTest extends UnitTestCase {
     $triggers = is_array($workflow) && is_array($workflow['on'] ?? NULL) ? $workflow['on'] : [];
 
     return array_map(static fn(mixed $filters): mixed => is_array($filters) ? $filters['branches'] ?? NULL : NULL, $triggers);
-  }
-
-  /**
-   * Read the lines of the SUT 'install.php' that hold '#;'.
-   *
-   * @return array<int, string>
-   *   The lines, in order.
-   */
-  protected static function installerMarkerLines(): array {
-    $lines = explode("\n", File::read(self::$sut . '/install.php'));
-
-    return array_values(preg_grep('/#;/', $lines) ?: []);
   }
 
 }

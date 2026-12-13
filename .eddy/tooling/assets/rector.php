@@ -55,10 +55,6 @@ return RectorConfig::configure()
     StringClassNameToClassConstantRector::class,
     // Directories to skip.
     '*/node_modules/*',
-    // The installation script carries a minified copy of a third-party
-    // library that must stay byte-identical to its upstream source, so it is
-    // excluded from static analysis the same way as in PHPCS and PHPStan.
-    __DIR__ . '/../install.php',
   ])
   // PHP version upgrade sets - modernizes syntax to PHP 8.3.
   // Includes all rules from PHP 5.3 through 8.3.

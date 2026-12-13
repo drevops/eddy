@@ -170,7 +170,7 @@ Then extract the archive:
 tar -xzf .artifacts/tmp/eddy-update/new.tar.gz --strip-components=1 -C .artifacts/tmp/eddy-update/new
 ```
 
-4. Run `install.php` from inside the render, with `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` to auto-accept the confirmations, then return to the project root. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside the render:
+4. Run the installer from the root of the render, with `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` to auto-accept the confirmations, then return to the project root. The commands below run `.eddy/installer/install.php`. When the render holds no such file, run the script that the paragraphs after them name instead. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside the render:
 
 ```bash
 cd .artifacts/tmp/eddy-update/new
@@ -191,7 +191,7 @@ INSTALL_REMOVE_SELF=true \
 INSTALL_PROCEED=true \
 INSTALL_GITHUB_REPOSITORY='<repository>' \
 INSTALL_BRANCHES='<branches>' \
-php install.php
+php .eddy/installer/install.php
 ```
 
 ```bash
@@ -202,9 +202,9 @@ If the installer fails, still `cd` back to the project root, then stop and repor
 
 Wrap every value in single quotes, never double quotes. The values come from the project's own files, and double quotes still expand `$(...)`, backticks and `$VAR`. Write a single quote inside a value as `'\''`, so `O'Brien` becomes `'O'\''Brien'`.
 
-**Every one of these variables is mandatory.** A prompt with no matching variable is not silently defaulted - it falls through to the interactive input loop and reads `STDIN`, which never returns under automation. Derive each value from the project's detected settings, and run `php install.php --help` for the full list and accepted values if the prompts change in a future release.
+**Every one of these variables is mandatory.** A prompt with no matching variable is not silently defaulted - it falls through to the interactive input loop and reads `STDIN`, which never returns under automation. Derive each value from the project's detected settings, and run `php .eddy/installer/install.php --help` for the full list and accepted values if the prompts change in a future release.
 
-The script is `install.php` with the `INSTALL_` prefix in releases after 4.x. A 4.x release ships it as `init.php` instead: run `php init.php --help` first, then run `php init.php` with the prefix it lists (`DEX_` in 4.19.0, `PROMPTY_` before it). 4.x releases also ask for the CI provider, and 4.18.0 and 4.19.0 whether to keep the Cloudflare tunnel scripts, so pass those variables too, with the values from Step 1.
+The script is `.eddy/installer/install.php` with the `INSTALL_` prefix in releases after 4.x. A release whose render holds no `.eddy/installer/install.php` ships the script as `install.php` in the render's root: run `php install.php` there. A 4.x release ships it as `init.php` instead: run `php init.php --help` first, then run `php init.php` with the prefix it lists (`DEX_` in 4.19.0, `PROMPTY_` before it). 4.x releases also ask for the CI provider, and 4.18.0 and 4.19.0 whether to keep the Cloudflare tunnel scripts, so pass those variables too, with the values from Step 1.
 
 `INSTALL_EXAMPLES=false` drops the scaffold's example lifecycle scripts. The project's own hooks in `scripts/` never take part in the merge, so they stay as they are.
 

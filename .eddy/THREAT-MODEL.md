@@ -5,7 +5,7 @@
 Eddy is a template for a contributed Drupal module or theme. A developer downloads `install.php` from `https://eddy.drevops.com/install`, a 302 to the installer of the latest GitHub release, and runs it on their own machine. The installer downloads the template archive and rewrites it into a project.
 Every generated project runs the shipped workflows, `scripts/eddy-tooling` and the `drevops/eddy-tooling` Composer package. That package is mirrored from `.eddy/tooling/` to `drevops/eddy-tooling` and served through Packagist. A project with a dev container runs the `ghcr.io/drevops/eddy-devcontainer-php<version>` images built from `.eddy/devcontainer/`.
 1 maintainer operates the repository, the release environments, the mirror, the GHCR packages and the docs site. `.github/CODEOWNERS` names 1 owner.
-`.eddy/`, `RELEASING.md` and the `eddy-*.yml` workflows don't ship: `install.php` `scaffold_paths()` removes them and `.gitattributes` marks them `export-ignore`. `.eddy/tests/`, `.eddy/ci/tests/`, `.eddy/assets/` and `.eddy/skills/` are maintainer tooling.
+`.eddy/`, `RELEASING.md` and the `eddy-*.yml` workflows don't ship: `scaffold_paths()` of the installer removes them, and `.gitattributes` marks them `export-ignore` apart from `.eddy/installer/install.php`, which every archive keeps. `.eddy/tests/`, `.eddy/ci/tests/`, `.eddy/assets/` and `.eddy/skills/` are maintainer tooling.
 Repository and mirror settings, such as rulesets, environments and immutable releases, live in GitHub. `RELEASING.md` and `.eddy/docs/content/contributing/tooling-releases.mdx` document them.
 
 ## Principals
@@ -45,15 +45,15 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 
 ## Surfaces
 ### S1 Installer and template download
-- paths: `install.php`, `.eddy/installer/**`, `.eddy/docs/scripts/stamp-installer.mjs`, `.eddy/docs/src/installer.js`, `.gitattributes`
+- paths: `.eddy/installer/**`, `.eddy/docs/scripts/stamp-installer.mjs`, `.eddy/docs/src/installer.js`, `.gitattributes`
 - reached by: P1, P5
 - input: the downloaded archive (the stamped `TEMPLATE_ARCHIVE_URL`, the GitHub archive of the version, or `INSTALL_TEMPLATE_ARCHIVE`), `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `SHA256SUMS` and `SHA256SUMS.asc`, the prompt answers and `INSTALL_*` variables, the `origin` remote URL.
 - invariants:
-  - I1 A stamped installer hashes the archive and refuses it unless the hash equals `TEMPLATE_ARCHIVE_SHA256`, before it writes or extracts anything. `INSTALL_TEMPLATE_ARCHIVE` replaces the stamped archive and its checksum: the hash must equal `INSTALL_TEMPLATE_ARCHIVE_SHA256`, and without that variable no hash check runs. Enforced: `install.php` `template_archive`, `download_template`.
-  - I2 A checksum from the stamp or `INSTALL_TEMPLATE_ARCHIVE_SHA256` must be 64 hex digits, or the install stops. Enforced: `install.php` `template_archive_sha256`.
-  - I3 An archive with no known checksum prints the "not verified" warning. The release workflow fails when a release installer prints it. Enforced: `install.php` `install_from_archive`; `.github/workflows/eddy-release.yml` steps `Check installer` and `Check published installer`.
+  - I1 A stamped installer hashes the archive and refuses it unless the hash equals `TEMPLATE_ARCHIVE_SHA256`, before it writes or extracts anything. `INSTALL_TEMPLATE_ARCHIVE` replaces the stamped archive and its checksum: the hash must equal `INSTALL_TEMPLATE_ARCHIVE_SHA256`, and without that variable no hash check runs. Enforced: `.eddy/installer/install.php` `template_archive`, `download_template`.
+  - I2 A checksum from the stamp or `INSTALL_TEMPLATE_ARCHIVE_SHA256` must be 64 hex digits, or the install stops. Enforced: `.eddy/installer/install.php` `template_archive_sha256`.
+  - I3 An archive with no known checksum prints the "not verified" warning. The release workflow fails when a release installer prints it. Enforced: `.eddy/installer/install.php` `install_from_archive`; `.github/workflows/eddy-release.yml` steps `Check installer` and `Check published installer`.
   - I4 `SHA256SUMS.asc` passes only with a `VALIDSIG` line that names `SIGNING_KEY_FINGERPRINT`. `gpgv` checks it against a keyring that holds only the key fetched by that fingerprint. Enforced: `.eddy/installer/verify-release.php` `verify_release`, `is_signed_by`.
-- sinks: `tar -xzf` into the developer's directory, `proc_open` of the extracted `install.php`, rewrites and deletions under the target directory.
+- sinks: `tar -xzf` into the developer's directory, `proc_open` of the extracted `.eddy/installer/install.php`, rewrites and deletions under the target directory.
 
 ### S2 Installer release pipeline
 - paths: `.github/workflows/eddy-release.yml`, `.github/release-drafter.yml`, `.eddy/ci/check-release-tag.sh`, `.eddy/ci/check-tooling-release.sh`, `.eddy/ci/check-devcontainer-tag.sh`, `.eddy/ci/check-devcontainer-images.sh`, `.eddy/ci/sign-checksums.sh`, `.eddy/ci/create-eddy-release.sh`, `.eddy/ci/lib.sh`, `RELEASING.md`
@@ -144,6 +144,6 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 
 ## Global invariants
 - G1 Every action is pinned by commit SHA, and every checkout sets `persist-credentials: false`. Enforced: `.github/workflows/eddy-test.yml` `eddy-test-workflows` (zizmor with `.eddy/tests/zizmor.yml`, and actionlint).
-- G2 A pull request that changes the workflows, `.eddy/ci/`, `.eddy/tooling/`, `.eddy/devcontainer/`, `.eddy/installer/`, the installer stamp, `scripts/eddy-tooling`, `install.php` or `.gitattributes` needs a code owner review. Enforced: `.github/CODEOWNERS`, with the `main` ruleset that `RELEASING.md` documents.
-- G3 Template-only paths stay out of generated projects and every archive. Enforced: `install.php` `scaffold_paths`; `.gitattributes` `export-ignore`; `.eddy/tests/src/Unit/InstallHelpersTest.php`.
+- G2 A pull request that changes the workflows, `.eddy/ci/`, `.eddy/tooling/`, `.eddy/devcontainer/`, `.eddy/installer/`, the installer stamp, `scripts/eddy-tooling` or `.gitattributes` needs a code owner review. Enforced: `.github/CODEOWNERS`, with the `main` ruleset that `RELEASING.md` documents.
+- G3 Template-only paths stay out of generated projects and, apart from the installer, out of every archive. Enforced: `.eddy/installer/install.php` `scaffold_paths`; `.gitattributes` `export-ignore`; `.eddy/tests/src/Unit/InstallHelpersTest.php`.
 - G4 Verifiers fetch the release signing key from keys.openpgp.org by the pinned fingerprint, never from the repository. Enforced: `.eddy/installer/verify-release.php` `SIGNING_KEY_URL`, `SIGNING_KEY_FINGERPRINT`.

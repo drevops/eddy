@@ -23,6 +23,7 @@ return RectorConfig::configure()
   ->withPaths([
     __DIR__ . '/src/**',
     __DIR__ . '/../assets/update-assets.php',
+    __DIR__ . '/../installer/install.php',
     __DIR__ . '/../installer/verify-release.php',
     __DIR__ . '/../skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php',
     __DIR__ . '/../tooling/src/eddy-assemble',
@@ -38,7 +39,6 @@ return RectorConfig::configure()
     __DIR__ . '/../tooling/src/eddy-qrcode',
     __DIR__ . '/../tooling/src/eddy-start',
     __DIR__ . '/../tooling/src/eddy-stop',
-    __DIR__ . '/../../install.php',
     __DIR__ . '/../../scripts/eddy-tooling',
   ])
   ->withPhpSets(php83: TRUE)
@@ -64,7 +64,7 @@ return RectorConfig::configure()
     AddDoesNotPerformAssertionToNonAssertingTestRector::class,
     // The embedded Prompty class must match its release byte for byte, so
     // the rule that rewrites it stays off for 'install.php'.
-    ClassPropertyAssignToConstructorPromotionRector::class => [__DIR__ . '/../../install.php'],
+    ClassPropertyAssignToConstructorPromotionRector::class => [__DIR__ . '/../installer/install.php'],
     '*/vendor/*',
     '*/node_modules/*',
   ])

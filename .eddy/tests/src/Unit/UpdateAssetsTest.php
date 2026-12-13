@@ -13,6 +13,7 @@ use function DrevOps\Eddy\Assets\canonicalize_cast;
 use function DrevOps\Eddy\Assets\create_expect_script;
 use function DrevOps\Eddy\Assets\get_jobs;
 use function DrevOps\Eddy\Assets\install_steps;
+use function DrevOps\Eddy\Assets\is_spinner_tick;
 use function DrevOps\Eddy\Assets\join_lines;
 use function DrevOps\Eddy\Assets\path_replacements;
 use function DrevOps\Eddy\Assets\read_cast;
@@ -204,6 +205,28 @@ final class UpdateAssetsTest extends UnitTestCase {
         ['frame', "\e[1AC\r\n"],
         ['frame', "\e[1AD\r\n"],
         ['step', "\e[1AE\r\n$ "],
+        ['end', ' '],
+      ],
+    ];
+
+    yield 'redraws, spinner ticks are dropped and still continue the step' => [
+      'ls',
+      'redraws',
+      [
+        [0.5, 'o', '$ '],
+        [2.0, 'o', 'ls'],
+        [1.0, 'o', "\r\n◒  Step\r\r\n"],
+        [0.4, 'o', "\e[1A\r◐  Step\r\r\n"],
+        [0.4, 'o', "\e[1A\r◓  Step\r\r\n"],
+        [0.4, 'o', "\e[1A\r◑  Step\r\r\n"],
+        [0.4, 'o', "\e[1A\r◆  Step\r\r\n$ "],
+      ],
+      [
+        ['start', '$ '],
+        ['step', 'l'],
+        ['frame', 's'],
+        ['step', "\r\n◒  Step\r\r\n"],
+        ['frame', "\e[1A\r◆  Step\r\r\n$ "],
         ['end', ' '],
       ],
     ];
@@ -425,6 +448,22 @@ final class UpdateAssetsTest extends UnitTestCase {
     yield 'other sequences' => ["\e[1G\e[2Ka\e[?25h\n", ["\e[1G\e[2Ka\e[?25h\n"]];
   }
 
+  #[DataProvider('dataProviderIsSpinnerTick')]
+  public function testIsSpinnerTick(string $part, bool $expected): void {
+    $this->assertSame($expected, is_spinner_tick($part));
+  }
+
+  public static function dataProviderIsSpinnerTick(): \Iterator {
+    yield 'colored tick' => ["\e[1A\r\e[36m◐\e[0m  Renaming the template\r\r\n", TRUE];
+    yield 'plain tick' => ["\e[1A\r◓  Renaming the template\r\r\n", TRUE];
+    yield 'every glyph' => ["\e[1A\r\e[36m◑\e[0m  Step\r\r\n", TRUE];
+    yield 'last glyph' => ["\e[1A\r\e[36m◒\e[0m  Step\r\r\n", TRUE];
+    yield 'completed step' => ["\e[1A\r\e[J\e[36m◆\e[0m  Renaming the template\r\r\n\e[90m│\e[0m  \e[32m✓ Named\e[0m\r\r\n", FALSE];
+    yield 'tick followed by more output' => ["\e[1A\r\e[36m◐\e[0m  Step\r\r\nmore\r\r\n", FALSE];
+    yield 'redraw of more than 1 line' => ["\e[2A\r\e[36m◐\e[0m  Step\r\r\n", FALSE];
+    yield 'other glyph' => ["\e[1A\r\e[36m◆\e[0m  Step\r\r\n", FALSE];
+  }
+
   /**
    * @param array<string, string> $replacements
    *   Literal replacements keyed by the text to replace.
@@ -592,7 +631,7 @@ final class UpdateAssetsTest extends UnitTestCase {
   public static function dataProviderCreateExpectScript(): \Iterator {
     yield 'install' => [
       'install',
-      ['set timeout 60', 'type_text {php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
+      ['set timeout 60', 'type_text {php .eddy/installer/install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
       ['set env(CI)', 'set env(WEBSERVER_HOST)'],
     ];
     yield 'build' => [
@@ -613,7 +652,7 @@ final class UpdateAssetsTest extends UnitTestCase {
   }
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {
-    $install = File::read(self::rootDir() . '/install.php');
+    $install = File::read(self::installerPath());
     preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'\w+',\s*'([^']+)'/m", $install, $labels);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
 

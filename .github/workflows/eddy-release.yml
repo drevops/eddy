@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IMAGE_PREFIX: ghcr.io/drevops/eddy-devcontainer-php
           IMAGE_TAG: ${{ steps.devcontainer-tag.outputs.tag }}
-          # Every PHP version that a Drupal major supports in install.php,
+          # Every PHP version that a Drupal major supports in the installer,
           # which 'DevcontainerTest' checks.
           PHP_VERSIONS: 8.3 8.4 8.5
         run: .eddy/ci/check-devcontainer-images.sh
@@ -102,7 +102,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # 'git archive' expands the version of 'install.php' with
+          # 'git archive' expands the version of the installer with
           # 'git describe', which reads the tags and the history.
           fetch-depth: 0
           persist-credentials: false
@@ -129,7 +129,7 @@ jobs:
       - name: Build installer
         run: |
           archive_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .eddy/docs/scripts/stamp-installer.mjs install.php .release/install.php "${RELEASE_VERSION}" "${archive_url}" "${RELEASE_ARCHIVE_SHA256}"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .eddy/docs/scripts/stamp-installer.mjs .eddy/installer/install.php .release/install.php "${RELEASE_VERSION}" "${archive_url}" "${RELEASE_ARCHIVE_SHA256}"
           reported="$(php .release/install.php --version)"
           [ "${reported}" = "${RELEASE_VERSION}" ] || { echo "::error::The installer reports version '${reported}', not '${RELEASE_VERSION}'."; exit 1; }
           grep -qxF "const TEMPLATE_ARCHIVE_URL = '${archive_url}';" .release/install.php || { echo "::error::The installer does not hold the archive URL ${archive_url}."; exit 1; }

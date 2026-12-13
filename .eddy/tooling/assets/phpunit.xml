@@ -164,7 +164,6 @@
             <file>web/themes/custom/your_extension/rector.php</file>
             <!-- #;> EXTENSION_THEME -->
             <directory>**/node_modules/**</directory>
-            <file>../install.php</file>
         </exclude>
     </source>
 </phpunit>

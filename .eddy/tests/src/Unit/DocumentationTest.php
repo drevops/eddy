@@ -63,7 +63,7 @@ final class DocumentationTest extends UnitTestCase {
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/install.php';
+    require_once self::installerPath();
     parent::setUpBeforeClass();
   }
 
@@ -513,7 +513,7 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public static function dataProviderUpdateSkillDetectsTool(): \Iterator {
-    $install = File::read(self::rootDir() . '/install.php');
+    $install = File::read(self::installerPath());
 
     preg_match('/function tool_options\(\): array \{\s*return \[(.*?)\];/s', $install, $options);
     preg_match_all("/'(\w+)' =>/", $options[1] ?? '', $tools);
@@ -647,7 +647,7 @@ final class DocumentationTest extends UnitTestCase {
    *   The variable names, such as 'INSTALL_NAME'.
    */
   protected static function installPromptVariables(): array {
-    $install = File::read(self::rootDir() . '/install.php');
+    $install = File::read(self::installerPath());
 
     preg_match("/env_prefix: '(\w+)'/", $install, $matches);
     $prefix = $matches[1] ?? '';
@@ -671,7 +671,7 @@ final class DocumentationTest extends UnitTestCase {
    *   'install.php' reads with 'getenv()'.
    */
   protected static function installVariables(): array {
-    $install = File::read(self::rootDir() . '/install.php');
+    $install = File::read(self::installerPath());
 
     preg_match_all("/getenv\('(INSTALL_\w+)'\)/", $install, $matches);
 

@@ -109,7 +109,7 @@ The command runs the installer of the latest Eddy release, which downloads that 
 
 </details>
 
-To start from a download instead, expand the [latest release](https://github.com/drevops/eddy/releases/latest) into a new directory and run `php install.php` there.
+To start from a download instead, expand the [latest release](https://github.com/drevops/eddy/releases/latest) into a new directory and run `php .eddy/installer/install.php` from its root.
 
 ➡️ [Installation](https://eddy.drevops.com/installation) walks through every step, from the download to the first deployment to Drupal.org.
 

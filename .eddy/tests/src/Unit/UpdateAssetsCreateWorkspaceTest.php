@@ -33,7 +33,7 @@ final class UpdateAssetsCreateWorkspaceTest extends UnitTestCase {
     });
 
     $this->assertStringStartsWith(self::$tmp . '/eddy-assets-', $workspace_dir);
-    $this->assertFileExists($workspace_dir . '/install.php');
+    $this->assertFileExists($workspace_dir . '/.eddy/installer/install.php');
     $this->assertStringContainsString('Exporting current branch to workspace...', $output);
   }
 
@@ -60,7 +60,7 @@ final class UpdateAssetsCreateWorkspaceTest extends UnitTestCase {
       $this->assertMatchesRegularExpression($pattern, $command);
 
       if ($exports && preg_match($pattern, $command, $matches) === 1) {
-        File::dump($matches[1] . '/install.php', '<?php');
+        File::dump($matches[1] . '/.eddy/installer/install.php', '<?php');
       }
 
       return $output;

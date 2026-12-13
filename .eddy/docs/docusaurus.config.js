@@ -67,7 +67,7 @@ const config = {
   ],
 
   plugins: [
-    // Serves 'install.php' at '/install' in a development build only. A
+    // Serves the installer at '/install' in a development build only. A
     // release attaches its own installer as a release asset.
     [installer, {release: isRelease}],
     [

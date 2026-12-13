@@ -39,7 +39,7 @@ The installer itself needs only PHP, curl and tar. The other tools build, check 
 
 :::tip Starting from GitHub's Use this template
 
-You can also click **Use this template** on GitHub, clone the new repository and run the installer in the clone. The README badges then point at that repository.
+You can also click **Use this template** on GitHub, clone the new repository and run `php .eddy/installer/install.php` in the root of the clone. The README badges then point at that repository.
 
 :::
 
@@ -71,7 +71,7 @@ To install from another archive, such as a fork's, set the `INSTALL_TEMPLATE_ARC
 
 </details>
 
-![php install.php asking about the extension in a terminal, then installing it](../../assets/install.svg)
+![The installer asking about the extension in a terminal, then installing it](../../assets/install.svg)
 
 ### The questions
 
@@ -89,7 +89,7 @@ The installer asks the following questions:
 | Keep example lifecycle scripts | 4 example [lifecycle scripts](development/lifecycle-scripts.mdx), 1 per phase, that print a marker line when their phase runs.                                        | No                             |
 | Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
 | Keep AI agent files            | `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. They tell AI coding agents, such as Claude Code, how to build, check and [update](updating/README.mdx) your extension. | Yes                            |
-| Remove this script             | Whether `install.php` deletes itself when it's done.                                                                                                                  | Yes                            |
+| Remove this script             | Whether the installer deletes itself when it's done. No keeps it as `.eddy/installer/install.php`.                                                                    | Yes                            |
 | Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation before any file of the template changes.                               | Yes                            |
 
 :::tip Skip the prompts
@@ -179,10 +179,10 @@ The attestation check trusts the `drevops/eddy` repository, so anyone who contro
 
 ### Install from a download
 
-To install a release of your choice, download its source code from its release page, such as the [latest release](https://github.com/drevops/eddy/releases/latest). For the current code, use **Code > Download ZIP** on GitHub. Expand the download into a new directory, and run the installer there. It rewrites the files of the download in place:
+To install a release of your choice, download its source code from its release page, such as the [latest release](https://github.com/drevops/eddy/releases/latest). For the current code, use **Code > Download ZIP** on GitHub. Expand the download into a new directory, and run the installer from its root. It rewrites the files of the download in place:
 
 ```bash
-php install.php
+php .eddy/installer/install.php
 ```
 
 ### Install the development version
