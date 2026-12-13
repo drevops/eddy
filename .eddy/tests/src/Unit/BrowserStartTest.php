@@ -374,9 +374,11 @@ final class BrowserStartTest extends UnitTestCase {
    * A chromedriver of the current user that 'lsof' lists is reused, whichever
    * project started it.
    */
-  public function testBrowserStartReusesChromedriverOfThisUser(): void {
+  #[DataProvider('dataProviderBrowserStartReusesChromedriverOfThisUser')]
+  public function testBrowserStartReusesChromedriverOfThisUser(bool $posix): void {
+    $this->posixAvailable = $posix;
     $this->mockCommandPaths(['lsof' => '/usr/sbin/lsof']);
-    $this->mockPortListeners('4444', [5678 => ['/usr/bin/chromedriver --port=4444', '/www/other']]);
+    $this->mockPortListeners('4444', [5678 => ['/usr/bin/chromedriver --port=4444', '/www/other']], [self::processUidCommand(5678) => self::UID . "\n"]);
     $this->mockStatus(['chromedriver']);
     $commands = [];
     $this->recordPassthru($commands);
@@ -385,6 +387,38 @@ final class BrowserStartTest extends UnitTestCase {
 
     $this->assertStringContainsString('chromedriver is already running on port 4444', $output);
     $this->assertSame([], $commands, 'A chromedriver of the current user must be reused.');
+  }
+
+  public static function dataProviderBrowserStartReusesChromedriverOfThisUser(): \Iterator {
+    yield 'owner checked' => [TRUE];
+    yield 'no posix extension to check the owner' => [FALSE];
+  }
+
+  /**
+   * A chromedriver that this run launches from a path with spaces is ready
+   * once it answers, though 'ps' prints its command line unquoted.
+   */
+  public function testBrowserStartWaitsForLaunchedChromedriverInPathWithSpaces(): void {
+    $binary = '/opt/My Tools/chromedriver';
+    $this->mockChrome(FALSE);
+    $this->mockCommandPaths(['lsof' => '/usr/sbin/lsof', 'google-chrome' => '/usr/bin/google-chrome', 'chromedriver' => $binary]);
+    $this->mockVersions('Google Chrome 150.0.7871.129', 'ChromeDriver 150.0.7871.129 (abc)');
+    $commands = [];
+    $this->recordPassthru($commands);
+    // The process listens only once the launch has run.
+    $this->mockShellExecOutputs([
+      sprintf('lsof -ti tcp:%s -sTCP:LISTEN 2>/dev/null', self::shellQuote('4444')) => function () use (&$commands): string {
+        return $commands === [] ? '' : "1234\n";
+      },
+      'ps -p 1234 -o command= 2>/dev/null' => $binary . " --port=4444\n",
+      self::processUidCommand(1234) => self::UID . "\n",
+    ]);
+    $this->mockStatus([NULL, 'chromedriver']);
+
+    $output = $this->runBrowserStart();
+
+    $this->assertStringContainsString('chromedriver is ready on port 4444', $output);
+    $this->assertStringContainsString(self::shellQuote($binary), $commands[0] ?? '', 'The binary with spaces must be launched.');
   }
 
   /**
@@ -401,7 +435,8 @@ final class BrowserStartTest extends UnitTestCase {
   public function testBrowserStartFailsWhenServerDoesNotBelongToBackend(string $backend, array $commands_available, array $listeners, string $expected): void {
     self::envSet('WEBDRIVER_BACKEND', $backend);
     $this->mockCommandPaths($commands_available);
-    $this->mockPortListeners('4444', $listeners);
+    // Every listening process belongs to another user.
+    $this->mockPortListeners('4444', $listeners, array_fill_keys(array_map(self::processUidCommand(...), array_keys($listeners)), "1001\n"));
     $this->mockStatus([$backend]);
     $commands = [];
     $this->recordPassthru($commands);
@@ -420,6 +455,7 @@ final class BrowserStartTest extends UnitTestCase {
 
     yield 'chromedriver backend, server of another user' => ['chromedriver', $lsof, [], $chromedriver];
     yield 'chromedriver backend, process that is not chromedriver' => ['chromedriver', $lsof, [5678 => ['/usr/bin/python3 fake-driver.py', '/www/other']], $chromedriver];
+    yield 'chromedriver backend, chromedriver of another user' => ['chromedriver', $lsof, [5678 => ['/usr/bin/chromedriver --port=4444', '/www/other']], $chromedriver];
     yield 'selenium backend, no container publishes the port' => ['selenium', ['docker' => '/usr/bin/docker'], [], $selenium];
   }
 
@@ -1054,6 +1090,13 @@ final class BrowserStartTest extends UnitTestCase {
   protected function mockStatusBodies(array $bodies): void {
     $this->statusBodies = $bodies;
     $this->statusIndex = 0;
+  }
+
+  /**
+   * Build the command that reads the user ID of a process.
+   */
+  protected static function processUidCommand(int $pid): string {
+    return sprintf('ps -o uid= -p %d 2>/dev/null', $pid);
   }
 
   /**

@@ -83,7 +83,8 @@ RUN version=1.0.12 && \
 # headers stay out: node-gyp downloads the headers of the running version.
 # The checksums file is verified against the keyring of the active Node.js
 # releasers, pinned to a commit of nodejs/release-keys, so a release signed by
-# a releaser who joins later fails until the commit moves.
+# a releaser who joins later fails until the commit moves. 'gpg --decrypt'
+# also passes a message with no signature, so the step needs a VALIDSIG line.
 # @see https://nodejs.org/download/release/
 # @see https://github.com/nodejs/release-keys
 # renovate: datasource=node depName=node versioning=node
@@ -97,7 +98,8 @@ RUN version=22.24.0 && \
     export GNUPGHOME && \
     curl -fsSL -o /tmp/node-keys.kbx "https://raw.githubusercontent.com/nodejs/release-keys/${keys}/gpg-only-active-keys/pubring.kbx" && \
     curl -fsSL -o /tmp/node-sums.asc "https://nodejs.org/dist/v${version}/SHASUMS256.txt.asc" && \
-    gpg --batch --no-default-keyring --keyring /tmp/node-keys.kbx --trust-model always --output /tmp/node-sums-verified.txt --decrypt /tmp/node-sums.asc && \
+    gpg --batch --no-default-keyring --keyring /tmp/node-keys.kbx --trust-model always --status-file "${GNUPGHOME}/status" --output /tmp/node-sums-verified.txt --decrypt /tmp/node-sums.asc && \
+    grep -q '^\[GNUPG:\] VALIDSIG ' "${GNUPGHOME}/status" && \
     curl -fsSL -o "/tmp/${file}" "https://nodejs.org/dist/v${version}/${file}" && \
     grep " ${file}\$" /tmp/node-sums-verified.txt | sed "s| ${file}\$| /tmp/${file}|" | sha256sum -c - && \
     rm -rf "${GNUPGHOME}" /tmp/node-keys.kbx /tmp/node-sums.asc /tmp/node-sums-verified.txt && \

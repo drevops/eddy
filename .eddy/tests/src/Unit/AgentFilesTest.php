@@ -99,8 +99,9 @@ final class AgentFilesTest extends UnitTestCase {
   }
 
   /**
-   * Each rule allows 1 command of a wrapper, so a prompt injection cannot run
-   * an arbitrary Composer, Make or Drush command without a prompt.
+   * Each rule allows 1 command of a wrapper with no arguments, so a prompt
+   * injection cannot run an arbitrary Composer, Make or Drush command, or pass
+   * an option such as 'make --eval', without a prompt.
    */
   public function testClaudeSettingsAllowOnlyWrapperCommands(): void {
     $settings = json_decode(File::read(self::rootDir() . '/.claude/settings.json'), TRUE);
@@ -118,8 +119,8 @@ final class AgentFilesTest extends UnitTestCase {
     foreach ($allow as $rule) {
       $this->assertIsString($rule);
 
-      if (preg_match('/^Bash\((ahoy|make) ([a-z][a-z-]*):\*\)$/', $rule, $matches) !== 1) {
-        $this->fail(sprintf('%s must allow 1 command of a wrapper.', $rule));
+      if (preg_match('/^Bash\((ahoy|make) ([a-z][a-z-]*)\)$/', $rule, $matches) !== 1) {
+        $this->fail(sprintf('%s must allow exactly 1 command of a wrapper, with no wildcard for arguments.', $rule));
       }
 
       $this->assertContains($matches[2], $commands[$matches[1]], sprintf('%s must name a command of the wrapper.', $rule));
