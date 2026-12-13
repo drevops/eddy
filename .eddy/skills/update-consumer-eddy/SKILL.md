@@ -170,7 +170,7 @@ Then extract the archive:
 tar -xzf .artifacts/tmp/eddy-update/new.tar.gz --strip-components=1 -C .artifacts/tmp/eddy-update/new
 ```
 
-4. Run the installer from the root of the render, with `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` to auto-accept the confirmations, then return to the project root. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside the render:
+4. Run the installer from the root of the render, with `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` to auto-accept the confirmations, then return to the project root. The commands below run `.eddy/installer/install.php`. When the render holds no such file, run the script that the paragraphs after them name instead. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside the render:
 
 ```bash
 cd .artifacts/tmp/eddy-update/new

@@ -164,7 +164,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'install.php' => ['install.php'];
     yield '--help' => ['--help'];
     yield '--version' => ['--version'];
-    yield 'empty directory' => ["In an empty directory, it\ndownloads its own"];
+    yield 'empty directory' => ['downloads its own version of the template first'];
     yield 'defaults without a terminal' => ['Without a terminal, such as in CI, each prompt without its variable takes'];
     yield 'INSTALL_NAME' => ['INSTALL_NAME'];
     yield 'INSTALL_MACHINE_NAME' => ['INSTALL_MACHINE_NAME'];
