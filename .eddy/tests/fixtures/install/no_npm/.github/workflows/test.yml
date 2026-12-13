@@ -39,7 +39,7 @@
        CI_IS_PHPUNIT_RUNNER: true
        CI_IS_SDC_RUNNER: true
  
-@@ -253,12 +233,6 @@
+@@ -254,12 +234,6 @@
          if: ${{ env.CI_IS_SDC_RUNNER == 'true' }}
          run: vendor/bin/eddy-lint-sdc
          continue-on-error: ${{ vars.CI_SDC_DEVEL_IGNORE_FAILURE == '1' }}

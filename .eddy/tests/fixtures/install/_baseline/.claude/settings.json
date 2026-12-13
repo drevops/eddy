@@ -1,8 +1,27 @@
 {
     "permissions": {
         "allow": [
-            "Bash(ahoy:*)",
-            "Bash(composer:*)"
+            "Bash(ahoy build:*)",
+            "Bash(ahoy assemble:*)",
+            "Bash(ahoy start:*)",
+            "Bash(ahoy stop:*)",
+            "Bash(ahoy debug:*)",
+            "Bash(ahoy provision:*)",
+            "Bash(ahoy reset:*)",
+            "Bash(ahoy info:*)",
+            "Bash(ahoy login:*)",
+            "Bash(ahoy lint:*)",
+            "Bash(ahoy lint-fix:*)",
+            "Bash(ahoy lint-sdc:*)",
+            "Bash(ahoy phpstan-baseline:*)",
+            "Bash(ahoy test:*)",
+            "Bash(ahoy test-unit:*)",
+            "Bash(ahoy test-kernel:*)",
+            "Bash(ahoy test-functional:*)",
+            "Bash(ahoy test-functional-javascript:*)",
+            "Bash(ahoy test-javascript:*)",
+            "Bash(ahoy browser-start:*)",
+            "Bash(ahoy browser-stop:*)"
         ],
         "deny": []
     }

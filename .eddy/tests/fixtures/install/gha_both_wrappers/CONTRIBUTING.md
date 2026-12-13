@@ -146,7 +146,7 @@
  ahoy provision
  ahoy test-functional-javascript
 @@ -223,6 +287,13 @@
- To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`:
+ To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
  
  ```bash
 +WEBSERVER_HOST=0.0.0.0 make start
