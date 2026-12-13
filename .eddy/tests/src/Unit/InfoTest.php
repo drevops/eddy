@@ -105,7 +105,7 @@ final class InfoTest extends UnitTestCase {
     $this->assertStringContainsString('Site URL:           http://example.com:9001', $output);
     $this->assertStringContainsString('XDebug:             disabled', $output);
     $this->assertStringContainsString('Build dir:          /test/project/build', $output);
-    $this->assertStringContainsString('Database:           /tmp/site_your_extension.sqlite', $output);
+    $this->assertStringContainsString('Database:           /test/project/build/site_your_extension.sqlite', $output);
     $this->assertStringContainsString('Drupal profile:     minimal', $output);
     $this->assertStringContainsString('ENVIRONMENT INFO', $output);
   }
@@ -405,7 +405,7 @@ final class InfoTest extends UnitTestCase {
       'field' => 'database',
       'shell_exec_map' => ['*' => ''],
       'files' => [],
-      'expected' => '/tmp/site_your_extension.sqlite',
+      'expected' => self::PROJECT_ROOT . '/build/site_your_extension.sqlite',
     ];
     yield 'php-version' => [
       'field' => 'php-version',

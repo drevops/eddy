@@ -1776,6 +1776,20 @@ function resolve_webdriver_port(bool $auto_discover = FALSE, bool $validate_port
 }
 
 /**
+ * Check whether a command line runs a 'chromedriver' executable.
+ *
+ * @param string $command
+ *   The command line of a process.
+ *
+ * @return bool
+ *   TRUE when the command line starts with a 'chromedriver' executable.
+ */
+function is_chromedriver_command(string $command): bool {
+  // On Windows, the command line can quote the path and end in '.exe'.
+  return preg_match('#^(?:"(?:[^"]*[/\\\\])?chromedriver(?:\.exe)?"|(?:[^"\s]*[/\\\\])?chromedriver(?:\.exe)?)(?:\s|$)#i', $command) === 1;
+}
+
+/**
  * List the processes listening on the WebDriver port, split by owner.
  *
  * 'eddy-browser-start' launches chromedriver from the project root. A process
@@ -1800,8 +1814,7 @@ function webdriver_listeners(string $port, string $root): array {
   $resolved_root = realpath($root) ?: $root;
 
   return port_listeners($port, static function (int $pid, string $command) use ($resolved_root): bool {
-    // On Windows, the command line can quote the path and end in '.exe'.
-    if (preg_match('#^(?:"(?:[^"]*[/\\\\])?chromedriver(?:\.exe)?"|(?:[^"\s]*[/\\\\])?chromedriver(?:\.exe)?)(?:\s|$)#i', $command) !== 1) {
+    if (!is_chromedriver_command($command)) {
       return FALSE;
     }
 
@@ -1934,8 +1947,8 @@ function extension_info(): array {
 /**
  * Build the path to the extension's SQLite database file.
  *
- * The file is in '/tmp', or in the build directory on Windows, which has no
- * '/tmp'.
+ * The file is in the build directory, outside the docroot. A fixed name in a
+ * shared directory such as '/tmp' could be created by another user first.
  *
  * @param string $extension_name
  *   Machine name of the extension, as returned by extension_info().
@@ -1945,15 +1958,16 @@ function extension_info(): array {
  *   and status commands.
  */
 function site_db_file(string $extension_name): string {
-  return (is_windows() ? getcwd() . '/build' : '/tmp') . '/site_' . $extension_name . '.sqlite';
+  return getcwd() . '/build/site_' . $extension_name . '.sqlite';
 }
 
 /**
  * Build the URL of the extension's SQLite database.
  *
  * Drupal resolves a path after 'sqlite://localhost/' against the docroot
- * unless it starts with another '/', so a Windows path, which starts with a
- * drive letter, is given relative to 'build/web'.
+ * unless it starts with another '/', so the path is given relative to
+ * 'build/web'. The URL then holds no project path, whose characters a URL
+ * could misread, and no Windows drive letter.
  *
  * @param string $extension_name
  *   Machine name of the extension, as returned by extension_info().
@@ -1962,7 +1976,7 @@ function site_db_file(string $extension_name): string {
  *   The URL that the site-install command takes as '--db-url'.
  */
 function site_db_url(string $extension_name): string {
-  return 'sqlite://localhost/' . (is_windows() ? '../' . basename(site_db_file($extension_name)) : site_db_file($extension_name));
+  return 'sqlite://localhost/../' . basename(site_db_file($extension_name));
 }
 
 /**

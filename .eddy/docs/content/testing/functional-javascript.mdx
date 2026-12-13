@@ -43,7 +43,7 @@ The tests need a `chromedriver` that matches the major version of your Chrome. `
 
 ## Run the browser in Docker
 
-To run the browser in a Docker Selenium container instead, set `WEBDRIVER_BACKEND=selenium`. The container can't reach the host's `localhost`, so start the webserver on all interfaces:
+To run the browser in a Docker Selenium container instead, set `WEBDRIVER_BACKEND=selenium`. The container can't reach the host's `localhost`, so start the webserver on all interfaces. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
 
 <CommandTabs
   make={`WEBSERVER_HOST=0.0.0.0 make start

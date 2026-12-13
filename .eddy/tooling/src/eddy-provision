@@ -48,8 +48,10 @@ $db_file = site_db_file($extension_name);
 TASK('Installing Drupal into SQLite database %s.', $db_file);
 
 // 'drush sql:drop' needs the 'sqlite3' command, which Windows does not ship.
-if (is_file($db_file)) {
-  unlink($db_file);
+// Drush installs into a database file that it finds, so a file that stays
+// would keep its owner and its data.
+if ((is_file($db_file) || is_link($db_file)) && !unlink($db_file)) {
+  FAIL('Failed to remove the SQLite database %s.', $db_file);
 }
 
 drush('site-install %s -y --db-url=%s --account-name=admin install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL', [

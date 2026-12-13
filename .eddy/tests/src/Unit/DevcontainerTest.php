@@ -339,7 +339,7 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertNotSame([], $file_patterns, sprintf('The regex custom manager must read %s.', $file));
 
     $content = File::read(self::rootDir() . '/' . $file);
-    $comments = preg_match_all('/^\s*# renovate: /m', $content);
+    $comments = preg_match_all('#^\s*(?:\#|//) renovate: #m', $content);
     $this->assertIsInt($comments);
     $this->assertGreaterThan(0, $comments);
 
@@ -362,6 +362,7 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile'];
     yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml'];
     yield 'test workflow' => ['.github/workflows/eddy-test.yml'];
+    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start'];
   }
 
   public function testTestWorkflowInstallsImageAhoy(): void {

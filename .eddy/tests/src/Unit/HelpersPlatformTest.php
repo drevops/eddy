@@ -100,7 +100,7 @@ final class HelpersPlatformTest extends UnitTestCase {
 
   public static function dataProviderSiteDb(): \Iterator {
     yield 'windows' => [TRUE, '<cwd>/build/site_my_ext.sqlite', 'sqlite://localhost/../site_my_ext.sqlite'];
-    yield 'posix' => [FALSE, '/tmp/site_my_ext.sqlite', 'sqlite://localhost//tmp/site_my_ext.sqlite'];
+    yield 'posix' => [FALSE, '<cwd>/build/site_my_ext.sqlite', 'sqlite://localhost/../site_my_ext.sqlite'];
   }
 
   #[DataProvider('dataProviderClientHost')]
