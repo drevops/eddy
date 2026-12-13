@@ -29,6 +29,17 @@ final class BrowserStartTest extends UnitTestCase {
 
   protected string $installLogContent = "chromedriver@150.0.7871.129 /cache/chromedriver\n";
 
+  protected const int UID = 1000;
+
+  /**
+   * The '/proc/net/tcp' table that a host without 'lsof' reads.
+   *
+   * A socket of the current user listens on both ports the tests resolve, so
+   * a server that answers there belongs to the backend. A test replaces it to
+   * remove the socket or give it to another user.
+   */
+  protected string $procNetTcp = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n   0: 0100007F:115C 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1 0000000000000000 100 0 0 10 0\n   1: 0100007F:115D 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12346 1 0000000000000000 100 0 0 10 0\n";
+
   /**
    * The '/status' response body of each probe, or FALSE for no answer.
    *
@@ -71,10 +82,15 @@ final class BrowserStartTest extends UnitTestCase {
 
     // The mocked '.env' supplies port 4444, so the port resolves without the
     // free-port probe.
-    $this->mockIsFile(['.env' => TRUE, '.chromedriver/install.log' => TRUE]);
+    $this->mockIsFile(['.env' => TRUE, '.chromedriver/install.log' => TRUE, '/proc/net/tcp' => TRUE, '/proc/net/tcp6' => FALSE]);
+    $this->mockFunction('posix_geteuid', fn(): int => self::UID);
     $this->mockFunction('file_get_contents', function (string $file): string|false {
       if ($file === '.env') {
         return $this->envFileContent;
+      }
+
+      if ($file === '/proc/net/tcp') {
+        return $this->procNetTcp;
       }
 
       if (str_contains($file, 'install.log')) {
@@ -401,6 +417,40 @@ final class BrowserStartTest extends UnitTestCase {
     yield 'chromedriver backend, server of another user' => ['chromedriver', $lsof, [], $chromedriver];
     yield 'chromedriver backend, process that is not chromedriver' => ['chromedriver', $lsof, [5678 => ['/usr/bin/python3 fake-driver.py', '/www/other']], $chromedriver];
     yield 'selenium backend, no container publishes the port' => ['selenium', ['docker' => '/usr/bin/docker'], [], $selenium];
+  }
+
+  /**
+   * Without 'lsof', a chromedriver answer belongs to the backend only when a
+   * listening socket of the current user holds the port.
+   */
+  #[DataProvider('dataProviderBrowserStartWithoutLsofChecksSocketOwner')]
+  public function testBrowserStartWithoutLsofChecksSocketOwner(string $proc_net_tcp, bool $posix, bool $expected_reused): void {
+    $this->procNetTcp = $proc_net_tcp;
+
+    if (!$posix) {
+      $this->mockFunction('function_exists', fn(string $function): bool => $function !== 'posix_geteuid' && \function_exists($function));
+    }
+
+    $this->mockCommandPaths([]);
+    $this->mockStatus(['chromedriver']);
+    $commands = [];
+    $this->recordPassthru($commands);
+
+    $output = $this->runBrowserStart($expected_reused ? NULL : 1);
+
+    $this->assertStringContainsString($expected_reused ? 'chromedriver is already running on port 4444' : 'Port 4444 answers as chromedriver, but no chromedriver process that this user runs holds it.', $output);
+    $this->assertSame([], $commands);
+  }
+
+  public static function dataProviderBrowserStartWithoutLsofChecksSocketOwner(): \Iterator {
+    $socket = static fn(string $port, string $state, int $uid): string => sprintf("  sl  local_address rem_address   st\n   0: 0100007F:%s 00000000:0000 %s 00000000:00000000 00:00000000 00000000 %5d        0 12345\n", $port, $state, $uid);
+
+    yield 'socket of the current user' => [$socket('115C', '0A', self::UID), TRUE, TRUE];
+    yield 'socket of another user' => [$socket('115C', '0A', 1001), TRUE, FALSE];
+    yield 'socket that does not listen' => [$socket('115C', '01', self::UID), TRUE, FALSE];
+    yield 'socket on another port' => [$socket('115D', '0A', self::UID), TRUE, FALSE];
+    yield 'no socket table' => ['', TRUE, FALSE];
+    yield 'no posix extension' => [$socket('115C', '0A', self::UID), FALSE, FALSE];
   }
 
   /**

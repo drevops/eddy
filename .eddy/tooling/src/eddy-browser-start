@@ -305,7 +305,8 @@ function webdriver_reusable(string $port, string $backend): bool {
  *
  * 'lsof' lists only the processes of the current user. Windows hides the
  * command line of another user's process. So a server of another user does
- * not belong. Without 'lsof', the answer alone decides.
+ * not belong. Without 'lsof', a listening socket of the current user in
+ * '/proc/net/tcp' or '/proc/net/tcp6' belongs.
  *
  * @param string $port
  *   The WebDriver port.
@@ -323,12 +324,48 @@ function webdriver_owned(string $port, string $backend): bool {
   }
 
   if (!is_windows() && command_path('lsof') === FALSE) {
-    return TRUE;
+    return port_listened_by_current_user($port);
   }
 
   foreach (port_listener_pids($port) as $pid) {
     if (is_chromedriver_command(process_command($pid))) {
       return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+ * Check whether a socket of the current user listens on the port.
+ *
+ * Linux lists every TCP socket in '/proc/net/tcp' and '/proc/net/tcp6', with
+ * the user ID that owns it. A host without these files, or without the posix
+ * extension, reports no socket.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return bool
+ *   TRUE when a listening socket on the port belongs to the current user.
+ */
+function port_listened_by_current_user(string $port): bool {
+  if (!function_exists('posix_geteuid')) {
+    return FALSE;
+  }
+
+  $uid = (string) posix_geteuid();
+  $local_port = sprintf(':%04X', (int) $port);
+
+  foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $file) {
+    foreach (split_lines(file_read($file)) as $line) {
+      // Columns: slot, local address, remote address, state ('0A' is
+      // LISTEN), queues, timer, retransmits and user ID.
+      $columns = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+      if (count($columns) > 7 && str_ends_with($columns[1], $local_port) && $columns[3] === '0A' && $columns[7] === $uid) {
+        return TRUE;
+      }
     }
   }
 
