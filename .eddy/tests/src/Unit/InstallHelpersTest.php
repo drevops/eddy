@@ -694,7 +694,6 @@ final class InstallHelpersTest extends UnitTestCase {
 
   /**
    * @param array<string> $command_wrapper
-   * @param bool $committed
    * @param array<string> $expected
    */
   #[DataProvider('dataProviderNextSteps')]

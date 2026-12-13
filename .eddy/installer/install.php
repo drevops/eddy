@@ -2272,7 +2272,7 @@ function github_request(string $method, string $path, ?array $body = NULL): arra
     'X-GitHub-Api-Version: 2022-11-28',
   ];
 
-  $content = $body === NULL ? '' : (string) json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+  $content = $body === NULL ? '' : json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
   if ($body !== NULL) {
     $headers[] = 'Content-Type: application/json';
@@ -2284,18 +2284,26 @@ function github_request(string $method, string $path, ?array $body = NULL): arra
     $headers[] = 'Content-Length: ' . strlen($content);
   }
 
-  $context = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $content, 'ignore_errors' => TRUE, 'timeout' => 30]]);
+  $context = stream_context_create([
+    'http' => [
+      'method' => $method,
+      'header' => implode("\r\n", $headers),
+      'content' => $content,
+      'ignore_errors' => TRUE,
+      'timeout' => 30,
+    ],
+  ]);
   $stream = @fopen(github_api_url() . '/' . ltrim($path, '/'), 'r', FALSE, $context);
 
   if ($stream === FALSE) {
-    return ['status' => 0, 'body' => NULL, 'message' => (string) (error_get_last()['message'] ?? 'the request failed')];
+    return ['status' => 0, 'body' => NULL, 'message' => error_get_last()['message'] ?? 'the request failed'];
   }
 
   $response = (string) stream_get_contents($stream);
   $meta = stream_get_meta_data($stream);
   fclose($stream);
 
-  return github_response((array) ($meta['wrapper_data'] ?? []), $response);
+  return github_response(array_values(array_filter((array) ($meta['wrapper_data'] ?? []), is_string(...))), $response);
 }
 
 /**
@@ -2367,6 +2375,36 @@ function github_expect(array $response, string $permission, array $statuses = [2
   }
 
   throw new \RuntimeException($response['status'] === 0 ? $message : trim(sprintf('HTTP %d %s', $response['status'], $message)));
+}
+
+/**
+ * List the maps in a value of a decoded response.
+ *
+ * @param mixed $value
+ *   The value, such as the list of labels.
+ *
+ * @return list<array<mixed>>
+ *   The items that are arrays.
+ */
+function github_items(mixed $value): array {
+  return is_array($value) ? array_values(array_filter($value, is_array(...))) : [];
+}
+
+/**
+ * Read a scalar field of a map in a decoded response.
+ *
+ * @param array<mixed> $item
+ *   The map.
+ * @param string $key
+ *   The field.
+ *
+ * @return string
+ *   The value, or an empty string when the field is missing or not scalar.
+ */
+function github_field(array $item, string $key): string {
+  $value = $item[$key] ?? NULL;
+
+  return is_scalar($value) ? (string) $value : '';
 }
 
 /**
@@ -2527,7 +2565,7 @@ function github_repository_state(\Closure $request, string $repository): ?array 
 function github_create_repository(\Closure $request, string $repository, bool $private): string {
   [$owner, $name] = explode('/', $repository, 2);
   $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
-  $path = strcasecmp($owner, (string) ($user['login'] ?? '')) === 0 ? 'user/repos' : 'orgs/' . $owner . '/repos';
+  $path = strcasecmp($owner, github_field($user, 'login')) === 0 ? 'user/repos' : 'orgs/' . $owner . '/repos';
 
   try {
     github_expect($request('POST', $path, ['name' => $name, 'private' => $private]), 'Administration: write', [201]);
@@ -2608,7 +2646,8 @@ function github_push(string $repository): string {
  *   When the command fails and is required.
  */
 function github_git(array $arguments, bool $required = TRUE, array $env = []): array {
-  $process = proc_open(['git', ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, NULL, $env === [] ? NULL : [...getenv(), ...$env]);
+  $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+  $process = proc_open(['git', ...$arguments], $descriptors, $pipes, NULL, $env === [] ? NULL : [...getenv(), ...$env]);
 
   if (!is_resource($process)) {
     // @codeCoverageIgnoreStart
@@ -2692,7 +2731,10 @@ function github_labels(): array {
     'Needs review' => ['5319E7', 'Pull request needs a review from assigned developers'],
     'Ready for test' => ['0E8A16', 'Pull request is ready for manual testing'],
     'Ready to be merged' => ['C2E0C6', 'Pull request is ready to be merged (assigned after testing is complete)'],
-    'Requires more work' => ['B60205', 'Pull request was reviewed and reviewer(s) asked to work further on the pull request'],
+    'Requires more work' => [
+      'B60205',
+      'Pull request was reviewed and reviewer(s) asked to work further on the pull request',
+    ],
     'UPSTREAM' => ['FBCA04', 'Issue or pull request is related to an upstream project'],
     'URGENT' => ['D93F0B', 'Pull request needs to be urgently reviewed'],
   ];
@@ -2717,8 +2759,8 @@ function github_labels(): array {
 function github_apply_labels(\Closure $request, string $repository, bool $prune): string {
   $existing = [];
 
-  foreach ((array) github_expect($request('GET', 'repos/' . $repository . '/labels?per_page=100'), 'Issues: read') as $label) {
-    $existing[strtolower((string) $label['name'])] = $label;
+  foreach (github_items(github_expect($request('GET', 'repos/' . $repository . '/labels?per_page=100'), 'Issues: read')) as $label) {
+    $existing[strtolower(github_field($label, 'name'))] = $label;
   }
 
   $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0];
@@ -2728,23 +2770,25 @@ function github_apply_labels(\Closure $request, string $repository, bool $prune)
     unset($existing[strtolower($name)]);
 
     if ($current === NULL) {
-      github_expect($request('POST', 'repos/' . $repository . '/labels', ['name' => $name, 'color' => $color, 'description' => $description]), 'Issues: write', [201]);
+      $label = ['name' => $name, 'color' => $color, 'description' => $description];
+      github_expect($request('POST', 'repos/' . $repository . '/labels', $label), 'Issues: write', [201]);
       $counts['created']++;
       continue;
     }
 
-    if ($current['name'] === $name && strcasecmp((string) $current['color'], $color) === 0 && (string) ($current['description'] ?? '') === $description) {
+    if (github_field($current, 'name') === $name && strcasecmp(github_field($current, 'color'), $color) === 0 && github_field($current, 'description') === $description) {
       $counts['unchanged']++;
       continue;
     }
 
-    github_expect($request('PATCH', 'repos/' . $repository . '/labels/' . rawurlencode((string) $current['name']), ['new_name' => $name, 'color' => $color, 'description' => $description]), 'Issues: write');
+    $label = ['new_name' => $name, 'color' => $color, 'description' => $description];
+    github_expect($request('PATCH', 'repos/' . $repository . '/labels/' . rawurlencode(github_field($current, 'name')), $label), 'Issues: write');
     $counts['updated']++;
   }
 
   if ($prune) {
     foreach ($existing as $label) {
-      github_expect($request('DELETE', 'repos/' . $repository . '/labels/' . rawurlencode((string) $label['name'])), 'Issues: write', [204]);
+      github_expect($request('DELETE', 'repos/' . $repository . '/labels/' . rawurlencode(github_field($label, 'name'))), 'Issues: write', [204]);
     }
 
     $counts['deleted'] = count($existing);
@@ -2929,18 +2973,19 @@ function github_apply_release_environment(\Closure $request, string $repository,
   $environment = $response['status'] === 404 ? NULL : (array) github_expect($response, 'Actions: read');
 
   $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
-  $body = github_release_environment_body($environment, (int) ($user['id'] ?? 0));
+  $body = github_release_environment_body($environment, (int) github_field($user, 'id'));
 
   if ($body !== NULL) {
     github_expect($request('PUT', $path, $body), 'Administration: write');
   }
 
   $policies = (array) github_expect($request('GET', $path . '/deployment-branch-policies?per_page=100'), 'Actions: read');
-  $names = array_map(static fn(array $policy): string => ($policy['type'] ?? 'branch') . ':' . ($policy['name'] ?? ''), (array) ($policies['branch_policies'] ?? []));
+  $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), github_items($policies['branch_policies'] ?? []));
   $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
 
   if ($policy_added) {
-    github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $default_branch, 'type' => 'branch']), 'Administration: write');
+    $policy = ['name' => $default_branch, 'type' => 'branch'];
+    github_expect($request('POST', $path . '/deployment-branch-policies', $policy), 'Administration: write');
   }
 
   if ($environment === NULL) {
@@ -3036,7 +3081,10 @@ function github_branch_ruleset(array $checks): array {
       'parameters' => [
         'strict_required_status_checks_policy' => FALSE,
         'do_not_enforce_on_create' => FALSE,
-        'required_status_checks' => array_map(static fn(string $check): array => ['context' => $check, 'integration_id' => GITHUB_ACTIONS_APP_ID], $checks),
+        'required_status_checks' => array_map(static fn(string $check): array => [
+          'context' => $check,
+          'integration_id' => GITHUB_ACTIONS_APP_ID,
+        ], $checks),
       ],
     ];
     $rule_types[] = 'required_status_checks';
@@ -3091,9 +3139,11 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   $path = 'repos/' . $repository . '/rulesets';
   $id = NULL;
 
-  foreach ((array) github_expect($request('GET', $path . '?per_page=100&includes_parents=false'), 'Administration: read') as $item) {
-    if (($item['name'] ?? '') === $body['name'] && ($item['target'] ?? '') === $body['target'] && ($item['source_type'] ?? 'Repository') === 'Repository') {
-      $id = (int) $item['id'];
+  foreach (github_items(github_expect($request('GET', $path . '?per_page=100&includes_parents=false'), 'Administration: read')) as $item) {
+    $own = in_array(github_field($item, 'source_type'), ['', 'Repository'], TRUE);
+
+    if ($own && github_field($item, 'name') === $body['name'] && github_field($item, 'target') === $body['target']) {
+      $id = (int) github_field($item, 'id');
       break;
     }
   }
@@ -3108,8 +3158,10 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   }
 
   $existing = (array) github_expect($request('GET', $path . '/' . $id), 'Administration: read');
-  $body['rules'] = [...$body['rules'], ...array_values(array_filter((array) ($existing['rules'] ?? []), static fn(array $rule): bool => !in_array($rule['type'] ?? '', $ruleset['rule_types'], TRUE)))];
-  $body['bypass_actors'] = [...$body['bypass_actors'], ...array_values(array_filter((array) ($existing['bypass_actors'] ?? []), static fn(array $actor): bool => !(($actor['actor_type'] ?? '') === 'RepositoryRole' && in_array((int) ($actor['actor_id'] ?? 0), $ruleset['actor_ids'], TRUE))))];
+  $kept_rules = array_filter(github_items($existing['rules'] ?? []), static fn(array $rule): bool => !in_array(github_field($rule, 'type'), $ruleset['rule_types'], TRUE));
+  $kept_actors = array_filter(github_items($existing['bypass_actors'] ?? []), static fn(array $actor): bool => github_field($actor, 'actor_type') !== 'RepositoryRole' || !in_array((int) github_field($actor, 'actor_id'), $ruleset['actor_ids'], TRUE));
+  $body['rules'] = [...$body['rules'], ...array_values($kept_rules)];
+  $body['bypass_actors'] = [...$body['bypass_actors'], ...array_values($kept_actors)];
 
   $current = array_intersect_key($existing, $body);
 
@@ -3193,11 +3245,13 @@ function workflow_check_names(string $content): array {
     return [];
   }
 
-  $jobs = [];
+  // Each job's name template, its 'if' condition and its matrix entries.
+  $templates = [];
+  $conditions = [];
+  $matrices = [];
   $job = NULL;
   $in_jobs = FALSE;
   $include_indent = NULL;
-  $entry = NULL;
 
   foreach (preg_split('/\R/', $content) ?: [] as $line) {
     $trimmed = trim($line);
@@ -3219,7 +3273,9 @@ function workflow_check_names(string $content): array {
 
     if ($indent === 2 && preg_match('/^([A-Za-z0-9_-]+):$/', $trimmed, $matches) === 1) {
       $job = $matches[1];
-      $jobs[$job] = ['name' => NULL, 'if' => '', 'include' => []];
+      $templates[$job] = NULL;
+      $conditions[$job] = '';
+      $matrices[$job] = [];
       $include_indent = NULL;
       continue;
     }
@@ -3234,13 +3290,14 @@ function workflow_check_names(string $content): array {
 
     if ($include_indent !== NULL) {
       if (str_starts_with($trimmed, '- ')) {
-        $jobs[$job]['include'][] = [];
-        $entry = count($jobs[$job]['include']) - 1;
+        $matrices[$job][] = [];
         $trimmed = substr($trimmed, 2);
       }
 
+      $entry = array_key_last($matrices[$job]);
+
       if ($entry !== NULL && preg_match('/^([A-Za-z0-9_-]+):\s*(.*)$/', $trimmed, $matches) === 1) {
-        $jobs[$job]['include'][$entry][$matches[1]] = workflow_scalar($matches[2]);
+        $matrices[$job][$entry][$matches[1]] = workflow_scalar($matches[2]);
       }
 
       continue;
@@ -3248,26 +3305,29 @@ function workflow_check_names(string $content): array {
 
     if ($trimmed === 'include:') {
       $include_indent = $indent;
-      $entry = NULL;
       continue;
     }
 
-    if ($indent === 4 && preg_match('/^(name|if):\s*(.*)$/', $trimmed, $matches) === 1) {
-      $jobs[$job][$matches[1]] = workflow_scalar($matches[2]);
+    if ($indent === 4 && preg_match('/^name:\s*(.*)$/', $trimmed, $matches) === 1) {
+      $templates[$job] = workflow_scalar($matches[1]);
+    }
+
+    if ($indent === 4 && preg_match('/^if:\s*(.*)$/', $trimmed, $matches) === 1) {
+      $conditions[$job] = workflow_scalar($matches[1]);
     }
   }
 
   $names = [];
 
-  foreach ($jobs as $id => $definition) {
+  foreach ($templates as $id => $template) {
     // GitHub names an unnamed matrix job after its matrix values, in a form
     // this reader doesn't render.
-    if (preg_match("/github\.event_name\s*!=\s*'pull_request'/", (string) $definition['if']) === 1 || ($definition['name'] === NULL && $definition['include'] !== [])) {
+    if (preg_match("/github\.event_name\s*!=\s*'pull_request'/", $conditions[$id]) === 1 || ($template === NULL && $matrices[$id] !== [])) {
       continue;
     }
 
-    foreach ($definition['include'] === [] ? [[]] : $definition['include'] as $matrix) {
-      $name = workflow_job_name($definition['name'] ?? (string) $id, $matrix);
+    foreach ($matrices[$id] === [] ? [[]] : $matrices[$id] as $matrix) {
+      $name = workflow_job_name($template ?? $id, $matrix);
 
       if ($name !== NULL) {
         $names[] = $name;
@@ -3330,7 +3390,7 @@ function workflow_has_pull_request_trigger(string $content): bool {
 function workflow_scalar(string $value): string {
   $value = trim($value);
 
-  if (preg_match('/^\'((?:[^\']|\'\')*)\'/', $value, $matches) === 1) {
+  if (preg_match("/^'((?:[^']|'')*)'/", $value, $matches) === 1) {
     return str_replace("''", "'", $matches[1]);
   }
 

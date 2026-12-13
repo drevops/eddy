@@ -77,8 +77,8 @@ final class InstallGithubTest extends UnitTestCase {
 
     $requests = $this->githubApiRequests();
     $this->assertSame(['GET repos/acme/widgets', 'PUT repos/acme/widgets/vulnerability-alerts', 'POST repos/acme/widgets/labels', 'GET repos/acme/other'], array_column($requests, 'key'));
-    $this->assertSame(['Bearer secret'], array_values(array_unique(array_column($requests, 'authorization'))));
-    $this->assertSame('0', (string) $requests[1]['length']);
+    $this->assertSame(array_fill(0, 4, 'Bearer secret'), array_column($requests, 'authorization'));
+    $this->assertSame('0', $requests[1]['length']);
     $this->assertSame('{"name":"A/B"}', $requests[2]['body']);
   }
 
@@ -172,17 +172,18 @@ final class InstallGithubTest extends UnitTestCase {
     return function (string $method, string $path, ?array $body = NULL) use ($responses, &$calls): array {
       $key = $method . ' ' . $path;
       $this->requests[] = [$key, $body];
-      $response = $responses[$key] ?? [404, ['message' => 'Not Found']];
+      $entry = $responses[$key] ?? [404, ['message' => 'Not Found']];
 
       // A list of responses answers each call with the next one.
-      if (array_is_list($response) && is_array($response[0] ?? NULL)) {
-        $index = $calls[$key] = ($calls[$key] ?? -1) + 1;
-        $response = $response[min($index, count($response) - 1)];
-      }
+      $sequence = is_array($entry[0] ?? NULL) ? $entry : [$entry];
+      $index = $calls[$key] = ($calls[$key] ?? -1) + 1;
+      $response = $sequence[min($index, count($sequence) - 1)];
 
-      $message = is_array($response[1]) && is_string($response[1]['message'] ?? NULL) ? $response[1]['message'] : '';
+      $status = is_array($response) && is_int($response[0] ?? NULL) ? $response[0] : 0;
+      $payload = is_array($response) ? ($response[1] ?? NULL) : NULL;
+      $message = is_array($payload) && is_string($payload['message'] ?? NULL) ? $payload['message'] : '';
 
-      return ['status' => $response[0], 'body' => $response[1], 'message' => $message];
+      return ['status' => $status, 'body' => $payload, 'message' => $message];
     };
   }
 
@@ -655,6 +656,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   /**
+   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>} $ruleset
    * @param array<int, array<string, mixed>> $list
    * @param array<string, mixed>|null $existing
    * @param array<int, array{string, array|null}> $expected_writes
@@ -771,7 +773,7 @@ final class InstallGithubTest extends UnitTestCase {
 
   /**
    * @param array<string, array{int, mixed}> $responses
-   * @param array<string> $settings
+   * @param list<string> $settings
    * @param array<int, string> $expected
    */
   #[DataProvider('dataProviderConfigure')]
@@ -856,7 +858,7 @@ final class InstallGithubTest extends UnitTestCase {
 
     // A Windows path takes the 'file:///C:/' form.
     $remote_url = 'file://' . (str_starts_with($remote, '/') ? '' : '/') . str_replace('\\', '/', $remote);
-    self::envSetMultiple(['INSTALL_GITHUB_URL' => $remote_url,'GIT_CONFIG_GLOBAL' => self::$sut . '/gitconfig', 'GIT_CONFIG_SYSTEM' => '/dev/null']);
+    self::envSetMultiple(['INSTALL_GITHUB_URL' => $remote_url, 'GIT_CONFIG_GLOBAL' => self::$sut . '/gitconfig', 'GIT_CONFIG_SYSTEM' => '/dev/null']);
     File::dump(self::$sut . '/gitconfig', "[user]\n  name = Test User\n  email = test@example.com\n");
 
     $repository = $owner . '/widgets';
@@ -907,4 +909,3 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
 }
-

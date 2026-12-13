@@ -86,8 +86,9 @@ trait GithubApiServerTrait {
   /**
    * Read the requests the server received.
    *
-   * @return array<int, array{key: string, body: string, authorization: string, length: string|null}>
-   *   The requests, in order.
+   * @return array<int, array<mixed>>
+   *   The requests, in order, each with its 'key', 'body', 'authorization'
+   *   and 'length'.
    */
   protected function githubApiRequests(): array {
     $log = $this->githubApiDir . '/requests.log';
