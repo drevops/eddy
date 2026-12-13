@@ -50,22 +50,12 @@ RUN apt-get update -qq && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Install PIE, the PHP Foundation's extension installer, which builds pcov in
-# the next step and stays on PATH. The checksum of the phar is pinned, and a
-# new version needs its own.
-# @see https://github.com/php/pie/releases
-# renovate: datasource=github-releases depName=php/pie
-RUN version=1.6.4 && \
-    curl -fsSL -o /usr/local/bin/pie "https://github.com/php/pie/releases/download/${version}/pie.phar" && \
-    echo "16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d  /usr/local/bin/pie" | sha256sum -c - && \
-    chmod 0755 /usr/local/bin/pie
-
 # Install the gd extension, which Drupal core requires and the base image
 # leaves out, zip, which Composer unpacks dist archives with and extensions
 # may require, and pcov, which collects the code coverage of 'test'. The build
 # headers are purged once the extensions are built, and only the libraries
-# that the extensions link to stay installed. PIE builds pcov from the commit
-# that Packagist lists for the release of 'pecl/pcov'.
+# that the extensions link to stay installed. PECL signs no package, so the
+# checksum of the pcov package is pinned, and a new version needs its own.
 # @see https://github.com/krakjoe/pcov/tags
 # renovate: datasource=github-tags depName=krakjoe/pcov extractVersion=^v(?<version>.*)$
 # hadolint ignore=DL3008
@@ -75,7 +65,10 @@ RUN version=1.0.12 && \
     apt-get install -y --no-install-recommends libfreetype-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev && \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
     docker-php-ext-install -j"$(nproc)" gd zip && \
-    pie install --skip-enable-extension "pecl/pcov:${version}" && \
+    curl -fsSL -o "/tmp/pcov-${version}.tgz" "https://pecl.php.net/get/pcov-${version}.tgz" && \
+    echo "23255c8c9335a9636ccb743f5302436a97a582a0bbde9869485be911bbc15da8  /tmp/pcov-${version}.tgz" | sha256sum -c - && \
+    pecl install "/tmp/pcov-${version}.tgz" && \
+    rm "/tmp/pcov-${version}.tgz" && \
     docker-php-ext-enable pcov && \
     apt-mark auto '.*' > /dev/null && \
     printf '%s\n' "${saved}" | xargs -r apt-mark manual > /dev/null && \
@@ -84,7 +77,7 @@ RUN version=1.0.12 && \
       | sort -u | xargs -r dpkg-query --search | cut -d: -f1 | sort -u | xargs -r apt-mark manual > /dev/null && \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/* ~/.pie
+    rm -rf /var/lib/apt/lists/* /tmp/pear ~/.pearrc
 
 # Install Node.js, the major version that the CI of a project runs. The C
 # headers stay out: node-gyp downloads the headers of the running version.
