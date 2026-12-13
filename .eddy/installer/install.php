@@ -21,7 +21,12 @@
  * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
  *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
  *   repository that the current directory is the root of, or to the machine
- *   name for both parts.
+ *   name for both parts. It is also the answer to the 'GitHub repository'
+ *   prompt.
+ * - EDDY_GITHUB_TOKEN: The GitHub token of the repository setup. The
+ *   'Configure the GitHub repository' prompt shows only when it is set.
+ * - INSTALL_GITHUB_API_URL, INSTALL_GITHUB_URL: The GitHub REST API URL and
+ *   the URL git pushes to. Default to GitHub.com.
  * - INSTALL_TEMPLATE_ARCHIVE: The '.tar.gz' archive that an installer in an
  *   empty directory downloads, as a URL or a path. Defaults to the archive in
  *   'TEMPLATE_ARCHIVE_URL', or to the GitHub archive of the version in
@@ -34,6 +39,7 @@
  * Usage, from the root of a copy of the template:
  * @code
  * php .eddy/installer/install.php
+ * php .eddy/installer/install.php github
  * php .eddy/installer/install.php --help
  * php .eddy/installer/install.php --version
  * @endcode
@@ -268,7 +274,7 @@ function main(array $argv): int {
     ->when(static fn(): bool => github_token() !== '')
     ->children();
 
-  github_prompts($flow, static fn(array $answers): string => $repository ?? origin_github_repository() ?? github_default_repository((string) $answers['machine_name']))
+  github_prompts($flow, static fn(array $answers): string => $repository ?? origin_github_repository() ?? github_default_repository((string) $answers['machine_name']), static fn(array $answers): bool => $answers['github'] === TRUE)
     ->end()
     ->confirm('remove_self', 'Remove this script', description: 'Deletes install.php when the installation finishes. Your project has no use for it afterwards.')
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
@@ -285,7 +291,7 @@ function main(array $argv): int {
 
   try {
     $results = $flow
-      ->note(static fn(array $answers): string => next_steps((array) $answers['command_wrapper']))
+      ->note(static fn(array $answers): string => next_steps((array) $answers['command_wrapper'], ($answers['github_create'] ?? NULL) === TRUE))
       ->run(
         // An installer that downloaded the template has drawn the intro.
         intro: getenv('INSTALL_DOWNLOADED') === '1' ? NULL : 'Eddy - Drupal extension scaffold',
@@ -502,25 +508,29 @@ function install_settings(array $answers, array $branches, ?string $repository):
  *
  * @param array<string> $command_wrapper
  *   The selected command wrappers.
+ * @param bool $committed
+ *   Whether the installer committed the project, as it does for a GitHub
+ *   repository it creates.
  *
  * @return string
  *   The next steps, 1 per line.
  */
-function next_steps(array $command_wrapper): string {
+function next_steps(array $command_wrapper, bool $committed = FALSE): string {
   $binaries = array_values(array_intersect_key(command_wrapper_binaries(), array_flip($command_wrapper)));
   $binary = $binaries[0] ?? NULL;
 
-  $lines = [
-    'Next steps:',
-    '  1. Commit: git init && git add -A && git commit -m "Initial commit."',
-  ];
+  $lines = ['Next steps:'];
+
+  if (!$committed) {
+    $lines[] = sprintf('  %d. Commit: git init && git add -A && git commit -m "Initial commit."', count($lines));
+  }
 
   if ($binary === NULL) {
-    $lines[] = '  2. Build and check: follow the commands in CONTRIBUTING.md';
+    $lines[] = sprintf('  %d. Build and check: follow the commands in CONTRIBUTING.md', count($lines));
   }
   else {
-    $lines[] = sprintf('  2. Build: %s build', $binary);
-    $lines[] = sprintf('  3. Check: %1$s lint && %1$s test', $binary);
+    $lines[] = sprintf('  %d. Build: %s build', count($lines), $binary);
+    $lines[] = sprintf('  %1$d. Check: %2$s lint && %2$s test', count($lines), $binary);
   }
 
   $lines[] = sprintf('  %d. Docs: https://eddy.drevops.com', count($lines));
@@ -666,9 +676,13 @@ Eddy - project installation.
 
 Usage:
   php {$script}
+  php {$script} github
 
 Run it from the root of a copy of the template. In an empty directory, it
 downloads its own version of the template first.
+
+The github command configures the GitHub repository of an existing project
+and leaves its files untouched. It needs EDDY_GITHUB_TOKEN.
 
 Options:
   --help                This help.
@@ -704,19 +718,43 @@ Environment variables (to pre-fill prompts):
   INSTALL_AGENTS          Keep AI agent files (AGENTS.md, CLAUDE.md and
                           .claude/settings.json): true or false. They are kept
                           by default.
+  INSTALL_GITHUB          Configure the GitHub repository: true or false.
+                          Defaults to false. Read only when EDDY_GITHUB_TOKEN
+                          is set.
+  INSTALL_GITHUB_REPOSITORY
+                          GitHub repository to configure, as owner/name
+                          (e.g. drevops/eddy). The README badges name it too.
+                          Defaults to the GitHub origin remote of the clone
+                          this directory is the root of, or to the token's
+                          login and the machine name. Without the GitHub
+                          setup, the badges default to the machine name.
+  INSTALL_GITHUB_CREATE   Create the repository when it does not exist, then
+                          commit the project and push it: true or false.
+                          Defaults to true.
+  INSTALL_GITHUB_VISIBILITY
+                          Visibility of a created repository: public or
+                          private. Defaults to public.
+  INSTALL_GITHUB_SETTINGS Repository settings to apply: comma-separated. All
+                          are applied by default. One or more of: general,
+                          labels, security, immutable_releases,
+                          release_environment, tag_ruleset, branch_ruleset.
+  INSTALL_GITHUB_LABELS_PRUNE
+                          Delete labels not in the list: true or false.
+                          Defaults to false.
   INSTALL_REMOVE_SELF     Remove this script: true or false. Defaults to true.
   INSTALL_PROCEED         Proceed with installation: true or false. Defaults
                           to true.
 
 Other environment variables:
+  EDDY_GITHUB_TOKEN       GitHub token of the repository setup. Only this
+                          variable is read, never GITHUB_TOKEN.
   INSTALL_BRANCHES        Branches the workflows run on: comma-separated
                           (e.g. 1.x,2.x). Defaults to the push branches of the
                           committed .github/workflows/test.yml, or 1.x.
-  INSTALL_GITHUB_REPOSITORY
-                          GitHub repository the README badges name, as
-                          owner/name (e.g. drevops/eddy). Defaults to the
-                          GitHub origin remote of the clone this directory is
-                          the root of, or to the machine name.
+  INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to
+                          https://api.github.com.
+  INSTALL_GITHUB_URL      URL that git pushes a created repository to.
+                          Defaults to https://github.com.
   INSTALL_TEMPLATE_ARCHIVE
                           The .tar.gz archive to download in an empty
                           directory, as a URL or a path, with the template in
@@ -2017,24 +2055,33 @@ function github_command(): int {
 /**
  * Add the questions of the GitHub repository setup to a flow.
  *
+ * A 'No' to a parent question doesn't skip its children, so each question
+ * takes the condition that decides whether the setup runs.
+ *
  * @param PromptyFlow $flow
  *   The flow, with the scope the questions go into open.
  * @param \Closure $default_repository
  *   Takes the answers and returns the default repository, as 'owner/name'.
+ * @param \Closure|null $enabled
+ *   Takes the answers and returns whether to ask the questions, or NULL to
+ *   always ask them.
  *
  * @return PromptyFlow
  *   The flow.
  */
-function github_prompts(PromptyFlow $flow, \Closure $default_repository): PromptyFlow {
+function github_prompts(PromptyFlow $flow, \Closure $default_repository, ?\Closure $enabled = NULL): PromptyFlow {
+  $enabled ??= static fn(): bool => TRUE;
+
   return $flow
     ->text('github_repository', 'GitHub repository', default: $default_repository, description: 'The repository to configure, as owner/name.', validate: github_repository_error(...))
+    ->when($enabled)
     ->confirm(
       'github_create',
       'Create the repository',
       default: TRUE,
       description: static fn(array $answers): string => sprintf("%s does not exist on GitHub, or the token can't access it. Yes creates it, commits the project and pushes it.", $answers['github_repository']),
     )
-    ->when(static fn(array $answers): bool => !github_repository_exists((string) $answers['github_repository']))
+    ->when(static fn(array $answers): bool => $enabled($answers) && !github_repository_exists((string) $answers['github_repository']))
     ->children()
     ->select('github_visibility', 'Visibility', options: ['public' => 'Public', 'private' => 'Private'], default: 'public')
     ->end()
@@ -2045,13 +2092,14 @@ function github_prompts(PromptyFlow $flow, \Closure $default_repository): Prompt
       default: array_keys(github_settings_options()),
       description: 'Each setting reads the repository first and changes only what differs.',
     )
+    ->when($enabled)
     ->confirm(
       'github_labels_prune',
       'Delete labels not in the list',
       default: FALSE,
       description: 'Removes every other label, such as the ones GitHub adds to a new repository.',
     )
-    ->when(static fn(array $answers): bool => in_array('labels', (array) $answers['github_settings'], TRUE));
+    ->when(static fn(array $answers): bool => $enabled($answers) && in_array('labels', (array) $answers['github_settings'], TRUE));
 }
 
 /**
@@ -2184,12 +2232,22 @@ function github_default_repository(string $name): string {
  *   The repository, as 'owner/name'.
  *
  * @return bool
- *   Whether the token can read the repository.
+ *   Whether the token can read the repository. A failed request counts as an
+ *   existing repository, so the setup step reports the error.
  */
 function github_repository_exists(string $repository): bool {
   static $exists = [];
 
-  return $exists[$repository] ??= github_repository_state(github_request(...), $repository) !== NULL;
+  if (!isset($exists[$repository])) {
+    try {
+      $exists[$repository] = github_repository_state(github_request(...), $repository) !== NULL;
+    }
+    catch (\RuntimeException) {
+      $exists[$repository] = TRUE;
+    }
+  }
+
+  return $exists[$repository];
 }
 
 /**
@@ -2491,8 +2549,11 @@ function github_create_repository(\Closure $request, string $repository, bool $p
  *   What was pushed.
  */
 function github_push(string $repository): string {
+  // The workflows run on their 'push' branches only, so the first of them
+  // becomes the default branch.
   if (!is_dir('.git')) {
-    github_git(['init', '--initial-branch=main']);
+    $branches = is_file('.github/workflows/test.yml') ? workflow_push_branches((string) file_get_contents('.github/workflows/test.yml')) : [];
+    github_git(['init', '--initial-branch=' . ($branches[0] ?? 'main')]);
   }
 
   $notes = [];
@@ -3199,7 +3260,9 @@ function workflow_check_names(string $content): array {
   $names = [];
 
   foreach ($jobs as $id => $definition) {
-    if (preg_match("/github\.event_name\s*!=\s*'pull_request'/", (string) $definition['if']) === 1) {
+    // GitHub names an unnamed matrix job after its matrix values, in a form
+    // this reader doesn't render.
+    if (preg_match("/github\.event_name\s*!=\s*'pull_request'/", (string) $definition['if']) === 1 || ($definition['name'] === NULL && $definition['include'] !== [])) {
       continue;
     }
 

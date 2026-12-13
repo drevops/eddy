@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\GithubApiServerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -26,6 +27,8 @@ use function main;
 #[Group('p0')]
 final class InstallMainTest extends UnitTestCase {
 
+  use GithubApiServerTrait;
+
   protected function setUp(): void {
     parent::setUp();
     self::envSet('SCRIPT_RUN_SKIP', '1');
@@ -33,6 +36,91 @@ final class InstallMainTest extends UnitTestCase {
     self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build']);
     chdir(self::$sut);
     self::envUnsetPrefix('INSTALL_');
+    // A token in the host environment would show the GitHub prompt.
+    self::envUnset('EDDY_GITHUB_TOKEN');
+  }
+
+  protected function tearDown(): void {
+    $this->githubApiStop();
+    parent::tearDown();
+  }
+
+  public function testMainGithubHiddenWithoutToken(): void {
+    self::envSetMultiple(self::answers());
+
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+
+    $this->assertStringNotContainsString('Configure the GitHub repository', $output);
+  }
+
+  public function testMainGithubDeclined(): void {
+    self::envSetMultiple(self::answers() + ['EDDY_GITHUB_TOKEN' => 'secret']);
+
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+
+    $this->assertStringContainsString('Configure the GitHub repository', $output);
+    $this->assertStringNotContainsString('Configuring the GitHub repository', $output);
+    $this->assertStringContainsString('1. Commit: git init', $output);
+  }
+
+  public function testMainGithub(): void {
+    $url = $this->githubApiStart([
+      'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x']],
+      'PATCH repos/acme/widgets' => [200, []],
+    ]);
+    self::envSetMultiple(self::answers(['github' => 'true', 'github_repository' => 'acme/widgets', 'github_settings' => 'general']) + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url]);
+
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+
+    $this->assertStringContainsString('General settings: updated allow_merge_commit', $output);
+    $this->assertStringContainsString('Configured the GitHub repository', $output);
+    $this->assertStringContainsString('Acme Widgets (acme_widgets) is ready.', $output);
+    $this->assertStringContainsString('https://codecov.io/gh/acme/widgets/graph/badge.svg', File::read(self::$sut . '/README.md'));
+    $this->assertSame(['GET repos/acme/widgets', 'GET repos/acme/widgets', 'PATCH repos/acme/widgets'], array_column($this->githubApiRequests(), 'key'));
+  }
+
+  public function testMainGithubFails(): void {
+    $url = $this->githubApiStart(['GET repos/acme/widgets' => [500, ['message' => 'Server Error']]]);
+    self::envSetMultiple(self::answers(['github' => 'true', 'github_repository' => 'acme/widgets', 'github_create' => 'false']) + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url]);
+
+    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php'])));
+
+    $this->assertStringContainsString('HTTP 500 Server Error', $output);
+    $this->assertFileExists(self::$sut . '/acme_widgets.info.yml', 'The project files are final before the GitHub step.');
+  }
+
+  public function testGithubCommand(): void {
+    $enabled = ['status' => 'enabled'];
+    $url = $this->githubApiStart([
+      'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x', 'security_and_analysis' => ['secret_scanning' => $enabled, 'secret_scanning_push_protection' => $enabled]]],
+      'GET repos/acme/widgets/vulnerability-alerts' => [204, NULL],
+      'GET repos/acme/widgets/private-vulnerability-reporting' => [200, ['enabled' => TRUE]],
+      'GET repos/acme/widgets/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'read']],
+    ]);
+    self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'security']);
+
+    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php', 'github'])));
+
+    $this->assertStringContainsString('Eddy - GitHub repository setup', $output);
+    $this->assertStringContainsString('Workflow token: unchanged', $output);
+    $this->assertStringContainsString('GitHub repository settings complete.', $output);
+    $this->assertFileExists(self::$sut . '/your_extension.info.yml', 'The command leaves the project files untouched.');
+  }
+
+  public function testGithubCommandFails(): void {
+    $url = $this->githubApiStart(['GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x']]]);
+    self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'immutable_releases']);
+
+    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php', 'github'])));
+
+    $this->assertStringContainsString('Immutable releases: failed', $output);
+  }
+
+  public function testGithubCommandWithoutToken(): void {
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('Set EDDY_GITHUB_TOKEN to a GitHub token to configure the GitHub repository.');
+
+    main(['install.php', 'github']);
   }
 
   /**

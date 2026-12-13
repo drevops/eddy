@@ -37,6 +37,8 @@ The installer itself needs only PHP, curl and tar. The other tools build, check 
 8. [Configure branch protection](continuous-integration/branch-protection.mdx).
 9. [Set up deployment](deployment/setup.mdx) to Drupal.org.
 
+With a GitHub token, the installer does steps 6-8 for you. See [Configure the GitHub repository](#configure-the-github-repository).
+
 :::tip Starting from GitHub's Use this template
 
 You can also click **Use this template** on GitHub, clone the new repository and run `php .eddy/installer/install.php` in the root of the clone. The README badges then point at that repository.
@@ -89,12 +91,13 @@ The installer asks the following questions:
 | Keep example lifecycle scripts | 4 example [lifecycle scripts](development/lifecycle-scripts.mdx), 1 per phase, that print a marker line when their phase runs.                                        | No                             |
 | Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
 | Keep AI agent files            | `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. They tell AI coding agents, such as Claude Code, how to build, check and [update](updating/README.mdx) your extension. | Yes                            |
+| Configure the GitHub repository | Asked only when `EDDY_GITHUB_TOKEN` is set. Whether the installer creates or configures your GitHub repository. Its own questions follow it, as [Configure the GitHub repository](#configure-the-github-repository) describes. | No |
 | Remove this script             | Whether the installer deletes itself when it's done. No keeps it as `.eddy/installer/install.php`.                                                                    | Yes                            |
 | Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation before any file of the template changes.                               | Yes                            |
 
 :::tip Skip the prompts
 
-To script the installer or hand it to an AI agent, set the answers as environment variables in front of the command, such as `INSTALL_BRANCHES=1.x,2.x php install.php`. `php install.php --help` lists every variable, including 4 that no question asks for: `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `INSTALL_BRANCHES` and `INSTALL_GITHUB_REPOSITORY`. Without a terminal, such as in CI, a question with no variable takes its default from the table.
+To script the installer or hand it to an AI agent, set the answers as environment variables in front of the command, such as `INSTALL_BRANCHES=1.x,2.x php install.php`. `php install.php --help` lists every variable, including the ones that no question asks for, such as `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256` and `INSTALL_BRANCHES`. Without a terminal, such as in CI, a question with no variable takes its default from the table.
 
 :::
 
@@ -237,9 +240,83 @@ The installer rewrites the template in its directory. It makes these changes:
 
   In a repository created with **Use this template**, the installer skips item 2, because the committed `test.yml` is the template's own. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
 
-The README badges name your GitHub repository. In the [overview](#overview), you create that repository after the install. So set `INSTALL_GITHUB_REPOSITORY` to its planned name when you run the installer, such as `INSTALL_GITHUB_REPOSITORY=owner/my_extension php install.php`. Otherwise, correct the badges in `README.md` before your first commit.
+The README badges name your GitHub repository. When you [configure the GitHub repository](#configure-the-github-repository), they name the repository you answer. Otherwise, set `INSTALL_GITHUB_REPOSITORY` to its planned name when you run the installer, such as `INSTALL_GITHUB_REPOSITORY=owner/my_extension php install.php`. You can also correct the badges in `README.md` before your first commit.
 
 Without `INSTALL_GITHUB_REPOSITORY`, the installer takes the repository from the GitHub `origin` remote when you run it in the root of a clone. Otherwise, it uses your machine name as both the owner and the repository name.
+
+## Configure the GitHub repository
+
+The installer can create your extension's repository on GitHub, push your project and apply the repository settings that Eddy's CI and release flow expect. It runs this step last, after your project files are ready, so a failed request leaves them complete.
+
+### Before you begin
+
+Create a GitHub token and export it as `EDDY_GITHUB_TOKEN`:
+
+```bash
+export EDDY_GITHUB_TOKEN=github_pat_xxx
+```
+
+Replace `github_pat_xxx` with your token. The installer sends only this token and ignores `GITHUB_TOKEN`. A fine-grained token needs these repository permissions:
+
+| Permission | Needed for |
+|---|---|
+| Metadata: read | Reading the repository. GitHub grants it to every token |
+| Administration: write | The general settings, the security settings, immutable releases, the `release` environment, the rulesets and creating the repository |
+| Issues: write | The labels |
+| Actions: read | Reading the `release` environment |
+| Contents: write and Workflows: write | Pushing a new repository |
+
+To create a repository, give the token access to **All repositories** of its owner, because a token limited to selected repositories can't include one that doesn't exist yet. A classic token needs the `repo` and `workflow` scopes. Creating a repository also needs your git email, set with `git config --global user.email "you@example.com"`.
+
+### The GitHub questions
+
+**Configure the GitHub repository** appears only when `EDDY_GITHUB_TOKEN` is set. After a yes, the installer asks these questions:
+
+| Question | What it decides | Default |
+|---|---|---|
+| GitHub repository | The repository to configure, as `owner/name`. The README badges name it too. | `INSTALL_GITHUB_REPOSITORY`, then the GitHub `origin` remote, then the token's login and your machine name |
+| Create the repository | Asked only when the repository doesn't exist or the token can't read it. Yes creates it, commits your project and pushes it. | Yes |
+| Visibility | Asked only when you create the repository: public or private. | Public |
+| Repository settings | The settings to apply. Each 1 is listed in [What the settings apply](#what-the-settings-apply). | All |
+| Delete labels not in the list | Asked only when you select **Labels**. Yes deletes every other label, such as the ones GitHub adds to a new repository. | No |
+
+Without a terminal, set the answers as `INSTALL_GITHUB`, `INSTALL_GITHUB_REPOSITORY`, `INSTALL_GITHUB_CREATE`, `INSTALL_GITHUB_VISIBILITY`, `INSTALL_GITHUB_SETTINGS` and `INSTALL_GITHUB_LABELS_PRUNE`. `php install.php --help` lists their values.
+
+A created repository gets 1 commit with your whole project. Its branch is the first of the [workflow branches](#what-the-installer-changes), such as `1.x`, so CI runs on the first push. In a directory that already has commits, the installer pushes them as they are and leaves uncommitted changes out.
+
+When the repository already has an `origin` remote, the installer stops if your answer names another repository. It never changes the remote.
+
+### What the settings apply
+
+Each setting reads the repository first and changes only what differs, so you can run it again safely:
+
+| Setting | What it applies |
+|---|---|
+| General settings | Squash and rebase merges on and merge commits off, with the pull request title as the squash commit title. Auto-merge, the update branch button, branch deletion after a merge and issues on. The wiki, projects and discussions off. |
+| Labels | 12 labels for pull request triage, such as `AUTOMERGE`, `Needs review` and `DO NOT MERGE` |
+| Security settings | Secret scanning with push protection, Dependabot alerts, private vulnerability reporting and a read-only default workflow token. A private repository skips secret scanning and private vulnerability reporting. |
+| Immutable releases | GitHub locks the tag and the assets of every release you publish |
+| Release environment | The `release` environment, limited to the default branch. The token's user becomes its required reviewer, unless it already has reviewers. A version tag [waits for that approval](deployment/README.mdx#approve-a-release) before it deploys. |
+| Tag ruleset | The `tags` ruleset: only the maintain and admin roles create, move or delete a tag |
+| Default branch ruleset with required checks | The `default-branch` ruleset: no deletion, no force push and the CI checks of your workflows, with the admin role allowed to bypass it |
+
+The default branch ruleset requires every job that `test.yml` and `audit.yml` run on a pull request, read from the workflow files in your project. On a private repository, it leaves out the `Audit code with CodeQL and Semgrep` job, whose upload needs GitHub Advanced Security. [Branch protection](continuous-integration/branch-protection.mdx) lists the jobs for each Drupal major.
+
+The installer finds each ruleset by its name. It keeps the rules and bypass actors that it doesn't manage, so a rule you add to `default-branch` stays.
+
+Each setting reports its result on its own line. A setting that the token or the plan doesn't allow reports `skipped` and names the missing permission, and the other settings still run. Any other failure makes the installer exit with code 1 after the remaining settings run.
+
+### Configure an existing project
+
+To apply the settings to a project that already exists, run the `github` command of the installer in the project's root directory:
+
+```bash
+curl -fsSL https://eddy.drevops.com/install > install.php && php install.php github && rm install.php
+```
+
+The command asks the [GitHub questions](#the-github-questions) and leaves your project files untouched. Run it again after you add a Drupal major or a workflow job, so the default branch ruleset requires the new checks.
+
+To configure a repository on GitHub Enterprise Server, set `INSTALL_GITHUB_API_URL` to its API URL, such as `https://github.example.com/api/v3`. Set `INSTALL_GITHUB_URL` to its address.
 
 ## Next steps
 

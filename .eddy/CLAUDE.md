@@ -186,6 +186,16 @@ The repository goes in after the generic replacements, which would rewrite an ow
 
 The license badge names no repository: it states GPL-2.0-or-later. GitHub detects a license only from a license file, and a generated project has none, because Drupal.org adds `LICENSE.txt` to every release it packages and asks projects not to commit one. The deployment pushes the project's commits as they are, so it can't leave a committed license file out either.
 
+## GitHub repository setup
+
+With `EDDY_GITHUB_TOKEN` set, the **Configure the GitHub repository** question opens the GitHub questions as its children. `php install.php github` asks the same questions on their own and leaves the project files untouched. `github_prompts()` builds both, and every child takes a `when()` condition, because Prompty skips the children of a step only when the step's own condition is false, not when it's answered no.
+
+`github_configure()` runs the settings of `github_sections()` in order, as the last step of the flow, so a created repository commits the final project. Each setting takes the request function, so `InstallGithubTest` passes a fake that records requests. `InstallMainTest` runs the whole flow against a PHP built-in server from `GithubApiServerTrait`, through `INSTALL_GITHUB_API_URL`. `github_expect()` turns a 403, or a message that names a GitHub plan, into a `GITHUB_SKIPPED` exception, which reports `skipped` and keeps the exit code at 0.
+
+The default branch ruleset requires the pull request jobs of `GITHUB_REQUIRED_CHECK_WORKFLOWS`, read by `workflow_check_names()` from the project's own workflow files. The reader handles the YAML that the shipped workflows use: a job's `name` and `if` on 1 line and a matrix as an `include` list. `InstallGithubTest` fails until its names match the labels of every `test.yml` job, so a workflow change that the reader can't follow shows up there.
+
+The `release` environment gates tag deployments only. `deploy.yml` runs on `workflow_run`, whose ref is always the default branch, so the environment's branch policy can't tell a tag from a branch. The job's `environment` expression picks `release` for anything but the default branch and the `.x` branches, and an empty name for those.
+
 ## Template version
 
 The `TEMPLATE_VERSION` constant of `install.php` holds the Eddy release of the installer. `--version` prints it, and an installer in an empty directory downloads the template archive of that release (see below).
