@@ -1,4 +1,4 @@
-@@ -105,7 +105,7 @@
+@@ -79,7 +79,7 @@
    // (each is passed to the finder as its own root, which a symlinked root
    // resolves).
    ->withPaths([
