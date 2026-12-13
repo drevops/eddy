@@ -153,6 +153,11 @@ jobs:
       GOSS_VERSION: v0.4.10
       # renovate: datasource=npm depName=@devcontainers/cli
       DEVCONTAINERS_CLI_VERSION: 0.92.0
+      # The assets of a goss release can be replaced after publication, so
+      # their checksums are pinned, and a new GOSS_VERSION needs its own.
+      GOSS_SHA256_AMD64: 26e365428946294bcec0c61d867bb3c8349f39feb3d0e6f59084e98632785cc7
+      GOSS_SHA256_ARM64: 90a59612b4d67d9f1a9038634c000790136bb82526a69de1e81ac075c2f6d2c6
+      DGOSS_SHA256: 3bb3ac9df33eeab8ce71a35763f4a69582eceb7db7bf02b4d0a551e72c7a888d
 
     steps:
       - name: Checkout code
@@ -215,16 +220,15 @@ jobs:
           cd "${dir}" || exit 1
           base="https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}"
           archive="goss_${GOSS_VERSION#v}_linux_$([ "${ARCH}" = amd64 ] && echo x86_64 || echo arm64).tar.gz"
+          sha256="$([ "${ARCH}" = amd64 ] && echo "${GOSS_SHA256_AMD64}" || echo "${GOSS_SHA256_ARM64}")"
           # GitHub's release downloads fail now and then with a non-standard
           # status, such as 618, which curl doesn't retry by default.
           download() { curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "$1"; }
           download "${base}/${archive}"
-          download "${base}/goss_${GOSS_VERSION#v}_SHA256SUMS"
-          grep " ${archive}\$" "goss_${GOSS_VERSION#v}_SHA256SUMS" | sha256sum -c -
+          echo "${sha256}  ${archive}" | sha256sum -c -
           tar -xzf "${archive}" goss
           download "${base}/dgoss"
-          download "${base}/dgoss.sha256"
-          sha256sum -c dgoss.sha256
+          echo "${DGOSS_SHA256}  dgoss" | sha256sum -c -
           chmod +x goss dgoss
           echo "${dir}" >> "${GITHUB_PATH}"
           echo "GOSS_PATH=${dir}/goss" >> "${GITHUB_ENV}"

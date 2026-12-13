@@ -54,7 +54,8 @@ RUN apt-get update -qq && \
 # leaves out, zip, which Composer unpacks dist archives with and extensions
 # may require, and pcov, which collects the code coverage of 'test'. The build
 # headers are purged once the extensions are built, and only the libraries
-# that the extensions link to stay installed.
+# that the extensions link to stay installed. PECL signs no package, so the
+# checksum of the pcov package is pinned, and a new version needs its own.
 # @see https://github.com/krakjoe/pcov/tags
 # renovate: datasource=github-tags depName=krakjoe/pcov extractVersion=^v(?<version>.*)$
 # hadolint ignore=DL3008
@@ -64,7 +65,10 @@ RUN version=1.0.12 && \
     apt-get install -y --no-install-recommends libfreetype-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev && \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp && \
     docker-php-ext-install -j"$(nproc)" gd zip && \
-    pecl install "pcov-${version}" && \
+    curl -fsSL -o "/tmp/pcov-${version}.tgz" "https://pecl.php.net/get/pcov-${version}.tgz" && \
+    echo "23255c8c9335a9636ccb743f5302436a97a582a0bbde9869485be911bbc15da8  /tmp/pcov-${version}.tgz" | sha256sum -c - && \
+    pecl install "/tmp/pcov-${version}.tgz" && \
+    rm "/tmp/pcov-${version}.tgz" && \
     docker-php-ext-enable pcov && \
     apt-mark auto '.*' > /dev/null && \
     printf '%s\n' "${saved}" | xargs -r apt-mark manual > /dev/null && \
@@ -77,15 +81,24 @@ RUN version=1.0.12 && \
 
 # Install Node.js, the major version that the CI of a project runs. The C
 # headers stay out: node-gyp downloads the headers of the running version.
+# The checksums file is verified against the keyring of the active Node.js
+# releasers, pinned to a commit of nodejs/release-keys, so a release signed by
+# a releaser who joins later fails until the commit moves.
 # @see https://nodejs.org/download/release/
+# @see https://github.com/nodejs/release-keys
 # renovate: datasource=node depName=node versioning=node
 RUN version=22.24.0 && \
+    keys=55afc97b126f104b8d265b4501f0b945230a33f0 && \
     arch="$(dpkg --print-architecture)" && \
     if [ "${arch}" = "amd64" ]; then arch="x64"; fi && \
     dir="node-v${version}-linux-${arch}" && \
     file="${dir}.tar.xz" && \
+    curl -fsSL -o /tmp/node-keys.kbx "https://raw.githubusercontent.com/nodejs/release-keys/${keys}/gpg-only-active-keys/pubring.kbx" && \
+    curl -fsSL -o /tmp/node-sums.asc "https://nodejs.org/dist/v${version}/SHASUMS256.txt.asc" && \
+    gpgv --keyring /tmp/node-keys.kbx --output /tmp/node-sums-verified.txt /tmp/node-sums.asc && \
     curl -fsSL -o "/tmp/${file}" "https://nodejs.org/dist/v${version}/${file}" && \
-    curl -fsSL "https://nodejs.org/dist/v${version}/SHASUMS256.txt" | grep " ${file}\$" | sed "s| ${file}\$| /tmp/${file}|" | sha256sum -c - && \
+    grep " ${file}\$" /tmp/node-sums-verified.txt | sed "s| ${file}\$| /tmp/${file}|" | sha256sum -c - && \
+    rm /tmp/node-keys.kbx /tmp/node-sums.asc /tmp/node-sums-verified.txt && \
     tar -xJ -C /usr/local --strip-components=1 --no-same-owner --anchored --no-wildcards-match-slash \
       --exclude="${dir}/*.md" --exclude="${dir}/LICENSE" --exclude="${dir}/include" --exclude="${dir}/share/doc" --exclude="${dir}/share/man" \
       -f "/tmp/${file}" && \
@@ -94,28 +107,40 @@ RUN version=22.24.0 && \
     npm --version
 
 # Install Ahoy, the command wrapper of a project's '.ahoy.yml'. The release
-# asset downloads with no GitHub API call, so no rate limit applies, and its
-# checksum comes from the checksums file of the release.
+# asset downloads with no GitHub API call, so no rate limit applies. The
+# release assets can be replaced after publication, so the checksum of each
+# architecture is pinned here, and a new version needs its own checksums.
 # @see https://github.com/ahoy-cli/ahoy/releases
 # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
 RUN version=3.0.2 && \
-    file="ahoy-bin-linux-$(dpkg --print-architecture)-static" && \
-    base="https://github.com/ahoy-cli/ahoy/releases/download/v${version}" && \
-    curl -fsSL -o "/tmp/${file}" "${base}/${file}" && \
-    curl -fsSL "${base}/ahoy_${version}_checksums.txt" | grep "  ${file}\$" | sed "s|  ${file}\$|  /tmp/${file}|" | sha256sum -c - && \
+    arch="$(dpkg --print-architecture)" && \
+    case "${arch}" in \
+      amd64) sha256=50b9e33d243ba7e654d09a9ae48842c183026faeda570671751503cadb96aaa2 ;; \
+      arm64) sha256=207814735199a01e5bcf68d27ea4db5d7cf16f9f7a83c76445cc24deb12c956e ;; \
+      *) echo "No Ahoy checksum for ${arch}." >&2 && exit 1 ;; \
+    esac && \
+    file="ahoy-bin-linux-${arch}-static" && \
+    curl -fsSL -o "/tmp/${file}" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/${file}" && \
+    echo "${sha256}  /tmp/${file}" | sha256sum -c - && \
     install -m 0755 "/tmp/${file}" /usr/local/bin/ahoy && \
     rm "/tmp/${file}"
 
 # Install cloudflared, for the public tunnel that 'CLOUDFLARE_TUNNEL=1' opens,
 # from Cloudflare's signed package repository. The repository serves only the
-# latest release, so the version is not pinned. The build fails unless the key
-# has the fingerprint that Cloudflare publishes.
+# latest release, so the version is not pinned. Only the key with the
+# fingerprint that Cloudflare publishes reaches the keyring that apt trusts, so
+# an extra key in the download signs nothing.
 # @see https://pkg.cloudflare.com/index.html
 # hadolint ignore=DL3008
 RUN fingerprint=CC94B39C77AE7342A68B89628A682D308D4E5E73 && \
     keyring=/usr/share/keyrings/cloudflare-public-v2.gpg && \
-    curl -fsSL -o "${keyring}" https://pkg.cloudflare.com/cloudflare-public-v2.gpg && \
-    gpg --show-keys --with-colons "${keyring}" | grep -qx "fpr:::::::::${fingerprint}:" && \
+    GNUPGHOME="$(mktemp -d)" && \
+    export GNUPGHOME && \
+    curl -fsSL https://pkg.cloudflare.com/cloudflare-public-v2.gpg | gpg --batch --import && \
+    gpg --batch --export "${fingerprint}" > "${keyring}" && \
+    gpg --show-keys --with-colons "${keyring}" | grep '^fpr:' | grep -qx "fpr:::::::::${fingerprint}:" && \
+    [ "$(gpg --show-keys --with-colons "${keyring}" | grep -c '^pub:')" = 1 ] && \
+    rm -rf "${GNUPGHOME}" && \
     printf 'deb [signed-by=%s] https://pkg.cloudflare.com/cloudflared any main\n' "${keyring}" > /etc/apt/sources.list.d/cloudflared.list && \
     apt-get update -qq && \
     apt-get install -y --no-install-recommends cloudflared && \
