@@ -126,12 +126,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
    *   The version that the Composer home serves the tooling as.
    */
   protected function composerHomeServeTooling(): string {
-    $manifest = json_decode(File::read(self::$sut . '/composer.dev.json'), TRUE);
-    $this->assertIsArray($manifest);
-    $require_dev = $manifest['require-dev'] ?? NULL;
-    $this->assertIsArray($require_dev);
-    $constraint = $require_dev['drevops/eddy-tooling'] ?? NULL;
-    $this->assertIsString($constraint);
+    $constraint = self::toolingConstraint();
 
     if (preg_match('/\d+(?:\.\d+)*/', $constraint, $matches) !== 1) {
       $this->fail(sprintf('The tooling constraint "%s" names no version.', $constraint));

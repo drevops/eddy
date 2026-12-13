@@ -346,7 +346,7 @@ final class InstallTest extends FunctionalTestCase {
 
   public static function dataProviderInstallDownload(): \Iterator {
     $none = static function (string $dir): void {};
-    $installed = ['force_crystal.info.yml', 'README.md', 'composer.dev.json'];
+    $installed = ['force_crystal.info.yml', 'README.md', 'scripts/eddy-tooling'];
     $template = ['your_extension.info.yml', 'README.dist.md', '.eddy', '.eddy-template.tar.gz'];
 
     yield 'installer' => ['install.php', $none, [], $installed, [...$template, 'install.php']];
@@ -421,18 +421,18 @@ final class InstallTest extends FunctionalTestCase {
   public static function dataProviderInstallDownloadDefaults(): \Iterator {
     // Neither command wrapper, no example scripts, no dev container and every
     // tool but SDC Devel for a module.
-    $absent = ['install.php', 'your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh', '.eddy', 'phpstan.neon', 'package.json'];
+    $absent = ['install.php', 'your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh', '.eddy', 'composer.dev.json', 'phpstan.neon', 'package.json'];
 
     yield 'some variables' => [
       ['name' => 'Release Test', 'machine_name' => 'release_test', 'type' => 'module', 'drupal_version' => '11', 'command_wrapper' => 'makefile', 'remove_self' => 'true', 'proceed' => 'true'],
       'Release Test (release_test) is ready.',
-      ['release_test.info.yml', 'Makefile', 'composer.dev.json'],
-      ['install.php', 'your_extension.info.yml', '.ahoy.yml', '.devcontainer', 'scripts/assemble-example.sh', 'phpstan.neon', 'package.json'],
+      ['release_test.info.yml', 'Makefile', 'scripts/eddy-tooling'],
+      ['install.php', 'your_extension.info.yml', '.ahoy.yml', '.devcontainer', 'scripts/assemble-example.sh', 'composer.dev.json', 'phpstan.neon', 'package.json'],
     ];
 
-    yield 'name only' => [['name' => 'Force Crystal'], 'Force Crystal (force_crystal) is ready.', ['force_crystal.info.yml', 'composer.dev.json'], $absent];
+    yield 'name only' => [['name' => 'Force Crystal'], 'Force Crystal (force_crystal) is ready.', ['force_crystal.info.yml', 'scripts/eddy-tooling'], $absent];
 
-    yield 'no variables' => [[], 'My Extension (my_extension) is ready.', ['my_extension.info.yml', 'composer.dev.json'], $absent];
+    yield 'no variables' => [[], 'My Extension (my_extension) is ready.', ['my_extension.info.yml', 'scripts/eddy-tooling'], $absent];
   }
 
   /**
@@ -465,7 +465,7 @@ final class InstallTest extends FunctionalTestCase {
     $none = static function (string $dir): void {};
     // A failed installation in an empty directory leaves it empty, so the next
     // run downloads the template again.
-    $template = ['your_extension.info.yml', 'README.md', 'composer.dev.json', '.github', '.eddy'];
+    $template = ['your_extension.info.yml', 'README.md', 'scripts/eddy-tooling', '.github', '.eddy'];
 
     yield 'directory with other files' => [
       static function (string $dir): void {

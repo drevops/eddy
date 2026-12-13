@@ -48,7 +48,7 @@ abstract class ToolingTestCase extends FunctionalTestCase {
 
     // Drupal 12 requires PHP 8.5, so the project builds Drupal 11, which
     // runs on every PHP version that the tests support.
-    $this->setDevManifestValue('extra.eddy.drupal-version', '11');
+    self::envSet('DRUPAL_VERSION', '11');
   }
 
   /**
@@ -125,6 +125,9 @@ abstract class ToolingTestCase extends FunctionalTestCase {
   /**
    * Set a value in the 'composer.dev.json' of the project.
    *
+   * The project has the file only when it overrides the tooling's manifest, so
+   * a missing file starts empty.
+   *
    * @param string $path
    *   The keys to the value, joined with dots, such as 'config.platform.php'.
    * @param string $value
@@ -132,7 +135,7 @@ abstract class ToolingTestCase extends FunctionalTestCase {
    */
   protected function setDevManifestValue(string $path, string $value): void {
     $manifest = self::$sut . '/composer.dev.json';
-    $config = json_decode(File::read($manifest), TRUE);
+    $config = File::exists($manifest) ? json_decode(File::read($manifest), TRUE) : [];
     $this->assertIsArray($config);
 
     $target = &$config;

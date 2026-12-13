@@ -75,7 +75,7 @@ final class PhpunitAttributesTest extends UnitTestCase {
   protected static function ignorePatterns(): array {
     // NEON is a superset of the YAML that `phpstan.neon` uses, and the parser
     // preserves the backslash escaping the patterns rely on.
-    $parsed = Yaml::parse(File::read(self::rootDir() . '/phpstan.neon'));
+    $parsed = Yaml::parse(File::read(self::toolingDir() . '/assets/phpstan.neon'));
 
     $parameters = is_array($parsed) ? $parsed['parameters'] ?? NULL : NULL;
     $entries = is_array($parameters) ? $parameters['ignoreErrors'] ?? NULL : NULL;

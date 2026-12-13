@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ##
-# Check the tooling release that the 'drevops/eddy-tooling' constraint in
-# 'composer.dev.json' starts from.
+# Check the tooling release that the 'CONSTRAINT' constant of
+# 'scripts/eddy-tooling' starts from.
 #
 # The release that the constraint starts from must be published. On an
 # 'X.Y.0' version, pre-releases included, the newest release that the
@@ -16,8 +16,8 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-constraint="$(jq -r '."require-dev"."drevops/eddy-tooling" // empty' composer.dev.json)"
-[[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || fail "The tooling constraint '${constraint}' in composer.dev.json is not a '~X.Y.Z' constraint."
+constraint="$(sed -n "s/^const CONSTRAINT = '\(.*\)';$/\1/p" scripts/eddy-tooling)"
+[[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || fail "The tooling constraint '${constraint}' in scripts/eddy-tooling is not a '~X.Y.Z' constraint."
 floor="${BASH_REMATCH[1]}"
 minor="${BASH_REMATCH[2]}"
 

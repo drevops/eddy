@@ -1,0 +1,51 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * @file
+ * Copy files of the tooling into the project, to change them there.
+ *
+ * - Writes each named file to the project root as 'eddy-assemble' renders it
+ *   for the extension. 'eddy-assemble' then copies the project's file into
+ *   the build in place of the tooling's.
+ * - Lists the files of the tooling when no file is named.
+ * - Fails for a file that the tooling does not ship and for a file that the
+ *   project already has, before it writes any file.
+ */
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tooling;
+
+require_once __DIR__ . '/helpers.php';
+
+$files = array_values(array_unique(array_slice($argv ?? [], 1)));
+$assets = asset_files(assets_dir());
+
+if ($files === []) {
+  INFO('Usage: vendor/bin/eddy-eject <file> [<file> ...]');
+  INFO('Files of the tooling: %s.', implode(', ', $assets));
+  quit(0);
+}
+
+TASK('Ejecting %s.', implode(', ', $files));
+
+$unknown = array_diff($files, $assets);
+
+if ($unknown !== []) {
+  FAIL('The tooling does not ship %s. Files of the tooling: %s.', implode(', ', $unknown), implode(', ', $assets));
+}
+
+$existing = array_filter($files, file_exists(...));
+
+if ($existing !== []) {
+  FAIL('The project already has %s. Remove it to eject the tooling copy.', implode(', ', $existing));
+}
+
+$extension_info = extension_info();
+
+foreach ($files as $file) {
+  file_write_or_fail($file, render_tool_config($file, file_read_or_fail(assets_dir() . '/' . $file), $extension_info['type'], $extension_info['name']));
+}
+
+PASS('Ejected %s. Commit the files, then run assemble to use them in the build.', implode(', ', $files));

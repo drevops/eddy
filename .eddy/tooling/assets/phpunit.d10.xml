@@ -63,7 +63,6 @@
         <env name="MINK_DRIVER_CLASS" value=''/>
         <!-- Example for changing the driver args to mink tests MINK_DRIVER_ARGS value: '["http://127.0.0.1:8510"]' -->
         <env name="MINK_DRIVER_ARGS" value=''/>
-        <!-- #;< DEV_FUNCTIONAL_JAVASCRIPT -->
         <!-- Example for changing the driver args to webdriver tests MINK_DRIVER_ARGS_WEBDRIVER value: '["chrome", { "chromeOptions": { "w3c": false } }, "http://localhost:4444/wd/hub"]' For using the Firefox browser, replace "chrome" with "firefox" -->
         <!-- The endpoint below is the default. Both WebDriver backends bind the
           per-project port resolved by 'eddy-browser-start' (WEBDRIVER_PORT), so
@@ -72,7 +71,6 @@
           MINK_DRIVER_ARGS_WEBDRIVER, which takes precedence over this entry.
         -->
         <env name="MINK_DRIVER_ARGS_WEBDRIVER" value='["chrome", {"goog:chromeOptions": {"w3c": true, "args": ["--no-sandbox", "--disable-gpu", "--window-size=1280,1024"]}}, "http://localhost:4444"]'/>
-        <!-- #;> DEV_FUNCTIONAL_JAVASCRIPT -->
     </php>
     <testsuites>
         <testsuite name="unit">
@@ -100,7 +98,6 @@
             <!-- #;> EXTENSION_THEME -->
         </testsuite>
 
-        <!-- #;< DEV_FUNCTIONAL_JAVASCRIPT -->
         <testsuite name="functional-javascript">
             <!-- #;< EXTENSION_MODULE -->
             <directory>web/modules/custom/*/tests/src/FunctionalJavascript</directory>
@@ -109,7 +106,6 @@
             <directory>web/themes/custom/*/tests/src/FunctionalJavascript</directory>
             <!-- #;> EXTENSION_THEME -->
         </testsuite>
-        <!-- #;> DEV_FUNCTIONAL_JAVASCRIPT -->
     </testsuites>
 
     <logging>
@@ -145,15 +141,14 @@
             <directory>web/themes/custom/*/tests</directory>
             <directory suffix=".theme">web/themes/custom/*/tests</directory>
             <!-- #;> EXTENSION_THEME -->
-            <!-- #;< DEV_RECTOR -->
             <!-- #;< EXTENSION_MODULE -->
             <file>web/modules/custom/your_extension/rector.php</file>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <file>web/themes/custom/your_extension/rector.php</file>
             <!-- #;> EXTENSION_THEME -->
-            <!-- #;> DEV_RECTOR -->
             <directory>**/node_modules/**</directory>
+            <file>../install.php</file>
         </exclude>
 
         <report>

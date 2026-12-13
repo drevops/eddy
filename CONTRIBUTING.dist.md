@@ -52,7 +52,7 @@ The build runs in 3 stages: it assembles the codebase, starts the PHP server and
 
 Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-`scripts/eddy-tooling` installs the newest release that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows. It runs Composer again only in these cases:
+`scripts/eddy-tooling` installs the newest release that its `CONSTRAINT` allows, or that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows when the project has that file. It runs Composer again only in these cases:
 
 - The constraint changes.
 - The patches declared for the package change, or a local patch file changes.
@@ -98,7 +98,7 @@ To reinstall the Drupal site without assembling the codebase again, run `vendor/
 
 ### Drupal versions
 
-The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
+The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to the newest Drupal major in the `core_version_requirement` of the `.info.yml` file that has a stable release.
 
 To build another Drupal version, set `DRUPAL_VERSION` when you run the build:
 <!-- #;< DEV_MAKEFILE -->
@@ -162,7 +162,7 @@ Every other dependency installs its most stable release that supports that core 
 
 ### Patching dependencies
 
-The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.dev.json` or `composer.json`. Keep local patch files in the `patches` directory and reference them from `composer.dev.json` by their path:
+The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.json`, or of a `composer.dev.json` in the project root. Keep local patch files in the `patches` directory and reference them by their path:
 
 ```json
 "extra": {
@@ -242,7 +242,7 @@ With XDebug on, every request starts a debug session, so a browser extension tha
 ## Coding standards
 
 <!-- #;< DEV_LINT -->
-The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and places it in the build. To change a tool's configuration, commit your own copy of its file to the project root, which replaces the tooling's copy as a whole:
+The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run the build again. A file in the project root replaces the tooling's copy as a whole:
 <!-- #;> DEV_LINT -->
 <!-- #;< DEV_PHPCS -->
 - PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.

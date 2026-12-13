@@ -34,7 +34,7 @@ if (!is_file($cspell) && is_file('.skip_npm_build')) {
 }
 
 if (!is_file($cspell)) {
-  FAIL('The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, then run assemble again.');
+  FAIL('The build does not install CSpell. Run assemble again.');
 }
 
 $arguments = '--no-progress';
@@ -42,7 +42,7 @@ $arguments = '--no-progress';
 if (!is_file('.cspell.json')) {
   // The configuration is written on every run, so a word added to the words
   // file applies without another assemble.
-  json_file_write($build_config, cspell_config(__DIR__ . '/../assets/.cspell.json', CSPELL_WORDS_FILE));
+  json_file_write($build_config, cspell_config(assets_dir() . '/.cspell.json', CSPELL_WORDS_FILE));
   NOTE('Used the tooling copy of .cspell.json.');
 
   // The root resolves the 'files' and 'ignorePaths' of the configuration

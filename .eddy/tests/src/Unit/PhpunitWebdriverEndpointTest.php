@@ -79,7 +79,7 @@ final class PhpunitWebdriverEndpointTest extends UnitTestCase {
     $root = self::rootDir();
 
     foreach (['phpunit.xml', 'phpunit.d10.xml'] as $file) {
-      yield $file => ['path' => $root . '/' . $file];
+      yield $file => ['path' => $root . '/.eddy/tooling/assets/' . $file];
     }
   }
 

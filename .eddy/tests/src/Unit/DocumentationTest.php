@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
  * documentation site.
  *
  * The package README and the documentation site show the tooling constraint
- * of 'composer.dev.json', which can be raised without them.
+ * of 'scripts/eddy-tooling', which can be raised without them.
  *
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
@@ -157,9 +157,9 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public static function dataProviderPhpunitCorePathsUseDocrootPrefix(): \Iterator {
-    $paths = glob(self::rootDir() . '/phpunit*.xml') ?: [];
+    $paths = glob(self::toolingDir() . '/assets/phpunit*.xml') ?: [];
 
-    self::assertNotSame([], $paths, 'No PHPUnit configuration files found in the project root.');
+    self::assertNotSame([], $paths, 'No PHPUnit configuration files found in the tooling assets.');
 
     foreach ($paths as $path) {
       yield basename($path) => ['path' => $path];
@@ -300,7 +300,7 @@ final class DocumentationTest extends UnitTestCase {
 
     $documented = str_contains(File::read($path), $line);
 
-    $this->assertTrue($documented, sprintf('%s does not show the tooling constraint of composer.dev.json: `%s` is missing.', self::relativePath($path), $line));
+    $this->assertTrue($documented, sprintf('%s does not show the tooling constraint of scripts/eddy-tooling: `%s` is missing.', self::relativePath($path), $line));
   }
 
   public static function dataProviderToolingConstraintIsDocumented(): \Iterator {

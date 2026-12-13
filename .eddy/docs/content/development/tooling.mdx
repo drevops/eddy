@@ -18,7 +18,7 @@ The package is published from the `.eddy/tooling` directory of Eddy, and its own
 scripts/eddy-tooling
 ```
 
-The version constraint lives in `composer.dev.json`:
+`scripts/eddy-tooling` holds the version constraint in its `CONSTRAINT` constant. To hold your project on other releases, set the constraint in a `composer.dev.json` in your project root:
 
 ```json
 "require-dev": {
@@ -61,6 +61,7 @@ The package installs the following commands into `vendor/bin`:
 | `eddy-lint-sdc`      | Validates the extension's Single Directory Components with `drupal/sdc_devel`, and fails on findings at `SDC_DEVEL_FAIL_LEVEL` or worse. |
 | `eddy-lint-spell`    | Checks your project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Writes every error that PHPStan reports to `phpstan-baseline.neon` in the project root.                              |
+| `eddy-eject`         | Copies configuration files of the package into your project root, to change them there. See [Override a tool's configuration](#override-a-tools-configuration). |
 | `eddy-deploy`        | Mirrors the extension to a remote git repository, such as Drupal.org. CI runs it.                                       |
 | `eddy-browser-start` | Starts the WebDriver backend for FunctionalJavascript tests. When neither your shell nor `.env` sets `WEBDRIVER_PORT`, discovers a free port from 4444 to 4543 and writes it to `.env`. |
 | `eddy-browser-stop`  | Stops the WebDriver backend.                                                                                            |
@@ -108,7 +109,7 @@ Apart from `webdriver-host`, a value that can't be resolved, such as the Drupal 
 
 The `lint-sdc` command of `make` and Ahoy runs it. `eddy-lint-sdc` needs 2 things:
 
-- `drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, which the installer adds when you keep SDC Devel
+- `drupal/sdc_devel` in the build, which the package's dev dependencies install
 - A provisioned site
 
 A `components` directory you add later has no link in the build until you run `build` again.
@@ -133,7 +134,7 @@ The command picks its configuration as follows:
 - When your project has a `.cspell.json`, CSpell reads it.
 - Otherwise the command writes the tooling's `.cspell.json` to `build/.cspell.json` on every run. It adds the words of your `.cspell-project-words.txt`, the file that Drupal.org GitLab CI reads, so a word you add there applies on the next run.
 
-When a `.skip_npm_build` file in your project root skips the npm install, the build has no CSpell, and the command skips the check and passes, like the other npm tools. Otherwise it fails before CSpell runs when the build has no CSpell, such as when `extra.eddy.tools` leaves out `cspell`.
+When a `.skip_npm_build` file in your project root skips the npm install, the build has no CSpell, and the command skips the check and passes, like the other npm tools. Otherwise it fails before CSpell runs when the build has no CSpell, such as after a failed npm install.
 
 ### `eddy-phpstan-baseline`
 
@@ -145,36 +146,22 @@ The command fails before PHPStan runs when the build has no `vendor/bin/phpstan`
 
 ## Tool defaults
 
-The package supplies the standard development dependencies and the configuration file of each tool, in its `assets/` directory. Your project's `composer.dev.json` holds the package's version constraint and `extra.eddy`. Its `extra.eddy.tools` lists the tools you kept in the installer:
-
-```json
-"extra": {
-    "eddy": {
-        "tools": ["phpcs", "phpstan", "rector", "twigcs", "phpunit", "functional_javascript"]
-    }
-}
-```
-
-`eddy-assemble` merges the package's `assets/composer.dev.json` under your `composer.dev.json`:
-
-- A constraint in your file replaces the package's constraint.
-- Your own packages, patches and `config` settings are added.
-- A `require-dev` entry set to `false`, such as `"drupal/coder": false`, removes that package.
-- The packages of a tool that `extra.eddy.tools` leaves out stay out of the build.
-
-`eddy-assemble` then places the configuration files of the listed tools in `build`:
+The package supplies the standard development dependencies and the configuration file of each tool, in its `assets/` directory. Your project keeps none of these files. `eddy-assemble` copies each one into `build`, where the tools run:
 
 | Tool                              | Files                                                                    |
 |-----------------------------------|--------------------------------------------------------------------------|
+| Every tool                        | `composer.dev.json`                                                      |
 | PHPCS                             | `phpcs.xml`                                                              |
 | PHPStan                           | `phpstan.neon`                                                           |
 | Rector                            | `rector.php`                                                             |
 | Twig CS Fixer                     | `.twig-cs-fixer.php`                                                     |
-| PHPUnit                           | `phpunit.xml`                                                            |
+| PHPUnit                           | `phpunit.xml`, and `phpunit.d10.xml` in a Drupal 10 build                |
 | ESLint                            | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
 | Stylelint                         | `.stylelintrc.js`                                                        |
 | Jest                              | `jest.config.js`                                                         |
-| ESLint, Stylelint, CSpell or Jest | `package.json`, `package-lock.json`                                      |
+| ESLint, Stylelint, CSpell or Jest | `package.json`, `package-lock.json`, `.npmrc`                            |
+
+The build installs and configures every tool. Your `make` and Ahoy commands and CI run only the tools you kept in the installer.
 
 Each file comes from the first of these files that exists:
 
@@ -183,20 +170,31 @@ Each file comes from the first of these files that exists:
 3. The package's `assets/<name>.d<major>.<ext>`
 4. The package's `assets/<name>.<ext>`
 
-`eddy-assemble` adapts the package's copies to your extension type and the listed tools, and its output names each copy it uses. In `package.json`, it removes the packages and scripts of the npm tools you left out. A file in your project replaces the package's copy as a whole. CSpell reads its configuration from the project root instead (see [`eddy-lint-spell`](#eddy-lint-spell)).
+`eddy-assemble` adapts the package's copies to your extension's type and machine name. A file in your project replaces the package's copy as a whole, and the output of `eddy-assemble` names each one it uses. The npm files come as a pair: your `package.json` with your own `package-lock.json`, or the package's pair. CSpell reads its configuration from the project root instead (see [`eddy-lint-spell`](#eddy-lint-spell)).
+
+`eddy-assemble` copies each file rather than linking it. PHPCS, PHPUnit, Rector and Twig CS Fixer resolve their paths from the real location of a linked configuration file, so a link would point them at your project root instead of `build`.
+
+`eddy-assemble` merges the package's `assets/composer.dev.json` with a `composer.dev.json` in your project root, when you add one:
+
+- A constraint in your file replaces the package's constraint.
+- Your own packages, patches and `config` settings are added.
+- A `require-dev` entry set to `false`, such as `"drupal/coder": false`, removes that package.
 
 ### Override a tool's configuration
 
-To change a tool's settings, commit your own copy of its configuration file:
+To change a tool's settings, take over its configuration file:
 
-1. Copy the file from `build` to the root of your project, such as `cp build/phpcs.xml .`. The copy in `build` is already adapted to your extension, and the package's originals in `vendor/drevops/eddy-tooling/assets/` still hold the template's marker lines.
+1. Copy the package's version of the file into your project root:
 
-   In a Drupal 10 build, `build/phpunit.xml` comes from `phpunit.d10.xml`, so save it as `phpunit.d10.xml`. For CSpell, copy `vendor/drevops/eddy-tooling/assets/.cspell.json`.
+   ```bash
+   vendor/bin/eddy-eject phpcs.xml
+   ```
+
+   `eddy-eject` writes the file as `eddy-assemble` adapts it to your extension. It takes several files at once, lists the files of the package when you name none, and never overwrites a file your project has. For PHPUnit in a Drupal 10 build, eject `phpunit.d10.xml`.
 2. Change the settings in your copy and commit it.
 3. Run `assemble` again.
 
 A tooling release no longer changes a file that your project holds.
-
 ## Command output
 
 The commands print their own progress and hide the output of the tools they run, such as Composer, `npm ci` and Drush, unless one of them fails. The output of `npm run build` and of your lifecycle scripts always shows. [Debug your extension](debugging.mdx#command-output) explains how to see all of it, and where the processes that keep running write their logs.
@@ -205,7 +203,7 @@ The commands print their own progress and hide the output of the tools they run,
 
 The package is installed into `vendor/`, so an edit made there is lost on the next install. To change what a command does, patch the package. Use a patch only when a [lifecycle script](lifecycle-scripts.mdx) can't do the job: a script adds a step to a phase, and a patch changes the command itself. A patch can also stop applying when a tooling release changes the lines it touches.
 
-Declare the patch in `composer.dev.json`, next to the package's version constraint:
+Declare the patch in a `composer.dev.json` in your project root:
 
 ```json
 "extra": {

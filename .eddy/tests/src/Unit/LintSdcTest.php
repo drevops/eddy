@@ -131,7 +131,7 @@ final class LintSdcTest extends UnitTestCase {
 
     $output = $this->runCommand('eddy-lint-sdc', 1);
 
-    $this->assertStringContainsString('[FAIL] The build does not install drupal/sdc_devel. Add "sdc_devel" to "extra.eddy.tools" in composer.dev.json when it lists the tools, or "drupal/sdc_devel" to its "require-dev" otherwise, then run assemble again.', $output);
+    $this->assertStringContainsString('[FAIL] The build does not install drupal/sdc_devel. Run assemble again, without "drupal/sdc_devel": false in composer.dev.json.', $output);
   }
 
   public static function dataProviderLintSdcFailsWithoutPackage(): \Iterator {

@@ -424,16 +424,42 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   public static function dataProviderFailsWithoutConstraint(): \Iterator {
     $unreadable = 'Unable to read composer.dev.json.';
-    $missing = 'composer.dev.json does not require drevops/eddy-tooling in "require-dev".';
+    $invalid = 'composer.dev.json requires drevops/eddy-tooling in "require-dev" without a version constraint.';
 
-    yield 'missing file' => [NULL, $unreadable];
     yield 'invalid JSON' => ['{', $unreadable];
     yield 'not an object' => ['"text"', $unreadable];
-    yield 'no require-dev' => ['{}', $missing];
-    yield 'require-dev is not a map' => ['{"require-dev": "drevops/eddy-tooling"}', $missing];
-    yield 'no constraint' => ['{"require-dev": {"drupal/coder": "^8"}}', $missing];
-    yield 'empty constraint' => ['{"require-dev": {"drevops/eddy-tooling": ""}}', $missing];
-    yield 'constraint is not a string' => ['{"require-dev": {"drevops/eddy-tooling": 1}}', $missing];
+    yield 'empty constraint' => ['{"require-dev": {"drevops/eddy-tooling": ""}}', $invalid];
+    yield 'constraint is not a string' => ['{"require-dev": {"drevops/eddy-tooling": 1}}', $invalid];
+  }
+
+  #[DataProvider('dataProviderDefaultConstraint')]
+  public function testDefaultConstraint(?string $content): void {
+    if ($content !== NULL) {
+      File::dump('composer.dev.json', $content);
+    }
+
+    $this->mockComposer();
+
+    $output = $this->runMain(0);
+
+    $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ' . self::constraint() . '.', $output);
+    $this->assertSame(['require' => ['drevops/eddy-tooling' => self::constraint()]], json_decode(File::read('vendor/eddy-tooling.json'), TRUE));
+  }
+
+  public static function dataProviderDefaultConstraint(): \Iterator {
+    yield 'no composer.dev.json' => [NULL];
+    yield 'no require-dev' => ['{}'];
+    yield 'require-dev is not a map' => ['{"require-dev": "drevops/eddy-tooling"}'];
+    yield 'no constraint' => ['{"require-dev": {"drupal/coder": "^8"}}'];
+  }
+
+  /**
+   * Read the default constraint of the tooling installer.
+   */
+  protected static function constraint(): string {
+    $constraint = constant('DrevOps\Eddy\ToolingInstaller\CONSTRAINT');
+
+    return is_string($constraint) ? $constraint : '';
   }
 
   public function testComposerFailure(): void {

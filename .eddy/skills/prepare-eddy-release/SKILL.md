@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies of the root manifests that generated projects get (`composer.dev.json` and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
 user-invocable: true
 ---
 
@@ -12,8 +12,8 @@ The skill changes 3 things, each in a commit of its own:
 
 | Change | Files |
 |---|---|
-| The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `composer.dev.json`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
-| The other dependencies of the shipped root manifests | `composer.dev.json`, `package.json`, `package-lock.json` and their copies in `.eddy/tooling/assets/` |
+| The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `scripts/eddy-tooling`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
+| The other dependencies that projects get | `.eddy/tooling/assets/composer.dev.json`, `package.json`, `package-lock.json` and their copies in `.eddy/tooling/assets/` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
 
 Before the constraint raise, it writes the notes of that tooling release with the `create-eddy-tooling-release-notes` skill, while the release still holds the default notes of the workflow.
@@ -60,7 +60,7 @@ git switch -c feature/release-5-4-0 origin/main
 
 ## Step 3: Raise the tooling constraint
 
-Generated projects install the tooling from the releases that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows. A checkout keeps the release it installed until the constraint changes, so raising it to the latest release makes every updated project reinstall the tooling.
+Generated projects install the tooling from the releases that the `CONSTRAINT` of `scripts/eddy-tooling` allows. A checkout keeps the release it installed until the constraint changes, so raising it to the latest release makes every updated project reinstall the tooling.
 
 1. Read the latest release of the tooling:
 
@@ -92,9 +92,9 @@ Generated projects install the tooling from the releases that the `drevops/eddy-
 
    When the body is empty, holds the `<!-- release-tooling:default-notes -->` marker or holds only a `**Full Changelog**` line, follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md` with `TOOLING_VERSION` as the release. It writes `.artifacts/release-notes-tooling-TOOLING_VERSION.md` and replaces the release's notes once the maintainer approves them. When the release already holds its own notes, keep them.
 
-   When `composer.dev.json` already requires `~TOOLING_VERSION`, skip the rest of this step.
+   When `scripts/eddy-tooling` already sets `CONSTRAINT` to `~TOOLING_VERSION`, skip the rest of this step.
 
-5. Set the constraint to `~TOOLING_VERSION`, such as `~1.2.1`, in `composer.dev.json`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
+5. Set `CONSTRAINT` to `~TOOLING_VERSION`, such as `~1.2.1`, in `scripts/eddy-tooling`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
 
 6. Run the constraint tests:
 
@@ -114,9 +114,9 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
 
 ### Composer
 
-`composer.dev.json` holds the development packages that `eddy-assemble` adds to the build of every Drupal major. Its constraints are floors that every major's build must meet, so update them with care:
+`.eddy/tooling/assets/composer.dev.json` holds the development packages that `eddy-assemble` adds to the build of every Drupal major. Its constraints are floors that every major's build must meet, so update them with care:
 
-1. For each package in `require-dev`, apart from `drevops/eddy-tooling`, read its releases from Packagist:
+1. For each package in `require-dev`, read its releases from Packagist:
 
    ```bash
    curl -fsSL https://packagist.org/packages/VENDOR/PACKAGE.json
@@ -138,9 +138,9 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
    - A constraint with a stability flag, such as `^1@beta`, stays as it is.
    - A newest release outside every alternative is a new major. List it with its release date for the maintainer.
 
-3. Edit the constraints in `composer.dev.json`, keeping its formatting. Make the same edits in `.eddy/tooling/assets/composer.dev.json`, the tooling's copy of the standard dev dependencies. `ToolingDefaultsTest` fails until both files agree.
+3. Edit the constraints in `.eddy/tooling/assets/composer.dev.json`, keeping its formatting.
 
-4. Commit the change on its own, with a message that names the packages, such as `Updated 'vincentlanglet/twig-cs-fixer' and 'drevops/phpcs-standard' in 'composer.dev.json'.`.
+4. Commit the change on its own, with a message that names the packages, such as `Updated 'vincentlanglet/twig-cs-fixer' and 'drevops/phpcs-standard' in the tooling dev dependencies.`.
 
 ### npm
 

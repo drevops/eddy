@@ -224,13 +224,8 @@ PASS('Test dependencies configured.');
 
 TASK('Merging configuration from composer.dev.json.');
 $dev_json = json_file('composer.dev.json');
-$tools = project_tools($dev_json);
-$dev_removals = dev_removals($dev_json, $tools);
-$dev_json = dev_manifest($dev_json, $tools, __DIR__ . '/../assets/composer.dev.json');
-
-if ($tools !== NULL) {
-  NOTE('Selected tools: %s.', $tools === [] ? 'none' : implode(', ', $tools));
-}
+$dev_removals = dev_removals($dev_json);
+$dev_json = dev_manifest($dev_json, assets_dir() . '/composer.dev.json');
 
 // The tooling runs from the project root rather than the site build, so its
 // package, patches and settings stay out of the build.
@@ -379,24 +374,26 @@ if (getenv('SYMFONY_DEPRECATIONS_HELPER') === 'disabled') {
 }
 
 TASK('Copying tools configuration files.');
-// Not every tool correctly resolves the path to the configuration file if it is
-// symlinked, so we copy them instead.
-$tool_files = tool_config_files($tools, __DIR__ . '/../assets', $drupal_version_major);
+// PHPCS, PHPUnit, Rector and Twig CS Fixer resolve paths from the real
+// location of a symlinked configuration file, so the files are copied.
+$project_files = [];
 
-foreach ($tool_files as $tool_file) {
+foreach (tool_config_files(assets_dir(), $drupal_version_major) as $tool_file) {
   if ($tool_file['render']) {
-    file_write_or_fail($build_dir . '/' . $tool_file['destination'], render_tool_config($tool_file['destination'], file_read_or_fail($tool_file['source']), $extension_info['type'], $extension_name, $tools ?? []));
-    NOTE('Used the tooling copy of %s.', $tool_file['destination']);
+    file_write_or_fail($build_dir . '/' . $tool_file['destination'], render_tool_config($tool_file['destination'], file_read_or_fail($tool_file['source']), $extension_info['type'], $extension_name));
 
     continue;
   }
 
   copy_or_fail($tool_file['source'], $build_dir . '/' . $tool_file['destination']);
+  $project_files[] = $tool_file['source'];
 }
 
-if (in_array('phpstan.neon', array_column($tool_files, 'destination'), TRUE)) {
-  phpstan_baseline_include($build_dir, sprintf('web/%s/custom/%s', $type_dir, $extension_name));
+if ($project_files !== []) {
+  NOTE('Used the project copy of %s.', implode(', ', $project_files));
 }
+
+phpstan_baseline_include($build_dir, sprintf('web/%s/custom/%s', $type_dir, $extension_name));
 
 PASS('Tools configuration files copied.');
 

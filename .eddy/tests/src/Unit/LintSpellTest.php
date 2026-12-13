@@ -90,7 +90,7 @@ final class LintSpellTest extends UnitTestCase {
 
     $this->assertSame(implode("\n", [
       '[TASK] Checking spelling.',
-      '[FAIL] The build does not install CSpell. Add "cspell" to "extra.eddy.tools" in composer.dev.json when it lists the tools, then run assemble again.',
+      '[FAIL] The build does not install CSpell. Run assemble again.',
     ]) . "\n", $output);
   }
 

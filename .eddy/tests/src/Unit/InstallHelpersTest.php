@@ -19,7 +19,6 @@ use function core_version_requirement;
 use function cspell_text_words;
 use function directory_entries;
 use function download_template;
-use function drupal_version_build_default;
 use function drupal_version_default;
 use function drupal_version_options;
 use function drupal_version_php_versions;
@@ -47,18 +46,13 @@ use function origin_github_repository;
 use function parse_branch_list;
 use function parse_github_repository;
 use function php_badges;
-use function phpunit_config_comment;
 use function print_help;
 use function process;
 use function process_command_wrapper_text;
 use function process_drupal_version_text;
 use function process_extension_type_text;
 use function quality_tools_note;
-use function read_composer_dev_json;
 use function read_json_file;
-use function remove_composer_dev_dependencies;
-use function remove_composer_scaffold_mapping;
-use function remove_cspell_eddy_paths;
 use function remove_dir;
 use function remove_drupal_versions;
 use function remove_extension_types;
@@ -76,7 +70,6 @@ use function replace_string_content;
 use function restore_directory;
 use function run_installer;
 use function scaffold_paths;
-use function set_composer_dev_eddy_value;
 use function set_renovate_automerge;
 use function set_workflow_branches;
 use function sort_drupal_majors;
@@ -277,40 +270,15 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   /**
-   * The shipped build default is the highest pre-selected major.
+   * The tooling's newest stable major is the highest pre-selected major.
    *
-   * The scaffold then builds what a project installed with the default
-   * selection builds.
+   * The tooling builds that major by default, so a project installed with the
+   * default selection builds the major it targets.
    */
-  public function testDrupalVersionShippedBuildDefault(): void {
-    $shipped_default = (string) max(array_map(intval(...), drupal_version_default()));
+  public function testDrupalVersionStableMajor(): void {
+    $shipped_default = max(array_map(intval(...), drupal_version_default()));
 
-    $config = json_decode(File::read(self::rootDir() . '/composer.dev.json'), TRUE);
-    $this->assertIsArray($config);
-    /** @var array{extra?: array{eddy?: array{'drupal-version'?: string}}} $config */
-
-    $this->assertSame($shipped_default, $config['extra']['eddy']['drupal-version'] ?? NULL);
-  }
-
-  /**
-   * @param non-empty-array<int|string> $majors
-   */
-  #[DataProvider('dataProviderDrupalVersionBuildDefault')]
-  public function testDrupalVersionBuildDefault(array $majors, string $expected): void {
-    $this->assertSame($expected, drupal_version_build_default($majors));
-  }
-
-  public static function dataProviderDrupalVersionBuildDefault(): \Iterator {
-    yield 'newest stable major' => [['12'], '12'];
-    yield 'older major' => [['10'], '10'];
-    yield 'highest stable major' => [['10', '11'], '11'];
-    yield 'every major' => [['10', '11', '12'], '12'];
-    yield 'pre-release major next to a stable one' => [['12', '13'], '12'];
-    yield 'pre-release major next to an older one' => [['11', '13'], '11'];
-    yield 'pre-release major alone' => [['13'], '13'];
-    yield 'lowest of the pre-release majors' => [['14', '13'], '13'];
-    yield 'unordered selection' => [['12', '10', '11'], '12'];
-    yield 'integers' => [[13, 12], '12'];
+    $this->assertSame($shipped_default, constant('DrevOps\Eddy\Tooling\DRUPAL_STABLE_MAJOR'));
   }
 
   /**
@@ -362,21 +330,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'unordered' => [['12', '10'], 'core_version_requirement: ^10 || ^12'];
   }
 
-  /**
-   * @param array<int|string> $majors
-   */
-  #[DataProvider('dataProviderPhpunitConfigComment')]
-  public function testPhpunitConfigComment(array $majors, string $expected): void {
-    $this->assertSame($expected, phpunit_config_comment($majors));
-  }
-
-  public static function dataProviderPhpunitConfigComment(): \Iterator {
-    yield 'no major' => [[], '<!-- PHPUnit configuration. -->'];
-    yield '1 major' => [['11'], '<!-- Drupal 11 PHPUnit configuration. -->'];
-    yield '2 majors' => [['11', '12'], '<!-- Drupal 11 and 12 PHPUnit configuration. -->'];
-    yield '3 majors' => [['10', '11', '12'], '<!-- Drupal 10, 11 and 12 PHPUnit configuration. -->'];
-    yield 'unordered' => [['12', '11'], '<!-- Drupal 11 and 12 PHPUnit configuration. -->'];
-  }
 
   /**
    * @param array<int|string> $majors
@@ -439,79 +392,25 @@ final class InstallHelpersTest extends UnitTestCase {
 
   public static function dataProviderProcessDrupalVersionText(): \Iterator {
     $info = static fn(string $constraint): string => "name: Test\ncore_version_requirement: " . $constraint . "\n";
-    $phpunit = static fn(string $comment): string => "<?xml version=\"1.0\"?>\n" . $comment . "\n<phpunit/>\n";
     $readme = static fn(string ...$versions): string => "<div>\n" . implode('', array_map(static fn(string $version): string => '![PHP ' . $version . '](https://img.shields.io/badge/PHP-' . $version . "-777BB4.svg)\n", $versions)) . "</div>\n";
     $template = [
       'test.info.yml' => $info('^10 || ^11 || ^12'),
-      'phpunit.xml' => $phpunit('<!-- Drupal 11 and 12 PHPUnit configuration. -->'),
-      'phpunit.d10.xml' => $phpunit('<!-- Drupal 10 PHPUnit configuration. -->'),
       'README.md' => $readme('8.3', '8.4', '8.5'),
     ];
 
     yield 'every major' => [['10', '11', '12'], $template, $template];
-
-    yield 'a major with a configuration of its own' => [
-      ['10', '11'],
-      $template,
-      [
-        'test.info.yml' => $info('^10 || ^11'),
-        'phpunit.xml' => $phpunit('<!-- Drupal 11 PHPUnit configuration. -->'),
-        'phpunit.d10.xml' => $phpunit('<!-- Drupal 10 PHPUnit configuration. -->'),
-        'README.md' => $readme('8.3', '8.4', '8.5'),
-      ],
-    ];
-
-    yield 'only a major with a configuration of its own' => [
-      ['10'],
-      $template,
-      [
-        'test.info.yml' => $info('^10'),
-        'phpunit.xml' => $phpunit('<!-- PHPUnit configuration. -->'),
-        'README.md' => $readme('8.3', '8.4'),
-      ],
-    ];
-
-    yield 'only a major without the older PHP versions' => [
-      ['12'],
-      $template,
-      [
-        'test.info.yml' => $info('^12'),
-        'phpunit.xml' => $phpunit('<!-- Drupal 12 PHPUnit configuration. -->'),
-        'README.md' => $readme('8.5'),
-      ],
-    ];
-
-    yield 'no configuration of their own' => [
-      ['10', '12'],
-      [
-        'test.info.yml' => $info('^10 || ^11 || ^12'),
-        'phpunit.xml' => $phpunit('<!-- Drupal 10, 11 and 12 PHPUnit configuration. -->'),
-        'README.md' => $readme('8.3', '8.4', '8.5'),
-      ],
-      [
-        'test.info.yml' => $info('^10 || ^12'),
-        'phpunit.xml' => $phpunit('<!-- Drupal 10 and 12 PHPUnit configuration. -->'),
-        'README.md' => $readme('8.3', '8.4', '8.5'),
-      ],
-    ];
-
-    yield 'unordered selection' => [
-      ['12', '11'],
-      $template,
-      [
-        'test.info.yml' => $info('^11 || ^12'),
-        'phpunit.xml' => $phpunit('<!-- Drupal 11 and 12 PHPUnit configuration. -->'),
-        'README.md' => $readme('8.3', '8.4', '8.5'),
-      ],
-    ];
+    yield 'majors sharing PHP versions' => [['10', '11'], $template, ['test.info.yml' => $info('^10 || ^11'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
+    yield 'only the oldest major' => [['10'], $template, ['test.info.yml' => $info('^10'), 'README.md' => $readme('8.3', '8.4')]];
+    yield 'only a major without the older PHP versions' => [['12'], $template, ['test.info.yml' => $info('^12'), 'README.md' => $readme('8.5')]];
+    yield 'majors sharing no PHP version' => [['10', '12'], $template, ['test.info.yml' => $info('^10 || ^12'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
+    yield 'unordered selection' => [['12', '11'], $template, ['test.info.yml' => $info('^11 || ^12'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
 
     yield 'text for other majors stays' => [
       ['11'],
-      ['test.info.yml' => $info('^10 || ^11'), 'phpunit.xml' => $phpunit('<!-- Drupal 11 PHPUnit configuration. -->'), 'README.md' => $readme('8.3', '8.4')],
-      ['test.info.yml' => $info('^10 || ^11'), 'phpunit.xml' => $phpunit('<!-- Drupal 11 PHPUnit configuration. -->'), 'README.md' => $readme('8.3', '8.4')],
+      ['test.info.yml' => $info('^10 || ^11'), 'README.md' => $readme('8.3', '8.4')],
+      ['test.info.yml' => $info('^10 || ^11'), 'README.md' => $readme('8.3', '8.4')],
     ];
   }
-
   /**
    * @param array<string> $majors
    * @param array<string, string> $files
@@ -547,12 +446,10 @@ final class InstallHelpersTest extends UnitTestCase {
       'test.yml' => $workflow('10', '11'),
       '.gitattributes' => "# phpunit.d10.xml    export-ignore\n# phpunit.xml        export-ignore\n",
       'CONTRIBUTING.md' => $contributing(', and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use'),
-      'phpunit.d10.xml' => "<phpunit/>\n",
     ];
     $without_d10 = [
       '.gitattributes' => "# phpunit.xml        export-ignore\n",
       'CONTRIBUTING.md' => $contributing('. It uses'),
-      'phpunit.d10.xml' => NULL,
     ];
 
     yield 'no major' => [[], $template, $template];
@@ -778,164 +675,8 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'leading digit' => ['2crystal', 'Machine name must start with a lowercase letter and contain only lowercase letters, digits, and underscores.'];
   }
 
-  #[DataProvider('dataProviderReadComposerDevJson')]
-  public function testReadComposerDevJson(?string $content, ?array $expected): void {
-    chdir(self::$sut);
 
-    if ($content !== NULL) {
-      File::dump('composer.dev.json', $content);
-    }
 
-    $this->assertSame($expected, read_composer_dev_json());
-  }
-
-  public static function dataProviderReadComposerDevJson(): \Iterator {
-    yield 'missing file' => [NULL, NULL];
-    yield 'not an object' => ['"text"', NULL];
-    yield 'empty object' => ['{}', []];
-    yield 'object' => ['{"require-dev": {"drupal/coder": "^8"}}', ['require-dev' => ['drupal/coder' => '^8']]];
-  }
-
-  #[DataProvider('dataProviderSetComposerDevEddyValue')]
-  public function testSetComposerDevEddyValue(?string $content, string $key, string $value, ?string $expected): void {
-    chdir(self::$sut);
-
-    if ($content !== NULL) {
-      File::dump('composer.dev.json', $content);
-    }
-
-    set_composer_dev_eddy_value($key, $value);
-
-    if ($expected === NULL) {
-      $this->assertFileDoesNotExist('composer.dev.json');
-
-      return;
-    }
-
-    $this->assertSame($expected, File::read('composer.dev.json'));
-  }
-
-  public static function dataProviderSetComposerDevEddyValue(): \Iterator {
-    yield 'missing file' => [NULL, 'drupal-version', '12', NULL];
-
-    yield 'no extra' => [
-      '{"require-dev": {"drupal/coder": "^8"}}',
-      'drupal-version',
-      '12',
-      "{\n    \"require-dev\": {\n        \"drupal/coder\": \"^8\"\n    },\n    \"extra\": {\n        \"eddy\": {\n            \"drupal-version\": \"12\"\n        }\n    }\n}\n",
-    ];
-
-    yield 'extra is not a map' => [
-      '{"extra": "none"}',
-      'drupal-version',
-      '12',
-      "{\n    \"extra\": {\n        \"eddy\": {\n            \"drupal-version\": \"12\"\n        }\n    }\n}\n",
-    ];
-
-    yield 'existing value and an empty patches map' => [
-      '{"extra": {"eddy": {"drupal-version": "11"}, "patches": {}}}',
-      'drupal-version',
-      '12',
-      "{\n    \"extra\": {\n        \"eddy\": {\n            \"drupal-version\": \"12\"\n        },\n        \"patches\": {}\n    }\n}\n",
-    ];
-
-    yield 'new key after an existing one' => [
-      '{"extra": {"eddy": {"drupal-version": "11"}}}',
-      'version',
-      '5.0.0',
-      "{\n    \"extra\": {\n        \"eddy\": {\n            \"drupal-version\": \"11\",\n            \"version\": \"5.0.0\"\n        }\n    }\n}\n",
-    ];
-  }
-
-  /**
-   * @param array<string> $packages
-   * @param array<string> $allow_plugins
-   * @param array<string> $extra_keys
-   */
-  #[DataProvider('dataProviderRemoveComposerDevDependencies')]
-  public function testRemoveComposerDevDependencies(?string $content, array $packages, array $allow_plugins, array $extra_keys, ?string $expected): void {
-    chdir(self::$sut);
-
-    if ($content !== NULL) {
-      File::dump('composer.dev.json', $content);
-    }
-
-    remove_composer_dev_dependencies($packages, $allow_plugins, $extra_keys);
-
-    if ($expected === NULL) {
-      $this->assertFileDoesNotExist('composer.dev.json');
-
-      return;
-    }
-
-    $this->assertSame($expected, File::read('composer.dev.json'));
-  }
-
-  public static function dataProviderRemoveComposerDevDependencies(): \Iterator {
-    $config = '{"require-dev": {"drupal/coder": "^8", "phpstan/phpstan": "^2"}, "config": {"allow-plugins": {"phpstan/extension-installer": true, "tbachert/spi": true}, "sort-packages": true}, "extra": {"phpstan": {}, "patches": {}}}';
-
-    yield 'missing file' => [NULL, ['drupal/coder'], [], [], NULL];
-    yield 'nothing to remove' => [$config, [], [], [], $config];
-    yield 'package, plugin and extra key' => [
-      $config,
-      ['phpstan/phpstan'],
-      ['phpstan/extension-installer'],
-      ['phpstan'],
-      "{\n    \"require-dev\": {\n        \"drupal/coder\": \"^8\"\n    },\n    \"config\": {\n        \"allow-plugins\": {\n            \"tbachert/spi\": true\n        },\n        \"sort-packages\": true\n    },\n    \"extra\": {\n        \"patches\": {}\n    }\n}\n",
-    ];
-    yield 'last allowed plugin' => [
-      '{"config": {"allow-plugins": {"phpstan/extension-installer": true}, "sort-packages": true}}',
-      [],
-      ['phpstan/extension-installer'],
-      [],
-      "{\n    \"config\": {\n        \"sort-packages\": true\n    }\n}\n",
-    ];
-    yield 'last config key' => [
-      '{"require-dev": {"drupal/coder": "^8"}, "config": {"allow-plugins": {"phpstan/extension-installer": true}}}',
-      [],
-      ['phpstan/extension-installer'],
-      [],
-      "{\n    \"require-dev\": {\n        \"drupal/coder\": \"^8\"\n    }\n}\n",
-    ];
-  }
-
-  #[DataProvider('dataProviderRemoveComposerScaffoldMapping')]
-  public function testRemoveComposerScaffoldMapping(?string $content, ?string $expected): void {
-    chdir(self::$sut);
-
-    if ($content !== NULL) {
-      File::dump('composer.dev.json', $content);
-    }
-
-    remove_composer_scaffold_mapping('[web-root]/.eslintrc.json');
-
-    if ($expected === NULL) {
-      $this->assertFileDoesNotExist('composer.dev.json');
-
-      return;
-    }
-
-    $this->assertSame($expected, File::read('composer.dev.json'));
-  }
-
-  public static function dataProviderRemoveComposerScaffoldMapping(): \Iterator {
-    $no_extra = '{"require-dev": {"drupal/coder": "^8"}}';
-    $no_scaffold = '{"extra": {"patches": {}}}';
-    $no_mappings = '{"extra": {"drupal-scaffold": {"locations": {"web-root": "web/"}}}}';
-
-    yield 'missing file' => [NULL, NULL];
-    yield 'no extra' => [$no_extra, $no_extra];
-    yield 'no scaffold settings' => [$no_scaffold, $no_scaffold];
-    yield 'no file mappings' => [$no_mappings, $no_mappings];
-    yield 'other mappings stay' => [
-      '{"extra": {"drupal-scaffold": {"file-mapping": {"[web-root]/.eslintrc.json": false, "[web-root]/.editorconfig": false}}}}',
-      "{\n    \"extra\": {\n        \"drupal-scaffold\": {\n            \"file-mapping\": {\n                \"[web-root]/.editorconfig\": false\n            }\n        }\n    }\n}\n",
-    ];
-    yield 'last mapping prunes its parents' => [
-      '{"extra": {"drupal-scaffold": {"file-mapping": {"[web-root]/.eslintrc.json": false}}, "patches": {}}}',
-      "{\n    \"extra\": {\n        \"patches\": {}\n    }\n}\n",
-    ];
-  }
 
   #[DataProvider('dataProviderTemplateVersion')]
   public function testTemplateVersion(string $describe, ?string $expected): void {
@@ -1716,28 +1457,25 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   /**
-   * @param array<string, mixed> $package
    * @param array<string> $tools_remove
-   * @param array<string, mixed> $expected
    */
   #[DataProvider('dataProviderRemoveNpm')]
-  public function testRemoveNpm(array $package, array $tools_remove, array $expected): void {
+  public function testRemoveNpm(array $tools_remove, string $expected): void {
     chdir(self::$sut);
-    File::dump(self::$sut . '/package.json', json_encode($package, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    File::dump(self::$sut . '/AGENTS.md', "- `DEBUG` - Stream the output (Composer, npm, Drush)\n#;< DEV_NPM\nnpm ci\n#;> DEV_NPM\n");
 
     remove_npm($tools_remove);
 
-    $this->assertSame($expected, json_decode(File::read(self::$sut . '/package.json'), TRUE));
+    $this->assertSame($expected, File::read(self::$sut . '/AGENTS.md'));
   }
 
   public static function dataProviderRemoveNpm(): \Iterator {
-    $package = ['name' => 'test', 'scripts' => ['lint-js' => 'eslint .', 'lint' => 'npm run lint-js', 'test' => 'jest'], 'devDependencies' => ['eslint' => '^8', 'jest' => '^29']];
+    $agents = "- `DEBUG` - Stream the output (Composer, npm, Drush)\n#;< DEV_NPM\nnpm ci\n#;> DEV_NPM\n";
 
-    yield 'no npm tool' => [$package, ['phpcs'], $package];
-    yield 'dependencies left' => [$package, ['eslint'], ['name' => 'test', 'scripts' => ['test' => 'jest'], 'devDependencies' => ['jest' => '^29']]];
-    yield 'no dependencies left' => [['name' => 'test', 'scripts' => ['test' => 'jest'], 'devDependencies' => ['eslint' => '^8']], ['eslint'], ['name' => 'test', 'scripts' => ['test' => 'jest']]];
+    yield 'no npm tool' => [['phpcs'], $agents];
+    yield 'some npm tools' => [['eslint', 'stylelint', 'cspell'], $agents];
+    yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], "- `DEBUG` - Stream the output (Composer, Drush)\n"];
   }
-
   #[DataProvider('dataProviderRemoveRenovateManager')]
   public function testRemoveRenovateManager(string $manager, ?string $content, ?string $expected): void {
     chdir(self::$sut);
@@ -2025,15 +1763,11 @@ final class InstallHelpersTest extends UnitTestCase {
     $config = "<file>web/modules/custom/your_extension/rector.php</file>\n<file>web/themes/custom/your_extension/rector.php</file>\n";
     $test_base = static fn(string $setup): string => "abstract class TestBase extends WebDriverTestBase {\n\n  /**\n   * {@inheritdoc}\n   */\n" . $setup . "\n  /**\n   * {@inheritdoc}\n   */\n  protected function setUp(): void {\n  }\n\n}\n";
     $module_setup = "  protected \$defaultTheme = 'stark';\n\n  /**\n   * {@inheritdoc}\n   */\n  protected static \$modules = ['your_extension'];\n";
-    $package = static fn(string $js, string $css): string => sprintf("\"lint-js\": \"eslint %s --ext .js\",\n\"lint-css\": \"stylelint --allow-empty-input %s\"\n", $js, $css);
-    $jest = static fn(string $dirs): string => sprintf("const dirs = [%s];\n", $dirs);
     $template = [
       'CONTRIBUTING.md' => $contributing(' (`web/themes/custom/` for a theme)', 'modules'),
       'AGENTS.md' => $agents('`build/web/modules/custom/` (module) or `build/web/themes/custom/` (theme)'),
       'phpunit.xml' => $config,
       'TestBase.php' => $test_base($module_setup),
-      'package.json' => $package('web/modules/custom web/themes/custom', '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"'),
-      'jest.config.js' => $jest("'web/modules/custom', 'web/themes/custom'"),
     ];
 
     yield 'module' => [
@@ -2044,8 +1778,6 @@ final class InstallHelpersTest extends UnitTestCase {
         'AGENTS.md' => $agents('`build/web/modules/custom/`'),
         'phpunit.xml' => $config,
         'TestBase.php' => $test_base($module_setup),
-        'package.json' => $package('web/modules/custom', '\"web/modules/custom/**/*.css\"'),
-        'jest.config.js' => $jest("'web/modules/custom'"),
       ],
     ];
 
@@ -2057,8 +1789,6 @@ final class InstallHelpersTest extends UnitTestCase {
         'AGENTS.md' => $agents('`build/web/themes/custom/`'),
         'phpunit.xml' => $config,
         'TestBase.php' => $test_base("  protected \$defaultTheme = 'your_extension';\n"),
-        'package.json' => $package('web/themes/custom', '\"web/themes/custom/**/*.css\"'),
-        'jest.config.js' => $jest("'web/themes/custom'"),
       ],
     ];
   }
@@ -2815,44 +2545,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'no file' => [NULL, NULL];
   }
 
-  /**
-   * @param array<int, string>|null $expected
-   */
-  #[DataProvider('dataProviderRemoveCspellEddyPaths')]
-  public function testRemoveCspellEddyPaths(?string $cspell, ?array $expected): void {
-    chdir(self::$sut);
-
-    if ($cspell !== NULL) {
-      File::dump('.cspell.json', $cspell);
-    }
-
-    remove_cspell_eddy_paths();
-
-    if ($expected === NULL) {
-      $this->assertSame($cspell, File::exists('.cspell.json') ? File::read('.cspell.json') : NULL, '.cspell.json changed.');
-
-      return;
-    }
-
-    $config = json_decode(File::read('.cspell.json'), TRUE);
-    $this->assertIsArray($config);
-    $this->assertSame($expected, $config['ignorePaths'] ?? NULL);
-    $this->assertSame(['**'], $config['files'] ?? NULL);
-  }
-
-  public static function dataProviderRemoveCspellEddyPaths(): \Iterator {
-    $cspell = static fn(array $paths): string => json_encode(['files' => ['**'], 'ignorePaths' => $paths], JSON_THROW_ON_ERROR);
-
-    yield 'eddy paths go' => [$cspell(['build/', '.eddy/docs/', '.eddy/tests/fixtures/', 'vendor/']), ['build/', 'vendor/']];
-    yield 'anchored eddy path goes' => [$cspell(['/.eddy/docs/', 'build/']), ['build/']];
-    yield 'eddy directory goes' => [$cspell(['.eddy', '.eddy/', 'build/']), ['build/']];
-    yield 'every path goes' => [$cspell(['.eddy/docs/']), []];
-    yield 'eddy path inside another directory stays' => [$cspell(['web/.eddy/', 'build/']), NULL];
-    yield 'similar name stays' => [$cspell(['.eddyrc', '.eddy-cache/']), NULL];
-    yield 'no eddy paths' => [$cspell(['build/']), NULL];
-    yield 'no ignore paths' => ['{"files":["**"]}', NULL];
-    yield 'no file' => [NULL, NULL];
-  }
 
   /**
    * @param array<string, string> $files
@@ -3029,7 +2721,7 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testCspellConfigReadsProjectWords(): void {
-    $config = json_decode(File::read(self::rootDir() . '/.cspell.json'), TRUE);
+    $config = json_decode(File::read(self::toolingDir() . '/assets/.cspell.json'), TRUE);
     $this->assertIsArray($config);
 
     $definitions = $config['dictionaryDefinitions'] ?? NULL;
