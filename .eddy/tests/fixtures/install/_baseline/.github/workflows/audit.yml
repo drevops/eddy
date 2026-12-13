@@ -95,8 +95,10 @@ jobs:
 
       # CodeQL has no PHP analyzer.
       - name: Scan code for vulnerabilities with Semgrep
+        env:
+          SEMGREP_IMAGE: semgrep/semgrep:__VERSION__@__HASH__
         run: |
-          docker run --rm -v "${GITHUB_WORKSPACE}:/src" --workdir /src semgrep/semgrep:__VERSION__@__HASH__ \
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src" --workdir /src "${SEMGREP_IMAGE}" \
             semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif
 
       - name: Upload the Semgrep results to code scanning

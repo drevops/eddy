@@ -74,7 +74,7 @@
  
      steps:
        - name: Checkout code
-@@ -249,51 +201,3 @@
+@@ -253,51 +205,3 @@
  
        - name: Provision site
          run: vendor/bin/eddy-provision
