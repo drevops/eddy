@@ -159,7 +159,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   protected static function loadInstaller(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/install.php';
+    require_once self::installerPath();
   }
 
   /**

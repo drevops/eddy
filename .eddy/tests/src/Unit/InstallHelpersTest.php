@@ -181,7 +181,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_PROCEED' => ['INSTALL_PROCEED'];
     yield 'INSTALL_BRANCHES' => ['INSTALL_BRANCHES'];
     yield 'INSTALL_GITHUB_REPOSITORY' => ['INSTALL_GITHUB_REPOSITORY'];
-    yield 'github command' => ['php install.php github'];
+    yield 'github command' => ['install.php github'];
     yield 'EDDY_GITHUB_TOKEN' => ['EDDY_GITHUB_TOKEN'];
     yield 'INSTALL_GITHUB' => ['INSTALL_GITHUB '];
     yield 'INSTALL_GITHUB_CREATE' => ['INSTALL_GITHUB_CREATE'];
