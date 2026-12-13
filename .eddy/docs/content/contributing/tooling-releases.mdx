@@ -16,15 +16,15 @@ The workflow also mirrors each `drevops/eddy` branch whose name contains `eddy-t
 
 To try a published branch in a generated project before it merges:
 
-1. In a `composer.dev.json` in the project root, set the `drevops/eddy-tooling` constraint in `require-dev` to the branch name with Composer's `dev-` prefix:
+1. In `scripts/.eddy-tooling-version`, replace the constraint with the branch name with Composer's `dev-` prefix:
 
-   ```json
-   "drevops/eddy-tooling": "dev-feature/123-eddy-tooling-fix"
+   ```text
+   dev-feature/123-eddy-tooling-fix
    ```
 
 2. Run `scripts/eddy-tooling`, or any command that runs it, such as `ahoy build`. The changed constraint makes it install the branch (see [Tooling package](../development/tooling.mdx#how-its-installed)).
 
-To switch back, remove that constraint, or the file when it holds nothing else, and run `scripts/eddy-tooling` again.
+To switch back, restore the file with `git checkout -- scripts/.eddy-tooling-version` and run `scripts/eddy-tooling` again.
 
 Each run of the workflow adds 1 commit to the mirror branch, with the subject of the pushed commit. The runs follow these rules:
 
@@ -85,7 +85,7 @@ The verify job warns when Packagist doesn't list the version within 5 minutes. C
 
 ## Raise the constraint
 
-The `CONSTRAINT` constant of `scripts/eddy-tooling` holds the `drevops/eddy-tooling` constraint that generated projects get. Raise it to a new release, such as `~1.1.0`, in any of these cases:
+`scripts/.eddy-tooling-version` holds the `drevops/eddy-tooling` constraint that generated projects get. Raise it to a new release, such as `~1.1.0`, in any of these cases:
 
 - The release is a new minor or major version.
 - The command wrappers, the workflows or the docs of a generated project call a command or an `eddy-info` field that the release ships.

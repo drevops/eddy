@@ -653,7 +653,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage('At least one Drupal version is required.');
 
-    install_drupal_versions(['drupal_versions' => [], 'version' => NULL]);
+    install_drupal_versions(['drupal_versions' => []]);
   }
 
   #[DataProvider('dataProviderMachineNameError')]

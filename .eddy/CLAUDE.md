@@ -188,9 +188,11 @@ The license badge names no repository: it states GPL-2.0-or-later. GitHub detect
 
 ## Template version
 
-`install.php` records the Eddy release a project came from as the `SCAFFOLD_VERSION` constant of its `scripts/eddy-tooling`, so the update skill can render that release as the base of its 3-way merge.
+The `TEMPLATE_VERSION` constant of `install.php` holds the Eddy release of the installer. `--version` prints it, and an installer in an empty directory downloads the template archive of that release (see below).
 
-The value comes from the `TEMPLATE_VERSION` constant. `.gitattributes` marks `install.php` as `export-subst`, so `git archive` expands the constant's `$Format:%(describe:tags=true)$` placeholder to `git describe` output for the archived commit. GitHub builds every download that way: a release archive, as the update skill fetches it, gets the tag, such as `5.0.0`, and **Download ZIP** of a branch gets the commit after the last tag, such as `5.0.0-3-g1a2b3c4`. No release carries the second form, so the update skill renders its base from the archive of the commit, `https://github.com/drevops/eddy/archive/<commit>.tar.gz`, which GitHub expands to the same version. A clone, or a repository created with **Use this template**, keeps the placeholder, and `install.php` records nothing.
+A generated project records no Eddy version, because a recorded value can drift from the files the project holds. The update skill reads the installed release from `extra.eddy.version` in the `composer.dev.json` of a project from an older release, or otherwise from the most recent commit that updated the scaffold, such as `Updated scaffold to 5.3.0.` It renders that release as the base of its 3-way merge.
+
+`.gitattributes` marks `install.php` as `export-subst`, so `git archive` expands the constant's `$Format:%(describe:tags=true)$` placeholder to `git describe` output for the archived commit. GitHub builds every download that way: a release archive, as the update skill fetches it, gets the tag, such as `5.0.0`, and **Download ZIP** of a branch gets the commit after the last tag, such as `5.0.0-3-g1a2b3c4`. No release carries the second form, so the update skill renders its base from the archive of the commit, `https://github.com/drevops/eddy/archive/<commit>.tar.gz`, which GitHub expands to the same version. A clone, or a repository created with **Use this template**, keeps the placeholder, and `install.php --version` prints `development`.
 
 `git archive` expands every `$Format:` in the file up to the next `$`, which in PHP is usually the next variable. Keep the constant the only place `install.php` holds that text, in comments too. `InstallHelpersTest` archives the real `install.php` and fails when anything other than the constant changes, and the docs test in `.eddy/docs/tests/unit/installer.test.js` fails when the placeholder isn't there exactly once.
 
@@ -233,7 +235,7 @@ The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FE
 
 ## Tooling constraint
 
-Generated projects install the tooling from the releases that the `CONSTRAINT` of `scripts/eddy-tooling` allows, and a checkout keeps the release it installed until the constraint changes. So the lowest release the constraint allows has to ship everything the template relies on. Raise the constraint to the first release that ships a command or an `eddy-info` field the template starts to call, or a step that moves from the command wrappers into a command. Publish that release first: the "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` explains why.
+Generated projects install the tooling from the releases that the constraint in `scripts/.eddy-tooling-version` allows. The file holds 1 line, such as `~1.4.0`, and `scripts/eddy-tooling` fails when it's missing or empty. Every project gets the file from the template, and each scaffold update raises it, unless the project changed the line. A checkout keeps the release it installed until the constraint changes. So the lowest release the constraint allows has to ship everything the template relies on. Raise the constraint to the first release that ships a command or an `eddy-info` field the template starts to call, or a step that moves from the command wrappers into a command. Publish that release first: the "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` explains why.
 
 The "Check tooling release" step of `eddy-release.yml` enforces the order on a tag, before the installer is built. It stops unless the release that the constraint starts from is published. On an `X.Y.0` tag, pre-releases included, it also stops unless the newest release that the constraint allows holds `.eddy/tooling/` of the tag, compared entry by entry with `git ls-tree`, and passes the provenance check of `eddy-mirror-tooling.yml`. The comparison leaves out `README.md` and the dependency manifests in `assets/`, which the release preparation and Renovate change after the tooling release.
 
@@ -260,7 +262,7 @@ The tooling ships the standard dev dependencies, every tool configuration file a
 
 The scaffold builds from the tooling's copies like any project. Their only scaffold-specific lines exclude `install.php` from the linters and the coverage, which a project that keeps the installer needs too, and the CSpell configuration ignores the `.eddy/` paths.
 
-`install_tooling_defaults()` in `install.php` records the Eddy version in `scripts/eddy-tooling` and removes the npm manager from `renovate.json`, since a project has no `package.json`. Renovate updates `.eddy/tooling/assets/package.json` in the scaffold.
+`install_tooling_defaults()` in `install.php` removes the npm manager from `renovate.json`, since a project has no `package.json`. Renovate updates `.eddy/tooling/assets/package.json` in the scaffold.
 
 `ToolingDefaultsTest` fails until these hold:
 
@@ -486,6 +488,6 @@ The `eddy-*` workflows install npm packages with `npm ci --ignore-scripts`. So d
 
 `.github/workflows/deploy.yml` deploys `main` and release tags to [`drevops/eddy_destination`](https://github.com/drevops/eddy_destination) the way it deploys a generated project to Drupal.org. The `DEPLOY_BRANCH` repository variable sends `main` to `5.x` there, and the `DEPLOY_PROCEED` repository variable set to `1` lets the push through. Until Eddy 5.7.0, the workflow falls back to a `DEPLOY_PROCEED` secret and warns about it, and `DeployWorkflowConfigurationTest` fails until `RELEASING.dist.md`, the deployment and environment variables pages and the update skill name the release that its warning names.
 
-`install.php` deletes every `.github/workflows/eddy-*.yml` from a generated project, so a maintenance-only workflow takes the `eddy-` prefix and a workflow that ships to projects never does. It also deletes `.github/CODEOWNERS`, which requires a code owner's review for the workflows and their scripts, `install.php`, `.gitattributes`, `.eddy/tooling/`, `scripts/eddy-tooling`, the dev container, the release check and the installer stamp.
+`install.php` deletes every `.github/workflows/eddy-*.yml` from a generated project, so a maintenance-only workflow takes the `eddy-` prefix and a workflow that ships to projects never does. It also deletes `.github/CODEOWNERS`, which requires a code owner's review for the workflows and their scripts, `install.php`, `.gitattributes`, `.eddy/tooling/`, `scripts/eddy-tooling` and `scripts/.eddy-tooling-version`, the dev container, the release check and the installer stamp.
 
 <!-- cspell:ignore ignorecontent -->

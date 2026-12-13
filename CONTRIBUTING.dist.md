@@ -52,7 +52,7 @@ The build runs in 3 stages: it assembles the codebase, starts the PHP server and
 
 Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-`scripts/eddy-tooling` installs the newest release that its `CONSTRAINT` allows, or that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows when the project has that file. It runs Composer again only in these cases:
+`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. Each scaffold update raises that constraint. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
 
 - The constraint changes.
 - The patches declared for the package change, or a local patch file changes.

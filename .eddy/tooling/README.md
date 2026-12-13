@@ -11,13 +11,13 @@ A project created from Eddy doesn't install this package with a plain `composer 
 
 A project uses `scripts/eddy-tooling` as-is from Eddy: never modify it, by hand or with AI, since a scaffold update replaces it with the release's copy. To change what a command does, [patch the package](#patching-the-package) instead.
 
-The installer installs the releases that the `CONSTRAINT` constant of `scripts/eddy-tooling` allows, and each scaffold update raises it. To hold a project on other releases, set the constraint in a `composer.dev.json` in the project root:
+The installer installs the releases that the constraint in `scripts/.eddy-tooling-version` allows. The file holds 1 line, the Composer constraint:
 
-```json
-"require-dev": {
-    "drevops/eddy-tooling": "~1.4.0"
-}
+```text
+~1.4.0
 ```
+
+Each scaffold update raises the constraint. To hold a project on other releases, change the line and commit the file.
 
 Keep the `~` constraint. It accepts patch releases but holds the minor version, so a new minor release reaches your project with the next scaffold update rather than in the middle of a CI run.
 

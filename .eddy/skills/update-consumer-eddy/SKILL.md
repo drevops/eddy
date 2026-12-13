@@ -101,7 +101,7 @@ gh repo view --json nameWithOwner --jq .nameWithOwner
 
 These answers describe the project as it is now, and Step 5 renders the installed version with them unchanged. When the user asks to add a Drupal major, such as "include Drupal 12", or to drop one, change the Drupal versions for Step 4 only. Step 7 applies the difference between the 2 renders, so the project gains or loses the major's CI jobs, badges and docs only when the 2 renders disagree on it. For Drupal 10 that includes `phpunit.d10.xml`, so dropping Drupal 10 removes the file.
 
-Also detect the **installed version** - the Eddy release the project was created from or last updated to, which Step 5 renders as the base of the merge. Take the `SCAFFOLD_VERSION` constant of `scripts/eddy-tooling` when it is not empty, or `extra.eddy.version` from `composer.dev.json`, which older releases record. Otherwise list the commits that updated the scaffold, newest first:
+Also detect the **installed version** - the Eddy release the project was created from or last updated to, which Step 5 renders as the base of the merge. Take `extra.eddy.version` from `composer.dev.json`, which older releases record. Otherwise list the commits that updated the scaffold, newest first:
 
 ```bash
 git log -i --grep=scaffold --format='%h %s'
@@ -151,7 +151,7 @@ mkdir -p .artifacts/tmp/eddy-update/base .artifacts/tmp/eddy-update/new
 
 2. Write `.artifacts/tmp/eddy-update/.gitignore` with the single line `*`. Git then ignores the scratch directory, so `git status` never lists it and `git add -A` never stages it.
 
-3. Download the release archive and extract it into `new` (not a git clone - the archive expands the version that `install.php` records in `scripts/eddy-tooling`):
+3. Download the release archive and extract it into `new` (not a git clone - the archive expands the version in `install.php`):
 
 ```bash
 gh release download <version> --repo drevops/eddy --archive tar.gz --output .artifacts/tmp/eddy-update/new.tar.gz
@@ -340,7 +340,7 @@ git log -S'<release_pin>' --oneline -- <file>
 - In a workflow's branch filter, keep the project's branches. The installer writes the branches from Step 1 into both renders, or `1.x` into a base from a release before 5.0.0-alpha2 (see Step 5), so the release never brings branches of its own.
 - Leave `package-lock.json` to the lock file step below.
 - A file the release removed and the project changed (`UD` in `git status --porcelain`) goes with the release: remove it with `git rm`, and note it for the pull request as a change that needs a new home (see Step 9). The exception is a file that the tooling now supplies: `.cspell.json`, `.eslintignore`, `.eslintrc.json`, `.npmrc`, `.prettierignore`, `.prettierrc.json`, `.stylelintrc.js`, `.twig-cs-fixer.php`, `composer.dev.json`, `jest.config.js`, `package-lock.json`, `package.json`, `phpcs.xml`, `phpstan.neon`, `phpunit.d10.xml`, `phpunit.xml` and `rector.php`. A project copy of such a file replaces the tooling's copy as a whole, so keep the project's version with `git checkout HEAD -- <file>`, and keep `package-lock.json` whenever the project keeps `package.json`. List each kept file in the pull request description, because the project now maintains it in place of the tooling.
-- A release without `composer.dev.json` leaves the standard dev dependencies to the tooling. When the project's file differs from the base render, keep a `composer.dev.json` that holds only what the project added or changed against the base render: its own packages and constraints in `require-dev`, a package it sets to `false`, its `extra.patches` and its `config`. Leave out the `drevops/eddy-tooling` constraint and `extra.eddy`, which `scripts/eddy-tooling` now holds. Remove the file when nothing is left.
+- A release without `composer.dev.json` leaves the standard dev dependencies to the tooling. When the project's file differs from the base render, keep a `composer.dev.json` that holds only what the project added or changed against the base render: its own packages and constraints in `require-dev`, a package it sets to `false`, its `extra.patches` and its `config`. Leave out the `drevops/eddy-tooling` constraint, which `scripts/.eddy-tooling-version` now holds, and `extra.eddy`, which nothing reads. When the project set its own `drevops/eddy-tooling` constraint there, write that constraint as the only line of `scripts/.eddy-tooling-version` instead, and note it for the pull request. Remove the file when nothing is left.
 - A template file the project removed and the release changed (`DU`) stays removed: remove it with `git rm`.
 - A file that both the project and the release added (`AA`), such as a `.devcontainer/devcontainer.json` the project wrote before turning on Eddy's dev container, has no base to compare with. Take the release's file, then carry over each setting the project's file adds, such as a feature, a mount or a step of its `postCreateCommand`.
 
@@ -456,7 +456,7 @@ Commit with this message:
 Updated scaffold to <version>.
 ```
 
-Keep this message as it is: when `scripts/eddy-tooling` records no version, the next update reads the installed version from it in Step 1.
+Keep this message as it is: the next update reads the installed version from it in Step 1.
 
 ### The FunctionalJavascript base class
 

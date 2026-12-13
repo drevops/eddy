@@ -33,7 +33,7 @@ A patch that no longer applies fails the build, so a conflicting dependency upda
 - `composer.dev.json` - the Eddy build only, locally and on GitHub Actions. Drupal.org GitLab CI ignores it. Use it for patches that only your tests need, and create the file in your project root when it isn't there. Keep their files in the `patches` directory of your project, which the build copies into `build/`.
 - `composer.json` - the build, [Drupal.org GitLab CI](../continuous-integration/drupal-ci.mdx) and any site with composer-patches 2.x that installs your extension. GitLab CI applies them with composer-patches 1.x, which reads the same format. Refer to these patches by a public URL, because a site that installs your extension has no `patches/` directory.
 
-Patches for `drevops/eddy-tooling` itself go in `composer.dev.json` only. The build leaves them out, and `scripts/eddy-tooling` applies them when it installs [the tooling package](tooling.mdx#patch-the-package).
+Patches for `drevops/eddy-tooling` itself go in `composer.dev.json` only. The build leaves them out, and `scripts/eddy-tooling` applies them when it installs [the tooling package](tooling.mdx#patch-the-package). The package's version constraint goes in [`scripts/.eddy-tooling-version`](tooling.mdx#how-its-installed), and Eddy ignores a `drevops/eddy-tooling` entry in the `require-dev` of `composer.dev.json`.
 
 ## Optional dependencies
 

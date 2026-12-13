@@ -18,13 +18,13 @@ The package is published from the `.eddy/tooling` directory of Eddy, and its own
 scripts/eddy-tooling
 ```
 
-`scripts/eddy-tooling` holds the version constraint in its `CONSTRAINT` constant. To hold your project on other releases, set the constraint in a `composer.dev.json` in your project root:
+The installer reads the version constraint from `scripts/.eddy-tooling-version`, which holds 1 line:
 
-```json
-"require-dev": {
-    "drevops/eddy-tooling": "~1.4.0"
-}
+```text
+~1.4.0
 ```
+
+To hold your project on other releases, change the line and commit the file.
 
 Keep the `~` constraint, which accepts patch releases and holds the minor version. CI then picks up fixes on its own. A new minor version arrives only with the next [scaffold update](../updating/README.mdx), which raises the constraint whenever the new scaffold needs a newer release. The next run of the installer then replaces an installed release that lacks what the scaffold calls.
 

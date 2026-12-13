@@ -120,8 +120,8 @@ In 5.x, the scripts ship as the [`drevops/eddy-tooling`](https://github.com/drev
 
 What to do:
 
-- Delete `.devtools/` and add `scripts/eddy-tooling` from the release.
-- Keep only your own entries in `composer.dev.json`, or delete the file when none are left. The [tooling package](../development/tooling.mdx#tool-defaults) supplies the standard development dependencies, including `cweagans/composer-patches`, Drush 14 for Drupal 12 and the Mink packages of Functional tests. `scripts/eddy-tooling` holds the tooling's version constraint and the release your project is on.
+- Delete `.devtools/` and add `scripts/eddy-tooling` and `scripts/.eddy-tooling-version` from the release.
+- Keep only your own entries in `composer.dev.json`, or delete the file when none are left. The [tooling package](../development/tooling.mdx#tool-defaults) supplies the standard development dependencies, including `cweagans/composer-patches`, Drush 14 for Drupal 12 and the Mink packages of Functional tests. `scripts/.eddy-tooling-version` holds the version constraint of the tooling.
 - Move each edit you made to `.devtools/`:
   - A project-specific step, such as importing extra configuration after the site is installed, becomes a [lifecycle script](../development/lifecycle-scripts.mdx): `scripts/assemble-*.sh`, `scripts/provision-*.sh`, `scripts/start-*.sh` or `scripts/stop-*.sh`.
   - A change to what a command itself does becomes a patch for `drevops/eddy-tooling` in a `composer.dev.json` in your project root, as [Patch the package](../development/tooling.mdx#patch-the-package) describes. The commands live in the package's `src/` directory, such as `src/eddy-assemble`. They've changed a lot since 4.x, so write the patch against the current source. This is the trickiest part of the upgrade.

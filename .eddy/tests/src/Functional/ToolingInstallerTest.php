@@ -47,7 +47,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   public function testInstall(): void {
     self::composerHomeWrite('1.0.0', FALSE);
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
+    self::writeVersionFile('~1.0.0');
 
     $this->runInstaller();
     $this->assertProcessSuccessful();
@@ -70,7 +70,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertSame('', $this->processGet()->getOutput(), 'A current install prints nothing.');
 
     self::composerHomeWrite('1.1.0', FALSE);
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.1.0']]);
+    self::writeVersionFile('~1.1.0');
 
     $this->runInstaller();
     $this->assertProcessSuccessful();
@@ -84,10 +84,8 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     File::dump(self::$sut . '/patches/eddy-tooling-add-file.patch', self::PATCH);
 
-    self::writeDevManifest([
-      'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
-      'extra' => ['patches' => ['drevops/eddy-tooling' => ['Add a file' => 'patches/eddy-tooling-add-file.patch']]],
-    ]);
+    self::writeVersionFile('~1.0.0');
+    self::writeDevManifest(['extra' => ['patches' => ['drevops/eddy-tooling' => ['Add a file' => 'patches/eddy-tooling-add-file.patch']]]]);
 
     $this->runInstaller();
     $this->assertProcessSuccessful();
@@ -101,7 +99,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertProcessOutputContains('[INFO] Installing drevops/eddy-tooling ~1.0.0.');
     $this->assertStringEqualsFile(self::$sut . '/vendor/drevops/eddy-tooling/PATCHED.txt', "patched again\n", 'A patch edited in place is applied again.');
 
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
+    File::remove(self::$sut . '/composer.dev.json');
 
     $this->runInstaller();
     $this->assertProcessSuccessful();
@@ -111,7 +109,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   public function testFailure(): void {
     self::composerHomeWrite('1.0.0', FALSE);
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~2.0.0']]);
+    self::writeVersionFile('~2.0.0');
 
     $this->runInstaller();
     $this->assertProcessFailed();
@@ -122,6 +120,10 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   protected function runInstaller(): void {
     $this->processRun('php', ['scripts/eddy-tooling'], [], ['COMPOSER_HOME' => self::composerHomeDir()], $this->defaultTimeout, $this->defaultIdleTimeout);
+  }
+
+  protected static function writeVersionFile(string $constraint): void {
+    File::dump(self::$sut . '/scripts/.eddy-tooling-version', $constraint . "\n");
   }
 
   protected static function writeDevManifest(array $contents): void {

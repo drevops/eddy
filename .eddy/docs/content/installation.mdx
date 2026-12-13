@@ -33,15 +33,13 @@ The installer itself needs only PHP, curl and tar. The other tools build, check 
 4. [Check coding standards](development/coding-standards.mdx).
 5. [Run the tests](testing/README.mdx).
 6. Create your extension's repository on GitHub.
-7. Commit your project and push it to that repository.
+7. Commit your project and push it to that repository. Name the Eddy release in the commit message, as in `Updated scaffold to 5.3.0.` Your first [update](updating/README.mdx) reads the release from that message.
 8. [Configure branch protection](continuous-integration/branch-protection.mdx).
 9. [Set up deployment](deployment/setup.mdx) to Drupal.org.
 
 :::tip Starting from GitHub's Use this template
 
 You can also click **Use this template** on GitHub, clone the new repository and run the installer in the clone. The README badges then point at that repository.
-
-Prefer the download, though. A clone doesn't record which Eddy release it came from, so your first [update](updating/README.mdx) asks you about every line that differs from the new release.
 
 :::
 
@@ -238,7 +236,6 @@ The installer rewrites the template in its directory. It makes these changes:
   3. `1.x`
 
   In a repository created with **Use this template**, the installer skips item 2, because the committed `test.yml` is the template's own. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
-- Records the Eddy release you installed as the `SCAFFOLD_VERSION` constant of `scripts/eddy-tooling`. A later [update](updating/README.mdx) compares your project with that release to tell your changes from the template's. A branch download or the development version records its commit, such as `5.0.0-3-g1a2b3c4`. A clone records no version.
 
 The README badges name your GitHub repository. In the [overview](#overview), you create that repository after the install. So set `INSTALL_GITHUB_REPOSITORY` to its planned name when you run the installer, such as `INSTALL_GITHUB_REPOSITORY=owner/my_extension php install.php`. Otherwise, correct the badges in `README.md` before your first commit.
 

@@ -160,7 +160,6 @@ function main(array $argv): int {
 
   $branches = parse_branch_list((string) getenv('INSTALL_BRANCHES'));
   $repository = parse_github_repository((string) getenv('INSTALL_GITHUB_REPOSITORY'));
-  $version = template_version(TEMPLATE_VERSION);
 
   $flow = Prompty::flow()
     ->text('name', 'Extension name', default: 'My Extension')
@@ -211,7 +210,7 @@ function main(array $argv): int {
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
   foreach (install_steps() as $step => [$label, $action]) {
-    $flow->task($step, $label, static fn(array $answers): string => $action(install_settings($answers, $branches, $version, $repository)), success: static fn(string $message): string => $message)->unnumbered();
+    $flow->task($step, $label, static fn(array $answers): string => $action(install_settings($answers, $branches, $repository)), success: static fn(string $message): string => $message)->unnumbered();
   }
 
   try {
@@ -341,8 +340,6 @@ function machine_name_error(string $machine_name): ?string {
  * @param array<int, string> $branches
  *   The branches the shipped workflows run on, or an empty array to read them
  *   from the committed workflow.
- * @param string|null $version
- *   The template version to record, or NULL to record none.
  * @param string|null $repository
  *   The GitHub repository the README badges name, as 'owner/name', or NULL to
  *   read it from the 'origin' remote.
@@ -351,10 +348,10 @@ function machine_name_error(string $machine_name): ?string {
  *   The settings that the steps of 'install_steps()' take: 'name',
  *   'machine_name', 'type', 'drupal_versions', 'command_wrapper',
  *   'tools_remove', 'renovate_automerge', 'remove_examples',
- *   'remove_devcontainer', 'remove_agents', 'remove_self', 'branches',
- *   'version' and 'repository'.
+ *   'remove_devcontainer', 'remove_agents', 'remove_self', 'branches' and
+ *   'repository'.
  */
-function install_settings(array $answers, array $branches, ?string $version, ?string $repository): array {
+function install_settings(array $answers, array $branches, ?string $repository): array {
   return [
     'name' => (string) $answers['name'],
     'machine_name' => (string) $answers['machine_name'],
@@ -372,7 +369,6 @@ function install_settings(array $answers, array $branches, ?string $version, ?st
     'remove_agents' => !$answers['agents'],
     'remove_self' => (bool) $answers['remove_self'],
     'branches' => $branches,
-    'version' => $version,
     'repository' => $repository,
   ];
 }
@@ -641,8 +637,6 @@ function print_version(): void {
  * @param array<int, string> $branches
  *   The branches the shipped workflows run on, or an empty array to read them
  *   from the committed workflow.
- * @param string|null $version
- *   The template version to record, or NULL to record none.
  * @param string|null $repository
  *   The GitHub repository the README badges name, as 'owner/name', or NULL to
  *   read it from the 'origin' remote.
@@ -653,7 +647,7 @@ function print_version(): void {
  * @param bool $remove_agents
  *   Whether to remove the agent files.
  */
-function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE): void {
+function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE): void {
   // Validate required values.
   if ($extension_name === '') {
     throw new \Exception('Name is required.');
@@ -701,7 +695,6 @@ function process(string $extension_name, string $extension_machine_name, string 
     'remove_agents' => $remove_agents,
     'remove_self' => $remove_self,
     'branches' => $branches,
-    'version' => $version,
     'repository' => $repository,
   ];
 
@@ -859,8 +852,6 @@ function install_tools(array $settings): string {
  *
  * The tooling ships every tool configuration file and the npm manifest, and
  * 'eddy-assemble' places each in the build unless the project has its own.
- * The Eddy version goes into the 'SCAFFOLD_VERSION' constant of
- * 'scripts/eddy-tooling', where the update skill reads it.
  *
  * @param array $settings
  *   The settings that 'install_settings()' builds.
@@ -871,10 +862,6 @@ function install_tools(array $settings): string {
 function install_tooling_defaults(array $settings): string {
   // Without 'package.json', the project has no npm dependencies to update.
   remove_renovate_manager('npm');
-
-  if ($settings['version'] !== NULL && is_file('scripts/eddy-tooling')) {
-    file_put_contents('scripts/eddy-tooling', str_replace("const SCAFFOLD_VERSION = '';", sprintf("const SCAFFOLD_VERSION = '%s';", $settings['version']), (string) file_get_contents('scripts/eddy-tooling')));
-  }
 
   return 'Left the dev dependencies and the tool configuration to the tooling';
 }

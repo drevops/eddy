@@ -1107,7 +1107,7 @@ final class InstallProcessTest extends UnitTestCase {
    * A project gets its own release guide and security policy, not Eddy's.
    */
   public function testProcessRendersProjectGuides(): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, 'owner/my_extension');
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension');
 
     $releasing = File::read(self::$sut . '/RELEASING.md');
     $security = File::read(self::$sut . '/SECURITY.md');
@@ -1128,7 +1128,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesScorecardBadge')]
   public function testProcessRemovesScorecardBadge(array $tools_remove, bool $expect): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, [], NULL, 'owner/my_extension');
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, [], 'owner/my_extension');
 
     $readme = File::read(self::$sut . '/README.md');
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
@@ -1502,7 +1502,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersGithubRepository')]
   public function testProcessRendersGithubRepository(?string $repository, string $expected): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, $repository);
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], $repository);
 
     $readme = File::read(self::$sut . '/README.md');
 
@@ -1529,7 +1529,7 @@ final class InstallProcessTest extends UnitTestCase {
     self::gitRun(self::$sut, ['init']);
     self::gitRun(self::$sut, ['remote', 'add', 'origin', 'git@github.com:acme/widget.git']);
 
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, $repository);
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], $repository);
 
     $this->assertFileContainsString(self::$sut . '/README.md', 'https://github.com/' . $expected . '/actions/workflows/test.yml');
   }
@@ -1651,21 +1651,16 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * A generated project keeps no 'composer.dev.json', and its
-   * 'scripts/eddy-tooling' records the template version when it is known.
+   * A generated project keeps no 'composer.dev.json', and pins the tooling in
+   * the version file it takes from the template.
    */
-  #[DataProvider('dataProviderProcessRecordsVersion')]
-  public function testProcessRecordsVersion(?string $version, string $expected): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], $version);
+  public function testProcessKeepsToolingVersionFile(): void {
+    $template = File::read(self::$sut . '/scripts/.eddy-tooling-version');
+
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE);
 
     $this->assertFileDoesNotExist(self::$sut . '/composer.dev.json');
-    $this->assertStringContainsString("const SCAFFOLD_VERSION = '" . $expected . "';", File::read(self::$sut . '/scripts/eddy-tooling'));
-  }
-
-  public static function dataProviderProcessRecordsVersion(): \Iterator {
-    yield 'release' => ['5.0.0', '5.0.0'];
-    yield 'commit after a release' => ['5.0.0-3-g1a2b3c4', '5.0.0-3-g1a2b3c4'];
-    yield 'unknown' => [NULL, ''];
+    $this->assertSame($template, File::read(self::$sut . '/scripts/.eddy-tooling-version'));
   }
 
   /**
