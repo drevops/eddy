@@ -157,6 +157,8 @@ if (at !== null) {
  */
 function recolorFaintText(cast) {
   let isFaint = false;
+  // The foreground that the stream set last, which faint text hides.
+  let foreground = ['39'];
 
   const recolorSequence = (sequence, paramList) => {
     const params = paramList.split(';');
@@ -168,7 +170,13 @@ function recolorFaintText(cast) {
       // attributes, so a '2' among them is not faint.
       if (['38', '48', '58'].includes(params[i])) {
         const count = {'5': 2, '2': 4}[params[i + 1]] || 0;
-        output.push(...params.slice(i, i + count + 1));
+        const color = params.slice(i, i + count + 1);
+
+        if (params[i] === '38') {
+          foreground = color;
+        }
+
+        output.push(...color);
         i += count;
 
         continue;
@@ -182,17 +190,20 @@ function recolorFaintText(cast) {
         continue;
       }
 
-      // SGR 22 ends faint text, so it also restores the default colour.
+      // SGR 22 ends faint text, so the hidden foreground comes back.
       if (params[i] === '22' && isFaint) {
         isFaint = false;
         isChanged = true;
-        output.push('22', '39');
+        output.push('22', ...foreground);
 
         continue;
       }
 
       if (/^0*$/.test(params[i])) {
         isFaint = false;
+        foreground = ['39'];
+      } else if (/^(3[0-7]|39|9[0-7])$/.test(params[i])) {
+        foreground = [params[i]];
       }
 
       output.push(params[i]);
