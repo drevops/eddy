@@ -52,6 +52,13 @@ final class AssembleTest extends UnitTestCase {
   protected array $writtenContent = [];
 
   /**
+   * The source of each copied file, keyed by destination.
+   *
+   * @var array<string, string>
+   */
+  protected array $copiedFiles = [];
+
+  /**
    * Build mocks and expected passthru sequence for an assemble run.
    *
    * @param array $config
@@ -119,6 +126,7 @@ final class AssembleTest extends UnitTestCase {
       'listeners' => [],
       'killed' => [],
       'robo_dry_run' => NULL,
+      'core_version_requirement' => '^10 || ^11',
     ];
 
     $drupal_version_major = explode('.', explode('@', (string) $config['drupal_version'])[0])[0];
@@ -197,7 +205,7 @@ final class AssembleTest extends UnitTestCase {
       return [];
     });
 
-    $all_tool_files = ['.eslintignore', '.eslintrc.json', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'package-lock.json', 'package.json', 'phpcs.xml', 'phpstan-baseline.neon', 'phpstan.neon', 'phpmd.xml', 'phpunit.xml', 'rector.php'];
+    $all_tool_files = ['.eslintignore', '.eslintrc.json', '.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'jest.config.js', 'package-lock.json', 'package.json', 'phpcs.xml', 'phpstan-baseline.neon', 'phpstan.neon', 'phpmd.xml', 'phpunit.xml', 'rector.php'];
     $this->mockFunction('is_file', function (string $file) use ($config, $all_tool_files, $drupal_version_major): bool {
       if (in_array($file, ['composer.json', 'composer.dev.json', 'build/composer.json', 'build/composer.lock', 'build/web/index.php'], TRUE)) {
         return TRUE;
@@ -272,7 +280,7 @@ final class AssembleTest extends UnitTestCase {
 
     $this->mockFunction('mkdir', fn(string $dir): bool => $config['failing_call'] !== 'mkdir' || $dir !== 'build/web/modules/custom');
 
-    $info_content = $config['extension_type'] === 'theme' ? "name: Test\ntype: theme\n" : "name: Test\ntype: module\n";
+    $info_content = 'name: Test' . "\n" . 'type: ' . $config['extension_type'] . "\n" . 'core_version_requirement: ' . $config['core_version_requirement'] . "\n";
     $this->mockFunction('file_get_contents', function (string $file) use ($config, $info_content, $composer_json_str, $build_composer_json, $dev_composer_json, $build_composer_lock) {
       if (str_ends_with($file, '.info.yml')) {
         return $info_content;
@@ -296,6 +304,10 @@ final class AssembleTest extends UnitTestCase {
       }
       if (str_contains($file, 'default.settings.php') || str_contains($file, 'index.php') || str_contains($file, 'bootstrap.php')) {
         return "<?php\n";
+      }
+      // The base manifest and the configuration files that the tooling ships.
+      if (str_starts_with(self::slashPath($file), self::slashPath(self::toolingDir()) . '/')) {
+        return \file_get_contents($file);
       }
       return '';
     });
@@ -322,7 +334,12 @@ final class AssembleTest extends UnitTestCase {
       return 100;
     });
 
-    $this->mockFunction('copy', fn(): bool => $config['failing_call'] !== 'copy');
+    $this->copiedFiles = [];
+    $this->mockFunction('copy', function (string $source, string $destination) use ($config): bool {
+      $this->copiedFiles[$destination] = $source;
+
+      return $config['failing_call'] !== 'copy';
+    });
 
     $this->symlinkedItems = [];
     $this->mockFunction('symlink', function (string $target, string $link) use ($config): bool {
@@ -858,11 +875,14 @@ final class AssembleTest extends UnitTestCase {
     // Drupal 12.0 is stable and Drupal 12.1 has a pre-release.
     $d12_later = ['12.1.0-beta1', '12.0.2', '12.0.0', '12.0.0-beta1'];
 
-    yield 'Drupal 10' => ['10', self::RELEASES, '10.6.18', NULL, NULL];
-    yield 'Drupal 11' => ['11', self::RELEASES, '11.4.8', NULL, NULL];
-    yield 'Drupal 11 legacy minor' => ['11.1.0', self::RELEASES, '11.1.10', NULL, NULL];
-    yield 'Drupal 11 canary' => ['11@beta', self::RELEASES, '11.5.0-beta1', NULL, NULL];
-    yield 'Drupal 11 minor without a stable release' => ['11.5.0', self::RELEASES, '11.5.0-beta1', NULL, NULL];
+    // The tooling's base manifest supplies the PHPUnit constraint below 12.
+    $phpunit = '^9.6.39 || ^10.5.67 || ^11.5.58';
+
+    yield 'Drupal 10' => ['10', self::RELEASES, '10.6.18', $phpunit, NULL];
+    yield 'Drupal 11' => ['11', self::RELEASES, '11.4.8', $phpunit, NULL];
+    yield 'Drupal 11 legacy minor' => ['11.1.0', self::RELEASES, '11.1.10', $phpunit, NULL];
+    yield 'Drupal 11 canary' => ['11@beta', self::RELEASES, '11.5.0-beta1', $phpunit, NULL];
+    yield 'Drupal 11 minor without a stable release' => ['11.5.0', self::RELEASES, '11.5.0-beta1', $phpunit, NULL];
     yield 'Drupal 12 without a stable release' => ['12', self::RELEASES, '12.0.0-beta1', '^12', $d12_source];
     yield 'Drupal 12 legacy minor without a stable release' => ['12.0.0', self::RELEASES, '12.0.0-beta1', '^12', $d12_source];
     yield 'Drupal 12 canary without a stable release' => ['12@beta', self::RELEASES, '12.0.0-beta1', '^12', $d12_source];
@@ -899,7 +919,7 @@ final class AssembleTest extends UnitTestCase {
     self::envSet('GITHUB_TOKEN', '');
     self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
 
-    $dev_composer_json = json_decode(File::read(self::rootDir() . '/composer.dev.json'), TRUE);
+    $dev_composer_json = json_decode(File::read(self::toolingDir() . '/assets/composer.dev.json'), TRUE);
     $this->assertIsArray($dev_composer_json);
     /** @var array{extra: array<string, mixed>} $dev_composer_json */
     $dev_composer_json['extra']['patches'] = ['drupal/core' => ['Patch from composer.dev.json' => 'patches/dev.patch']];
@@ -987,21 +1007,15 @@ final class AssembleTest extends UnitTestCase {
    *   The tool files that the project root holds.
    */
   #[DataProvider('dataProviderAssembleWritesPhpstanBaselineInclude')]
-  public function testAssembleWritesPhpstanBaselineInclude(string $type, array $tool_files, ?string $expected): void {
+  public function testAssembleWritesPhpstanBaselineInclude(string $type, array $tool_files, string $expected): void {
     self::envSet('DRUPAL_VERSION', '11');
     self::envSet('GITHUB_TOKEN', '');
     self::envSet('COMPOSER_AUTH', '');
     self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
 
-    $this->setupAssembleMocks(['extension_type' => $type, 'tool_files' => $tool_files]);
+    $this->setupAssembleMocks(['extension_type' => $type, 'tool_files' => $tool_files, 'dev_composer_json' => ['require-dev' => ['drupal/coder' => '^8']]]);
 
     $this->runCommand('eddy-assemble');
-
-    if ($expected === NULL) {
-      $this->assertArrayNotHasKey('build/phpstan-baseline.neon', $this->writtenContent, 'A project without phpstan.neon gets no baseline include.');
-
-      return;
-    }
 
     $this->assertSame($expected, $this->writtenContent['build/phpstan-baseline.neon'] ?? NULL);
   }
@@ -1010,7 +1024,8 @@ final class AssembleTest extends UnitTestCase {
     yield 'module with a baseline' => ['module', ['phpstan.neon', 'phpstan-baseline.neon'], "includes:\n  - web/modules/custom/test_extension/phpstan-baseline.neon\n"];
     yield 'theme with a baseline' => ['theme', ['phpstan.neon', 'phpstan-baseline.neon'], "includes:\n  - web/themes/custom/test_extension/phpstan-baseline.neon\n"];
     yield 'without a baseline' => ['module', ['phpstan.neon'], ''];
-    yield 'without phpstan.neon' => ['module', ['phpstan-baseline.neon'], NULL];
+    yield 'tooling phpstan.neon with a baseline' => ['module', ['phpstan-baseline.neon'], "includes:\n  - web/modules/custom/test_extension/phpstan-baseline.neon\n"];
+    yield 'tooling phpstan.neon without a baseline' => ['module', [], ''];
   }
 
   public function testAssembleLeavesToolingOutOfBuild(): void {
@@ -1043,8 +1058,85 @@ final class AssembleTest extends UnitTestCase {
     $this->assertArrayNotHasKey('eddy', $build_json['extra']);
   }
 
+  #[DataProvider('dataProviderAssembleUsesToolingDefaults')]
+  public function testAssembleUsesToolingDefaults(string $type, string $custom_dir, string $other_dir): void {
+    self::envSet('DRUPAL_VERSION', '11');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    $this->setupAssembleMocks([
+      'extension_type' => $type,
+      'dev_composer_json' => [
+        'require-dev' => ['drevops/eddy-tooling' => '~1.4.0', 'drupal/coder' => '^9', 'drush/drush' => FALSE],
+      ],
+      // The project's own 'phpunit.xml' replaces the tooling copy.
+      'tool_files' => ['phpunit.xml'],
+    ]);
+
+    $output = $this->runCommand('eddy-assemble');
+
+    $this->assertStringContainsString('Used the project copy of phpunit.xml.', $output);
+
+    $last_write = end($this->capturedBuildComposerJson);
+    $this->assertIsString($last_write);
+    $build_json = json_decode($last_write, TRUE);
+    $this->assertIsArray($build_json);
+    /** @var array{'require-dev': array<string, string>, config: array{'allow-plugins': array<string, bool>}, extra: array<string, mixed>} $build_json */
+
+    $this->assertSame('^9', $build_json['require-dev']['drupal/coder'], 'The project constraint replaces the base one.');
+    $this->assertArrayHasKey('phpunit/phpunit', $build_json['require-dev'], 'The base supplies the packages of every tool.');
+    $this->assertArrayHasKey('mglaman/phpstan-drupal', $build_json['require-dev'], 'The base supplies the packages of every tool.');
+    $this->assertArrayNotHasKey('drush/drush', $build_json['require-dev'], 'A package set to false stays out.');
+    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The build constraints stay.');
+    $this->assertStringContainsString('Removed drush/drush.', $output);
+    $this->assertArrayNotHasKey('drevops/eddy-tooling', $build_json['require-dev']);
+    $this->assertTrue($build_json['config']['allow-plugins']['phpstan/extension-installer']);
+    $this->assertSame(10, $build_json['extra']['phpcodesniffer-search-depth']);
+    $this->assertArrayNotHasKey('eddy', $build_json['extra']);
+
+    $this->assertArrayHasKey('build/phpcs.xml', $this->writtenContent);
+    $phpcs = $this->writtenContent['build/phpcs.xml'];
+    $this->assertStringContainsString('<file>' . $custom_dir . '</file>', $phpcs);
+    $this->assertStringNotContainsString($other_dir, $phpcs);
+    $this->assertStringNotContainsString('#;', $phpcs);
+    $this->assertSame('phpunit.xml', $this->copiedFiles['build/phpunit.xml'] ?? NULL, 'The project file replaces the tooling copy.');
+    $this->assertArrayNotHasKey('build/phpunit.xml', $this->writtenContent);
+    $this->assertArrayHasKey('build/phpstan.neon', $this->writtenContent, 'The tooling copy serves a file that the project does not have.');
+    $this->assertArrayHasKey('build/.npmrc', $this->writtenContent, 'The tooling copy of the npm configuration serves the build.');
+    $this->assertArrayHasKey('build/package-lock.json', $this->writtenContent, 'The tooling npm pair serves the build.');
+  }
+
+  public function testAssembleRemovesBuildConstraintSetToFalse(): void {
+    self::envSet('DRUPAL_VERSION', '12');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    $this->setupAssembleMocks([
+      'drupal_version' => '12',
+      'drupal_release' => '12.0.0-beta1',
+      'dev_composer_json' => ['require-dev' => ['drupal/coder' => '^8', 'phpunit/phpunit' => FALSE]],
+    ]);
+
+    $output = $this->runCommand('eddy-assemble');
+
+    $last_write = end($this->capturedBuildComposerJson);
+    $this->assertIsString($last_write);
+    $build_json = json_decode($last_write, TRUE);
+    $this->assertIsArray($build_json);
+    /** @var array{'require-dev': array<string, string>} $build_json */
+
+    $this->assertArrayNotHasKey('phpunit/phpunit', $build_json['require-dev'], 'The Drupal 12 constraint goes with the package that the project removes.');
+    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The other build constraints stay.');
+    $this->assertStringContainsString('Removed phpunit/phpunit.', $output);
+  }
+
+  public static function dataProviderAssembleUsesToolingDefaults(): \Iterator {
+    yield 'module' => ['module', 'web/modules/custom', 'web/themes/custom'];
+    yield 'theme' => ['theme', 'web/themes/custom', 'web/modules/custom'];
+  }
+
   #[DataProvider('dataProviderAssembleDrupalVersionDefault')]
-  public function testAssembleDrupalVersionDefault(?string $env_version, ?string $dotenv, array $extra, string $expected_version, string $expected_release): void {
+  public function testAssembleDrupalVersionDefault(?string $env_version, ?string $dotenv, string $requirement, string $expected_version, string $expected_release): void {
     if ($env_version === NULL) {
       self::envUnset('DRUPAL_VERSION');
     }
@@ -1058,7 +1150,7 @@ final class AssembleTest extends UnitTestCase {
     $this->setupAssembleMocks([
       'drupal_version' => $expected_version,
       'drupal_release' => $expected_release,
-      'dev_composer_json' => ['require-dev' => ['drupal/coder' => '^8'], 'extra' => $extra],
+      'core_version_requirement' => $requirement,
       'dotenv' => $dotenv,
     ]);
 
@@ -1069,12 +1161,12 @@ final class AssembleTest extends UnitTestCase {
   }
 
   public static function dataProviderAssembleDrupalVersionDefault(): \Iterator {
-    yield 'project default' => [NULL, NULL, ['eddy' => ['drupal-version' => '10']], '10', '10.6.18'];
-    yield 'project default with a stability flag' => [NULL, NULL, ['eddy' => ['drupal-version' => '12@beta']], '12@beta', '12.0.0-beta1'];
-    yield 'no project default' => [NULL, NULL, [], '11', '11.4.8'];
-    yield 'environment overrides the project default' => ['11', NULL, ['eddy' => ['drupal-version' => '10']], '11', '11.4.8'];
-    yield '.env overrides the project default' => [NULL, "DRUPAL_VERSION=10\n", ['eddy' => ['drupal-version' => '11']], '10', '10.6.18'];
-    yield 'environment overrides .env' => ['11', "DRUPAL_VERSION=10\n", [], '11', '11.4.8'];
+    yield 'highest major of the extension' => [NULL, NULL, '^10 || ^11', '11', '11.4.8'];
+    yield 'single major of the extension' => [NULL, NULL, '^10', '10', '10.6.18'];
+    yield 'newest stable major' => [NULL, NULL, '^11 || ^12', '12', '12.0.0-beta1'];
+    yield 'environment overrides the extension' => ['11', NULL, '^10', '11', '11.4.8'];
+    yield '.env overrides the extension' => [NULL, "DRUPAL_VERSION=10\n", '^10 || ^11', '10', '10.6.18'];
+    yield 'environment overrides .env' => ['11', "DRUPAL_VERSION=10\n", '^10', '11', '11.4.8'];
   }
 
   /**

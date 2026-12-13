@@ -11,13 +11,13 @@ A project created from Eddy doesn't install this package with a plain `composer 
 
 A project uses `scripts/eddy-tooling` as-is from Eddy: never modify it, by hand or with AI, since a scaffold update replaces it with the release's copy. To change what a command does, [patch the package](#patching-the-package) instead.
 
-The installer reads the version constraint from `composer.dev.json`:
+The installer installs the releases that the constraint in `scripts/.eddy-tooling-version` allows. The file holds 1 line, the Composer constraint:
 
-```json
-"require-dev": {
-    "drevops/eddy-tooling": "~1.4.0"
-}
+```text
+~1.4.0
 ```
+
+A new project has no such file. Its first run of the installer installs the newest stable release and writes that release's `~X.Y.Z` constraint to the file. Commit the file: until you do, every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold a project on other releases, change the line and commit the file.
 
 Keep the `~` constraint. It accepts patch releases but holds the minor version, so a new minor release reaches your project with the next scaffold update rather than in the middle of a CI run.
 
@@ -35,14 +35,16 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-provision`     | Install Drupal on the assembled site and enable the extension.                                                          |
 | `eddy-login`         | Print a one-time login link without opening it in a browser, and draw it as a QR code when `LOGIN_QRCODE` is on.         |
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
+| `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
+| `eddy-eject`         | Copy configuration files of this package into the project root, to change them there. See [Tool defaults](#tool-defaults). |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
 | `eddy-browser-stop`  | Stop the WebDriver backend.                                                                                             |
 | `eddy-info`          | Print a summary of the environment, or a single field such as `site-url`, for the wrappers to consume.                  |
 | `eddy-qrcode`        | Render a URL as a scannable QR code in the terminal.                                                                    |
 
-`eddy-assemble` builds the Drupal version in `DRUPAL_VERSION`. When the variable isn't set, it builds the version in `extra.eddy.drupal-version` of `composer.dev.json`, and Drupal 11 when that isn't set either.
+`eddy-assemble` builds the Drupal version in `DRUPAL_VERSION`. When the variable isn't set, it builds the highest major in the `core_version_requirement` of the extension's `.info.yml` that has a stable release.
 
 Before it touches `build/`, `eddy-assemble` reads the PHP requirement of the Drupal core release it resolved and stops when the PHP running it doesn't meet it, or when the `config.platform.php` that the extension's `composer.dev.json` or `composer.json` sets doesn't. It then sets `config.platform.php` in `build/composer.json` to that setting, or to the running PHP when the extension sets none, so a `platform` setting in the global Composer configuration doesn't change what gets installed. With `GITHUB_TOKEN` set, it passes the token to the Composer commands it runs through `COMPOSER_AUTH`, unless that variable is already set, and leaves the global Composer configuration alone.
 
@@ -57,6 +59,49 @@ After it installs the dependencies, `eddy-assemble` fixes defects in some depend
 `eddy-browser-start` reuses a backend of the selected type that already accepts WebDriver sessions on the port, whichever project started it, since every session is independent. It reads the type from the `/status` response, whose `message` names ChromeDriver or Selenium Grid. It doesn't reuse a backend of the other type, because the browser reaches the webserver at a different address from each one.
 
 When the port holds anything it doesn't reuse, `eddy-browser-start` replaces only the project's own backend, whichever type that is, so switching `WEBDRIVER_BACKEND` doesn't need an `eddy-browser-stop` first. It fails and names anything else that holds the port, such as another project's backend or another process. A stopped Selenium container holds no port, so it never blocks `eddy-browser-start`, and the `selenium` backend replaces it whichever project started it.
+
+## Tool defaults
+
+The package ships the configuration of every tool and the standard dev dependencies in `assets/`. A project keeps none of these files. `eddy-assemble` copies each one into `build/`, where the tools run:
+
+| Tool                                     | Files in `assets/`                                                    |
+|------------------------------------------|-----------------------------------------------------------------------|
+| Every tool                               | `composer.dev.json`                                                   |
+| PHPCS                                    | `phpcs.xml`                                                           |
+| PHPStan                                  | `phpstan.neon`                                                        |
+| Rector                                   | `rector.php`                                                          |
+| Twig CS Fixer                            | `.twig-cs-fixer.php`                                                  |
+| PHPUnit                                  | `phpunit.xml`, `phpunit.d10.xml`                                      |
+| ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| Stylelint                                | `.stylelintrc.js`                                                     |
+| Jest                                     | `jest.config.js`                                                      |
+| CSpell                                   | `.cspell.json`, `.cspell-project-words.txt`, read by `eddy-lint-spell` |
+| ESLint, Stylelint, CSpell and Jest       | `package.json`, `package-lock.json`, `.npmrc`                         |
+
+The build installs and configures every tool. The command wrappers and CI of a project run only the tools it selected when it was created.
+
+Each configuration file comes from the first of these files that exists:
+
+1. The project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
+2. The project's `<name>.<ext>`
+3. The package's `assets/<name>.d<major>.<ext>`
+4. The package's `assets/<name>.<ext>`
+
+A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension's type and machine name, and names each project file it uses in its output. The npm files come as a pair: the project's `package.json` with its own `package-lock.json`, or the package's pair.
+
+`eddy-assemble` copies each file rather than linking it, because PHPCS, PHPUnit, Rector and Twig CS Fixer resolve their paths from the real location of a linked configuration file. Run `assemble` again after you change a project file.
+
+To change a file, copy the package's version into the project root with `eddy-eject`, then edit the copy:
+
+```shell
+vendor/bin/eddy-eject phpstan.neon
+```
+
+`eddy-eject` writes the file as `eddy-assemble` renders it for the extension. It accepts several files at once, and lists the files of the package when you name none. It won't overwrite a file the project already has.
+
+`eddy-assemble` merges the package's `assets/composer.dev.json` with the project's `composer.dev.json`, when the project has one. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added. To leave a package out, set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.
+
+`eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` and `.cspell-project-words.txt` as they are when the project has both. Otherwise it writes `build/.cspell.json` on every run, from the project's or the package's `.cspell.json`, with the words of the project's or the package's `.cspell-project-words.txt`. Drupal.org GitLab CI reads that words file from the project root, so a project that adds words ejects it.
 
 ## Verbose output
 
@@ -85,7 +130,7 @@ Custom scripts are the way to add project-specific steps. Reach for the next sec
 
 ## Patching the package
 
-The package is installed into `vendor/`, so an edit made there is lost on the next install. To change a command, declare a patch for the package in `composer.dev.json`, next to its version constraint:
+The package is installed into `vendor/`, so an edit made there is lost on the next install. To change a command, declare a patch for the package in a `composer.dev.json` in the project root:
 
 ```json
 "extra": {

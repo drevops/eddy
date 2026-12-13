@@ -28,7 +28,7 @@ The following variables configure the build:
 
 | Variable         | Default                                                     | What it does                                                                                                      |
 |------------------|-------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `DRUPAL_VERSION` | `extra.eddy.drupal-version` in `composer.dev.json`, or `11` | The Drupal version to build, such as `11`, `11.1.0` or `11@beta`. See [Drupal versions](drupal-versions.mdx).    |
+| `DRUPAL_VERSION` | The highest stable major in `core_version_requirement`      | The Drupal version to build, such as `11`, `11.1.0` or `11@beta`. See [Drupal versions](drupal-versions.mdx).    |
 | `DRUPAL_PROFILE` | `standard`                                                  | The install profile that `provision` installs the site from.                                                      |
 | `GITHUB_TOKEN`   | Unset                                                       | A GitHub token that the build passes to Composer to get around API rate limits.                                   |
 | `COMPOSER_AUTH`  | Built from `GITHUB_TOKEN`                                   | Composer credentials. A value you set is used as it is.                                                           |

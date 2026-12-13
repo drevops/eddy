@@ -96,13 +96,13 @@ The tool configurations name only the custom directory of your extension's type,
 - PHPUnit counts the `.php` files of a bundled extension toward coverage. It also counts the hook files of a bundled extension of your own type: `.module` and `.install` in a module, `.theme` in a theme. Other files, such as `.inc` files, don't count.
 - Jest runs the `*.test.js` files in the `js/` directory of each extension directly inside the `dirs` of `jest.config.js`.
 
-To run a bundled extension's PHPUnit tests and measure its coverage:
+To run a bundled extension's PHPUnit tests and measure its coverage, [commit your own copy](tooling.mdx#override-a-tools-configuration) of `phpunit.xml`, and of `phpunit.d10.xml` when you target Drupal 10. Then change each copy:
 
-1. Add their directories to the testsuites of `phpunit.xml`, such as `web/themes/custom/*/modules/*/tests/src/Unit`. When you target Drupal 10, add them to `phpunit.d10.xml` too.
+1. Add their directories to the testsuites, such as `web/themes/custom/*/modules/*/tests/src/Unit`.
 2. Add the matching `tests` directory to the `<exclude>` of the coverage source, so the test classes don't count as uncovered code.
 3. For a bundled extension of the other type, add its hook files to the coverage source with a `<directory suffix=".theme">`, `<directory suffix=".module">` or `<directory suffix=".install">` line.
 
-To run a bundled extension's Jest tests, add the directory that holds the extension, such as `web/themes/custom/my_theme/modules`, to the `dirs` of `jest.config.js`.
+To run a bundled extension's Jest tests, add the directory that holds the extension, such as `web/themes/custom/my_theme/modules`, to the `dirs` of your own copy of `jest.config.js`.
 
 `assemble` copies these configuration files into `build`, so run `assemble` again after you edit one (see [Build the site](building.mdx)).
 

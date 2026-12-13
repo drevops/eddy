@@ -1,7 +1,7 @@
 @@ -8,12 +8,14 @@
     - PHP with SQLite support
     - Composer
-    - Node.js with npm, for the packages in `package.json`
+    - Node.js with npm, for the JavaScript tools that the build installs
 -   - [Ahoy](https://github.com/ahoy-cli/ahoy)
  2. Clone this repository.
  3. Build the site:
@@ -37,7 +37,7 @@
 -
  ### Drupal versions
  
- The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
+ The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to the newest Drupal major in the `core_version_requirement` of the `.info.yml` file that has a stable release.
 @@ -56,16 +48,20 @@
  
  ```bash
@@ -90,14 +90,14 @@
 +vendor/bin/phpstan
 +vendor/bin/rector --clear-cache --dry-run
 +vendor/bin/twig-cs-fixer
-+npm run lint
++npm run lint-js
++npm run lint-css
 +cd ..
-+npm ci --ignore-scripts
-+npm run lint-spell
++vendor/bin/eddy-lint-spell
  ```
  
  ### Fixing coding standards issues
-@@ -155,7 +155,12 @@
+@@ -155,7 +155,13 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -106,12 +106,13 @@
 +vendor/bin/rector --clear-cache
 +vendor/bin/phpcbf
 +vendor/bin/twig-cs-fixer --no-cache --fix
-+npm run lint-fix
++npm run lint-fix-js
++npm run lint-fix-css
 +cd ..
  ```
  
  ### PHPStan baseline
-@@ -165,7 +170,7 @@
+@@ -165,7 +171,7 @@
  To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
  
  ```bash
@@ -120,7 +121,7 @@
  ```
  
  Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
-@@ -177,7 +182,7 @@
+@@ -177,7 +183,7 @@
  To validate the components:
  
  ```bash
@@ -129,7 +130,7 @@
  ```
  
  The command prints every finding and fails on a Warning or a more severe finding. Notice, Info and Debug findings only print. To fail on Notice findings too, set `SDC_DEVEL_FAIL_LEVEL=notice`. The accepted levels are `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` and `debug`. An extension without a `components` directory passes without any check.
-@@ -189,7 +194,19 @@
+@@ -189,7 +195,19 @@
  To run every test:
  
  ```bash
@@ -149,8 +150,8 @@
 +cd ..
  ```
  
- The PHPUnit tests live in the `tests/src` directory. The `phpunit.xml` file configures PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run.
-@@ -197,10 +214,15 @@
+ The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
+@@ -197,10 +215,15 @@
  To run 1 test suite:
  
  ```bash
@@ -170,7 +171,7 @@
  ```
  
  ### Running FunctionalJavascript tests
-@@ -210,24 +232,42 @@
+@@ -210,24 +233,42 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -226,7 +227,7 @@
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -236,17 +276,11 @@
+@@ -236,17 +277,11 @@
  
  The `ForceCrystalFunctionalJavascriptTestBase` base class points the WebDriver endpoint at that port, so extend it in every FunctionalJavascript test. A test that extends `WebDriverTestBase` directly uses the default endpoint from `phpunit.xml`, unless it exports its own `MINK_DRIVER_ARGS_WEBDRIVER`.
  

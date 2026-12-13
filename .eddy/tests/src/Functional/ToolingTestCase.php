@@ -33,9 +33,18 @@ abstract class ToolingTestCase extends FunctionalTestCase {
   protected int $defaultIdleTimeout = 120;
 
   /**
+   * The 'DRUPAL_VERSION' of the process and of '$_ENV' before the test.
+   *
+   * @var array{process: string|false, env: mixed}
+   */
+  protected array $drupalVersionBefore = ['process' => FALSE, 'env' => NULL];
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
+    $this->drupalVersionBefore = ['process' => getenv('DRUPAL_VERSION'), 'env' => $_ENV['DRUPAL_VERSION'] ?? NULL];
+
     parent::setUp();
 
     // The tooling hides the Composer output, and Composer runs longer on
@@ -47,8 +56,11 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     $this->assertDirectoryContainsString(self::$sut, 'scaffold');
 
     // Drupal 12 requires PHP 8.5, so the project builds Drupal 11, which
-    // runs on every PHP version that the tests support.
-    $this->setDevManifestValue('extra.eddy.drupal-version', '11');
+    // runs on every PHP version that the tests support. Symfony Process passes
+    // '$_ENV' to the commands it runs, and drops a variable that 'putenv()'
+    // alone sets.
+    self::envSet('DRUPAL_VERSION', '11');
+    $_ENV['DRUPAL_VERSION'] = '11';
   }
 
   /**
@@ -64,6 +76,18 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     }
 
     parent::tearDown();
+
+    // The parent unsets the variable instead of restoring a value it had.
+    if ($this->drupalVersionBefore['process'] !== FALSE) {
+      putenv('DRUPAL_VERSION=' . $this->drupalVersionBefore['process']);
+    }
+
+    if ($this->drupalVersionBefore['env'] === NULL) {
+      unset($_ENV['DRUPAL_VERSION']);
+    }
+    else {
+      $_ENV['DRUPAL_VERSION'] = $this->drupalVersionBefore['env'];
+    }
   }
 
   /**
@@ -125,6 +149,9 @@ abstract class ToolingTestCase extends FunctionalTestCase {
   /**
    * Set a value in the 'composer.dev.json' of the project.
    *
+   * The project has the file only when it overrides the tooling's manifest, so
+   * a missing file starts empty.
+   *
    * @param string $path
    *   The keys to the value, joined with dots, such as 'config.platform.php'.
    * @param string $value
@@ -132,7 +159,7 @@ abstract class ToolingTestCase extends FunctionalTestCase {
    */
   protected function setDevManifestValue(string $path, string $value): void {
     $manifest = self::$sut . '/composer.dev.json';
-    $config = json_decode(File::read($manifest), TRUE);
+    $config = File::exists($manifest) ? json_decode(File::read($manifest), TRUE) : [];
     $this->assertIsArray($config);
 
     $target = &$config;

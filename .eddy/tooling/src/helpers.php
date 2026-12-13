@@ -1990,23 +1990,98 @@ function drupal_profile(): string {
 }
 
 /**
+ * The newest Drupal major with a stable release.
+ */
+const DRUPAL_STABLE_MAJOR = 12;
+
+/**
  * Get the Drupal version a project builds when DRUPAL_VERSION is not set.
  *
- * @param string $dev_manifest
- *   Path to the 'composer.dev.json' file.
+ * A major without a stable release can require a newer PHP than the other
+ * majors, so the default is the highest major that 'core_version_requirement'
+ * allows, up to DRUPAL_STABLE_MAJOR. When every allowed major is newer, it is
+ * the lowest allowed major.
+ *
+ * @param string $info_file
+ *   Path to the extension's '.info.yml' file, or an empty string for the
+ *   first '*.info.yml' file in the current directory.
  *
  * @return string
- *   The 'extra.eddy.drupal-version' value of the file, or '11' when the file
- *   does not set one.
+ *   The major, such as '11', or DRUPAL_STABLE_MAJOR when the file allows none
+ *   or holds a constraint that drupal_majors_allowed() can't read.
  */
-function default_drupal_version(string $dev_manifest = 'composer.dev.json'): string {
-  $version = json_file($dev_manifest)['extra']['eddy']['drupal-version'] ?? NULL;
-
-  if (is_int($version)) {
-    $version = (string) $version;
+function default_drupal_version(string $info_file = ''): string {
+  if ($info_file === '') {
+    $info_file = (glob('*.info.yml') ?: [''])[0];
   }
 
-  return is_string($version) && $version !== '' ? $version : '11';
+  $requirement = preg_match('/^core_version_requirement:(.*)$/m', file_read($info_file), $matches) === 1 ? $matches[1] : '';
+  // A YAML comment and the quotes around a value are not part of it.
+  $requirement = trim((string) preg_replace('/\s#.*$/', '', $requirement), " \t'\"");
+  $majors = drupal_majors_allowed($requirement);
+
+  if ($majors === []) {
+    return (string) DRUPAL_STABLE_MAJOR;
+  }
+
+  $stable = array_filter($majors, static fn(int $major): bool => $major <= DRUPAL_STABLE_MAJOR);
+
+  return (string) ($stable === [] ? min($majors) : max($stable));
+}
+
+/**
+ * List the Drupal majors that a Composer version constraint allows.
+ *
+ * A major counts when the constraint accepts its first or its last release,
+ * so '^10.3' and '<11.5' both allow their major.
+ *
+ * @param string $constraint
+ *   The constraint, such as '^10.3 || ^11' or '>=11 <12'.
+ *
+ * @return list<int>
+ *   The majors from 8 to 20 that the constraint allows, in ascending order.
+ *   Empty for a constraint in a form that version_satisfies() can't read.
+ */
+function drupal_majors_allowed(string $constraint): array {
+  // A caret or tilde constraint becomes the range it stands for.
+  $ranges = preg_replace_callback('/([\^~])\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?/', static function (array $matches): string {
+    $major = (int) $matches[2];
+    $minor = isset($matches[3]) ? (int) $matches[3] : NULL;
+    $lower = $matches[2] . ($minor === NULL ? '' : '.' . $minor) . (isset($matches[4]) ? '.' . $matches[4] : '');
+    // '~X.Y.Z' allows only patch releases of 'X.Y'.
+    $upper = $matches[1] === '~' && isset($matches[4]) ? $major . '.' . ($minor + 1) : (string) ($major + 1);
+
+    return '>=' . $lower . ' <' . $upper;
+  }, $constraint) ?? '';
+
+  $majors = [];
+
+  foreach (range(8, 20) as $major) {
+    $first = version_satisfies($major . '.0.0', $ranges);
+    $last = version_satisfies($major . '.999.999', $ranges);
+
+    if ($first === NULL || $last === NULL) {
+      return [];
+    }
+
+    if ($first || $last) {
+      $majors[] = $major;
+    }
+  }
+
+  // A range inside 1 major, such as '~10.3.1', holds neither end of it.
+  preg_match_all('/\d+(?:\.\d+)*/', $ranges, $versions);
+
+  foreach ($versions[0] as $version) {
+    if (version_satisfies($version, $ranges) === TRUE) {
+      $majors[] = (int) $version;
+    }
+  }
+
+  $majors = array_values(array_unique($majors));
+  sort($majors);
+
+  return $majors;
 }
 
 /**
@@ -2557,6 +2632,319 @@ function patch_package(string $package_dir, string $patch_file): string {
   passthru_or_fail($command, 'Unable to apply %s to %s.', $patch_file, $package_dir);
 
   return 'applied';
+}
+
+// -----------------------------------------------------------------------------
+// Tools.
+// -----------------------------------------------------------------------------
+
+/**
+ * The configuration files that the tools read from the build directory.
+ *
+ * 'package.json' and 'package-lock.json' are placed as a pair by
+ * tool_config_files(), so they are not listed.
+ */
+const TOOL_CONFIG_FILES = [
+  '.eslintignore',
+  '.eslintrc.json',
+  '.npmrc',
+  '.prettierignore',
+  '.prettierrc.json',
+  '.stylelintrc.js',
+  '.twig-cs-fixer.php',
+  'jest.config.js',
+  'phpcs.xml',
+  'phpstan.neon',
+  'phpunit.xml',
+  'rector.php',
+];
+
+/**
+ * The directory of the files that the tooling supplies to a project.
+ *
+ * @return string
+ *   The path to the 'assets' directory of the tooling package.
+ */
+function assets_dir(): string {
+  return __DIR__ . '/../assets';
+}
+
+/**
+ * List the files that a project can take over from the tooling.
+ *
+ * @param string $assets_dir
+ *   The directory of the tooling's files.
+ *
+ * @return list<string>
+ *   The names of the files in the directory, sorted.
+ */
+function asset_files(string $assets_dir): array {
+  $files = array_values(array_filter(scandir($assets_dir) ?: [], static fn(string $file): bool => is_file($assets_dir . '/' . $file)));
+  sort($files);
+
+  return $files;
+}
+
+/**
+ * Build the dev manifest that the site build merges.
+ *
+ * The tooling's base manifest supplies the standard dev dependencies, and the
+ * project's 'composer.dev.json', when it has one, is merged over it. A
+ * 'require-dev' entry set to FALSE removes that package.
+ *
+ * @param array<mixed> $dev_manifest
+ *   The decoded 'composer.dev.json' of the project, or an empty array.
+ * @param string $base_file
+ *   The path to the tooling's base manifest.
+ *
+ * @return array<mixed>
+ *   The manifest.
+ */
+function dev_manifest(array $dev_manifest, string $base_file): array {
+  $base = json_decode(file_read_or_fail($base_file), TRUE);
+
+  if (!is_array($base)) {
+    FAIL('Unable to decode %s.', $base_file);
+
+    // @codeCoverageIgnoreStart
+    return $dev_manifest;
+    // @codeCoverageIgnoreEnd
+  }
+
+  $dev_manifest = array_replace_recursive($base, $dev_manifest);
+
+  if (is_array($dev_manifest['require-dev'] ?? NULL)) {
+    $dev_manifest['require-dev'] = array_filter($dev_manifest['require-dev'], static fn(mixed $constraint): bool => $constraint !== FALSE);
+  }
+
+  return $dev_manifest;
+}
+
+/**
+ * List the dev packages to remove from the site build after every merge.
+ *
+ * 'eddy-assemble' constrains some packages in the build before it merges the
+ * manifests, so the merges can't remove them.
+ *
+ * @param array<mixed> $dev_manifest
+ *   The decoded 'composer.dev.json' of the project, or an empty array.
+ *
+ * @return list<string>
+ *   The packages that the project sets to FALSE in 'require-dev'.
+ */
+function dev_removals(array $dev_manifest): array {
+  $require_dev = is_array($dev_manifest['require-dev'] ?? NULL) ? $dev_manifest['require-dev'] : [];
+
+  return array_map(strval(...), array_keys(array_filter($require_dev, static fn(mixed $constraint): bool => $constraint === FALSE)));
+}
+
+/**
+ * List the configuration files to place in the site build.
+ *
+ * Each file in TOOL_CONFIG_FILES comes from the first of these that exists:
+ * the project's '<name>.d<major>.<ext>', the project's '<name>.<ext>', the
+ * tooling's '<name>.d<major>.<ext>' and the tooling's '<name>.<ext>'. A
+ * project file replaces the tooling's as a whole.
+ *
+ * @param string $assets_dir
+ *   The directory of the tooling's files.
+ * @param string $drupal_major
+ *   The Drupal major of the build, such as '11'.
+ *
+ * @return list<array{source: string, destination: string, render: bool}>
+ *   The files in copy order. 'destination' is relative to the build
+ *   directory, and 'render' is TRUE for a tooling file, which
+ *   render_tool_config() adapts to the project.
+ */
+function tool_config_files(string $assets_dir, string $drupal_major): array {
+  $versioned = static fn(string $file): string => (string) preg_replace('/(\.[^.]+)$/', '.d' . $drupal_major . '$1', $file);
+  $files = [];
+
+  foreach (TOOL_CONFIG_FILES as $file) {
+    $candidates = [
+      [$versioned($file), FALSE],
+      [$file, FALSE],
+      [$assets_dir . '/' . $versioned($file), TRUE],
+      [$assets_dir . '/' . $file, TRUE],
+    ];
+
+    // The tooling ships every file it lists, so the last candidate stands
+    // when none exists and the copy reports the missing file.
+    [$source, $render] = end($candidates);
+
+    foreach ($candidates as [$candidate, $candidate_render]) {
+      if (is_file($candidate)) {
+        [$source, $render] = [$candidate, $candidate_render];
+
+        break;
+      }
+    }
+
+    $files[] = ['source' => $source, 'destination' => $file, 'render' => $render];
+  }
+
+  // 'npm ci' needs the lock file of the manifest it installs, so the npm files
+  // come as a pair: the project's 'package.json' with its own lock file, or
+  // the tooling's pair.
+  if (is_file('package.json')) {
+    $files[] = ['source' => 'package.json', 'destination' => 'package.json', 'render' => FALSE];
+
+    if (is_file('package-lock.json')) {
+      $files[] = ['source' => 'package-lock.json', 'destination' => 'package-lock.json', 'render' => FALSE];
+    }
+  }
+  else {
+    $files[] = ['source' => $assets_dir . '/package.json', 'destination' => 'package.json', 'render' => TRUE];
+    $files[] = ['source' => $assets_dir . '/package-lock.json', 'destination' => 'package-lock.json', 'render' => TRUE];
+  }
+
+  return $files;
+}
+
+/**
+ * Adapt a file of the tooling to the project.
+ *
+ * The tooling's files hold the marker blocks of the Eddy template. Blocks of
+ * the other extension type are removed, and so is every remaining marker
+ * line. A line that names the custom directories of both extension types
+ * names only the extension's. The 'your_extension' placeholder becomes the
+ * extension's machine name.
+ *
+ * @param string $file
+ *   The name of the file, such as 'phpcs.xml'.
+ * @param string $content
+ *   The content of the file.
+ * @param string $extension_type
+ *   The extension type: 'module' or 'theme'.
+ * @param string $extension_name
+ *   The extension's machine name.
+ *
+ * @return string
+ *   The adapted content.
+ */
+function render_tool_config(string $file, string $content, string $extension_type, string $extension_name): string {
+  $other_type = $extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME';
+  $content = strip_marker_blocks($content, [$other_type]);
+
+  // These lines list both directories, where no marker block fits.
+  $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
+  $both_dirs = [
+    'web/modules/custom web/themes/custom' => $dir,
+    '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
+    "['web/modules/custom', 'web/themes/custom']" => "['" . $dir . "']",
+  ];
+  $content = strtr($content, $both_dirs);
+
+  if ($file === 'package.json') {
+    $content = str_replace('Drupal module scaffold FE example used for template testing.', 'Provides your_extension functionality.', $content);
+  }
+
+  return str_replace('your_extension', $extension_name, $content);
+}
+
+/**
+ * The project's CSpell words, as Drupal.org GitLab CI names the file.
+ */
+const CSPELL_WORDS_FILE = '.cspell-project-words.txt';
+
+/**
+ * Build the CSpell configuration that the tooling supplies to a project.
+ *
+ * CSpell loads no dictionary file through a configuration outside the
+ * project root, so the words of the words file replace the dictionary
+ * definition that reads a file of that name.
+ *
+ * @param string $config_file
+ *   The project's or the tooling's '.cspell.json'.
+ * @param string $words_file
+ *   The project's or the tooling's words file, which may be missing.
+ *
+ * @return array<mixed>
+ *   The configuration, with the words of the file in 'words', 1 per line,
+ *   without empty lines and '#' comments.
+ */
+function cspell_config(string $config_file, string $words_file): array {
+  $config = json_decode(file_read_or_fail($config_file), TRUE);
+
+  if (!is_array($config)) {
+    FAIL('Unable to decode %s.', $config_file);
+
+    // @codeCoverageIgnoreStart
+    return [];
+    // @codeCoverageIgnoreEnd
+  }
+
+  $definitions = is_array($config['dictionaryDefinitions'] ?? NULL) ? $config['dictionaryDefinitions'] : [];
+  $kept = [];
+  $removed = [];
+
+  foreach ($definitions as $definition) {
+    if (is_array($definition) && is_string($definition['path'] ?? NULL) && basename($definition['path']) === basename($words_file)) {
+      $removed[] = $definition['name'] ?? NULL;
+
+      continue;
+    }
+
+    $kept[] = $definition;
+  }
+
+  $config['dictionaryDefinitions'] = $kept;
+
+  if ($kept === []) {
+    unset($config['dictionaryDefinitions']);
+  }
+
+  if (is_array($config['dictionaries'] ?? NULL)) {
+    $config['dictionaries'] = array_values(array_filter($config['dictionaries'], static fn(mixed $name): bool => !in_array($name, $removed, TRUE)));
+  }
+
+  $words = array_filter(array_map(trim(...), explode("\n", file_read($words_file))), static fn(string $word): bool => $word !== '' && !str_starts_with($word, '#'));
+  $words = [...array_filter(is_array($config['words'] ?? NULL) ? $config['words'] : [], is_string(...)), ...$words];
+
+  if ($words !== []) {
+    $config['words'] = array_values(array_unique($words));
+  }
+
+  return $config;
+}
+
+/**
+ * Remove marker blocks and marker lines from content.
+ *
+ * A block opens with a line that holds '#;< TOKEN' and closes with a line that
+ * holds '#;> TOKEN'. A token matches as a whole word, so 'DEV_PHPCS' leaves a
+ * 'DEV_PHPCS_FIXER' block alone.
+ *
+ * @param string $content
+ *   The content.
+ * @param list<string> $tokens
+ *   The tokens whose blocks are removed with their content.
+ *
+ * @return string
+ *   The content without those blocks and without any line that holds '#;'.
+ */
+function strip_marker_blocks(string $content, array $tokens): string {
+  $open = [];
+  $lines = [];
+
+  foreach (explode("\n", $content) as $line) {
+    if (preg_match('/#;([<>]) ([A-Z0-9_]+)\b/', $line, $matches) === 1 && in_array($matches[2], $tokens, TRUE)) {
+      if ($matches[1] === '<') {
+        $open[$matches[2]] = TRUE;
+      }
+      else {
+        unset($open[$matches[2]]);
+      }
+
+      continue;
+    }
+
+    if ($open === [] && !str_contains($line, '#;')) {
+      $lines[] = $line;
+    }
+  }
+
+  return implode("\n", $lines);
 }
 
 // -----------------------------------------------------------------------------

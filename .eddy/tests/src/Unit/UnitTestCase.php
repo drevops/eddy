@@ -138,14 +138,12 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    * Read the constraint that the template requires the tooling package with.
    *
    * @return string
-   *   The 'drevops/eddy-tooling' constraint in 'composer.dev.json'.
+   *   The constraint in 'scripts/.eddy-tooling-version'.
    */
   protected static function toolingConstraint(): string {
-    $manifest = json_decode(File::read(self::rootDir() . '/composer.dev.json'), TRUE);
-    $require_dev = is_array($manifest) && is_array($manifest['require-dev'] ?? NULL) ? $manifest['require-dev'] : [];
-    $constraint = $require_dev['drevops/eddy-tooling'] ?? NULL;
+    $constraint = trim(File::read(self::rootDir() . '/scripts/.eddy-tooling-version'));
 
-    self::assertIsString($constraint, 'composer.dev.json does not require drevops/eddy-tooling.');
+    self::assertNotSame('', $constraint, 'scripts/.eddy-tooling-version holds no constraint.');
 
     return $constraint;
   }

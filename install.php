@@ -88,11 +88,6 @@ const DEVCONTAINER_NAME_TOKEN = '__EDDY_DEVCONTAINER_NAME__';
  */
 const DEVCONTAINER_IMAGE_PATTERN = '#ghcr\.io/drevops/eddy-devcontainer-php[\d.]+:(?<tag>[^"@\s]+)(?:@sha256:[0-9a-f]{64})?#';
 
-/**
- * The word list that '.cspell.json' and the gitlab_templates CSpell job read.
- */
-const CSPELL_PROJECT_WORDS_FILE = '.cspell-project-words.txt';
-
 // phpcs:disable
 // @embed-start class=Prompty version=1.4.0 mode=compact sha256=5538879936bc7adaf484c8aa6fb149b9ae2838d36eec8b4efae10f6e5ee7ab91 embedder=a9c7169cf017860e9767face93cbe8cef00253ebea24ff8cee5e92ad284b5754
 /**
@@ -165,7 +160,6 @@ function main(array $argv): int {
 
   $branches = parse_branch_list((string) getenv('INSTALL_BRANCHES'));
   $repository = parse_github_repository((string) getenv('INSTALL_GITHUB_REPOSITORY'));
-  $version = template_version(TEMPLATE_VERSION);
 
   $flow = Prompty::flow()
     ->text('name', 'Extension name', default: 'My Extension')
@@ -216,7 +210,7 @@ function main(array $argv): int {
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
   foreach (install_steps() as $step => [$label, $action]) {
-    $flow->task($step, $label, static fn(array $answers): string => $action(install_settings($answers, $branches, $version, $repository)), success: static fn(string $message): string => $message)->unnumbered();
+    $flow->task($step, $label, static fn(array $answers): string => $action(install_settings($answers, $branches, $repository)), success: static fn(string $message): string => $message)->unnumbered();
   }
 
   try {
@@ -346,8 +340,6 @@ function machine_name_error(string $machine_name): ?string {
  * @param array<int, string> $branches
  *   The branches the shipped workflows run on, or an empty array to read them
  *   from the committed workflow.
- * @param string|null $version
- *   The template version to record, or NULL to record none.
  * @param string|null $repository
  *   The GitHub repository the README badges name, as 'owner/name', or NULL to
  *   read it from the 'origin' remote.
@@ -356,10 +348,10 @@ function machine_name_error(string $machine_name): ?string {
  *   The settings that the steps of 'install_steps()' take: 'name',
  *   'machine_name', 'type', 'drupal_versions', 'command_wrapper',
  *   'tools_remove', 'renovate_automerge', 'remove_examples',
- *   'remove_devcontainer', 'remove_agents', 'remove_self', 'branches',
- *   'version' and 'repository'.
+ *   'remove_devcontainer', 'remove_agents', 'remove_self', 'branches' and
+ *   'repository'.
  */
-function install_settings(array $answers, array $branches, ?string $version, ?string $repository): array {
+function install_settings(array $answers, array $branches, ?string $repository): array {
   return [
     'name' => (string) $answers['name'],
     'machine_name' => (string) $answers['machine_name'],
@@ -377,7 +369,6 @@ function install_settings(array $answers, array $branches, ?string $version, ?st
     'remove_agents' => !$answers['agents'],
     'remove_self' => (bool) $answers['remove_self'],
     'branches' => $branches,
-    'version' => $version,
     'repository' => $repository,
   ];
 }
@@ -440,34 +431,13 @@ function drupal_version_options(): array {
  * A new extension targets current Drupal, so only the newest stable major
  * starts checked; older majors and a pre-release major are opted into. The
  * highest of these majors is the newest one with a stable release, which the
- * shipped 'composer.dev.json' sets as the build default.
+ * tooling's 'DRUPAL_STABLE_MAJOR' names as well.
  *
  * @return non-empty-array<int, string>
  *   The majors to start checked.
  */
 function drupal_version_default(): array {
   return ['12'];
-}
-
-/**
- * Pick the Drupal major that a local build uses by default.
- *
- * A major without a stable release can require a newer PHP than the other
- * majors, so the default is the highest selected major with a stable release.
- * When every selected major is newer, it is the lowest selected major.
- *
- * @param non-empty-array<int|string> $majors
- *   The selected Drupal majors, in any order.
- *
- * @return string
- *   The major, such as '11'.
- */
-function drupal_version_build_default(array $majors): string {
-  $newest_stable = max(array_map(intval(...), drupal_version_default()));
-  $majors = array_map(intval(...), $majors);
-  $stable = array_filter($majors, static fn(int $major): bool => $major <= $newest_stable);
-
-  return (string) ($stable === [] ? min($majors) : max($stable));
 }
 
 /**
@@ -490,7 +460,7 @@ function drupal_version_build_default(array $majors): string {
 function drupal_version_specs(): array {
   return [
     '10' => [
-      'files' => ['phpunit.d10.xml'],
+      'files' => [],
       'replacements' => [
         '# phpunit.d10.xml    export-ignore' . "\n" => '',
         'run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use' => 'run the tests. It uses',
@@ -521,8 +491,7 @@ function drupal_version_php_versions(): array {
  * Define the removal footprint of each extension type beyond its blocks.
  *
  * An 'EXTENSION_<TYPE>' block holds the lines that only that type has. 'files'
- * lists the template files that only that type uses, and 'cspell_words' the
- * words they bring into '.cspell-project-words.txt'.
+ * lists the template files that only that type uses.
  *
  * The example extension is a module, so the files of its service, its settings
  * form and their tests are the module's. A theme's own file is its '.theme'
@@ -532,7 +501,6 @@ function drupal_version_php_versions(): array {
  *
  * @return array<string, array{
  *   files: list<string>,
- *   cspell_words: list<string>,
  *   }>
  *   Map of extension type to its removal specification.
  */
@@ -554,11 +522,9 @@ function extension_type_specs(): array {
         'tests/src/Kernel/YourExtensionServiceKernelTest.php',
         'tests/src/Unit/YourExtensionServiceUnitTest.php',
       ],
-      'cspell_words' => ['noscript'],
     ],
     'theme' => [
       'files' => ['your_extension.theme', 'tests/src/Unit/YourExtensionPreprocessUnitTest.php'],
-      'cspell_words' => [],
     ],
   ];
 }
@@ -671,8 +637,6 @@ function print_version(): void {
  * @param array<int, string> $branches
  *   The branches the shipped workflows run on, or an empty array to read them
  *   from the committed workflow.
- * @param string|null $version
- *   The template version to record, or NULL to record none.
  * @param string|null $repository
  *   The GitHub repository the README badges name, as 'owner/name', or NULL to
  *   read it from the 'origin' remote.
@@ -683,7 +647,7 @@ function print_version(): void {
  * @param bool $remove_agents
  *   Whether to remove the agent files.
  */
-function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $version = NULL, ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE): void {
+function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE): void {
   // Validate required values.
   if ($extension_name === '') {
     throw new \Exception('Name is required.');
@@ -731,7 +695,6 @@ function process(string $extension_name, string $extension_machine_name, string 
     'remove_agents' => $remove_agents,
     'remove_self' => $remove_self,
     'branches' => $branches,
-    'version' => $version,
     'repository' => $repository,
   ];
 
@@ -755,6 +718,7 @@ function install_steps(): array {
     'install_drupal_versions' => ['Targeting the Drupal versions', install_drupal_versions(...)],
     'install_command_wrapper' => ['Setting up the command wrappers', install_command_wrapper(...)],
     'install_tools' => ['Removing the unselected tools', install_tools(...)],
+    'install_tooling_defaults' => ['Leaving the tool configuration to the tooling', install_tooling_defaults(...)],
     'install_devcontainer' => ['Setting up the dev container', install_devcontainer(...)],
     'install_extension' => ['Renaming the template', install_extension(...)],
     'install_workflow_branches' => ['Setting the workflow branches', install_workflow_branches(...)],
@@ -817,12 +781,6 @@ function install_drupal_versions(array $settings): string {
   // 'process_drupal_version_text()' finds the majors with a PHPUnit
   // configuration of their own by their files, so the files go after it.
   remove_drupal_versions(array_diff($supported_majors, $selected_majors));
-
-  set_composer_dev_eddy_value('drupal-version', drupal_version_build_default($selected_majors));
-
-  if ($settings['version'] !== NULL) {
-    set_composer_dev_eddy_value('version', $settings['version']);
-  }
 
   return join_list(array_intersect_key(drupal_version_options(), array_flip($selected_majors)));
 }
@@ -887,6 +845,25 @@ function install_tools(array $settings): string {
   $removed = array_intersect_key(tool_options(), array_flip(add_dependent_tools($settings['tools_remove'])));
 
   return $removed === [] ? 'Kept every tool' : 'Removed ' . join_list($removed);
+}
+
+/**
+ * Leave the dev dependencies and the tool configuration to the tooling.
+ *
+ * The tooling ships every tool configuration file and the npm manifest, and
+ * 'eddy-assemble' places each in the build unless the project has its own.
+ *
+ * @param array $settings
+ *   The settings that 'install_settings()' builds.
+ *
+ * @return string
+ *   What the project leaves to the tooling.
+ */
+function install_tooling_defaults(array $settings): string {
+  // Without 'package.json', the project has no npm dependencies to update.
+  remove_renovate_manager('npm');
+
+  return 'Left the dev dependencies and the tool configuration to the tooling';
 }
 
 /**
@@ -1035,12 +1012,6 @@ function install_cleanup(array $settings): string {
     // @codeCoverageIgnoreEnd
   }
 
-  // This runs after every other change, so the words in use come from the
-  // files the project ships.
-  $types_remove = extension_types_remove($settings['type']);
-  $words = [...tool_cspell_words($settings['tools_remove']), ...extension_type_cspell_words($types_remove)];
-  remove_unused_cspell_words($words);
-
   return $removed === [] ? '' : 'Removed ' . join_list($removed);
 }
 
@@ -1061,9 +1032,8 @@ function extension_types_remove(string $extension_type): array {
  * Render the text that follows from the targeted Drupal majors.
  *
  * The template names every supported major in the 'core_version_requirement'
- * of the extension and in the comment that opens 'phpunit.xml', and its
- * README shows a badge for every PHP version they support. Each is replaced
- * with the same text for the selected majors.
+ * of the extension, and its README shows a badge for every PHP version they
+ * support. Each is replaced with the same text for the selected majors.
  *
  * @param array<string> $majors
  *   The selected Drupal majors.
@@ -1073,10 +1043,6 @@ function process_drupal_version_text(array $majors): void {
 
   replace_string_content(core_version_requirement($supported), core_version_requirement($majors));
   replace_string_content(php_badges($supported), php_badges($majors));
-
-  // A 'phpunit.d<major>.xml' replaces 'phpunit.xml' in the build of its major.
-  $own_config_majors = array_filter($supported, static fn(string $major): bool => file_exists('phpunit.d' . $major . '.xml'));
-  replace_string_content(phpunit_config_comment(array_diff($supported, $own_config_majors)), phpunit_config_comment(array_diff($majors, $own_config_majors)));
 }
 
 /**
@@ -1173,10 +1139,9 @@ function process_command_wrapper_text(array $command_wrapper): void {
 /**
  * Render the text that follows the extension type.
  *
- * The template names the directories of both extension types, in the docs and
- * on the lines of 'package.json' and 'jest.config.js' that list both, where no
- * marker block fits. Each mention is replaced with the directory of the
- * extension's type.
+ * The template names the directories of both extension types in the docs,
+ * where no marker block fits. Each mention is replaced with the directory of
+ * the extension's type.
  *
  * The FunctionalJavascript base class enables the extension as a module, with
  * Stark as the default theme. A theme cannot be enabled as a module, so its
@@ -1191,9 +1156,6 @@ function process_extension_type_text(string $extension_type): void {
   replace_string_content(' (`web/themes/custom/` for a theme)', '');
   replace_string_content('`build/web/modules/custom/` (module) or `build/web/themes/custom/` (theme)', '`build/web/' . $dir . '/custom/`');
   replace_string_content('web/modules/custom/your_extension/tests/', 'web/' . $dir . '/custom/your_extension/tests/');
-  replace_string_content('web/modules/custom web/themes/custom', 'web/' . $dir . '/custom');
-  replace_string_content('\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"', '\"web/' . $dir . '/custom/**/*.css\"');
-  replace_string_content("['web/modules/custom', 'web/themes/custom']", "['web/" . $dir . "/custom']");
 
   if ($extension_type === 'theme') {
     $module_setup = implode("\n", [
@@ -1222,26 +1184,6 @@ function core_version_requirement(array $majors): string {
   $constraints = array_map(static fn(string $major): string => '^' . $major, sort_drupal_majors($majors));
 
   return 'core_version_requirement: ' . implode(' || ', $constraints);
-}
-
-/**
- * Render the comment that opens 'phpunit.xml'.
- *
- * @param array<int|string> $majors
- *   The Drupal majors whose builds use 'phpunit.xml', in any order.
- *
- * @return string
- *   The comment, such as '<!-- Drupal 11 and 12 PHPUnit configuration. -->'.
- *   It names no major when there are none.
- */
-function phpunit_config_comment(array $majors): string {
-  $majors = sort_drupal_majors($majors);
-
-  if ($majors === []) {
-    return '<!-- PHPUnit configuration. -->';
-  }
-
-  return '<!-- Drupal ' . join_list($majors) . ' PHPUnit configuration. -->';
 }
 
 /**
@@ -1597,8 +1539,6 @@ function process_internal(string $extension_name, string $extension_machine_name
   @rename('RELEASING.dist.md', 'RELEASING.md');
   @rename('SECURITY.dist.md', 'SECURITY.md');
 
-  remove_cspell_eddy_paths();
-  normalize_cspell_words();
   remove_renovate_eddy_managers();
 }
 
@@ -1871,10 +1811,8 @@ function origin_github_repository(): ?string {
  * every project file. Markers for kept tools are stripped later by
  * 'remove_special_comments()'.
  *
- * It also removes the tool's files, directories and 'composer.dev.json'
- * entries listed in 'tool_specs()', and its 'package.json' entries listed in
- * 'npm_specs()'. The text in the tool's 'replacements' is rewritten. Its
- * 'cspell_words' go later, in 'remove_unused_cspell_words()'.
+ * It also removes the tool's files and directories listed in 'tool_specs()'.
+ * The text in the tool's 'replacements' is rewritten.
  *
  * The 'AGENTS.md' note on the quality tools that run in the build names only
  * the languages of the PHP and JavaScript linters that stay.
@@ -1905,19 +1843,13 @@ function remove_tools(array $tools_remove): void {
       remove_dir($dir);
     }
 
-    remove_composer_dev_dependencies($spec['composer_dev'], $spec['composer_allow_plugins'], $spec['composer_extra']);
-
-    foreach ($spec['composer_scaffold_mappings'] ?? [] as $mapping) {
-      remove_composer_scaffold_mapping($mapping);
-    }
-
     foreach ($spec['replacements'] ?? [] as $search => $replacement) {
       replace_string_content($search, $replacement);
     }
   }
 
-  // The shared 'npm run lint' pipeline step covers ESLint and Stylelint;
-  // remove it only when both are gone.
+  // The NodeJS lint step of CI covers ESLint and Stylelint, so it goes only
+  // when both are gone.
   $nodejs_lint = array_diff(['eslint', 'stylelint'], $tools_remove) !== [];
 
   if (!$nodejs_lint) {
@@ -1986,20 +1918,11 @@ function quality_tools_note(array $languages): string {
  * names the tool among other items, is rewritten instead. 'replacements' maps
  * the template text to the text without the tool.
  *
- * A word list holds no markers, so 'cspell_words' lists the words that the
- * tool brings into '.cspell-project-words.txt', such as the vendors of its
- * packages, when no other file uses them.
- *
  * @return array<string, array{
  *   token: string,
  *   files: list<string>,
  *   dirs: list<string>,
- *   composer_dev: list<string>,
- *   composer_allow_plugins: list<string>,
- *   composer_extra: list<string>,
- *   composer_scaffold_mappings?: list<string>,
  *   replacements?: array<string, string>,
- *   cspell_words?: list<string>,
  *   }>
  *   Map of tool machine name to its removal specification.
  */
@@ -2007,117 +1930,58 @@ function tool_specs(): array {
   return [
     'phpcs' => [
       'token' => 'DEV_PHPCS',
-      'files' => ['phpcs.xml'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => [
-        'drupal/coder',
-        'drevops/phpcs-standard',
-        'dealerdirect/phpcodesniffer-composer-installer',
-        'phpcompatibility/php-compatibility',
-      ],
-      'composer_allow_plugins' => ['dealerdirect/phpcodesniffer-composer-installer'],
-      'composer_extra' => ['phpcodesniffer-search-depth'],
-      'cspell_words' => ['dealerdirect', 'phpcbf', 'phpcodesniffer', 'phpcompatibility', 'phpcs', 'squiz'],
     ],
     'phpstan' => [
       'token' => 'DEV_PHPSTAN',
-      'files' => ['phpstan.neon'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => [
-        'mglaman/phpstan-drupal',
-        'phpstan/phpstan-phpunit',
-        'phpstan/extension-installer',
-        'jangregor/phpstan-prophecy',
-      ],
-      'composer_allow_plugins' => ['phpstan/extension-installer'],
-      'composer_extra' => [],
-      'cspell_words' => ['jangregor', 'mglaman'],
     ],
     'rector' => [
       'token' => 'DEV_RECTOR',
-      'files' => ['rector.php'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => ['palantirnet/drupal-rector'],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
-      'cspell_words' => ['palantirnet'],
     ],
     'twigcs' => [
       'token' => 'DEV_TWIGCS',
-      'files' => ['.twig-cs-fixer.php'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => ['vincentlanglet/twig-cs-fixer'],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
-      'cspell_words' => ['twigcsfixer', 'vincentlanglet'],
     ],
     'sdc_devel' => [
       'token' => 'DEV_SDC',
       'files' => [],
       'dirs' => [],
-      'composer_dev' => ['drupal/sdc_devel'],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
     'eslint' => [
       'token' => 'DEV_ESLINT',
-      'files' => ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
-      'composer_scaffold_mappings' => ['[web-root]/.eslintrc.json'],
     ],
     'stylelint' => [
       'token' => 'DEV_STYLELINT',
-      'files' => ['.stylelintrc.js'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
     'cspell' => [
       'token' => 'DEV_CSPELL',
-      'files' => ['.cspell.json', '.cspell-project-words.txt'],
+      'files' => [],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
     'jest' => [
       'token' => 'DEV_JEST',
-      'files' => ['jest.config.js', 'js/your_extension.test.js'],
+      'files' => ['js/your_extension.test.js'],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
     'phpunit' => [
       'token' => 'DEV_PHPUNIT',
-      'files' => ['phpunit.xml', 'phpunit.d10.xml'],
+      'files' => [],
       'dirs' => ['tests'],
-      'composer_dev' => [
-        'phpunit/phpunit',
-        'phpspec/prophecy-phpunit',
-        'mikey179/vfsstream',
-        // 'BrowserTestBase' runs Functional tests on Mink's BrowserKit driver.
-        'behat/mink',
-        'behat/mink-browserkit-driver',
-        'symfony/browser-kit',
-        'symfony/css-selector',
-        'symfony/dom-crawler',
-      ],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
-      'cspell_words' => ['behat', 'browserkit', 'codecov', 'mikey', 'phpspec', 'vfsstream'],
     ],
     'functional_javascript' => [
       'token' => 'DEV_FUNCTIONAL_JAVASCRIPT',
       'files' => [],
       'dirs' => ['tests/src/FunctionalJavascript'],
-      'composer_dev' => ['lullabot/mink-selenium2-driver'],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
       'replacements' => [
         'XDebug state, WebDriver port, build directory' => 'XDebug state, build directory',
         'PHPUnit tests (Unit/, FunctionalJavascript/)' => 'PHPUnit tests (Unit/)',
@@ -2127,49 +1991,31 @@ function tool_specs(): array {
         // so a closing marker after it would join the shell command.
         "\t" . 'export WEBDRIVER_PORT="$$(vendor/bin/eddy-info webdriver-port)" && \\' . "\n" => '',
       ],
-      'cspell_words' => ['chromedriver', 'headful', 'lullabot', 'webdriver'],
     ],
     'renovate' => [
       'token' => 'DEV_RENOVATE',
       'files' => ['renovate.json'],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
-      'cspell_words' => ['renovatebot'],
     ],
     'audit' => [
       'token' => 'DEV_AUDIT',
       'files' => ['.github/workflows/audit.yml'],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
-      'cspell_words' => ['sarif', 'semgrep'],
     ],
     'release_drafter' => [
       'token' => 'DEV_RELEASE_DRAFTER',
       'files' => ['.github/workflows/draft-release-notes.yml', '.github/release-drafter.yml'],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
     'assign_author' => [
       'token' => 'DEV_ASSIGN_AUTHOR',
       'files' => ['.github/workflows/assign-author.yml'],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
     'pr_template' => [
       'token' => 'DEV_PR_TEMPLATE',
       'files' => ['.github/PULL_REQUEST_TEMPLATE.md'],
       'dirs' => [],
-      'composer_dev' => [],
-      'composer_allow_plugins' => [],
-      'composer_extra' => [],
     ],
   ];
 }
@@ -2247,153 +2093,6 @@ function inline_json_lists(string $json): string {
 
     return '[' . implode(', ', $items[1]) . ']';
   }, $json) ?? $json;
-}
-
-/**
- * Read 'composer.dev.json'.
- *
- * @return array<int|string, mixed>|null
- *   The decoded configuration, or NULL when the file is missing or holds no
- *   JSON object.
- */
-function read_composer_dev_json(): ?array {
-  return read_json_file('composer.dev.json');
-}
-
-/**
- * Write 'composer.dev.json', keeping its empty 'patches' map a JSON object.
- *
- * 'json_decode()' turns the template's empty '"patches": {}' into an array,
- * which would re-encode as '[]'; restore it to an object so the manifest keeps
- * its original shape.
- *
- * @param array<int|string, mixed> $config
- *   The decoded and modified configuration.
- */
-function write_composer_dev_json(array $config): void {
-  if (isset($config['extra']) && is_array($config['extra']) && ($config['extra']['patches'] ?? NULL) === []) {
-    $config['extra']['patches'] = new \stdClass();
-  }
-
-  write_json_file('composer.dev.json', $config);
-}
-
-/**
- * Remove development dependencies and config keys from 'composer.dev.json'.
- *
- * @param array<string> $packages
- *   The 'require-dev' package names to remove.
- * @param array<string> $allow_plugins
- *   The 'config.allow-plugins' keys to remove.
- * @param array<string> $extra_keys
- *   The 'extra' keys to remove.
- */
-function remove_composer_dev_dependencies(array $packages, array $allow_plugins = [], array $extra_keys = []): void {
-  if ($packages === [] && $allow_plugins === [] && $extra_keys === []) {
-    return;
-  }
-
-  $config = read_composer_dev_json();
-
-  if ($config === NULL) {
-    return;
-  }
-
-  if (isset($config['require-dev']) && is_array($config['require-dev'])) {
-    foreach ($packages as $package) {
-      unset($config['require-dev'][$package]);
-    }
-  }
-
-  if (isset($config['extra']) && is_array($config['extra'])) {
-    foreach ($extra_keys as $key) {
-      unset($config['extra'][$key]);
-    }
-  }
-
-  if (isset($config['config']) && is_array($config['config'])) {
-    if (isset($config['config']['allow-plugins']) && is_array($config['config']['allow-plugins'])) {
-      foreach ($allow_plugins as $plugin) {
-        unset($config['config']['allow-plugins'][$plugin]);
-      }
-
-      if ($config['config']['allow-plugins'] === []) {
-        unset($config['config']['allow-plugins']);
-      }
-    }
-
-    if ($config['config'] === []) {
-      unset($config['config']);
-    }
-  }
-
-  write_composer_dev_json($config);
-}
-
-/**
- * Remove a 'drupal-scaffold' file-mapping entry from 'composer.dev.json'.
- *
- * The 'extra.drupal-scaffold.file-mapping' block is nested, so the generic
- * 'composer_extra' top-level key removal cannot reach it. Empty 'file-mapping'
- * and 'drupal-scaffold' parents are pruned once their last child is gone.
- *
- * @param string $mapping
- *   The file-mapping key to remove (e.g. '[web-root]/.eslintrc.json').
- */
-function remove_composer_scaffold_mapping(string $mapping): void {
-  $config = read_composer_dev_json();
-
-  if ($config === NULL) {
-    return;
-  }
-
-  if (!isset($config['extra']) || !is_array($config['extra'])) {
-    return;
-  }
-
-  if (!isset($config['extra']['drupal-scaffold']) || !is_array($config['extra']['drupal-scaffold'])) {
-    return;
-  }
-
-  if (!isset($config['extra']['drupal-scaffold']['file-mapping']) || !is_array($config['extra']['drupal-scaffold']['file-mapping'])) {
-    return;
-  }
-
-  unset($config['extra']['drupal-scaffold']['file-mapping'][$mapping]);
-
-  if ($config['extra']['drupal-scaffold']['file-mapping'] === []) {
-    unset($config['extra']['drupal-scaffold']['file-mapping']);
-  }
-
-  if ($config['extra']['drupal-scaffold'] === []) {
-    unset($config['extra']['drupal-scaffold']);
-  }
-
-  write_composer_dev_json($config);
-}
-
-/**
- * Set a value under 'extra.eddy' in 'composer.dev.json'.
- *
- * @param string $key
- *   The key, such as 'drupal-version'.
- * @param string $value
- *   The value.
- */
-function set_composer_dev_eddy_value(string $key, string $value): void {
-  $config = read_composer_dev_json();
-
-  if ($config === NULL) {
-    return;
-  }
-
-  $extra = is_array($config['extra'] ?? NULL) ? $config['extra'] : [];
-  $eddy = is_array($extra['eddy'] ?? NULL) ? $extra['eddy'] : [];
-  $eddy[$key] = $value;
-  $extra['eddy'] = $eddy;
-  $config['extra'] = $extra;
-
-  write_composer_dev_json($config);
 }
 
 /**
@@ -2786,97 +2485,21 @@ function run_installer(string $dir, array $args): int {
 }
 
 /**
- * Remove the npm footprint of deselected JavaScript tools.
+ * Remove the npm steps when no selected tool runs on npm.
  *
- * Each deselected tool loses its 'devDependencies' and scripts in
- * 'package.json'. The aggregate 'lint' and 'lint-fix' scripts chain
- * per-language sub-scripts; after dropping a tool's sub-scripts they are
- * rebuilt from the survivors (or removed when none remain).
- *
- * Without any tool from 'npm_specs()' nothing runs npm, so 'package.json',
- * 'package-lock.json', '.npmrc' and the '#;< DEV_NPM' blocks go instead, along
- * with the npm configuration of 'renovate.json'. The 'DEBUG' note in
- * 'AGENTS.md' stops naming npm.
+ * Without any tool from 'npm_tools()' nothing runs npm, so the '#;< DEV_NPM'
+ * blocks go, and the 'DEBUG' note in 'AGENTS.md' stops naming npm.
  *
  * @param array<string> $tools_remove
  *   The machine names of the tools to remove.
  */
 function remove_npm(array $tools_remove): void {
-  $npm_specs = npm_specs();
-  $remove = array_intersect($tools_remove, array_keys($npm_specs));
-
-  if ($remove === []) {
+  if (array_diff(npm_tools(), $tools_remove) !== []) {
     return;
   }
 
-  if (array_diff(array_keys($npm_specs), $remove) === []) {
-    remove_tokens_with_content('DEV_NPM');
-    replace_string_content('(Composer, npm, Drush)', '(Composer, Drush)');
-    @unlink('package.json');
-    @unlink('package-lock.json');
-    @unlink('.npmrc');
-    remove_renovate_manager('npm');
-
-    return;
-  }
-
-  $file = 'package.json';
-
-  if (!file_exists($file)) {
-    // @codeCoverageIgnoreStart
-    return;
-    // @codeCoverageIgnoreEnd
-  }
-
-  $raw = file_get_contents($file);
-
-  if ($raw === FALSE) {
-    // @codeCoverageIgnoreStart
-    return;
-    // @codeCoverageIgnoreEnd
-  }
-
-  $config = json_decode($raw, TRUE, 512, JSON_THROW_ON_ERROR);
-
-  if (!is_array($config)) {
-    // @codeCoverageIgnoreStart
-    return;
-    // @codeCoverageIgnoreEnd
-  }
-
-  $dev_dependencies = is_array($config['devDependencies'] ?? NULL) ? $config['devDependencies'] : [];
-  $scripts = is_array($config['scripts'] ?? NULL) ? $config['scripts'] : [];
-
-  foreach ($remove as $tool) {
-    foreach ($npm_specs[$tool]['dev'] as $dep) {
-      unset($dev_dependencies[$dep]);
-    }
-
-    foreach ($npm_specs[$tool]['scripts'] as $script) {
-      unset($scripts[$script]);
-    }
-  }
-
-  $scripts = rebuild_npm_chain($scripts, 'lint', ['lint-js', 'lint-css']);
-  $scripts = rebuild_npm_chain($scripts, 'lint-fix', ['lint-fix-js', 'lint-fix-css']);
-  $config['scripts'] = $scripts;
-
-  if ($dev_dependencies === []) {
-    unset($config['devDependencies']);
-  }
-  else {
-    $config['devDependencies'] = $dev_dependencies;
-  }
-
-  $encoded = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-  // JSON_PRETTY_PRINT indents with four spaces; package.json uses two.
-  $encoded = preg_replace_callback('/^ +/m', static fn(array $m): string => str_repeat(' ', intdiv(strlen($m[0]), 2)), $encoded) ?? $encoded;
-
-  if (file_put_contents($file, $encoded . "\n") === FALSE) {
-    // @codeCoverageIgnoreStart
-    throw new \RuntimeException('Unable to write ' . $file . '.');
-    // @codeCoverageIgnoreEnd
-  }
+  remove_tokens_with_content('DEV_NPM');
+  replace_string_content('(Composer, npm, Drush)', '(Composer, Drush)');
 }
 
 /**
@@ -2977,68 +2600,13 @@ function remove_renovate_manager(string $manager): void {
 }
 
 /**
- * Define the npm removal footprint for each JavaScript tool.
+ * List the tools that run on npm.
  *
- * @return array<string, array{dev: list<string>, scripts: list<string>}>
- *   Map of tool machine name to its 'devDependencies' and 'scripts' keys.
+ * @return list<string>
+ *   The machine names of the tools.
  */
-function npm_specs(): array {
-  return [
-    'eslint' => [
-      'dev' => [
-        'eslint',
-        'eslint-config-airbnb-base',
-        'eslint-config-prettier',
-        'eslint-plugin-import',
-        'eslint-plugin-jsdoc',
-        'eslint-plugin-no-jquery',
-        'eslint-plugin-prettier',
-        'eslint-plugin-yml',
-        'prettier',
-        '@homer0/prettier-plugin-jsdoc',
-      ],
-      'scripts' => ['lint-js', 'lint-fix-js'],
-    ],
-    'stylelint' => [
-      'dev' => ['stylelint', 'stylelint-config-standard', 'stylelint-order'],
-      'scripts' => ['lint-css', 'lint-fix-css'],
-    ],
-    'cspell' => [
-      'dev' => ['cspell'],
-      'scripts' => ['lint-spell'],
-    ],
-    'jest' => [
-      'dev' => ['jest', 'jest-environment-jsdom'],
-      'scripts' => ['test'],
-    ],
-  ];
-}
-
-/**
- * Rebuild an aggregate npm script from its surviving sub-scripts.
- *
- * @param array<string, mixed> $scripts
- *   The 'scripts' map.
- * @param string $name
- *   The aggregate script name (e.g. 'lint').
- * @param array<string> $parts
- *   The sub-script names the aggregate chains (e.g. 'lint-js', 'lint-css').
- *
- * @return array<string, mixed>
- *   The updated 'scripts' map.
- */
-function rebuild_npm_chain(array $scripts, string $name, array $parts): array {
-  $surviving = array_values(array_filter($parts, static fn(string $part): bool => isset($scripts[$part])));
-
-  if ($surviving === []) {
-    unset($scripts[$name]);
-
-    return $scripts;
-  }
-
-  $scripts[$name] = implode(' && ', array_map(static fn(string $part): string => 'npm run ' . $part, $surviving));
-
-  return $scripts;
+function npm_tools(): array {
+  return ['eslint', 'stylelint', 'cspell', 'jest'];
 }
 
 /**
@@ -3265,203 +2833,6 @@ function remove_special_comments(): void {
 }
 
 /**
- * Deduplicate and sort '.cspell-project-words.txt' after bulk replacements.
- *
- * The file lists the scaffold placeholders (alexskrypnyk, yournamespace,
- * yourproject), and the global rename in 'process_internal()' rewrites each
- * of them to the extension machine name.
- */
-function normalize_cspell_words(): void {
-  $words = read_cspell_project_words();
-
-  if ($words === NULL) {
-    return;
-  }
-
-  write_cspell_project_words($words);
-}
-
-/**
- * Remove the paths inside '.eddy' from the CSpell `ignorePaths`.
- *
- * A generated project has no '.eddy' directory, so these paths ignore
- * nothing there.
- */
-function remove_cspell_eddy_paths(): void {
-  $config = read_json_file('.cspell.json');
-  $paths = $config['ignorePaths'] ?? NULL;
-
-  if ($config === NULL || !is_array($paths)) {
-    return;
-  }
-
-  $kept = array_values(array_filter($paths, static fn(mixed $path): bool => !is_string($path) || preg_match('#^/?\.eddy(/|$)#', $path) !== 1));
-
-  if (count($kept) === count($paths)) {
-    return;
-  }
-
-  $config['ignorePaths'] = $kept;
-
-  write_json_file('.cspell.json', $config);
-}
-
-/**
- * List the CSpell words of the tools to remove.
- *
- * @param array<string> $tools_remove
- *   The machine names of the tools to remove.
- *
- * @return list<string>
- *   The 'cspell_words' of the tools and of the tools that go with them.
- */
-function tool_cspell_words(array $tools_remove): array {
-  $specs = tool_specs();
-  $words = [];
-
-  foreach (add_dependent_tools($tools_remove) as $tool) {
-    $words = [...$words, ...($specs[$tool]['cspell_words'] ?? [])];
-  }
-
-  return $words;
-}
-
-/**
- * List the CSpell words of the extension types to remove.
- *
- * @param array<string> $types
- *   The extension types to remove.
- *
- * @return list<string>
- *   The 'cspell_words' of the types.
- */
-function extension_type_cspell_words(array $types): array {
-  $specs = extension_type_specs();
-  $words = [];
-
-  foreach ($types as $type) {
-    $words = [...$words, ...($specs[$type]['cspell_words'] ?? [])];
-  }
-
-  return $words;
-}
-
-/**
- * Remove words from '.cspell-project-words.txt' that no file uses.
- *
- * A word stays while a project file still uses it, such as a word in the
- * extension name or in a kept 'install.php'.
- *
- * @param array<string> $words
- *   The words to remove once unused.
- */
-function remove_unused_cspell_words(array $words): void {
-  $cspell_words = read_cspell_project_words();
-
-  if ($cspell_words === NULL || $words === []) {
-    return;
-  }
-
-  $used = [];
-
-  foreach (get_files() as $file) {
-    if (basename($file) !== CSPELL_PROJECT_WORDS_FILE) {
-      $used += cspell_text_words((string) file_get_contents($file));
-    }
-  }
-
-  $unused = array_diff(array_map(strtolower(...), $words), array_keys($used));
-  $kept = array_values(array_filter($cspell_words, static fn(string $word): bool => !in_array(strtolower($word), $unused, TRUE)));
-
-  if ($kept === $cspell_words) {
-    return;
-  }
-
-  write_cspell_project_words($kept);
-}
-
-/**
- * Read the words of '.cspell-project-words.txt'.
- *
- * Blank lines and lines that start with '#' hold no word, as CSpell reads
- * the file.
- *
- * @return list<string>|null
- *   The words, or NULL when the file is missing.
- */
-function read_cspell_project_words(): ?array {
-  if (!file_exists(CSPELL_PROJECT_WORDS_FILE)) {
-    return NULL;
-  }
-
-  $raw = file_get_contents(CSPELL_PROJECT_WORDS_FILE);
-
-  if ($raw === FALSE) {
-    // @codeCoverageIgnoreStart
-    return NULL;
-    // @codeCoverageIgnoreEnd
-  }
-
-  $words = [];
-
-  foreach (explode("\n", $raw) as $line) {
-    $line = trim($line);
-
-    if ($line === '' || str_starts_with($line, '#')) {
-      continue;
-    }
-
-    $words[] = $line;
-  }
-
-  return $words;
-}
-
-/**
- * Write words to '.cspell-project-words.txt', 1 per line.
- *
- * The words are lowercased, deduplicated and sorted byte by byte, the order
- * of the word list that the gitlab_templates CSpell job writes, so that list
- * can replace the file as it is.
- *
- * @param array<string> $words
- *   The words.
- */
-function write_cspell_project_words(array $words): void {
-  $words = array_values(array_unique(array_map(strtolower(...), $words)));
-  sort($words, SORT_STRING);
-
-  file_put_contents(CSPELL_PROJECT_WORDS_FILE, $words === [] ? '' : implode("\n", $words) . "\n");
-}
-
-/**
- * List the words of a text that CSpell may check.
- *
- * Each run of letters counts whole and split at its camel case boundaries, in
- * lower case, so the list holds every word of letters alone that CSpell
- * checks in the text.
- *
- * @param string $text
- *   The text.
- *
- * @return array<string, true>
- *   The words, as keys.
- */
-function cspell_text_words(string $text): array {
-  $words = [];
-
-  foreach (preg_split('/[^A-Za-z]+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $run) {
-    $words[strtolower($run)] = TRUE;
-
-    foreach (preg_split('/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', $run, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
-      $words[strtolower($part)] = TRUE;
-    }
-  }
-
-  return $words;
-}
-
-/**
  * Get all non-binary template files in the project.
  *
  * A path that 'is_template_path()' rejects is skipped, and so is everything
@@ -3529,6 +2900,7 @@ function scaffold_paths(): array {
     'RELEASING.md',
     'SECURITY.md',
     'logo.svg',
+    'scripts/.eddy-tooling-version',
   ];
 }
 

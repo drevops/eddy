@@ -22,11 +22,11 @@
  - `LOGIN_QRCODE` - Set to `1` to also render the `login` link as a terminal QR code (needs `qrencode`)
  - `GITHUB_TOKEN` - GitHub API token to avoid rate limits
  - `DEBUG` - Set to `1` to stream the full output of the underlying commands (Composer, npm, Drush). By default this output is suppressed and shown only when a command fails
-@@ -112,7 +109,6 @@
- - **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+@@ -114,7 +111,6 @@
+ - **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
  - **Rector**: Automated refactoring and deprecation fixes
  - **Twig CS Fixer**: Twig template formatting
 -- **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
- - **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
- - **Stylelint**: CSS linting (config at `.stylelintrc.js`)
+ - **ESLint**: JavaScript linting with Prettier formatting
+ - **Stylelint**: CSS linting
  

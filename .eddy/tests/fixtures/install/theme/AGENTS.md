@@ -18,7 +18,7 @@
 +- `tests/src/` - PHPUnit tests (Unit/, FunctionalJavascript/)
  - `build/` - Assembled Drupal codebase (symlinked extension)
  - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
- - `scripts/eddy-tooling` - Installs the tooling package into `vendor/` from the constraint in `composer.dev.json`. The command wrappers and CI run it before the tooling commands
+ - `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and records the newest release there when the file is missing. The command wrappers and CI run it before the tooling commands
 @@ -75,10 +74,10 @@
  
  ## Architecture
@@ -43,7 +43,7 @@
  3. Check standards: `ahoy lint`
  4. Run tests: `ahoy test`
  5. Access site at the URL that `ahoy info` reports
-@@ -133,7 +132,7 @@
+@@ -135,7 +134,7 @@
  ## Important Notes
  
  - The `build/` directory contains the assembled Drupal site

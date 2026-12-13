@@ -8,7 +8,7 @@ This guide is for developers working on this extension. Follow it to build a loc
    - PHP with SQLite support
    - Composer
 <!-- #;< DEV_NPM -->
-   - Node.js with npm, for the packages in `package.json`
+   - Node.js with npm, for the JavaScript tools that the build installs
 <!-- #;> DEV_NPM -->
 <!-- #;< DEV_MAKEFILE -->
    - Make
@@ -52,7 +52,7 @@ The build runs in 3 stages: it assembles the codebase, starts the PHP server and
 
 Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-`scripts/eddy-tooling` installs the newest release that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows. It runs Composer again only in these cases:
+`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. When the file is missing, it installs the newest release and records its constraint there, such as `~1.4.0`. Commit the file, or every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
 
 - The constraint changes.
 - The patches declared for the package change, or a local patch file changes.
@@ -98,7 +98,7 @@ To reinstall the Drupal site without assembling the codebase again, run `vendor/
 
 ### Drupal versions
 
-The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
+The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to the newest Drupal major in the `core_version_requirement` of the `.info.yml` file that has a stable release.
 
 To build another Drupal version, set `DRUPAL_VERSION` when you run the build:
 <!-- #;< DEV_MAKEFILE -->
@@ -162,7 +162,7 @@ Every other dependency installs its most stable release that supports that core 
 
 ### Patching dependencies
 
-The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.dev.json` or `composer.json`. Keep local patch files in the `patches` directory and reference them from `composer.dev.json` by their path:
+The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.json`, or of a `composer.dev.json` in the project root. Keep local patch files in the `patches` directory and reference them by their path:
 
 ```json
 "extra": {
@@ -242,7 +242,7 @@ With XDebug on, every request starts a debug session, so a browser extension tha
 ## Coding standards
 
 <!-- #;< DEV_LINT -->
-The following tools check the codebase, each with its configuration file in the root of the project:
+The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run the build again. A file in the project root replaces the tooling's copy as a whole:
 <!-- #;> DEV_LINT -->
 <!-- #;< DEV_PHPCS -->
 - PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
@@ -295,13 +295,15 @@ vendor/bin/rector --clear-cache --dry-run
 #;< DEV_TWIGCS
 vendor/bin/twig-cs-fixer
 #;> DEV_TWIGCS
-#;< DEV_NODEJS_LINT
-npm run lint
-#;> DEV_NODEJS_LINT
+#;< DEV_ESLINT
+npm run lint-js
+#;> DEV_ESLINT
+#;< DEV_STYLELINT
+npm run lint-css
+#;> DEV_STYLELINT
 #;< DEV_CSPELL
 cd ..
-npm ci --ignore-scripts
-npm run lint-spell
+vendor/bin/eddy-lint-spell
 #;> DEV_CSPELL
 ```
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
@@ -334,9 +336,12 @@ vendor/bin/phpcbf
 #;< DEV_TWIGCS
 vendor/bin/twig-cs-fixer --no-cache --fix
 #;> DEV_TWIGCS
-#;< DEV_NODEJS_LINT
-npm run lint-fix
-#;> DEV_NODEJS_LINT
+#;< DEV_ESLINT
+npm run lint-fix-js
+#;> DEV_ESLINT
+#;< DEV_STYLELINT
+npm run lint-fix-css
+#;> DEV_STYLELINT
 cd ..
 ```
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
@@ -442,7 +447,7 @@ cd ..
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
 <!-- #;< DEV_PHPUNIT -->
 
-The PHPUnit tests live in the `tests/src` directory. The `phpunit.xml` file configures PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run.
+The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
 
 To run 1 test suite:
 <!-- #;< DEV_MAKEFILE -->

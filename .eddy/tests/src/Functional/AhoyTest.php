@@ -55,7 +55,6 @@ final class AhoyTest extends ToolingTestCase {
     $this->assertTrue(self::webserverPortAccepts($port), 'The webserver listens on the discovered port.');
 
     // No Drupal release that the build supports runs on PHP 7.4.
-    $manifest = File::read(self::$sut . '/composer.dev.json');
     $this->setPlatformPhp('7.4.0');
 
     $this->processRun('ahoy', ['build'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
@@ -66,7 +65,8 @@ final class AhoyTest extends ToolingTestCase {
     $this->assertTrue(self::webserverPortAccepts($port), 'A failed check leaves the webserver running.');
     $this->assertFileExists(self::$sut . '/build/web/index.html', 'A failed check leaves the build directory as it is.');
 
-    File::dump(self::$sut . '/composer.dev.json', $manifest);
+    // The scaffold has no 'composer.dev.json' of its own.
+    File::remove(self::$sut . '/composer.dev.json');
 
     $this->assertResetStopsProject($port);
 

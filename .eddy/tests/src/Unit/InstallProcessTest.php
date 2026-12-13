@@ -115,9 +115,30 @@ final class InstallProcessTest extends UnitTestCase {
       'CONTRIBUTING.md',
       'RELEASING.md',
       'SECURITY.md',
-      '.npmrc',
+      'scripts/eddy-tooling',
       '.github/workflows/audit.yml',
       'install.php',
+    ];
+
+    // The tooling supplies these files, so no project keeps them.
+    $tooling_files = [
+      '.cspell.json',
+      '.eslintignore',
+      '.eslintrc.json',
+      '.npmrc',
+      '.prettierignore',
+      '.prettierrc.json',
+      '.stylelintrc.js',
+      '.twig-cs-fixer.php',
+      'composer.dev.json',
+      'jest.config.js',
+      'package-lock.json',
+      'package.json',
+      'phpcs.xml',
+      'phpstan.neon',
+      'phpunit.d10.xml',
+      'phpunit.xml',
+      'rector.php',
     ];
 
     $module_not_exists = [
@@ -138,6 +159,7 @@ final class InstallProcessTest extends UnitTestCase {
       '.github/CODEOWNERS',
       '.github/workflows/eddy-test.yml',
       '.eddy',
+      ...$tooling_files,
     ];
 
     yield 'module, gha, ahoy' => [
@@ -182,6 +204,7 @@ final class InstallProcessTest extends UnitTestCase {
         'your_extension.module',
         '.circleci',
         'Makefile',
+        ...$tooling_files,
       ],
       self::claudeAllow(['ahoy']),
     ];
@@ -390,26 +413,14 @@ final class InstallProcessTest extends UnitTestCase {
   /**
    * @param array<string> $tools_remove
    * @param array<string> $expected_absent
-   * @param array<string> $expected_composer_dev_absent
-   * @param array<string> $expected_package_json_absent
    * @param array<string> $expected_pipeline_absent
    */
   #[DataProvider('dataProviderProcessRemovesTools')]
-  public function testProcessRemovesTools(array $tools_remove, array $expected_absent, array $expected_composer_dev_absent, array $expected_package_json_absent, array $expected_pipeline_absent): void {
+  public function testProcessRemovesTools(array $tools_remove, array $expected_absent, array $expected_pipeline_absent): void {
     process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE);
 
     foreach ($expected_absent as $path) {
       $this->assertFileDoesNotExist(self::$sut . '/' . $path, 'Expected removed: ' . $path);
-    }
-
-    $composer_dev = File::read(self::$sut . '/composer.dev.json');
-    foreach ($expected_composer_dev_absent as $needle) {
-      $this->assertStringNotContainsString($needle, $composer_dev, 'composer.dev.json should not contain: ' . $needle);
-    }
-
-    $package_json = File::exists(self::$sut . '/package.json') ? File::read(self::$sut . '/package.json') : '';
-    foreach ($expected_package_json_absent as $needle) {
-      $this->assertStringNotContainsString($needle, $package_json, 'package.json should not contain: ' . $needle);
     }
 
     $ahoy = File::read(self::$sut . '/.ahoy.yml');
@@ -426,39 +437,29 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'phpcs' => [
       ['phpcs'],
       ['phpcs.xml'],
-      ['drupal/coder', 'drevops/phpcs-standard', 'phpcompatibility/php-compatibility'],
-      [],
       ['vendor/bin/phpcs', 'vendor/bin/phpcbf'],
     ];
 
     yield 'phpstan' => [
       ['phpstan'],
       ['phpstan.neon'],
-      ['mglaman/phpstan-drupal', 'phpstan/extension-installer'],
-      [],
       ['vendor/bin/phpstan', 'eddy-phpstan-baseline', 'phpstan-baseline'],
     ];
 
     yield 'rector' => [
       ['rector'],
       ['rector.php'],
-      ['palantirnet/drupal-rector'],
-      [],
       ['vendor/bin/rector'],
     ];
 
     yield 'twigcs' => [
       ['twigcs'],
       ['.twig-cs-fixer.php'],
-      ['vincentlanglet/twig-cs-fixer'],
-      [],
       ['vendor/bin/twig-cs-fixer'],
     ];
 
     yield 'sdc_devel' => [
       ['sdc_devel'],
-      [],
-      ['drupal/sdc_devel'],
       [],
       ['eddy-lint-sdc', 'lint-sdc', 'CI_IS_SDC_RUNNER', 'CI_SDC_DEVEL_IGNORE_FAILURE'],
     ];
@@ -466,16 +467,12 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'all php lint tools' => [
       ['phpcs', 'phpstan', 'rector', 'twigcs'],
       ['phpcs.xml', 'phpstan.neon', 'rector.php', '.twig-cs-fixer.php'],
-      ['drupal/coder', 'mglaman/phpstan-drupal', 'palantirnet/drupal-rector', 'vincentlanglet/twig-cs-fixer'],
-      [],
       ['vendor/bin/phpcs', 'vendor/bin/phpcbf', 'vendor/bin/phpstan', 'vendor/bin/rector', 'vendor/bin/twig-cs-fixer'],
     ];
 
     yield 'eslint' => [
       ['eslint'],
       ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore'],
-      ['[web-root]/.eslintrc.json', 'drupal-scaffold'],
-      ['eslint-config-airbnb-base', 'eslint-plugin-prettier', '"prettier"', 'lint-js'],
       [],
     ];
 
@@ -483,39 +480,29 @@ final class InstallProcessTest extends UnitTestCase {
       ['stylelint'],
       ['.stylelintrc.js'],
       [],
-      ['stylelint-config-standard', 'stylelint-order', 'lint-css'],
-      [],
     ];
 
     yield 'cspell' => [
       ['cspell'],
       ['.cspell.json', '.cspell-project-words.txt'],
-      [],
-      ['"cspell"', 'lint-spell'],
       ['npm run lint-spell'],
     ];
 
     yield 'jest' => [
       ['jest'],
       ['jest.config.js', 'js/my_extension.test.js'],
-      [],
-      ['jest-environment-jsdom'],
       ['npm test'],
     ];
 
     yield 'eslint and stylelint' => [
       ['eslint', 'stylelint'],
       ['.eslintrc.json', '.stylelintrc.js'],
-      [],
-      ['"eslint"', '"stylelint"', 'npm run lint-js', 'npm run lint-css'],
       ['Running ESLint', 'NodeJS linters'],
     ];
 
     yield 'all npm tools' => [
       ['eslint', 'stylelint', 'cspell', 'jest'],
       ['.eslintrc.json', '.stylelintrc.js', '.cspell.json', '.cspell-project-words.txt', 'jest.config.js', 'js/my_extension.test.js', 'package.json', 'package-lock.json'],
-      [],
-      [],
       ['Running ESLint', 'NodeJS linters', 'npm run lint-spell', 'npm test', 'Setup Node.js', 'npm ci'],
     ];
 
@@ -524,16 +511,12 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'phpunit' => [
       ['phpunit'],
       ['phpunit.xml', 'phpunit.d10.xml', 'tests'],
-      ['phpunit/phpunit', 'phpspec/prophecy-phpunit', 'mikey179/vfsstream', 'lullabot/mink-selenium2-driver', 'behat/mink'],
-      [],
       ['vendor/bin/phpunit', 'selenium'],
     ];
 
     yield 'functional_javascript' => [
       ['functional_javascript'],
       ['tests/src/FunctionalJavascript'],
-      ['lullabot/mink-selenium2-driver'],
-      [],
       ['selenium', 'functional-javascript'],
     ];
 
@@ -541,15 +524,11 @@ final class InstallProcessTest extends UnitTestCase {
       ['renovate'],
       ['renovate.json'],
       [],
-      [],
-      [],
     ];
 
     yield 'audit' => [
       ['audit'],
       ['.github/workflows/audit.yml'],
-      [],
-      [],
       [],
     ];
 
@@ -557,15 +536,11 @@ final class InstallProcessTest extends UnitTestCase {
       ['release_drafter'],
       ['.github/workflows/draft-release-notes.yml', '.github/release-drafter.yml'],
       [],
-      [],
-      [],
     ];
 
     yield 'assign_author' => [
       ['assign_author'],
       ['.github/workflows/assign-author.yml'],
-      [],
-      [],
       [],
     ];
 
@@ -573,130 +548,7 @@ final class InstallProcessTest extends UnitTestCase {
       ['pr_template'],
       ['.github/PULL_REQUEST_TEMPLATE.md'],
       [],
-      [],
-      [],
     ];
-  }
-
-  /**
-   * Removing a tool removes exactly its 'require-dev' packages.
-   *
-   * @param array<string> $tools_remove
-   * @param array<string> $expected
-   */
-  #[DataProvider('dataProviderProcessRemovesComposerDevPackages')]
-  public function testProcessRemovesComposerDevPackages(array $tools_remove, array $expected): void {
-    $before = self::composerDevPackages();
-
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE);
-
-    $removed = array_values(array_diff($before, self::composerDevPackages()));
-    sort($removed);
-    sort($expected);
-
-    $this->assertSame($expected, $removed);
-  }
-
-  public static function dataProviderProcessRemovesComposerDevPackages(): \Iterator {
-    $phpunit = [
-      'phpunit/phpunit',
-      'phpspec/prophecy-phpunit',
-      'mikey179/vfsstream',
-      'behat/mink',
-      'behat/mink-browserkit-driver',
-      'symfony/browser-kit',
-      'symfony/css-selector',
-      'symfony/dom-crawler',
-    ];
-
-    yield 'no tool' => [[], []];
-    yield 'functional_javascript' => [['functional_javascript'], ['lullabot/mink-selenium2-driver']];
-    yield 'sdc_devel' => [['sdc_devel'], ['drupal/sdc_devel']];
-    yield 'phpunit' => [['phpunit'], [...$phpunit, 'lullabot/mink-selenium2-driver']];
-    yield 'phpunit and functional_javascript' => [['phpunit', 'functional_javascript'], [...$phpunit, 'lullabot/mink-selenium2-driver']];
-  }
-
-  /**
-   * Removing a tool or an extension type removes exactly the CSpell words no
-   * file uses any more.
-   *
-   * @param array<string> $tools_remove
-   * @param array<string> $expected
-   */
-  #[DataProvider('dataProviderProcessRemovesCspellWords')]
-  public function testProcessRemovesCspellWords(array $tools_remove, array $expected, string $name = 'My Extension', bool $keep_script = FALSE, string $type = 'module'): void {
-    if (!$keep_script) {
-      File::remove(self::$sut . '/install.php');
-    }
-
-    $before = self::cspellWords();
-
-    process($name, strtolower(str_replace(' ', '_', $name)), $type, ['10', '11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE);
-
-    // The rename of the extension rewrites these placeholders.
-    $removed = array_values(array_diff($before, self::cspellWords(), ['alexskrypnyk', 'yournamespace', 'yourproject']));
-    sort($removed);
-    sort($expected);
-
-    $this->assertSame($expected, $removed);
-  }
-
-  public static function dataProviderProcessRemovesCspellWords(): \Iterator {
-    $phpcs = ['dealerdirect', 'phpcbf', 'phpcodesniffer', 'phpcompatibility', 'phpcs', 'squiz'];
-    $phpstan = ['jangregor', 'mglaman'];
-    $rector = ['palantirnet'];
-    $twigcs = ['twigcsfixer', 'vincentlanglet'];
-    $phpunit = ['behat', 'browserkit', 'codecov', 'mikey', 'phpspec', 'vfsstream'];
-    $functional_javascript = ['chromedriver', 'headful', 'lullabot', 'webdriver'];
-    $renovate = ['renovatebot'];
-    $audit = ['sarif', 'semgrep'];
-    $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
-
-    yield 'no tool' => [[], []];
-    yield 'phpcs' => [['phpcs'], $phpcs];
-    yield 'phpstan' => [['phpstan'], $phpstan];
-    yield 'rector' => [['rector'], $rector];
-    yield 'twigcs' => [['twigcs'], $twigcs];
-    yield 'npm tools but CSpell' => [['eslint', 'stylelint', 'jest'], []];
-    yield 'functional_javascript' => [['functional_javascript'], $functional_javascript];
-    yield 'phpunit' => [['phpunit'], [...$phpunit, ...$functional_javascript]];
-    yield 'renovate' => [['renovate'], $renovate];
-    yield 'audit' => [['audit'], $audit];
-    yield 'every tool but CSpell' => [$every_tool_but_cspell, [...$phpcs, ...$phpstan, ...$rector, ...$twigcs, ...$phpunit, ...$functional_javascript, ...$renovate, ...$audit]];
-    yield 'word in the extension name' => [['phpunit'], [...array_diff($phpunit, ['behat']), ...$functional_javascript], 'Behat Tools'];
-    yield 'kept install.php' => [['phpunit'], [], 'My Extension', TRUE];
-    yield 'theme' => [[], ['noscript'], 'My Theme', FALSE, 'theme'];
-    yield 'theme without PHPUnit' => [['phpunit'], [...$phpunit, ...$functional_javascript, 'noscript'], 'My Theme', FALSE, 'theme'];
-    yield 'theme, kept install.php' => [[], [], 'My Theme', TRUE, 'theme'];
-  }
-
-  /**
-   * The WebDriver settings in the PHPUnit files follow FunctionalJavascript.
-   *
-   * @param array<string> $tools_remove
-   */
-  #[DataProvider('dataProviderProcessRemovesWebdriverSettings')]
-  public function testProcessRemovesWebdriverSettings(array $tools_remove, bool $expect): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE);
-
-    foreach (['phpunit.xml', 'phpunit.d10.xml'] as $file) {
-      $content = File::read(self::$sut . '/' . $file);
-      $document = new \DOMDocument();
-      $this->assertTrue($document->loadXML($content), $file . ' is not valid XML.');
-
-      $this->assertSame($expect ? 1 : 0, self::countNodes($content, '//php/env[@name="MINK_DRIVER_ARGS_WEBDRIVER"]'), $file . ' MINK_DRIVER_ARGS_WEBDRIVER presence mismatch.');
-      $this->assertSame($expect ? 1 : 0, self::countNodes($content, '//testsuite[@name="functional-javascript"]'), $file . ' functional-javascript suite presence mismatch.');
-      $this->assertSame($expect, stripos($content, 'webdriver') !== FALSE, $file . ' WebDriver text presence mismatch.');
-      // 'BrowserTestBase' reads these for Functional tests too.
-      $this->assertSame(1, self::countNodes($content, '//php/env[@name="MINK_DRIVER_CLASS"]'), $file . ' misses MINK_DRIVER_CLASS.');
-      $this->assertSame(1, self::countNodes($content, '//php/env[@name="MINK_DRIVER_ARGS"]'), $file . ' misses MINK_DRIVER_ARGS.');
-      $this->assertStringNotContainsString('#;', $content, $file . ' keeps a marker line.');
-    }
-  }
-
-  public static function dataProviderProcessRemovesWebdriverSettings(): \Iterator {
-    yield 'FunctionalJavascript' => [[], TRUE];
-    yield 'no FunctionalJavascript' => [['functional_javascript'], FALSE];
   }
 
   /**
@@ -1043,7 +895,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessRendersWrapperText(): \Iterator {
-    $tooling = static fn(string $runners): string => '- `scripts/eddy-tooling` - Installs the tooling package into `vendor/` from the constraint in `composer.dev.json`. ' . $runners . ' before the tooling commands';
+    $tooling = static fn(string $runners): string => '- `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and records the newest release there when the file is missing. ' . $runners . ' before the tooling commands';
     $wrapper_rule = static fn(string $binaries): array => ['When ' . $binaries . ' exposes a command for a task', 'extend the ' . $binaries . ' target'];
 
     yield 'both wrappers' => [
@@ -1255,7 +1107,7 @@ final class InstallProcessTest extends UnitTestCase {
    * A project gets its own release guide and security policy, not Eddy's.
    */
   public function testProcessRendersProjectGuides(): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, 'owner/my_extension');
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension');
 
     $releasing = File::read(self::$sut . '/RELEASING.md');
     $security = File::read(self::$sut . '/SECURITY.md');
@@ -1276,7 +1128,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesScorecardBadge')]
   public function testProcessRemovesScorecardBadge(array $tools_remove, bool $expect): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, [], NULL, 'owner/my_extension');
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, [], 'owner/my_extension');
 
     $readme = File::read(self::$sut . '/README.md');
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
@@ -1329,7 +1181,8 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * The npm manifests and the Node.js lint setup stay while any npm tool does.
+   * The Node.js lint setup stays while any npm tool does, and the tooling
+   * supplies the npm manifests.
    *
    * @param array<string> $tools_remove
    */
@@ -1341,11 +1194,11 @@ final class InstallProcessTest extends UnitTestCase {
     $gitattributes = File::read(self::$sut . '/.gitattributes');
     $editorconfig = File::read(self::$sut . '/.editorconfig');
 
-    $this->assertSame($expect_npm, File::exists(self::$sut . '/package.json'), 'package.json presence mismatch.');
-    $this->assertSame($expect_npm, File::exists(self::$sut . '/package-lock.json'), 'package-lock.json presence mismatch.');
-    $this->assertSame($expect_npm, File::exists(self::$sut . '/.npmrc'), '.npmrc presence mismatch.');
+    $this->assertFileDoesNotExist(self::$sut . '/package.json');
+    $this->assertFileDoesNotExist(self::$sut . '/package-lock.json');
+    $this->assertFileDoesNotExist(self::$sut . '/.npmrc');
     $this->assertSame($expect_npm, str_contains($workflow, '- name: Setup Node.js'), 'test.yml Node.js setup presence mismatch.');
-    $this->assertSame($expect_npm, str_contains($workflow, 'run: npm ci --ignore-scripts'), 'test.yml npm install presence mismatch.');
+    $this->assertStringNotContainsString('npm ci', $workflow, 'test.yml installs no npm packages in the project root.');
     $this->assertSame($expect_npm, preg_match('/^package\.json +export-ignore$/m', $gitattributes) === 1, '.gitattributes package.json entry presence mismatch.');
     $this->assertSame($expect_npm, str_contains($editorconfig, '[package.json]'), '.editorconfig package.json section presence mismatch.');
     $this->assertStringNotContainsString("\n\n\n", $editorconfig, '.editorconfig holds a double blank line.');
@@ -1365,12 +1218,13 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * The npm configuration of 'renovate.json' stays while any npm tool does.
+   * No project keeps the npm configuration of 'renovate.json', since the
+   * tooling supplies the npm manifests.
    *
    * @param array<string> $tools_remove
    */
   #[DataProvider('dataProviderProcessRemovesRenovateNpm')]
-  public function testProcessRemovesRenovateNpm(array $tools_remove, bool $expect_npm): void {
+  public function testProcessRemovesRenovateNpm(array $tools_remove): void {
     // The dev container keeps its manager, so only the npm configuration and
     // the image managers can go.
     process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], $tools_remove, FALSE, FALSE, remove_devcontainer: FALSE);
@@ -1381,13 +1235,12 @@ final class InstallProcessTest extends UnitTestCase {
     $rules = $config['packageRules'] ?? NULL;
     $this->assertIsArray($rules);
 
-    $this->assertSame($expect_npm, str_contains($renovate, 'npm'), 'renovate.json npm presence mismatch.');
-    $this->assertSame($expect_npm, array_key_exists('lockFileMaintenance', $config), 'renovate.json lock file maintenance presence mismatch.');
-    $this->assertSame($expect_npm, $config === self::renovateWithoutEddyManagers(), 'renovate.json differs from the template without its image managers only without npm.');
-    $this->assertSame($expect_npm ? ['github-actions', 'npm', 'devcontainer'] : ['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
+    $this->assertStringNotContainsString('npm', $renovate, 'renovate.json holds no npm configuration.');
+    $this->assertArrayNotHasKey('lockFileMaintenance', $config, 'renovate.json holds no lock file maintenance without a lock file.');
+    $this->assertSame(self::renovateForProject(), $config, 'renovate.json differs from the template without its image managers and npm.');
+    $this->assertSame(['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
     $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
-    $this->assertSame($expect_npm, in_array(['matchManagers' => ['npm'], 'matchDepTypes' => ['dependencies'], 'groupName' => 'runtime dependencies', 'groupSlug' => 'runtime', 'automerge' => FALSE], $rules, TRUE), 'renovate.json keeps the runtime dependencies out of automerge while npm stays.');
   }
 
   #[DataProvider('dataProviderProcessRenovateAutomerge')]
@@ -1398,10 +1251,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertIsArray($config);
 
     $this->assertSame($automerge, $config['automerge'] ?? NULL, 'renovate.json automerge mismatch.');
-    $this->assertSame(['automerge' => $automerge] + self::renovateWithoutEddyManagers(), ['automerge' => $automerge] + $config, 'renovate.json differs from the template in more than its automerge.');
-    $lock_file_maintenance = $config['lockFileMaintenance'] ?? NULL;
-    $this->assertIsArray($lock_file_maintenance);
-    $this->assertFalse($lock_file_maintenance['automerge'] ?? NULL, 'renovate.json keeps lock file maintenance out of automerge.');
+    $this->assertSame(['automerge' => $automerge] + self::renovateForProject(), ['automerge' => $automerge] + $config, 'renovate.json differs from the template in more than its automerge.');
     $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
   }
 
@@ -1411,50 +1261,36 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessRemovesRenovateNpm(): \Iterator {
-    yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], FALSE];
-    yield 'every tool but Renovate' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript'], FALSE];
-    yield 'all npm tools but ESLint' => [['stylelint', 'cspell', 'jest'], TRUE];
-    yield 'all npm tools but Stylelint' => [['eslint', 'cspell', 'jest'], TRUE];
-    yield 'all npm tools but CSpell' => [['eslint', 'stylelint', 'jest'], TRUE];
-    yield 'all npm tools but Jest' => [['eslint', 'stylelint', 'cspell'], TRUE];
-    yield 'no npm tool' => [['phpcs', 'phpstan'], TRUE];
-    yield 'no tool' => [[], TRUE];
+    yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest']];
+    yield 'every tool but Renovate' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript']];
+    yield 'all npm tools but ESLint' => [['stylelint', 'cspell', 'jest']];
+    yield 'no npm tool' => [['phpcs', 'phpstan']];
+    yield 'no tool' => [[]];
   }
 
   /**
-   * Read the template's 'renovate.json' without the managers of its image.
+   * Read the template's 'renovate.json' as a project gets it.
    *
    * The 'dockerfile' and 'custom.regex' managers update only the template's
-   * own image, so every project loses them, their package rules and the
-   * custom managers.
+   * own image, and a project has no npm manifests, so every project loses
+   * those managers, their package rules and the custom managers. The managers
+   * left have no lock file, so lock file maintenance goes too.
    *
    * @return array<mixed>
    *   The configuration.
    */
-  protected static function renovateWithoutEddyManagers(): array {
+  protected static function renovateForProject(): array {
     $config = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
     self::assertIsArray($config);
-    $eddy = ['dockerfile', 'custom.regex'];
+    $removed = ['dockerfile', 'custom.regex', 'npm'];
 
-    $other = static fn(mixed $manager): bool => !in_array($manager, $eddy, TRUE);
+    $other = static fn(mixed $manager): bool => !in_array($manager, $removed, TRUE);
 
     $config['enabledManagers'] = array_values(array_filter((array) $config['enabledManagers'], $other));
     $config['packageRules'] = array_values(array_filter((array) $config['packageRules'], static fn(mixed $rule): bool => !is_array($rule) || array_filter((array) ($rule['matchManagers'] ?? ['*']), $other) !== []));
-    unset($config['customManagers']);
+    unset($config['customManagers'], $config['lockFileMaintenance']);
 
     return $config;
-  }
-
-  /**
-   * The 'package.json' description names the extension once.
-   */
-  public function testProcessRendersPackageDescription(): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE);
-
-    $package = json_decode(File::read(self::$sut . '/package.json'), TRUE);
-    $this->assertIsArray($package);
-
-    $this->assertSame('Provides my_extension functionality.', $package['description'] ?? NULL);
   }
 
   /**
@@ -1541,10 +1377,11 @@ final class InstallProcessTest extends UnitTestCase {
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
     $sentence = $expect ? ', and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use' : '. It uses';
 
-    $this->assertSame($expect, File::exists(self::$sut . '/phpunit.d10.xml'), 'phpunit.d10.xml presence mismatch.');
+    // The tooling supplies the PHPUnit configuration of every major.
+    $this->assertFileDoesNotExist(self::$sut . '/phpunit.d10.xml');
     $this->assertSame($expect, preg_match('/^phpunit\.d10\.xml +export-ignore$/m', $gitattributes) === 1, '.gitattributes phpunit.d10.xml entry presence mismatch.');
     $this->assertMatchesRegularExpression('/^phpunit\.xml +export-ignore$/m', $gitattributes, '.gitattributes misses the phpunit.xml entry.');
-    $this->assertStringContainsString('The `phpunit.xml` file configures PHPUnit to run the tests' . $sentence . " Drupal core's bootstrap file", $contributing, 'CONTRIBUTING.md PHPUnit configuration text mismatch.');
+    $this->assertStringContainsString('The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests' . $sentence . " Drupal core's bootstrap file", $contributing, 'CONTRIBUTING.md PHPUnit configuration text mismatch.');
     $this->assertStringNotContainsString('#;', $gitattributes . $contributing, 'A file keeps a marker line.');
 
     if ($expect) {
@@ -1572,14 +1409,11 @@ final class InstallProcessTest extends UnitTestCase {
    * @param array<string> $expected_matrix
    */
   #[DataProvider('dataProviderProcessRendersDrupalVersionText')]
-  public function testProcessRendersDrupalVersionText(array $drupal_versions, string $expected_requirement, string $expected_phpunit_comment, array $expected_matrix): void {
+  public function testProcessRendersDrupalVersionText(array $drupal_versions, string $expected_requirement, array $expected_matrix): void {
     process('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE);
 
     $info = File::read(self::$sut . '/my_extension.info.yml');
     $this->assertSame([$expected_requirement], array_values(preg_grep('/^core_version_requirement:/', explode("\n", $info)) ?: []), 'my_extension.info.yml core_version_requirement mismatch.');
-
-    $phpunit = explode("\n", File::read(self::$sut . '/phpunit.xml'));
-    $this->assertSame($expected_phpunit_comment, $phpunit[1], 'phpunit.xml opening comment mismatch.');
 
     preg_match_all('/^  - (Drupal \d+ on PHP .+)$/m', File::read(self::$sut . '/AGENTS.md'), $matches);
     $this->assertSame($expected_matrix, $matches[1], 'AGENTS.md matrix mismatch.');
@@ -1590,44 +1424,14 @@ final class InstallProcessTest extends UnitTestCase {
     $d11 = 'Drupal 11 on PHP 8.3-8.5';
     $d12 = 'Drupal 12 on PHP 8.5';
 
-    yield 'all majors' => [['10', '11', '12'], 'core_version_requirement: ^10 || ^11 || ^12', '<!-- Drupal 11 and 12 PHPUnit configuration. -->', [$d10, $d11, $d12]];
-    yield 'd10 and d11' => [['10', '11'], 'core_version_requirement: ^10 || ^11', '<!-- Drupal 11 PHPUnit configuration. -->', [$d10, $d11]];
-    yield 'd10 and d12' => [['10', '12'], 'core_version_requirement: ^10 || ^12', '<!-- Drupal 12 PHPUnit configuration. -->', [$d10, $d12]];
-    yield 'd11 and d12' => [['11', '12'], 'core_version_requirement: ^11 || ^12', '<!-- Drupal 11 and 12 PHPUnit configuration. -->', [$d11, $d12]];
-    yield 'd10 only' => [['10'], 'core_version_requirement: ^10', '<!-- PHPUnit configuration. -->', [$d10]];
-    yield 'd11 only' => [['11'], 'core_version_requirement: ^11', '<!-- Drupal 11 PHPUnit configuration. -->', [$d11]];
-    yield 'd12 only' => [['12'], 'core_version_requirement: ^12', '<!-- Drupal 12 PHPUnit configuration. -->', [$d12]];
-    yield 'unordered selection' => [['12', '10'], 'core_version_requirement: ^10 || ^12', '<!-- Drupal 12 PHPUnit configuration. -->', [$d10, $d12]];
-  }
-
-  /**
-   * The local build default is the highest selected major with a stable
-   * release.
-   *
-   * @param array<string> $drupal_versions
-   */
-  #[DataProvider('dataProviderProcessSetsBuildDefault')]
-  public function testProcessSetsBuildDefault(array $drupal_versions, string $expected_default): void {
-    process('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE);
-
-    $content = File::read(self::$sut . '/composer.dev.json');
-    $config = json_decode($content, TRUE);
-    $this->assertIsArray($config);
-    /** @var array{'require-dev'?: array<string, string>, extra?: array{eddy?: array{'drupal-version'?: string}}} $config */
-
-    $this->assertSame($expected_default, $config['extra']['eddy']['drupal-version'] ?? NULL);
-    $this->assertArrayHasKey('drevops/eddy-tooling', $config['require-dev'] ?? [], 'The tooling constraint is kept.');
-    $this->assertStringContainsString('"patches": {}', $content, 'The empty patches map stays a JSON object.');
-  }
-
-  public static function dataProviderProcessSetsBuildDefault(): \Iterator {
-    yield 'd12 only keeps 12' => [['12'], '12'];
-    yield 'd11 and d12 keep 12' => [['11', '12'], '12'];
-    yield 'all majors keep 12' => [['10', '11', '12'], '12'];
-    yield 'd10 and d12 keep 12' => [['12', '10'], '12'];
-    yield 'd10 and d11 narrow to 11' => [['10', '11'], '11'];
-    yield 'd11 only narrows to 11' => [['11'], '11'];
-    yield 'd10 only narrows to 10' => [['10'], '10'];
+    yield 'all majors' => [['10', '11', '12'], 'core_version_requirement: ^10 || ^11 || ^12', [$d10, $d11, $d12]];
+    yield 'd10 and d11' => [['10', '11'], 'core_version_requirement: ^10 || ^11', [$d10, $d11]];
+    yield 'd10 and d12' => [['10', '12'], 'core_version_requirement: ^10 || ^12', [$d10, $d12]];
+    yield 'd11 and d12' => [['11', '12'], 'core_version_requirement: ^11 || ^12', [$d11, $d12]];
+    yield 'd10 only' => [['10'], 'core_version_requirement: ^10', [$d10]];
+    yield 'd11 only' => [['11'], 'core_version_requirement: ^11', [$d11]];
+    yield 'd12 only' => [['12'], 'core_version_requirement: ^12', [$d12]];
+    yield 'unordered selection' => [['12', '10'], 'core_version_requirement: ^10 || ^12', [$d10, $d12]];
   }
 
   /**
@@ -1698,7 +1502,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersGithubRepository')]
   public function testProcessRendersGithubRepository(?string $repository, string $expected): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, $repository);
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], $repository);
 
     $readme = File::read(self::$sut . '/README.md');
 
@@ -1725,7 +1529,7 @@ final class InstallProcessTest extends UnitTestCase {
     self::gitRun(self::$sut, ['init']);
     self::gitRun(self::$sut, ['remote', 'add', 'origin', 'git@github.com:acme/widget.git']);
 
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], NULL, $repository);
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], $repository);
 
     $this->assertFileContainsString(self::$sut . '/README.md', 'https://github.com/' . $expected . '/actions/workflows/test.yml');
   }
@@ -1835,7 +1639,9 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessNamesOwnCustomDirectory(): \Iterator {
-    $configs = ['.twig-cs-fixer.php', 'AGENTS.md', 'CONTRIBUTING.md', 'jest.config.js', 'package.json', 'phpcs.xml', 'phpstan.neon', 'phpunit.d10.xml', 'phpunit.xml', 'rector.php'];
+    // The tooling supplies the tool configuration, which it renders for the
+    // extension type when it assembles the build.
+    $configs = ['AGENTS.md', 'CONTRIBUTING.md'];
     $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'module' => ['module', [], $configs];
@@ -1845,29 +1651,15 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * The template version, when known, is recorded next to the build default.
+   * A generated project keeps no 'composer.dev.json' and no tooling version
+   * file, which the first run of 'scripts/eddy-tooling' writes.
    */
-  #[DataProvider('dataProviderProcessRecordsVersion')]
-  public function testProcessRecordsVersion(?string $version): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, [], $version);
+  public function testProcessLeavesToolingVersionToInstaller(): void {
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE);
 
-    $config = json_decode(File::read(self::$sut . '/composer.dev.json'), TRUE);
-    $this->assertIsArray($config);
-    /** @var array{extra?: array{eddy?: array<string, string>}} $config */
-
-    $expected = ['drupal-version' => '11'];
-
-    if ($version !== NULL) {
-      $expected['version'] = $version;
-    }
-
-    $this->assertSame($expected, $config['extra']['eddy'] ?? NULL);
-  }
-
-  public static function dataProviderProcessRecordsVersion(): \Iterator {
-    yield 'release' => ['5.0.0'];
-    yield 'commit after a release' => ['5.0.0-3-g1a2b3c4'];
-    yield 'unknown' => [NULL];
+    $this->assertFileDoesNotExist(self::$sut . '/composer.dev.json');
+    $this->assertFileDoesNotExist(self::$sut . '/scripts/.eddy-tooling-version');
+    $this->assertFileExists(self::$sut . '/scripts/eddy-tooling');
   }
 
   /**
@@ -1969,32 +1761,6 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * Read the 'require-dev' package names of the SUT 'composer.dev.json'.
-   *
-   * @return array<int, string>
-   *   The package names.
-   */
-  protected static function composerDevPackages(): array {
-    $config = json_decode(File::read(self::$sut . '/composer.dev.json'), TRUE);
-    $packages = is_array($config) ? $config['require-dev'] ?? NULL : NULL;
-    self::assertIsArray($packages);
-
-    return array_map(strval(...), array_keys($packages));
-  }
-
-  /**
-   * Read the words of the SUT '.cspell-project-words.txt'.
-   *
-   * @return array<int, string>
-   *   The words, in lower case.
-   */
-  protected static function cspellWords(): array {
-    $words = array_filter(explode("\n", File::read(self::$sut . '/.cspell-project-words.txt')), static fn(string $word): bool => $word !== '');
-
-    return array_values(array_map(strtolower(...), $words));
-  }
-
-  /**
    * Read the lines of the SUT 'install.php' that hold '#;'.
    *
    * @return array<int, string>
@@ -2004,26 +1770,6 @@ final class InstallProcessTest extends UnitTestCase {
     $lines = explode("\n", File::read(self::$sut . '/install.php'));
 
     return array_values(preg_grep('/#;/', $lines) ?: []);
-  }
-
-  /**
-   * Count the nodes that an XPath expression selects in an XML document.
-   *
-   * @param string $xml
-   *   The XML document.
-   * @param string $expression
-   *   The expression.
-   *
-   * @return int
-   *   The number of nodes.
-   */
-  protected static function countNodes(string $xml, string $expression): int {
-    $document = new \DOMDocument();
-    $document->loadXML($xml);
-    $nodes = (new \DOMXPath($document))->query($expression);
-    self::assertInstanceOf(\DOMNodeList::class, $nodes);
-
-    return $nodes->length;
   }
 
 }

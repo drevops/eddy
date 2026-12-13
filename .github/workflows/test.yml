@@ -54,21 +54,15 @@ jobs:
           persist-credentials: false
       #;< DEV_NPM
 
+      # The tooling supplies the npm lock file, and the version file may be
+      # missing, so 'scripts/eddy-tooling' keys the cache.
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: ${{ github.event_name == 'push' && 'npm' || '' }}
-
-      - name: Install Node.js dependencies
-        run: npm ci --ignore-scripts
+          cache-dependency-path: scripts/eddy-tooling
       #;> DEV_NPM
-
-      #;< DEV_CSPELL
-      - name: Lint code with CSpell
-        run: npm run lint-spell
-        continue-on-error: ${{ vars.CI_CSPELL_IGNORE_FAILURE == '1' }}
-      #;> DEV_CSPELL
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -90,7 +84,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'composer.dev.json') }}
+          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
@@ -102,6 +96,12 @@ jobs:
         run: vendor/bin/eddy-assemble
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      #;< DEV_CSPELL
+      - name: Lint code with CSpell
+        run: vendor/bin/eddy-lint-spell
+        continue-on-error: ${{ vars.CI_CSPELL_IGNORE_FAILURE == '1' }}
+      #;> DEV_CSPELL
 
       #;< DEV_PHPCS
       - name: Lint code with PHPCS
@@ -135,7 +135,13 @@ jobs:
       - name: Lint code with NodeJS linters
         if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}
         working-directory: build
-        run: npm run lint
+        run: |
+          #;< DEV_ESLINT
+          npm run lint-js
+          #;> DEV_ESLINT
+          #;< DEV_STYLELINT
+          npm run lint-css
+          #;> DEV_STYLELINT
         continue-on-error: ${{ vars.CI_NODEJS_LINT_IGNORE_FAILURE == '1' }}
       #;> DEV_NODEJS_LINT
 
@@ -297,7 +303,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'composer.dev.json') }}
+          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling

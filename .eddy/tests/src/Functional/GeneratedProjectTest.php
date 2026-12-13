@@ -43,9 +43,22 @@ final class GeneratedProjectTest extends ToolingTestCase {
 
     $this->installTooling();
 
+    foreach (['phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'package.json', 'composer.dev.json'] as $file) {
+      $this->assertFileDoesNotExist(self::$sut . '/' . $file, 'The tooling supplies ' . $file . '.');
+    }
+
+    $this->processRun('php', ['vendor/bin/eddy-eject', 'phpcs.xml'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $override = str_replace('</ruleset>', "    <exclude-pattern>*/project-override/*</exclude-pattern>\n</ruleset>", File::read(self::$sut . '/phpcs.xml'));
+    File::dump(self::$sut . '/phpcs.xml', $override);
+
     $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
+    $this->assertProcessAnyOutputContains('Used the project copy of phpcs.xml.');
+    $this->assertSame($override, File::read(self::$sut . '/build/phpcs.xml'), 'The project copy replaces the tooling copy.');
+    $this->assertFalse(is_link(self::$sut . '/build/phpcs.xml'), 'The build holds a copy of the project file.');
+    $this->assertFileExists(self::$sut . '/build/phpstan.neon', 'The tooling copy serves a file that the project does not have.');
 
     $extension_dir = self::$sut . '/build/web/' . ($type === 'theme' ? 'themes' : 'modules') . '/custom/force_crystal';
     $other_custom_dir = self::$sut . '/build/web/' . ($type === 'theme' ? 'modules' : 'themes') . '/custom';
@@ -84,18 +97,13 @@ final class GeneratedProjectTest extends ToolingTestCase {
   }
 
   /**
-   * Install the in-tree tooling as the release the project requires.
+   * Install the in-tree tooling as the newest release.
    *
    * 'install.php' removes '.eddy', so the generated project installs the
    * tooling from a release, as every project created from the template does.
    */
   protected function installTooling(): void {
-    $manifest = json_decode(File::read(self::$sut . '/composer.dev.json'), TRUE);
-    $this->assertIsArray($manifest);
-    $require_dev = $manifest['require-dev'] ?? NULL;
-    $this->assertIsArray($require_dev);
-    $constraint = $require_dev['drevops/eddy-tooling'] ?? NULL;
-    $this->assertIsString($constraint);
+    $constraint = self::toolingConstraint();
 
     if (preg_match('/\d+(?:\.\d+)*/', $constraint, $matches) !== 1) {
       $this->fail(sprintf('The tooling constraint "%s" names no version.', $constraint));

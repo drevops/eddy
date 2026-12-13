@@ -9,9 +9,14 @@
  * build's own Composer install. This script installs the package into the
  * project-root 'vendor/' directory, with its commands in 'vendor/bin/eddy-*'.
  *
- * The version constraint and the patches for the package are read from
- * 'composer.dev.json' and written to the 'vendor/eddy-tooling.json' manifest,
- * together with a checksum of each local patch file. Composer runs from the
+ * The package installs from the releases that the constraint in
+ * 'scripts/.eddy-tooling-version' allows. Without a constraint there, the
+ * newest stable release installs, and the file records '~X.Y.Z' of that
+ * release, so later runs keep its minor version. A project's
+ * 'composer.dev.json' can
+ * declare patches for the package in 'extra.patches'. The constraint and the
+ * patches are written to the 'vendor/eddy-tooling.json' manifest, together
+ * with a checksum of each local patch file. Composer runs from the
  * project root, so local patch paths resolve against it. The install is
  * skipped while the manifest is unchanged and every command of the installed
  * package is in 'vendor/bin'. An install prints the version that Composer
@@ -30,6 +35,16 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\ToolingInstaller;
 
 const PACKAGE = 'drevops/eddy-tooling';
+
+/**
+ * The file that holds the constraint of the releases the project installs.
+ */
+const VERSION_FILE = 'scripts/.eddy-tooling-version';
+
+/**
+ * The constraint that installs the newest stable release.
+ */
+const LATEST = '*';
 
 const PACKAGE_DIR = 'vendor/drevops/eddy-tooling';
 
@@ -56,13 +71,14 @@ function main(): int {
     return 1;
   }
 
-  $encoded = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+  $encoded = encode($manifest);
 
   if (is_current($encoded)) {
     return 0;
   }
 
-  info(sprintf('Installing %s %s.', PACKAGE, $manifest['require'][PACKAGE]));
+  $constraint = $manifest['require'][PACKAGE];
+  info($constraint === LATEST ? sprintf('Installing the newest release of %s.', PACKAGE) : sprintf('Installing %s %s.', PACKAGE, $constraint));
 
   // Composer keeps an installed package whose version is unchanged, even when
   // its patches changed, and keeps an existing bin proxy, so the previous
@@ -101,7 +117,55 @@ function main(): int {
   $version = installed_version();
   pass($version === NULL ? sprintf('Installed %s.', PACKAGE) : sprintf('Installed %s %s.', PACKAGE, $version));
 
+  return $constraint === LATEST ? pin($manifest, $version) : 0;
+}
+
+/**
+ * Record the installed release in the version file and the manifest.
+ *
+ * The manifest takes the recorded constraint too, so the next run finds the
+ * install current.
+ *
+ * @param array{require: array<string, string>, repositories?: list<array<string, string>>, config?: array<string, mixed>, extra?: array<string, mixed>} $manifest
+ *   The manifest that installed the newest release.
+ * @param string|null $version
+ *   The version that Composer installed.
+ *
+ * @return int
+ *   The exit code.
+ */
+function pin(array $manifest, ?string $version): int {
+  if ($version === NULL || preg_match('/^v?(\d+\.\d+\.\d+)$/', $version, $matches) !== 1) {
+    fail(sprintf('Unable to record the installed release of %s in %s.', PACKAGE, VERSION_FILE));
+
+    return 1;
+  }
+
+  $constraint = '~' . $matches[1];
+  $manifest['require'][PACKAGE] = $constraint;
+
+  if (@file_put_contents(VERSION_FILE, $constraint . "\n") === FALSE || @file_put_contents(MANIFEST, encode($manifest)) === FALSE) {
+    fail(sprintf('Unable to record the installed release of %s in %s.', PACKAGE, VERSION_FILE));
+
+    return 1;
+  }
+
+  pass(sprintf('Recorded %s in %s. Commit it to keep this release.', $constraint, VERSION_FILE));
+
   return 0;
+}
+
+/**
+ * Encode the manifest as Composer reads it.
+ *
+ * @param array<string, mixed> $manifest
+ *   The manifest.
+ *
+ * @return string
+ *   The JSON of the manifest.
+ */
+function encode(array $manifest): string {
+  return json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
 }
 
 /**
@@ -131,27 +195,23 @@ function installed_version(): ?string {
  * Build the Composer manifest that installs the package.
  *
  * @return array{require: array<string, string>, repositories?: list<array<string, string>>, config?: array<string, mixed>, extra?: array<string, mixed>}|null
- *   The manifest, or NULL when 'composer.dev.json' does not declare a version
- *   constraint for the package.
+ *   The manifest, or NULL when 'composer.dev.json' exists but can't be read.
  */
 function manifest(): ?array {
-  $dev = json_decode((string) @file_get_contents(DEV_MANIFEST), TRUE);
+  $constraint = trim((string) @file_get_contents(VERSION_FILE));
+  $dev = [];
 
-  if (!is_array($dev)) {
-    fail(sprintf('Unable to read %s.', DEV_MANIFEST));
+  if (file_exists(DEV_MANIFEST)) {
+    $dev = json_decode((string) @file_get_contents(DEV_MANIFEST), TRUE);
 
-    return NULL;
+    if (!is_array($dev)) {
+      fail(sprintf('Unable to read %s.', DEV_MANIFEST));
+
+      return NULL;
+    }
   }
 
-  $constraint = json_value($dev, 'require-dev', PACKAGE);
-
-  if (!is_string($constraint) || $constraint === '') {
-    fail(sprintf('%s does not require %s in "require-dev".', DEV_MANIFEST, PACKAGE));
-
-    return NULL;
-  }
-
-  $manifest = ['require' => [PACKAGE => $constraint]];
+  $manifest = ['require' => [PACKAGE => $constraint === '' ? LATEST : $constraint]];
 
   $patches = json_value($dev, 'extra', 'patches', PACKAGE);
 

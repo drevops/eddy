@@ -80,7 +80,7 @@ Follow the manual steps in [Update your extension](README.mdx#update-by-hand), w
 - Before you copy the new files in, delete whichever of these your project has: `.devtools/`, `.circleci/`, `phpmd.xml`, `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh`, `scripts/stop-cloudflared.sh` and `.claude/skills/update-consumer-drupal-extension-scaffold/`. This replaces the comparison that finds the template files the new release dropped, which needs an install of the release your project is on.
 - With `phpmd.xml`, which 4.4.0 to 4.11.x shipped, also remove the `phpmd/phpmd` entry from `composer.dev.json`. Delete the `CI_PHPMD_IGNORE_FAILURE` repository variable too if it exists, because nothing reads it.
 - `scripts/` holds your own hooks, but take `scripts/eddy-tooling` from the release. It's the installer of the tooling package, which 5.x adds.
-- Merge the new `composer.dev.json` into yours, so your own dependencies and patches survive. [`.devtools/` is a package now](#devtools-is-a-package-now) lists the entries 5.x adds.
+- 5.x ships no `composer.dev.json` and no tool configuration file. Keep your own entries in `composer.dev.json`, as [`.devtools/` is a package now](#devtools-is-a-package-now) describes. Delete each configuration file that the [tooling supplies](../development/tooling.mdx#tool-defaults) unless it holds a setting you need: your copy replaces the tooling's.
 
 Then work through [What changed](#what-changed) for the decisions the merge leaves to you.
 
@@ -121,16 +121,10 @@ In 5.x, the scripts ship as the [`drevops/eddy-tooling`](https://github.com/drev
 What to do:
 
 - Delete `.devtools/` and add `scripts/eddy-tooling` from the release.
-- Add the 5.x entries to `composer.dev.json`, next to your own:
-  - `drevops/eddy-tooling` and `cweagans/composer-patches` in `require-dev`, with the constraints from the release's `composer.dev.json`.
-  - `cweagans/composer-patches` in `config.allow-plugins`.
-  - `extra.eddy.drupal-version`, set to the newest Drupal major you build that has a stable release, such as `"11"`. A local build uses it when `DRUPAL_VERSION` isn't set, and Drupal 11 when neither is.
-  - The release's `drush/drush` constraint, which adds Drush 14 for Drupal 12.
-  - `extra.eddy.version`, set to the release you upgrade to, such as `"5.0.0"`. The update skill reads it to find the release your project is on.
-  - When you keep PHPUnit without FunctionalJavascript tests, the Mink packages that Functional tests need in `require-dev`: `behat/mink`, `behat/mink-browserkit-driver`, `symfony/browser-kit`, `symfony/css-selector` and `symfony/dom-crawler`. From 4.16.3, 4.x removed them along with those tests.
+- Keep only your own entries in `composer.dev.json`, or delete the file when none are left. The [tooling package](../development/tooling.mdx#tool-defaults) supplies the standard development dependencies, including `cweagans/composer-patches`, Drush 14 for Drupal 12 and the Mink packages of Functional tests. The first run of `scripts/eddy-tooling` writes the version constraint of the tooling to `scripts/.eddy-tooling-version`, so commit that file.
 - Move each edit you made to `.devtools/`:
   - A project-specific step, such as importing extra configuration after the site is installed, becomes a [lifecycle script](../development/lifecycle-scripts.mdx): `scripts/assemble-*.sh`, `scripts/provision-*.sh`, `scripts/start-*.sh` or `scripts/stop-*.sh`.
-  - A change to what a command itself does becomes a patch for `drevops/eddy-tooling` in `composer.dev.json`, as [Patch the package](../development/tooling.mdx#patch-the-package) describes. The commands live in the package's `src/` directory, such as `src/eddy-assemble`. They've changed a lot since 4.x, so write the patch against the current source. This is the trickiest part of the upgrade.
+  - A change to what a command itself does becomes a patch for `drevops/eddy-tooling` in a `composer.dev.json` in your project root, as [Patch the package](../development/tooling.mdx#patch-the-package) describes. The commands live in the package's `src/` directory, such as `src/eddy-assemble`. They've changed a lot since 4.x, so write the patch against the current source. This is the trickiest part of the upgrade.
 - Replace every `.devtools/<script>` call in your own scripts, docs and CI steps with `vendor/bin/eddy-<script>`. Where no wrapper or CI step runs `scripts/eddy-tooling` first, run it before the call.
 
 The build changed in 3 ways you might notice:
@@ -245,7 +239,7 @@ Drupal 12 brings 5 CI jobs and a README badge, plus a PHP 8.5 badge if you don't
 - Declare `string|false` as the return type of every `getMinkDriverArgs()` override, such as the one in the base class of your FunctionalJavascript tests (see [FunctionalJavascript tests](#functionaljavascript-tests)). Drupal 12 declares that type on the parent method, so an override without it is a fatal error. Drupal 10 and 11 accept the typed override too.
 - Give your tests the PHPUnit attributes that Drupal 12 needs. Pair `@group` with `#[Group]` and `@dataProvider` with `#[DataProvider]`, the way the example tests do. Drupal 10 runs PHPUnit 9.6, which reads only the annotations, and Drupal 12 runs PHPUnit 12, which reads only the attributes. `@covers` and `@coversDefaultClass` only narrow code coverage, so the example tests leave them without an attribute. Kernel, Functional and FunctionalJavascript test classes also need `#[RunTestsInSeparateProcesses]`, which Drupal 12 requires and the example tests have carried since 4.18.0.
 
-To build Drupal 12 locally on PHP 8.5, run `DRUPAL_VERSION=12 ahoy build`. Drupal 12 requires PHP 8.5, and CI runs every Drupal 12 job on it. On an older PHP, the build stops before it changes anything and names the PHP version the release needs. A plain `ahoy build` keeps working on the PHP you have, because adding Drupal 12 leaves `extra.eddy.drupal-version` on the newest major you test that has a stable release.
+To build Drupal 12 locally on PHP 8.5, run `DRUPAL_VERSION=12 ahoy build`. Drupal 12 requires PHP 8.5, and CI runs every Drupal 12 job on it. On an older PHP, the build stops before it changes anything and names the PHP version the release needs. Adding `^12` to `core_version_requirement` makes Drupal 12 the [default version](../development/drupal-versions.mdx#the-default-version) of a plain `ahoy build`. On an older PHP, set `DRUPAL_VERSION=11` in `.env` to keep building Drupal 11.
 
 Your own tests can run into more of what changed in Drupal 12. A contrib module that adds Drupal 12 next to 10 and 11 is most likely to meet these breaks. Each fix works on all 3 majors:
 
@@ -271,13 +265,11 @@ The rest of the template changed too, and an upgrade merges these files like any
   - Ahoy reads `.env` as a Bash script, so put quotes around a value that holds a space.
 - `.github/workflows/test.yml` installs the tooling and calls `vendor/bin/eddy-*`. Its Composer cache stores packages. The 4.x cache step pointed at a directory Composer never wrote to, so that cache stayed empty.
 - `.github/workflows/deploy.yml` installs the tooling and calls `vendor/bin/eddy-deploy` (see [Deployment](#deployment)).
-- `phpunit.xml`, `phpunit.d10.xml`, `phpcs.xml`, `phpstan.neon`, `rector.php` and `jest.config.js` changed in these ways since 4.18.0, apart from their comments, so keep any settings you added to them:
+- `phpunit.xml`, `phpunit.d10.xml`, `phpcs.xml`, `phpstan.neon`, `rector.php` and `jest.config.js` come from the [tooling package](../development/tooling.mdx#tool-defaults). A copy you keep replaces the tooling's, so carry these changes since 4.18.0 into it:
   - Each names only the custom directory of your extension's type, `web/modules/custom` or `web/themes/custom`.
   - Both PHPUnit files count a module's `.module` and `.install` files, or a theme's `.theme` file, toward coverage.
   - 4.19.0 dropped the `force="true"` of the `MINK_DRIVER_ARGS_WEBDRIVER` entries in both PHPUnit files. So in 5.x, a value you export overrides the one in the file. On 4.18.0 or earlier, the file's value won.
-
-  A project without FunctionalJavascript tests loses those entries altogether, since only those tests read them. A project that doesn't test Drupal 10 loses `phpunit.d10.xml`, which only a Drupal 10 build reads.
-- `.twig-cs-fixer.php` and the lint scripts of `package.json` also name only the custom directory of your extension's type.
+- `.twig-cs-fixer.php` and the lint scripts of `package.json`, which the tooling supplies too, also name only the custom directory of your extension's type.
 - `.editorconfig` loses its `[Makefile*]` section without a `Makefile`, and its `[package.json]` section without the npm tools. `.gitignore` loses `/.chromedriver` without FunctionalJavascript tests.
 - `renovate.json` changed in these ways (see [Dependency updates](renovate.mdx#what-it-does)):
   - It holds regular updates for 3 days after each release, through `minimumReleaseAge`, `minimumReleaseAgePackageManagerSync` and `internalChecksFilter: strict`. A package rule sets `minimumReleaseAgeBehaviour` to `timestamp-optional` for Docker images, so an image from a registry other than Docker Hub skips the wait.
@@ -285,11 +277,8 @@ The rest of the template changed too, and an upgrade merges these files like any
   - It groups the `dependencies` of `package.json` into a `runtime dependencies` pull request, which waits for you to merge it.
   - When you keep the dev container, it adds the `devcontainer` manager and turns off major updates of the Eddy dev container image.
 
-  Without the npm tools, it loses the npm manager, its package rules and the lock file maintenance.
-- The project words of `.cspell.json` moved to `.cspell-project-words.txt`, 1 per line, so move your own words there. The word list changed in these ways:
-  - It adds `isig` and `cweagans`, which `composer.dev.json` contains.
-  - It drops `killall` and `pkill`, which nothing in 5.x uses, and the `ignorePaths` that pointed into `.scaffold/`.
-  - It drops the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests.
+  It loses the npm manager, its package rules and the lock file maintenance, because the tooling supplies the npm files.
+- The project words of `.cspell.json` moved to `.cspell-project-words.txt`, 1 per line, which the tooling supplies. To keep your own words, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move them there. The tooling's word list adds `cweagans` for `scripts/eddy-tooling` and `isig` for `install.php`, and drops `killall`, `pkill` and the `ignorePaths` that pointed into `.scaffold/`.
   - It swaps `autologout` for `linkit`, the example module the template's `composer.json` suggests. Keep `autologout` if your project still uses that word.
 - `AGENTS.md` describes the tooling commands, `vendor/` and `scripts/eddy-tooling` in place of `.devtools/`, drops CircleCI and carries the new "Updating the scaffold" section.
 - `CONTRIBUTING.md` documents only the command wrappers you keep, or the `vendor/bin/eddy-*` commands when you keep neither. Carry your own notes over from the old copy.

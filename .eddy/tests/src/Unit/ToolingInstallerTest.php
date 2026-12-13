@@ -50,6 +50,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     require_once self::rootDir() . '/scripts/eddy-tooling';
 
     chdir(self::$sut);
+    File::dump('scripts/.eddy-tooling-version', "~1.0.0\n");
 
     self::envUnset('DEBUG');
     self::envUnset('GITHUB_TOKEN');
@@ -91,7 +92,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     ];
 
     yield 'constraint only' => [
-      ['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']],
+      [],
       FALSE,
       $constraint,
       '~1.0.0',
@@ -99,7 +100,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'other dependencies and their patches stay out' => [
       [
-        'require-dev' => ['drupal/coder' => '^8', 'drevops/eddy-tooling' => '~1.0.0'],
+        'require-dev' => ['drupal/coder' => '^8'],
         'extra' => ['patches' => ['drupal/coder' => $patches]],
       ],
       FALSE,
@@ -109,7 +110,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'patches for the package' => [
       [
-        'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
         'extra' => ['patches' => ['drevops/eddy-tooling' => $patches]],
       ],
       FALSE,
@@ -129,7 +129,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'checksums of local patch files' => [
       [
-        'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
         'extra' => ['patches' => ['drevops/eddy-tooling' => $local_patches]],
       ],
       FALSE,
@@ -153,7 +152,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'checksums of local patch files in a definition list' => [
       [
-        'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
         'extra' => ['patches' => ['drevops/eddy-tooling' => $patch_definitions]],
       ],
       FALSE,
@@ -171,7 +169,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'empty patch list for the package' => [
       [
-        'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
         'extra' => ['patches' => ['drevops/eddy-tooling' => []]],
       ],
       FALSE,
@@ -181,7 +178,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'patches that are not a map' => [
       [
-        'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
         'extra' => ['patches' => 'patches.json'],
       ],
       FALSE,
@@ -190,7 +186,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     ];
 
     yield 'scaffold development' => [
-      ['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']],
+      [],
       TRUE,
       $dev,
       '@dev',
@@ -198,7 +194,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     yield 'scaffold development leaves patches out' => [
       [
-        'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
         'extra' => ['patches' => ['drevops/eddy-tooling' => $patches]],
       ],
       TRUE,
@@ -208,7 +203,6 @@ final class ToolingInstallerTest extends UnitTestCase {
   }
 
   public function testSkipsCurrentInstall(): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer();
     $this->runMain(0);
 
@@ -220,7 +214,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderInstalledVersion')]
   public function testInstalledVersion(?string $installed, string $expected_message): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer(installed: $installed);
 
     $output = $this->runMain(0);
@@ -247,7 +240,6 @@ final class ToolingInstallerTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderReinstalls')]
   public function testReinstalls(array $write, array $remove, string $expected_constraint): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer();
     $this->runMain(0);
 
@@ -267,13 +259,13 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   public static function dataProviderReinstalls(): \Iterator {
     yield 'constraint changed' => [
-      ['composer.dev.json' => '{"require-dev": {"drevops/eddy-tooling": "~1.1.0"}}'],
+      ['scripts/.eddy-tooling-version' => "~1.1.0\n"],
       [],
       '~1.1.0',
     ];
 
     yield 'patches added' => [
-      ['composer.dev.json' => '{"require-dev": {"drevops/eddy-tooling": "~1.0.0"}, "extra": {"patches": {"drevops/eddy-tooling": {"Fix": "patches/fix.patch"}}}}'],
+      ['composer.dev.json' => '{"extra": {"patches": {"drevops/eddy-tooling": {"Fix": "patches/fix.patch"}}}}'],
       [],
       '~1.0.0',
     ];
@@ -289,7 +281,6 @@ final class ToolingInstallerTest extends UnitTestCase {
   public function testLocalPatchChange(?string $content, bool $expected_reinstall): void {
     self::writeFiles(['patches/fix.patch' => 'fix']);
     self::writeDevManifest([
-      'require-dev' => ['drevops/eddy-tooling' => '~1.0.0'],
       'extra' => ['patches' => ['drevops/eddy-tooling' => ['Fix' => 'patches/fix.patch']]],
     ]);
     $this->mockComposer();
@@ -316,7 +307,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderRemovesPreviousInstall')]
   public function testRemovesPreviousInstall(bool $symlinked): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
 
     // The previous package holds nested files and a symlink to a directory
     // outside of it, which must survive the removal.
@@ -365,7 +355,6 @@ final class ToolingInstallerTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderRemovalFailure')]
   public function testRemovalFailure(string $function, string $failing_path, string $expected_path): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     File::dump('vendor/drevops/eddy-tooling/src/eddy-old', 'old');
     File::dump('vendor/bin/eddy-old', 'old');
     File::dump('vendor/eddy-tooling-patches.lock.json', '{}');
@@ -390,7 +379,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   #[Group('posix')]
   public function testUnreadablePackageDirectory(): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     File::dump('vendor/drevops/eddy-tooling/src/eddy-old', 'old');
     chmod('vendor/drevops/eddy-tooling/src', 0000);
 
@@ -408,36 +396,88 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertFileDoesNotExist('vendor/eddy-tooling.json', 'A failed removal stops the install before the manifest is written.');
   }
 
-  #[DataProvider('dataProviderFailsWithoutConstraint')]
-  public function testFailsWithoutConstraint(?string $content, string $expected_message): void {
-    if ($content !== NULL) {
-      File::dump('composer.dev.json', $content);
-    }
+  #[DataProvider('dataProviderUnreadableDevManifest')]
+  public function testUnreadableDevManifest(string $dev_manifest): void {
+    File::dump('composer.dev.json', $dev_manifest);
 
     $this->mockPassthruNever(self::NAMESPACE);
 
     $output = $this->runMain(1);
 
-    $this->assertStringContainsString('[FAIL] ' . $expected_message, $output);
+    $this->assertStringContainsString('[FAIL] Unable to read composer.dev.json.', $output);
     $this->assertFileDoesNotExist('vendor/eddy-tooling.json');
   }
 
-  public static function dataProviderFailsWithoutConstraint(): \Iterator {
-    $unreadable = 'Unable to read composer.dev.json.';
-    $missing = 'composer.dev.json does not require drevops/eddy-tooling in "require-dev".';
+  public static function dataProviderUnreadableDevManifest(): \Iterator {
+    yield 'invalid JSON' => ['{'];
+    yield 'not an object' => ['"text"'];
+  }
 
-    yield 'missing file' => [NULL, $unreadable];
-    yield 'invalid JSON' => ['{', $unreadable];
-    yield 'not an object' => ['"text"', $unreadable];
-    yield 'no require-dev' => ['{}', $missing];
-    yield 'require-dev is not a map' => ['{"require-dev": "drevops/eddy-tooling"}', $missing];
-    yield 'no constraint' => ['{"require-dev": {"drupal/coder": "^8"}}', $missing];
-    yield 'empty constraint' => ['{"require-dev": {"drevops/eddy-tooling": ""}}', $missing];
-    yield 'constraint is not a string' => ['{"require-dev": {"drevops/eddy-tooling": 1}}', $missing];
+  #[DataProvider('dataProviderRecordsNewestRelease')]
+  public function testRecordsNewestRelease(?string $version_file, string $installed_version): void {
+    File::remove('scripts/.eddy-tooling-version');
+
+    if ($version_file !== NULL) {
+      File::dump('scripts/.eddy-tooling-version', $version_file);
+    }
+
+    $this->mockComposer(0, '', self::BINS, [], json_encode(['packages' => [['name' => 'drevops/eddy-tooling', 'version' => $installed_version]]], JSON_THROW_ON_ERROR));
+
+    $output = $this->runMain(0);
+
+    $this->assertStringContainsString('[INFO] Installing the newest release of drevops/eddy-tooling.', $output);
+    $this->assertStringContainsString('[ OK ] Recorded ~1.4.2 in scripts/.eddy-tooling-version. Commit it to keep this release.', $output);
+    $this->assertSame("~1.4.2\n", File::read('scripts/.eddy-tooling-version'));
+    $this->assertSame(['require' => ['drevops/eddy-tooling' => '~1.4.2']], json_decode(File::read('vendor/eddy-tooling.json'), TRUE));
+    $this->assertStringContainsString("'vendor/eddy-tooling.json'", $this->commands[0]);
+
+    $this->runMain(0);
+
+    $this->assertCount(1, $this->commands, 'The recorded constraint matches the manifest, so the next run installs nothing.');
+  }
+
+  public static function dataProviderRecordsNewestRelease(): \Iterator {
+    yield 'missing version file' => [NULL, '1.4.2'];
+    yield 'empty version file' => ["\n", '1.4.2'];
+    yield 'version with a prefix' => [NULL, 'v1.4.2'];
+  }
+
+  #[DataProvider('dataProviderRecordFailure')]
+  public function testRecordFailure(?string $installed_version, bool $directory): void {
+    File::remove('scripts/.eddy-tooling-version');
+
+    // A directory where the file belongs reads as empty and can't be written.
+    if ($directory) {
+      File::mkdir('scripts/.eddy-tooling-version', 0755);
+    }
+
+    $installed = $installed_version === NULL ? NULL : json_encode(['packages' => [['name' => 'drevops/eddy-tooling', 'version' => $installed_version]]], JSON_THROW_ON_ERROR);
+    $this->mockComposer(0, '', self::BINS, [], $installed);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString('[FAIL] Unable to record the installed release of drevops/eddy-tooling in scripts/.eddy-tooling-version.', $output);
+    $this->assertFalse(is_file('scripts/.eddy-tooling-version'), 'No constraint is recorded.');
+  }
+
+  public static function dataProviderRecordFailure(): \Iterator {
+    yield 'no installed version' => [NULL, FALSE];
+    yield 'development version' => ['dev-main', FALSE];
+    yield 'pre-release' => ['1.5.0-rc.1', FALSE];
+    yield 'unwritable version file' => ['1.4.2', TRUE];
+  }
+
+  public function testIgnoresDevManifestConstraint(): void {
+    File::dump('composer.dev.json', '{"require-dev": {"drevops/eddy-tooling": "~9.9.0"}}');
+    $this->mockComposer();
+
+    $output = $this->runMain(0);
+
+    $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ~1.0.0.', $output);
+    $this->assertSame(['require' => ['drevops/eddy-tooling' => '~1.0.0']], json_decode(File::read('vendor/eddy-tooling.json'), TRUE));
   }
 
   public function testComposerFailure(): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer(3, 'Composer error output');
 
     $output = $this->runMain(3);
@@ -449,7 +489,6 @@ final class ToolingInstallerTest extends UnitTestCase {
   }
 
   public function testComposerFailureKeepsManifest(): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer(3);
     $this->mockFunction('unlink', fn(string $path): bool => $path === 'vendor/eddy-tooling.json' ? FALSE : unlink($path), self::NAMESPACE);
 
@@ -460,7 +499,6 @@ final class ToolingInstallerTest extends UnitTestCase {
   }
 
   public function testManifestWriteFailure(): void {
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
 
     // A file where the directory belongs makes the manifest unwritable.
     File::dump('vendor', '');
@@ -475,7 +513,6 @@ final class ToolingInstallerTest extends UnitTestCase {
   #[DataProvider('dataProviderDebug')]
   public function testDebug(int $exit_code): void {
     self::envSet('DEBUG', '1');
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer($exit_code, 'Composer progress');
 
     $output = $this->runMain($exit_code);
@@ -499,7 +536,6 @@ final class ToolingInstallerTest extends UnitTestCase {
       self::envSet('COMPOSER_AUTH', $auth);
     }
 
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer();
 
     $this->runMain(0);
@@ -527,7 +563,6 @@ final class ToolingInstallerTest extends UnitTestCase {
     // when it short-circuits, so the mock returns a fixed answer, not queued
     // responses.
     $this->mockFunction('stream_isatty', fn(): bool => $tty, self::NAMESPACE);
-    self::writeDevManifest(['require-dev' => ['drevops/eddy-tooling' => '~1.0.0']]);
     $this->mockComposer();
 
     $output = $this->runMain(0);
@@ -554,8 +589,16 @@ final class ToolingInstallerTest extends UnitTestCase {
     return $output;
   }
 
+  /**
+   * Write the 'composer.dev.json' of the project, unless it would be empty.
+   *
+   * @param array<string, mixed> $content
+   *   The manifest.
+   */
   protected static function writeDevManifest(array $content): void {
-    File::dump('composer.dev.json', json_encode($content, JSON_THROW_ON_ERROR));
+    if ($content !== []) {
+      File::dump('composer.dev.json', json_encode($content, JSON_THROW_ON_ERROR));
+    }
   }
 
   /**

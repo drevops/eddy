@@ -173,7 +173,7 @@ final class AssembleTest extends ToolingTestCase {
    *   The manifest, with its 'extra.patches' key.
    */
   protected function readManifest(string $manifest): array {
-    $config = json_decode(File::read(self::$sut . '/' . $manifest), TRUE);
+    $config = File::exists(self::$sut . '/' . $manifest) ? json_decode(File::read(self::$sut . '/' . $manifest), TRUE) : [];
     $this->assertIsArray($config);
     /** @var array{extra?: array{patches?: array<string, array<string, string>>}} $config */
     $config['extra']['patches'] ??= [];

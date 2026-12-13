@@ -62,17 +62,13 @@ The build picks the newest release that the value allows, so it can't pin an exa
 
 ## The default version
 
-The default comes from `extra.eddy.drupal-version` in `composer.dev.json`:
+When `DRUPAL_VERSION` isn't set, the build reads the `core_version_requirement` of your extension's `.info.yml`, which the installer fills with the majors you selected:
 
-```json
-"extra": {
-    "eddy": {
-        "drupal-version": "12"
-    }
-}
+```yaml
+core_version_requirement: ^10 || ^11
 ```
 
-The installer sets it to the highest major you selected, up to 12, the newest major with a stable release. So selecting 10 and 11 sets `11`, and selecting 10, 11 and 12 sets `12`. When neither `DRUPAL_VERSION` nor `extra.eddy.drupal-version` is set, the build uses Drupal 11.
+The default is the highest major listed there, up to 12, the newest major with a stable release. So `^10 || ^11` builds Drupal 11, and `^10 || ^11 || ^12` builds Drupal 12. When every listed major is newer than 12, the build uses the lowest of them.
 
 ## How versions are resolved
 
@@ -84,7 +80,7 @@ Every other dependency gets its most stable release that fits, because the build
 
 Before it touches the `build` directory, the build checks its own PHP against the PHP requirement of the chosen core release. When the release needs a newer PHP, the build stops and prints the version the release needs. When the PHP fits, the build sets `config.platform.php` in `build/composer.json` to its own PHP, so a `platform` setting in your global Composer configuration has no effect.
 
-To resolve for another PHP version on purpose, set `config.platform.php` in `composer.dev.json` or in your extension's `composer.json`. The build uses that version and checks it against the requirement too. When `composer.dev.json` and `composer.json` both set it, `composer.dev.json` wins.
+To resolve for another PHP version on purpose, set `config.platform.php` in a `composer.dev.json` in your project root or in your extension's `composer.json`. The build uses that version and checks it against the requirement too. When `composer.dev.json` and `composer.json` both set it, `composer.dev.json` wins.
 
 ### What a version resolves to
 
@@ -128,10 +124,10 @@ A Drupal 12 build differs from the others in 3 ways:
 - It installs `drupal/core` from source, because the Drupal 12 core packages leave out the test base classes and the PHPUnit bootstrap. The assembly takes a little longer as a result.
 - It installs Drush from its `14.x` development branch until Drush tags any 14.x release, even an alpha.
 
-In the installer, only Drupal 11 starts checked. Selecting Drupal 12 as well adds the following to your extension:
+In the installer, Drupal 12 starts checked. Selecting it adds the following to your extension:
 
 - `^12` in `core_version_requirement`
 - The Drupal 12 CI jobs
 - The Drupal 12 README badge
 
-The local build stays on Drupal 11 (see [The default version](#the-default-version)). [Continuous integration](../continuous-integration/README.mdx#drupal-12) explains how the Drupal 12 jobs follow its releases. [Upgrade a 4.x project to 5.x](../updating/upgrading-from-4x.mdx#drupal-12) lists the changes your own code needs.
+The local build then defaults to Drupal 12 (see [The default version](#the-default-version)). [Continuous integration](../continuous-integration/README.mdx#drupal-12) explains how the Drupal 12 jobs follow its releases. [Upgrade a 4.x project to 5.x](../updating/upgrading-from-4x.mdx#drupal-12) lists the changes your own code needs.

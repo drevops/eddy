@@ -48,7 +48,7 @@ Lint and tests on PHP `8.3` to `8.5` and Drupal 10, 11 and 12.
 A site built from [drupal/recommended-project](https://www.drupal.org/docs/develop/using-composer/starting-a-site-using-drupal-composer-project-templates) on your host's PHP, by the same [tooling](development/tooling.mdx) commands that CI runs.
 
 - Run the commands through `make`, [Ahoy](https://github.com/ahoy-cli/ahoy) or directly.
-- The build sets up a module or a theme and applies your [patches](development/dependencies.mdx#patch-dependencies). It adds the development dependencies from `composer.dev.json` and the extensions you `suggest`.
+- The build sets up a module or a theme and applies your [patches](development/dependencies.mdx#patch-dependencies). It adds the tooling's development dependencies, your own from an optional `composer.dev.json` and the extensions you `suggest`.
 - An optional [dev container](development/dev-container.mdx) runs the same build in Codespaces, DevPod or VS Code.
 
 </Feature>

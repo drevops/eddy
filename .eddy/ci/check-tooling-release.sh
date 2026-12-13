@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ##
-# Check the tooling release that the 'drevops/eddy-tooling' constraint in
-# 'composer.dev.json' starts from.
+# Check the tooling release that the constraint in
+# 'scripts/.eddy-tooling-version' starts from.
 #
 # The release that the constraint starts from must be published. On an
 # 'X.Y.0' version, pre-releases included, the newest release that the
@@ -16,8 +16,8 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-constraint="$(jq -r '."require-dev"."drevops/eddy-tooling" // empty' composer.dev.json)"
-[[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || fail "The tooling constraint '${constraint}' in composer.dev.json is not a '~X.Y.Z' constraint."
+constraint="$(tr -d '[:space:]' 2>/dev/null <scripts/.eddy-tooling-version || true)"
+[[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || fail "The tooling constraint '${constraint}' in scripts/.eddy-tooling-version is not a '~X.Y.Z' constraint."
 floor="${BASH_REMATCH[1]}"
 minor="${BASH_REMATCH[2]}"
 
@@ -35,15 +35,18 @@ fi
 
 tooling="$(grep -E "^${minor//./\\.}\.[0-9]+$" <<<"${releases}" | sort -V | tail -n 1)"
 
-# Raising the constraint after the release rewrites its example in
-# 'README.md', so that file is left out of the comparison.
+# The release preparation and Renovate change the constraint example in
+# 'README.md' and the dependency manifests in 'assets/' after the tooling
+# release, so those files are left out of the comparison. The listing is
+# recursive, so a file inside a directory can be left out.
+excluded='^(README\.md|assets/(composer\.dev\.json|package\.json|package-lock\.json))$'
 git fetch --quiet --no-tags --depth 1 "https://github.com/${TOOLING_REPO}.git" "refs/tags/${tooling}"
-released_tree="$(git ls-tree FETCH_HEAD | awk -F '\t' '$2 != "README.md"')"
+released_tree="$(git ls-tree -r FETCH_HEAD | awk -F '\t' -v excluded="${excluded}" '$2 !~ excluded')"
 # A release commit without '.eddy/tooling/' holds an empty tree, which fails
 # the comparison.
-source_tree="$({ git ls-tree "${GITHUB_SHA}:.eddy/tooling" 2>/dev/null || true; } | awk -F '\t' '$2 != "README.md"')"
+source_tree="$({ git ls-tree -r "${GITHUB_SHA}:.eddy/tooling" 2>/dev/null || true; } | awk -F '\t' -v excluded="${excluded}" '$2 !~ excluded')"
 if [ "${released_tree}" != "${source_tree}" ]; then
-  fail "Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md'. Release the tooling and raise the constraint first."
+  fail "Tooling ${tooling}, the newest release that '${constraint}' allows, does not hold '.eddy/tooling/' of ${RELEASE_VERSION}, apart from 'README.md' and the dependency manifests in 'assets/'. Release the tooling and raise the constraint first."
 fi
 
 tooling_dir="${RUNNER_TEMP}/tooling"

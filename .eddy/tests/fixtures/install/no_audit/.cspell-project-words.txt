@@ -1,9 +1,0 @@
-@@ -73,8 +73,6 @@
- rector
- renovatebot
- ruleset
--sarif
--semgrep
- shivammathur
- simpletest
- skrypnyk

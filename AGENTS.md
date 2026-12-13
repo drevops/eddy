@@ -20,7 +20,7 @@ Your Extension (`your_extension`) is a Drupal module. The project provides a com
 **HARD RULE - run each tool exactly as `CONTRIBUTING.md` shows.** This project has no command wrapper, so the commands below run directly. Most tools run from `build/`, which holds the config, plugins, and environment that CI uses, so a raw invocation from the repository root silently diverges from CI - it can pass locally while CI fails (or vice versa), or crash outright when a relative path resolves against the wrong directory.
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
-**HARD RULE - never modify `scripts/eddy-tooling`.** It comes from Eddy as-is, and a scaffold update replaces it with the release's copy. To change what a tooling command does, declare a patch for the `drevops/eddy-tooling` package in `composer.dev.json`.
+**HARD RULE - never modify `scripts/eddy-tooling`.** It comes from Eddy as-is, and a scaffold update replaces it with the release's copy. To change what a tooling command does, declare a patch for the `drevops/eddy-tooling` package in a `composer.dev.json` in the project root. To hold the project on other tooling releases, change the constraint in `scripts/.eddy-tooling-version`, which the first run of `scripts/eddy-tooling` writes, and commit the file.
 <!-- #;< DEV_MAKEFILE -->
 
 Run each tool through its `make` wrapper, never the binary directly:
@@ -231,7 +231,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 <!-- #;> EXTENSION_THEME -->
 - `build/` - Assembled Drupal codebase (symlinked extension)
 - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
-- `scripts/eddy-tooling` - Installs the tooling package into `vendor/` from the constraint in `composer.dev.json`. The command wrappers and CI run it before the tooling commands
+- `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and records the newest release there when the file is missing. The command wrappers and CI run it before the tooling commands
 - `scripts/` - Custom lifecycle hooks: post-assemble (`assemble-*.sh`), post-provision (`provision-*.sh`), post-start (`start-*.sh`), and pre-stop (`stop-*.sh`). Run automatically during each phase in lexicographic order; non-zero exit aborts the parent. Excluded from distribution archives via `.gitattributes`
 
 <!-- #;< META -->
@@ -261,7 +261,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 
 ## Environment Variables
 
-- `DRUPAL_VERSION` - Target Drupal version (e.g., `10`, `11`, `11@alpha`, `12@beta`). Defaults to `extra.eddy.drupal-version` in `composer.dev.json`
+- `DRUPAL_VERSION` - Target Drupal version (e.g., `10`, `11`, `11@alpha`, `12@beta`). Defaults to the highest major in the `core_version_requirement` of the `.info.yml` file that has a stable release
 - `WEBSERVER_HOST` - Development server host (default: localhost)
 - `WEBSERVER_PORT` - Development server port. Auto-discovered from range 8000-8099 and written to `.env` if not already set
 <!-- #;< DEV_FUNCTIONAL_JAVASCRIPT -->
@@ -313,14 +313,16 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 
 ## Code Quality Tools
 
+The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` copies it into `build/`. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. A file in the project root replaces the tooling's copy as a whole.
+
 <!-- #;< DEV_CSPELL -->
-- **CSpell**: Spell checking across the codebase (config at `.cspell.json`, project words in `.cspell-project-words.txt`)
+- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
 <!-- #;> DEV_CSPELL -->
 <!-- #;< DEV_PHPCS -->
 - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
 <!-- #;> DEV_PHPCS -->
 <!-- #;< DEV_PHPSTAN -->
-- **PHPStan**: Static analysis with Drupal extensions (config at `phpstan.neon`, baseline at `phpstan-baseline.neon`)
+- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 <!-- #;> DEV_PHPSTAN -->
 <!-- #;< DEV_RECTOR -->
 - **Rector**: Automated refactoring and deprecation fixes
@@ -332,10 +334,10 @@ Run `php install.php` once, in a fresh copy of the template, to turn it into you
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
 <!-- #;> DEV_SDC -->
 <!-- #;< DEV_ESLINT -->
-- **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
+- **ESLint**: JavaScript linting with Prettier formatting
 <!-- #;> DEV_ESLINT -->
 <!-- #;< DEV_STYLELINT -->
-- **Stylelint**: CSS linting (config at `.stylelintrc.js`)
+- **Stylelint**: CSS linting
 <!-- #;> DEV_STYLELINT -->
 
 ## CI/CD Support

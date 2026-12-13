@@ -128,23 +128,15 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * A project names the tag of the template, whatever its release version.
+   * A project names the tag of the template.
    *
    * A patch release can name the images of an earlier release of its minor,
    * and its own version has no image then.
    */
-  #[DataProvider('dataProviderReleaseKeepsTemplateTag')]
-  public function testReleaseKeepsTemplateTag(?string $version): void {
-    process('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, version: $version, remove_devcontainer: FALSE);
+  public function testProjectKeepsTemplateTag(): void {
+    process('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
 
     $this->assertSame(self::IMAGE_PREFIX . '8.3:' . self::templateTag(), self::devcontainer()['image'] ?? NULL);
-  }
-
-  public static function dataProviderReleaseKeepsTemplateTag(): \Iterator {
-    yield 'no version' => [NULL];
-    yield 'patch release' => ['99.0.1'];
-    yield 'pre-release' => ['99.1.0-rc.1'];
-    yield 'commit after a release' => ['99.0.1-3-g1a2b3c4'];
   }
 
   public function testReplaceImageWithoutDevcontainer(): void {
@@ -489,8 +481,8 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertContains('source=eddy-build-${devcontainerId},target=${containerWorkspaceFolder}/build,type=volume', (array) (self::devcontainer()['mounts'] ?? []), 'The build must sit on a volume, where file locks work.');
 
     // The Rector cache sits in the build, so the build volume holds it.
-    $this->assertStringContainsString("\$cache_dir = __DIR__ . '/.rector';", File::read(self::$sut . '/rector.php'));
-    $this->assertMatchesRegularExpression("/^\\s+'rector\\.php',\$/m", File::read(self::toolingDir() . '/src/eddy-assemble'), 'eddy-assemble must copy rector.php into the build.');
+    $this->assertStringContainsString("\$cache_dir = __DIR__ . '/.rector';", File::read(self::toolingDir() . '/assets/rector.php'));
+    $this->assertContains('rector.php', constant('DrevOps\Eddy\Tooling\TOOL_CONFIG_FILES'), 'eddy-assemble must copy rector.php into the build.');
   }
 
   /**

@@ -49,7 +49,7 @@ if ($fail_rank === NULL) {
 }
 
 if (!isset(locked_packages('build/composer.lock', 'version')['drupal/sdc_devel'])) {
-  FAIL('The build does not install drupal/sdc_devel. Add it to "require-dev" in composer.dev.json, then run assemble again.');
+  FAIL('The build does not install drupal/sdc_devel. Run assemble again, without "drupal/sdc_devel": false in composer.dev.json.');
 }
 
 // Assemble links each top-level entry that the project has when it runs, so a
