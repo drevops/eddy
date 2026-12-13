@@ -225,13 +225,12 @@ jobs:
           archive="goss_${GOSS_VERSION#v}_linux_$([ "${ARCH}" = amd64 ] && echo x86_64 || echo arm64).tar.gz"
           # GitHub's release downloads fail now and then with a non-standard
           # status, such as 618, which curl doesn't retry by default.
-          download() { curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/goss-org/goss/releases/download/$1/$2"; }
-          download "${GOSS_VERSION}" "${sums}"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}/${sums}"
           echo "${GOSS_SHA256SUMS_SHA256}  ${sums}" | sha256sum -c -
-          download "${GOSS_VERSION}" "${archive}"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}/${archive}"
           grep " ${archive}\$" "${sums}" | sha256sum -c -
           tar -xzf "${archive}" goss
-          download "${DGOSS_VERSION}" dgoss
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/goss-org/goss/releases/download/${DGOSS_VERSION}/dgoss"
           echo "${DGOSS_SHA256}  dgoss" | sha256sum -c -
           chmod +x goss dgoss
           echo "${dir}" >> "${GITHUB_PATH}"
