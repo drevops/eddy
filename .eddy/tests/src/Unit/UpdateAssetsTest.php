@@ -23,6 +23,8 @@ use function DrevOps\Eddy\Assets\sanitize_output;
 use function DrevOps\Eddy\Assets\session_tail;
 use function DrevOps\Eddy\Assets\split_lines;
 use function DrevOps\Eddy\Assets\split_redraws;
+use function DrevOps\Eddy\Assets\tooling_composer_config;
+use function DrevOps\Eddy\Assets\tooling_version;
 
 // The sniff reads the 'const' keyword as a global class name.
 // phpcs:disable Drupal.Classes.UseGlobalClass.RedundantUseStatement
@@ -715,6 +717,51 @@ final class UpdateAssetsTest extends UnitTestCase {
   public static function dataProviderRemoveDir(): \Iterator {
     yield 'read-only directory' => [TRUE];
     yield 'missing directory' => [FALSE];
+  }
+
+  #[DataProvider('dataProviderToolingVersion')]
+  public function testToolingVersion(string $constraint, ?string $expected): void {
+    if ($expected === NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('Unable to read a tooling version');
+    }
+
+    $this->assertSame($expected, tooling_version($constraint));
+  }
+
+  public static function dataProviderToolingVersion(): \Iterator {
+    yield 'tilde' => ["~1.4.0\n", '1.4.0'];
+    yield 'caret' => ['^2.0.1', '2.0.1'];
+    yield 'exact' => ['1.10.3', '1.10.3'];
+    yield 'v prefix' => ['~v1.4.0', '1.4.0'];
+    yield 'surrounding whitespace' => ["  ~1.4.0  \n", '1.4.0'];
+    yield 'empty' => ['', NULL];
+    yield 'minor only' => ['~1.4', NULL];
+    yield 'any' => ['*', NULL];
+    yield 'range' => ['>=1.4.0 <2', NULL];
+  }
+
+  /**
+   * @param array<string, mixed> $config
+   *   The global configuration.
+   * @param array<string, mixed> $expected
+   *   The configuration with the tooling copy added.
+   */
+  #[DataProvider('dataProviderToolingComposerConfig')]
+  public function testToolingComposerConfig(array $config, array $expected): void {
+    $this->assertSame($expected, tooling_composer_config($config, '/workspace/vendor/.eddy-assets/tooling', '1.4.0'));
+  }
+
+  public static function dataProviderToolingComposerConfig(): \Iterator {
+    $repository = ['type' => 'path', 'url' => '/workspace/vendor/.eddy-assets/tooling', 'options' => ['symlink' => FALSE, 'versions' => ['drevops/eddy-tooling' => '1.4.0']]];
+    $platform = ['platform' => ['php' => '8.3.0']];
+    $private = ['type' => 'composer', 'url' => 'https://example.com'];
+
+    yield 'empty configuration' => [[], ['repositories' => [$repository]]];
+    yield 'settings kept' => [['config' => $platform], ['config' => $platform, 'repositories' => [$repository]]];
+    yield 'repository list follows the copy' => [['repositories' => [$private]], ['repositories' => [$repository, $private]]];
+    yield 'named repositories follow the copy' => [['repositories' => ['private' => $private]], ['repositories' => [$repository, $private]]];
+    yield 'invalid repositories replaced' => [['repositories' => 'invalid'], ['repositories' => [$repository]]];
   }
 
   /**

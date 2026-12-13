@@ -422,8 +422,9 @@ composer --working-dir=.eddy/tests update-assets
 This invokes `php .eddy/assets/update-assets.php`, which:
 
 1. Exports the committed `HEAD` into a clean workspace in the system temp directory (so commit your changes first), and installs `svg-term` via `npm install --prefix .eddy/assets`.
-2. Records `php .eddy/installer/install.php`, `ahoy build`, `ahoy lint` and `ahoy test` one after another with `asciinema` + `expect`, each typed at a shell prompt in the workspace the previous recordings left behind.
-3. Rewrites each recording onto a canonical timeline, converts it to an animated SVG via `node .eddy/assets/svg-term-render.js`, and writes `install.svg`, `build.svg`, `lint.svg` and `test.svg` into `.eddy/assets/`.
+2. Exports `.eddy/tooling` of `HEAD` into `vendor/.eddy-assets/` of the workspace, next to a Composer home that copies the global `config.json` and `auth.json` and keeps the global cache. The home offers that copy as the release that `scripts/.eddy-tooling-version` names, ahead of Packagist, so `scripts/eddy-tooling` in the recordings installs the tooling the template ships with before that release is published. Every recording runs with `COMPOSER_HOME` and `COMPOSER_CACHE_DIR` set to the home and the global cache.
+3. Records `php .eddy/installer/install.php`, `ahoy build`, `ahoy lint` and `ahoy test` one after another with `asciinema` + `expect`, each typed at a shell prompt in the workspace the previous recordings left behind.
+4. Rewrites each recording onto a canonical timeline, converts it to an animated SVG via `node .eddy/assets/svg-term-render.js`, and writes `install.svg`, `build.svg`, `lint.svg` and `test.svg` into `.eddy/assets/`. svg-term drops faint text (SGR 2), so the renderer draws it in the theme's bright black.
 
 Regeneration is reproducible: recording the same session twice produces the same bytes, so `git status` after a run is the check. A clean tree means the rendering didn't change, and any diff is a real change worth reading. 3 things make that hold:
 
