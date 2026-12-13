@@ -102,7 +102,7 @@
  
  ```bash
  ahoy lint
-@@ -155,111 +177,25 @@
+@@ -155,112 +177,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -175,13 +175,14 @@
 -
 -The `browser-start` command reuses a browser of the selected backend that already answers on the WebDriver port. Otherwise, it replaces this project's own browser of either backend, so you can switch `WEBDRIVER_BACKEND` without running `browser-stop` first. When anything else holds the port, `browser-start` fails and names it. The `browser-stop` command stops only this project's own browser, so the browser of another project on the same port keeps running.
 -
--To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
+-To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
 -
 -```bash
 -WEBSERVER_HOST=0.0.0.0 ahoy start
 -ahoy provision
 -WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
 -ahoy browser-stop
+-ahoy stop
 -```
 -
 -With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
@@ -218,7 +219,7 @@
  ## Repository settings
  
  Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
-@@ -276,5 +212,3 @@
+@@ -277,5 +212,3 @@
  | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
  
  Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.

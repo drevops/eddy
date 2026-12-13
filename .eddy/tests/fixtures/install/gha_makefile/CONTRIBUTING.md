@@ -133,22 +133,24 @@
  ```
  
  The `test` and `test-functional-javascript` commands start the browser before they run the tests. The browser keeps running for the next run to reuse, so stop it with `browser-stop` when you're done.
-@@ -223,10 +223,10 @@
- To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
+@@ -223,11 +223,11 @@
+ To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
  
  ```bash
 -WEBSERVER_HOST=0.0.0.0 ahoy start
 -ahoy provision
 -WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
 -ahoy browser-stop
+-ahoy stop
 +WEBSERVER_HOST=0.0.0.0 make start
 +make provision
 +WEBDRIVER_BACKEND=selenium make test-functional-javascript
 +make browser-stop
++make stop
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -240,10 +240,12 @@
+@@ -241,10 +241,12 @@
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
  
  ```bash

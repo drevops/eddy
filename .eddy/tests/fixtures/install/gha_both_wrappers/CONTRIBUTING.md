@@ -145,21 +145,22 @@
  ahoy start
  ahoy provision
  ahoy test-functional-javascript
-@@ -223,6 +287,13 @@
- To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
+@@ -223,6 +287,14 @@
+ To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
  
  ```bash
 +WEBSERVER_HOST=0.0.0.0 make start
 +make provision
 +WEBDRIVER_BACKEND=selenium make test-functional-javascript
 +make browser-stop
++make stop
 +```
 +
 +```bash
  WEBSERVER_HOST=0.0.0.0 ahoy start
  ahoy provision
  WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
-@@ -238,6 +309,14 @@
+@@ -239,6 +311,14 @@
  ### Running specific tests
  
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
