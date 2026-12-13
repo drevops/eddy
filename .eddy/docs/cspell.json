@@ -20,6 +20,8 @@
         "drush",
         "goss",
         "linkit",
+        "llms",
+        "llmstxt",
         "lullabot",
         "myextension",
         "phpcbf",
