@@ -121,7 +121,7 @@
  
  The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` copies it into `build/`. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. A file in the project root replaces the tooling's copy as a whole.
  
--- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
+-- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
 -- **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
 -- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 -- **Rector**: Automated refactoring and deprecation fixes
