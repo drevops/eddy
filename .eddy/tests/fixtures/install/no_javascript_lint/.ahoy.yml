@@ -1,4 +1,4 @@
-@@ -61,8 +61,6 @@
+@@ -65,8 +65,6 @@
        vendor/bin/rector --clear-cache --dry-run
        ahoy title "Running Twig CS Fixer"
        vendor/bin/twig-cs-fixer
@@ -7,7 +7,7 @@
        popd >/dev/null || exit 1
        ahoy title "Running CSpell"
        vendor/bin/eddy-lint-spell
-@@ -77,8 +75,6 @@
+@@ -81,8 +79,6 @@
        vendor/bin/phpcbf
        ahoy title "Running Twig CS Fixer"
        vendor/bin/twig-cs-fixer --no-cache --fix

@@ -6,4 +6,4 @@
 -- Stylelint checks CSS code.
  - CSpell checks the spelling.
  
- To run every check:
+ To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:

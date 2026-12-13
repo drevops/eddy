@@ -7,7 +7,7 @@
  
  ### Drupal versions
  
-@@ -190,75 +190,6 @@
+@@ -197,75 +197,6 @@
  
  ```bash
  ahoy test
