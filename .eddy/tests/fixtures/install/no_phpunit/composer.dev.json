@@ -1,9 +1,0 @@
-@@ -15,8 +15,6 @@
-                 "stylelint",
-                 "cspell",
-                 "jest",
--                "phpunit",
--                "functional_javascript",
-                 "renovate",
-                 "audit",
-                 "release_drafter",
