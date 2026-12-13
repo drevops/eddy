@@ -11,7 +11,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -271,7 +265,6 @@
+@@ -275,7 +269,6 @@
          env:
            BROWSERTEST_OUTPUT_DIRECTORY: ../.logs/browser_output
            SIMPLETEST_DB: sqlite://tmp/db.sqlite
