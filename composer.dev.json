@@ -8,7 +8,7 @@
         "drevops/phpcs-standard": "^1.1.1",
         "drupal/coder": "^9.0.1",
         "drupal/sdc_devel": "^1.1.0",
-        "drush/drush": "^13.8.1 || ^15",
+        "drush/drush": "^13.8.1 || ^14",
         "jangregor/phpstan-prophecy": "^2.3.0",
         "lullabot/mink-selenium2-driver": "^1.7.4",
         "mglaman/phpstan-drupal": "^2.5.0",
