@@ -31,7 +31,7 @@ Make sure you have the following:
    git push origin __VERSION__
    ```
 
-2. On the **Actions** tab, confirm that the `Test` run for the tag passes. When its `Deploy` run shows **Waiting**, open it, click **Review deployments**, select `release` and click **Approve and deploy**.
+2. On the **Actions** tab, confirm that the `Test` run for the tag passes. When its `Deploy` run shows **Waiting**, open it, click **Review deployments**, select `release` and click **Approve and deploy**. The run waits only when the `release` environment has required reviewers, which a private repository gets only on a GitHub plan that offers them.
 3. Confirm that the `Deploy` run passes. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
 4. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
 5. Click **Publish release**.

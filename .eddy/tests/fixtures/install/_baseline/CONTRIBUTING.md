@@ -289,7 +289,7 @@ Each workflow grants its jobs the access they need, so the read-only token break
 To apply these settings, the `release` environment and the labels, export a GitHub token as `EDDY_GITHUB_TOKEN` and run this command from the repository root:
 
 ```bash
-curl -fsSL https://eddy.drevops.com/install > install.php && php install.php github && rm install.php
+curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-install.php github && rm eddy-install.php
 ```
 
 [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
