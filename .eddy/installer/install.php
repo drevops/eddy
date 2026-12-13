@@ -3164,7 +3164,8 @@ function remove_dir(string $dir, ?string $keep = NULL): void {
   foreach ($items as $item) {
     $path = $item->getPathname();
 
-    if ($kept !== FALSE && is_path_within($kept, $path)) {
+    // A link resolves to its target, so only the kept path itself is spared.
+    if ($kept !== FALSE && !$item->isLink() && is_path_within($kept, $path)) {
       continue;
     }
 

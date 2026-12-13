@@ -1879,6 +1879,18 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   #[Group('posix')]
+  public function testRemoveDirKeepLinks(): void {
+    File::dump(self::$sut . '/.eddy/installer/install.php', 'content');
+    symlink(self::$sut . '/.eddy/installer/install.php', self::$sut . '/.eddy/file_link');
+    symlink(self::$sut . '/.eddy/installer', self::$sut . '/.eddy/directory_link');
+
+    remove_dir(self::$sut . '/.eddy', self::$sut . '/.eddy/installer/install.php');
+
+    $this->assertSame(['.', '..', 'installer'], scandir(self::$sut . '/.eddy'), 'A link to the kept installer is removed.');
+    $this->assertSame('content', File::read(self::$sut . '/.eddy/installer/install.php'));
+  }
+
+  #[Group('posix')]
   public function testRemoveDirLinks(): void {
     File::dump(self::$tmp . '/target/a.txt', 'a');
     File::dump(self::$sut . '/dir/sub/b.txt', 'b');
