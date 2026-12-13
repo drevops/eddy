@@ -81,11 +81,11 @@
  ahoy debug      # restart with XDebug enabled
  ahoy start      # restart without XDebug
  ```
-@@ -135,16 +162,11 @@
+@@ -135,24 +162,12 @@
  
  ## Coding standards
  
--The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run the build again. A file in the project root replaces the tooling's copy as a whole:
+-The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. A file in the project root replaces the tooling's copy as a whole:
 -- PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
 -- PHPStan analyzes PHP code statically.
 -- Drupal Rector finds deprecated PHP code and fixes it.
@@ -95,14 +95,20 @@
 -- CSpell checks the spelling.
 +To run every check:
  
--To run every check:
-+```bash
+-To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
+-
+ ```bash
+-ahoy eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
+-ahoy info               # List the committed files and the generated files
 +make lint
-+```
+ ```
  
+-To run every check:
+-
  ```bash
  ahoy lint
-@@ -155,112 +177,25 @@
+ ```
+@@ -162,112 +177,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -219,7 +225,7 @@
  ## Repository settings
  
  Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
-@@ -277,5 +212,3 @@
+@@ -284,5 +212,3 @@
  | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
  
  Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.

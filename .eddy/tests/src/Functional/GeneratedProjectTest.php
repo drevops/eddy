@@ -47,8 +47,15 @@ final class GeneratedProjectTest extends ToolingTestCase {
       $this->assertFileDoesNotExist(self::$sut . '/' . $file, 'The tooling supplies ' . $file . '.');
     }
 
-    $this->processRun('php', ['vendor/bin/eddy-eject', 'phpcs.xml'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->processRun('make', ['eject', 'phpcs.xml'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('Ejected phpcs.xml.');
+
+    $this->processRun('make', ['info'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('Committed files:    phpcs.xml');
+    $this->assertProcessAnyOutputContains('Generated files:    .cspell-project-words.txt, ');
+    $this->assertProcessAnyOutputNotContains(', phpcs.xml,');
     $override = str_replace('</ruleset>', "    <exclude-pattern>*/project-override/*</exclude-pattern>\n</ruleset>", File::read(self::$sut . '/phpcs.xml'));
     File::dump(self::$sut . '/phpcs.xml', $override);
 

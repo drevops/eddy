@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
+use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -58,7 +59,10 @@ final class InfoTest extends UnitTestCase {
       return $shell_exec_map['*'] ?? '';
     });
 
-    $this->mockFunction('is_file', fn(string $path): bool => $files[$path] ?? FALSE);
+    // The files of the tooling stay on disk, so the managed file list holds
+    // the real assets. Windows paths mix both separators.
+    $assets_prefix = str_replace('\\', '/', self::assetsDir() . '/');
+    $this->mockFunction('is_file', fn(string $path): bool => $files[$path] ?? (str_starts_with(str_replace('\\', '/', $path), $assets_prefix) && \is_file($path)));
     $this->mockFunction('is_dir', fn(string $path): bool => $files[$path] ?? FALSE);
     $this->mockFunction('glob', fn(): array => $info_files);
     $this->mockFunction('file_get_contents', fn(string $file): string => $file_contents[$file] ?? '');
@@ -508,6 +512,49 @@ final class InfoTest extends UnitTestCase {
     yield 'version not a string' => ['installed' => '{"packages": [{"name": "drevops/eddy-tooling", "version": 1}]}', 'expected' => '-'];
   }
 
+  /**
+   * @param array<int, string> $committed
+   *   The files of the tooling that the project root holds.
+   */
+  #[DataProvider('dataProviderInfoManagedFiles')]
+  public function testInfoManagedFiles(array $committed): void {
+    $assets = self::assetFiles();
+    $generated = array_values(array_diff($assets, $committed));
+    $expected_committed = $committed === [] ? '-' : implode(', ', $committed);
+    $expected_generated = $generated === [] ? '-' : implode(', ', $generated);
+
+    $this->setupInfoMocks(shell_exec_map: ['*' => ''], files: array_fill_keys($committed, TRUE));
+    $output = $this->runInfoSummary();
+
+    $this->assertStringContainsString("\n\nCommitted files:    " . $expected_committed . "\nGenerated files:    " . $expected_generated . "\n\n", $output);
+  }
+
+  public static function dataProviderInfoManagedFiles(): \Iterator {
+    yield 'no file committed' => [[]];
+    yield '1 file committed' => [['phpcs.xml']];
+    yield 'files committed, in the order of the tooling' => [['.cspell-project-words.txt', 'composer.dev.json', 'phpunit.d10.xml']];
+    yield 'every file committed' => [self::assetFiles()];
+  }
+
+  /**
+   * @param array<int, string> $committed
+   *   The files of the tooling that the project root holds.
+   */
+  #[DataProvider('dataProviderInfoManagedFilesField')]
+  public function testInfoManagedFilesField(string $field, array $committed, string $expected): void {
+    $this->setupInfoMocks(shell_exec_map: ['*' => ''], files: array_fill_keys($committed, TRUE));
+
+    $this->assertSame($expected . "\n", $this->runInfoField($field, 0));
+  }
+
+  public static function dataProviderInfoManagedFilesField(): \Iterator {
+    yield 'committed, none' => ['committed-files', [], '-'];
+    yield 'committed, 2 files' => ['committed-files', ['phpcs.xml', 'rector.php'], 'phpcs.xml, rector.php'];
+    yield 'generated, none committed' => ['generated-files', [], implode(', ', self::assetFiles())];
+    yield 'generated, 1 committed' => ['generated-files', ['phpcs.xml'], implode(', ', array_diff(self::assetFiles(), ['phpcs.xml']))];
+    yield 'generated, every file committed' => ['generated-files', self::assetFiles(), '-'];
+  }
+
   public function testInfoFieldModeUnknownFieldPrintsDashAndExits1(): void {
     $this->setupInfoMocks(
       shell_exec_map: ['*' => ''],
@@ -530,6 +577,26 @@ final class InfoTest extends UnitTestCase {
     $output = $this->runCommand('eddy-info', NULL, ['info', '--no-coverage']);
 
     $this->assertStringContainsString('ENVIRONMENT INFO', $output);
+  }
+
+  /**
+   * The directory of the tooling's files, as the commands name it.
+   */
+  protected static function assetsDir(): string {
+    return self::toolingDir() . '/src/../assets';
+  }
+
+  /**
+   * List the files of the tooling.
+   *
+   * @return array<int, string>
+   *   The file names, sorted.
+   */
+  protected static function assetFiles(): array {
+    $files = array_map(basename(...), File::scandir(self::assetsDir()));
+    sort($files);
+
+    return $files;
   }
 
   protected function runInfoSummary(): string {

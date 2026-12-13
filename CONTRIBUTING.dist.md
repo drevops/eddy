@@ -242,7 +242,7 @@ With XDebug on, every request starts a debug session, so a browser extension tha
 ## Coding standards
 
 <!-- #;< DEV_LINT -->
-The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run the build again. A file in the project root replaces the tooling's copy as a whole:
+The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. A file in the project root replaces the tooling's copy as a whole:
 <!-- #;> DEV_LINT -->
 <!-- #;< DEV_PHPCS -->
 - PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
@@ -265,6 +265,31 @@ The following tools check the codebase. The `drevops/eddy-tooling` package suppl
 <!-- #;< DEV_CSPELL -->
 - CSpell checks the spelling.
 <!-- #;> DEV_CSPELL -->
+<!-- #;< DEV_LINT -->
+
+To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
+<!-- #;< DEV_MAKEFILE -->
+
+```bash
+make eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
+make info               # List the committed files and the generated files
+```
+<!-- #;> DEV_MAKEFILE -->
+<!-- #;< DEV_AHOY -->
+
+```bash
+ahoy eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
+ahoy info               # List the committed files and the generated files
+```
+<!-- #;> DEV_AHOY -->
+<!-- #;< DEV_NO_COMMAND_WRAPPER -->
+
+```bash
+vendor/bin/eddy-eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
+vendor/bin/eddy-info               # List the committed files and the generated files
+```
+<!-- #;> DEV_NO_COMMAND_WRAPPER -->
+<!-- #;> DEV_LINT -->
 
 To run every check:
 <!-- #;< DEV_MAKEFILE -->

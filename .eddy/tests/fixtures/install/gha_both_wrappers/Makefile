@@ -51,7 +51,7 @@ define title
 	@echo -e "\n\033[36m$(1)\033[0m"
 endef
 
-TARGETS := assemble build debug debug-off debug-on delete describe destroy drush help info lint lint-fix login provision reset start stop test tooling xdebug xdebug-off xdebug-on
+TARGETS := assemble build debug debug-off debug-on delete describe destroy drush eject help info lint lint-fix login provision reset start stop test tooling xdebug xdebug-off xdebug-on
 TARGETS += test-unit test-kernel test-functional
 TARGETS += test-functional-javascript browser-start browser-stop
 TARGETS += test-javascript test-js
@@ -66,6 +66,7 @@ help:
 	@echo "assemble                   - Assemble a codebase using project code and all required dependencies."
 	@echo "debug                      - Enable PHP XDebug step-debugging for the development server (aliases: debug-on, xdebug, xdebug-on)."
 	@echo "drush                      - Run Drush command."
+	@echo "eject                      - Copy files of the tooling into the project, to change them there."
 	@echo "info                       - Print a read-only summary of the current environment (alias: describe)."
 	@echo "lint                       - Check coding standards for violations."
 	@echo "lint-fix                   - Fix violations in coding standards."
@@ -88,7 +89,7 @@ help:
 # Every target that runs a tooling command installs the tooling first, except
 # `reset`, which still cleans up when the install fails. Progress goes to
 # stderr, so a captured target output holds only the target's own.
-assemble build debug drush info login provision start stop: tooling
+assemble build debug drush eject info login provision start stop: tooling
 browser-start browser-stop test test-functional-javascript: tooling
 lint-sdc: tooling
 lint: tooling
@@ -141,6 +142,9 @@ delete destroy: reset
 drush:
 	$(DRUSH) $(RUN_ARGS)
 
+eject:
+	@$(TOOLING)/eddy-eject $(RUN_ARGS)
+
 login:
 	@$(TOOLING)/eddy-login
 
@@ -189,10 +193,11 @@ TEST_TARGETS += test-functional-javascript
 quote = '$(subst ','\'',$(1))'
 reverse = $(if $(1),$(call reverse,$(wordlist 2,$(words $(1)),$(1))) $(firstword $(1)))
 
-# `make drush` and the test targets pass their arguments to Drush or PHPUnit.
-# Make reads each argument as a goal, or as a variable when it holds `=`.
+# `make drush`, `make eject` and the test targets pass their arguments to
+# Drush, `eddy-eject` or PHPUnit. Make reads each argument as a goal, or as a
+# variable when it holds `=`.
 RUN_ARGS :=
-ifneq (,$(filter $(firstword $(MAKECMDGOALS)),drush $(TEST_TARGETS)))
+ifneq (,$(filter $(firstword $(MAKECMDGOALS)),drush eject $(TEST_TARGETS)))
   RUN_GOALS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
   # MAKEOVERRIDES lists the variables in reverse order. A value that holds a
   # space adds words that name no variable, so the origin check excludes them.

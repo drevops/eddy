@@ -4,6 +4,8 @@ sidebar_position: 2
 description: The drevops/eddy-tooling package holds the commands that build, run, test and deploy an Eddy extension.
 ---
 
+import CommandTabs from '@site/src/components/CommandTabs';
+
 # Tooling package
 
 The commands that assemble, start, provision and deploy your extension come from the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) Composer package. The `make` and Ahoy commands and CI call them, and you can run them yourself as `vendor/bin/eddy-<command>` from the project root. The package's version constraint decides which fixes reach your project. This page covers how the package gets installed, what each command does and how to change one.
@@ -100,8 +102,10 @@ These pages describe each command in detail:
 | `build-dir`         | The absolute path of the `build` directory.                                                   |
 | `database`          | The path of the SQLite database.                                                              |
 | `drupal-profile`    | The install profile, from `DRUPAL_PROFILE`.                                                    |
+| `committed-files`   | The files of the package that your project root holds, comma-separated. See [Tool defaults](#tool-defaults). |
+| `generated-files`   | The files of the package that `eddy-assemble` generates, because your project root doesn't hold them. |
 
-Apart from `webdriver-host`, a value that can't be resolved, such as the Drupal version before the first build, prints `-`.
+Apart from `webdriver-host`, a value that can't be resolved, such as the Drupal version before the first build, prints `-`. The 2 file fields print `-` when they list no file.
 
 ### `eddy-lint-sdc`
 
@@ -186,15 +190,17 @@ To change a tool's settings, take over its configuration file:
 
 1. Copy the package's version of the file into your project root:
 
-   ```bash
-   vendor/bin/eddy-eject phpcs.xml
-   ```
+   <CommandTabs
+     make={`make eject phpcs.xml`}
+     ahoy={`ahoy eject phpcs.xml`}
+     none={`vendor/bin/eddy-eject phpcs.xml`}
+   />
 
    `eddy-eject` writes the file as `eddy-assemble` adapts it to your extension. It takes several files at once, lists the files of the package when you name none, and never overwrites a file your project has. For PHPUnit in a Drupal 10 build, eject `phpunit.d10.xml`.
 2. Change the settings in your copy and commit it.
 3. Run `assemble` again.
 
-A tooling release no longer changes a file that your project holds.
+A tooling release no longer changes a file that your project holds. The `info` command lists the files your project commits and the files `eddy-assemble` generates from the package.
 ## Command output
 
 The commands print their own progress and hide the output of the tools they run, such as Composer, `npm ci` and Drush, unless one of them fails. The output of `npm run build` and of your lifecycle scripts always shows. [Debug your extension](debugging.mdx#command-output) explains how to see all of it, and where the processes that keep running write their logs.

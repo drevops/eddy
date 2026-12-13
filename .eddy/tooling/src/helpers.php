@@ -2686,6 +2686,28 @@ function asset_files(string $assets_dir): array {
 }
 
 /**
+ * Split the files of the tooling by whether the project commits its own copy.
+ *
+ * A file in the project root replaces the tooling's copy in the build, and
+ * 'eddy-assemble' generates every other file from the tooling.
+ *
+ * @param string $assets_dir
+ *   The directory of the tooling's files.
+ *
+ * @return array{committed: list<string>, generated: list<string>}
+ *   The names of the files that the project root holds, and of the rest.
+ */
+function managed_files(string $assets_dir): array {
+  $files = ['committed' => [], 'generated' => []];
+
+  foreach (asset_files($assets_dir) as $file) {
+    $files[is_file($file) ? 'committed' : 'generated'][] = $file;
+  }
+
+  return $files;
+}
+
+/**
  * Build the dev manifest that the site build merges.
  *
  * The tooling's base manifest supplies the standard dev dependencies, and the

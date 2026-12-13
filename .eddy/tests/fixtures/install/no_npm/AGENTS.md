@@ -26,9 +26,9 @@
  
  ## Development Workflow
  
-@@ -109,14 +105,11 @@
+@@ -111,14 +107,11 @@
  
- The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` copies it into `build/`. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. A file in the project root replaces the tooling's copy as a whole.
+ To change a file, run `ahoy eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. `ahoy info` lists the files that the project commits and the files that `assemble` generates.
  
 -- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
@@ -41,7 +41,7 @@
  
  ## CI/CD Support
  
-@@ -138,8 +131,7 @@
+@@ -140,8 +133,7 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `build/site_force_crystal.sqlite`, so `assemble` and `reset` remove it with the build

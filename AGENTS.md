@@ -204,13 +204,13 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 ### Diagnostics
 
 <!-- #;< DEV_MAKEFILE -->
-- `make info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, and active profile. (alias: `make describe`)
+- `make info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, active profile and the tooling files that the project commits or `assemble` generates. (alias: `make describe`)
 <!-- #;> DEV_MAKEFILE -->
 <!-- #;< DEV_AHOY -->
-- `ahoy info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, and active profile. (alias: `ahoy describe`)
+- `ahoy info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, active profile and the tooling files that the project commits or `assemble` generates. (alias: `ahoy describe`)
 <!-- #;> DEV_AHOY -->
 <!-- #;< DEV_NO_COMMAND_WRAPPER -->
-- `vendor/bin/eddy-info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, and active profile.
+- `vendor/bin/eddy-info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, active profile and the tooling files that the project commits or `assemble` generates.
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
 ## Project Structure
@@ -313,7 +313,15 @@ Run `php .eddy/installer/install.php` once, from the root of a fresh copy of the
 
 ## Code Quality Tools
 
-The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` copies it into `build/`. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. A file in the project root replaces the tooling's copy as a whole.
+The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` copies it into `build/`. A file in the project root replaces the tooling's copy as a whole.
+<!-- #;< DEV_COMMAND_WRAPPER -->
+
+To change a file, run `make eject <file>` or `ahoy eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. `make info` or `ahoy info` lists the files that the project commits and the files that `assemble` generates.
+<!-- #;> DEV_COMMAND_WRAPPER -->
+<!-- #;< DEV_NO_COMMAND_WRAPPER -->
+
+To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. `vendor/bin/eddy-info` lists the files that the project commits and the files that `assemble` generates.
+<!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
 <!-- #;< DEV_CSPELL -->
 - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)

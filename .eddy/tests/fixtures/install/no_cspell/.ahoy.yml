@@ -1,4 +1,4 @@
-@@ -64,8 +64,6 @@
+@@ -68,8 +68,6 @@
        [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
        [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-css)
        popd >/dev/null || exit 1

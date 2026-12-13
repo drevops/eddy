@@ -49,6 +49,10 @@ commands:
     usage: Login to a website.
     cmd: vendor/bin/eddy-login
 
+  eject:
+    usage: Copy files of the tooling into the project, to change them there.
+    cmd: vendor/bin/eddy-eject "$@"
+
   lint:
     usage: Check coding standards for violations.
     cmd: |

@@ -22,7 +22,7 @@
  - `LOGIN_QRCODE` - Set to `1` to also render the `login` link as a terminal QR code (needs `qrencode`)
  - `GITHUB_TOKEN` - GitHub API token to avoid rate limits
  - `DEBUG` - Set to `1` to stream the full output of the underlying commands (Composer, npm, Drush). By default this output is suppressed and shown only when a command fails
-@@ -114,7 +111,6 @@
+@@ -116,7 +113,6 @@
  - **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
  - **Rector**: Automated refactoring and deprecation fixes
  - **Twig CS Fixer**: Twig template formatting

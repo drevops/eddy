@@ -156,6 +156,11 @@ final class AhoyTest extends ToolingTestCase {
     $this->assertProcessAnyOutputContains('Drupal version:');
     $this->assertProcessAnyOutputContains('Webserver port:');
     $this->assertProcessAnyOutputContains('Site URL:           http://');
+    $this->assertProcessAnyOutputContains('Generated files:    .cspell-project-words.txt, ');
+
+    $this->processRun('ahoy', ['eject'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputContains('Usage: vendor/bin/eddy-eject <file> [<file> ...]');
 
     $this->runLintSdc();
 
