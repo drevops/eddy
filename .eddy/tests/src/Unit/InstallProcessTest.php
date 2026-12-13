@@ -1056,7 +1056,8 @@ final class InstallProcessTest extends UnitTestCase {
     process_internal('My Extension', 'my_extension', $type, NULL, $installer);
 
     $this->assertSame(File::read(self::installerPath()), File::read($installer), 'The kept installer is left as it is.');
-    $this->assertSame([$installer], File::scandir(self::$sut . '/.eddy'), 'The rest of .eddy is removed.');
+    $remaining = array_map(static fn(string $file): string => str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen(self::$sut) + 1)), File::scandir(self::$sut . '/.eddy'));
+    $this->assertSame(['.eddy/installer/install.php'], $remaining, 'The rest of .eddy is removed.');
   }
 
   public static function dataProviderProcessKeepsInstaller(): \Iterator {

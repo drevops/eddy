@@ -969,7 +969,8 @@ function install_extension(array $settings): string {
 
   process_extension_type_text($settings['type']);
 
-  process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository(), $settings['remove_self'] ? NULL : __FILE__);
+  // The running installer stays until 'install_cleanup()' removes it.
+  process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository(), __FILE__);
 
   replace_devcontainer_name(DEVCONTAINER_NAME_TOKEN, $settings['name']);
 
@@ -1014,12 +1015,53 @@ function install_cleanup(array $settings): string {
 
   if ($settings['remove_self']) {
     // @codeCoverageIgnoreStart
-    @unlink(__FILE__);
+    remove_installer(__FILE__);
     $removed[] = 'this installer';
     // @codeCoverageIgnoreEnd
   }
 
   return $removed === [] ? '' : 'Removed ' . join_list($removed);
+}
+
+/**
+ * Remove the running installer and the directories it leaves empty.
+ *
+ * Windows keeps the name of an open file until the process ends, so an
+ * installer inside the project moves to the project root before it is
+ * removed, and its directories can go at once.
+ *
+ * @param string $installer
+ *   The path of the installer.
+ */
+function remove_installer(string $installer): void {
+  $root = realpath((string) getcwd());
+  $path = realpath($installer);
+
+  if ($root === FALSE || $path === FALSE) {
+    return;
+  }
+
+  $dir = dirname($path);
+
+  if ($dir === $root || !is_path_within($path, $root)) {
+    @unlink($path);
+
+    return;
+  }
+
+  $moved = $root . DIRECTORY_SEPARATOR . '.eddy-installer-' . getmypid() . '.php';
+
+  if (!@rename($path, $moved)) {
+    // @codeCoverageIgnoreStart
+    $moved = $path;
+    // @codeCoverageIgnoreEnd
+  }
+
+  @unlink($moved);
+
+  while ($dir !== $root && is_path_within($dir, $root) && @rmdir($dir)) {
+    $dir = dirname($dir);
+  }
 }
 
 /**

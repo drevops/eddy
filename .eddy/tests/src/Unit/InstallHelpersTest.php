@@ -50,6 +50,7 @@ use function process_extension_type_text;
 use function quality_tools_note;
 use function read_json_file;
 use function remove_dir;
+use function remove_installer;
 use function remove_drupal_versions;
 use function remove_extension_types;
 use function remove_file;
@@ -1876,6 +1877,37 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'file outside' => [$files, '/elsewhere/install.php', []];
     yield 'missing file' => [$files, '.eddy/installer/missing.php', []];
     yield 'name that starts like a kept directory' => [['.eddy/installer/install.php', '.eddy/installer-old/install.php'], '.eddy/installer/install.php', ['.eddy/installer/install.php']];
+  }
+
+  /**
+   * @param array<int, string> $files
+   * @param array<int, string> $expected
+   */
+  #[DataProvider('dataProviderRemoveInstaller')]
+  public function testRemoveInstaller(array $files, string $installer, array $expected): void {
+    foreach ($files as $file) {
+      File::dump(self::$sut . '/' . $file, 'content');
+    }
+
+    File::dump(self::$tmp . '/elsewhere/install.php', 'content');
+    chdir(self::$sut);
+
+    remove_installer(str_starts_with($installer, '/') ? self::$tmp . $installer : self::$sut . '/' . $installer);
+
+    $actual = array_map(static fn(string $file): string => str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen(self::$sut) + 1)), File::scandir(self::$sut));
+    sort($actual);
+
+    $this->assertSame($expected, $actual);
+    $this->assertSame(in_array('.eddy/CLAUDE.md', $expected, TRUE), File::exists(self::$sut . '/.eddy'), 'Only a directory that holds other files stays.');
+    $this->assertSame($installer === '/elsewhere/install.php', !File::exists(self::$tmp . '/elsewhere/install.php'), 'An installer outside the project is removed only when it is the one running.');
+  }
+
+  public static function dataProviderRemoveInstaller(): \Iterator {
+    yield 'installer in its own directories' => [['.eddy/installer/install.php', 'README.md'], '.eddy/installer/install.php', ['README.md']];
+    yield 'directory that holds other files' => [['.eddy/installer/install.php', '.eddy/CLAUDE.md'], '.eddy/installer/install.php', ['.eddy/CLAUDE.md']];
+    yield 'installer at the root' => [['install.php', 'README.md'], 'install.php', ['README.md']];
+    yield 'installer outside the directory' => [['README.md'], '/elsewhere/install.php', ['README.md']];
+    yield 'missing installer' => [['README.md'], '.eddy/installer/install.php', ['README.md']];
   }
 
   #[Group('posix')]
