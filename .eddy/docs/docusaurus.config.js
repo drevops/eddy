@@ -10,6 +10,11 @@ import {sidebarItemsGenerator} from './src/sidebar.js';
 // indexed.
 const isRelease = Boolean(process.env.RELEASE_VERSION);
 
+// The docs preset, the search theme and the 'llms.txt' plugin each read the
+// pages from these, so their links agree.
+const DOCS_PATH = 'content';
+const DOCS_ROUTE_BASE_PATH = '/';
+
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'Eddy',
@@ -46,10 +51,10 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: {
-          routeBasePath: '/',
+          routeBasePath: DOCS_ROUTE_BASE_PATH,
           sidebarPath: './sidebars.js',
           sidebarItemsGenerator,
-          path: 'content',
+          path: DOCS_PATH,
           editUrl: 'https://github.com/drevops/eddy/edit/main/.eddy/docs/',
         },
         blog: false,
@@ -61,9 +66,23 @@ const config = {
     ],
   ],
 
-  // Serves 'install.php' at '/install' in a development build only. A release
-  // attaches its own installer as a release asset.
-  plugins: [[installer, {release: isRelease}]],
+  plugins: [
+    // Serves 'install.php' at '/install' in a development build only. A
+    // release attaches its own installer as a release asset.
+    [installer, {release: isRelease}],
+    [
+      'docusaurus-plugin-llms',
+      {
+        docsDir: [{path: DOCS_PATH, routeBasePath: DOCS_ROUTE_BASE_PATH}],
+        description: 'Eddy is a template for maintaining a contributed Drupal module or theme on GitHub, with CI, a local Drupal site, coding standards checks and mirroring to Drupal.org.',
+        excludeImports: true,
+        removeDuplicateHeadings: true,
+        // The plugin drops a component with its props, and 'CommandTabs'
+        // holds the commands in its props.
+        preserveComponents: ['CommandTabs'],
+      },
+    ],
+  ],
 
   markdown: {
     hooks: {
@@ -77,8 +96,8 @@ const config = {
       /** @type {import("@easyops-cn/docusaurus-search-local").PluginOptions} */
       ({
         // @see https://github.com/easyops-cn/docusaurus-search-local#theme-options
-        docsDir: 'content',
-        docsRouteBasePath: '/',
+        docsDir: DOCS_PATH,
+        docsRouteBasePath: DOCS_ROUTE_BASE_PATH,
         indexBlog: false,
         hashed: true,
         highlightSearchTermsOnTargetPage: true,

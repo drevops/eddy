@@ -87,6 +87,27 @@ To change what the page says, change the list that holds the words. Take care wi
 - **Look.** The colors come from the `--eddy-*` tokens in `src/css/custom.css`. The water tokens shade the page from the light surface down to the dark deep end. The deep end keeps the dark-mode text colors in both color modes. The whole site sets its text in Figtree. Headings use Fraunces: every heading on the home page, and the top 2 heading levels on a doc page. `src/css/custom.css` imports both fonts from the `@fontsource-variable/fraunces` and `@fontsource-variable/figtree` packages, so the site loads no font from another server.
 - **Motion.** The rings around the drop spread out once and settle within 5 seconds. WCAG asks for a way to pause motion that starts on its own and lasts longer than that. Each block further down the page plays a short entrance as it scrolls into view. Without JavaScript, every block shows at once. When the reader's system is set to reduce motion, nothing on the page moves.
 
+## The index for AI agents
+
+The build writes 2 files in the [llms.txt format](https://llmstxt.org/) to the root of the site. An AI agent reads them to find and read the pages without crawling the site:
+
+- `llms.txt` links every page in `content/`, each with the start of its `description`.
+- `llms-full.txt` holds the text of every page.
+
+The [`docusaurus-plugin-llms`](https://github.com/rachfop/docusaurus-plugin-llms) plugin writes both files after the build, so `npm start` serves neither. To check them, run `npm run build`, then open `build/llms.txt` and `build/llms-full.txt`. The published site serves them at [`eddy.drevops.com/llms.txt`](https://eddy.drevops.com/llms.txt) and [`eddy.drevops.com/llms-full.txt`](https://eddy.drevops.com/llms-full.txt).
+
+The plugin's options live in `docusaurus.config.js`. Keep them in step with the site:
+
+- **Summary.** The `description` option sets the summary under each file's title. It repeats the `description` of `content/README.mdx`, so change both together.
+- **Components.** The plugin removes every component from the text, props included. Its `preserveComponents` option keeps each `CommandTabs` block as written, so `llms-full.txt` keeps the commands. Add any new component that holds text in its props to that list.
+- **Paths.** `DOCS_PATH` and `DOCS_ROUTE_BASE_PATH` at the top of the file set where the docs preset, the search and the plugin find the pages. Change the paths there, so the links in `llms.txt` follow the pages.
+
+`npm run test:accessibility` also checks both files in `build/`. It fails on any of these:
+
+- A link in `llms.txt` to a page the build doesn't hold
+- A page in `content/` that `llms.txt` doesn't link
+- Fewer `CommandTabs` blocks in `llms-full.txt` than in the pages
+
 ## Accessibility
 
 The accessibility target is [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA in both color modes. `npm run test:accessibility` runs [axe](https://github.com/dequelabs/axe-core) against the WCAG A and AA rules. It scans every page of the build in light and dark mode, at a desktop width and a phone width. These scans run with reduced motion, so the home page shows every block at once.
@@ -135,6 +156,7 @@ The job fails on any of these:
 - A failing unit test or an unknown word
 - A failed upload to Codecov, while `CODECOV_TOKEN` is set
 - An accessibility violation
+- A broken [index for AI agents](#the-index-for-ai-agents)
 
 The [development site and the previews](#the-development-site-and-previews) deploy from their own workflow, so a failed check doesn't stop them.
 

@@ -11,4 +11,6 @@ npm run test:accessibility   # Check the built site for accessibility issues
 npm run export-diagrams      # Export the diagrams to SVG
 ```
 
+`npm run build` also writes `build/llms.txt` and `build/llms-full.txt`, an index of the pages for AI agents in the [llms.txt format](https://llmstxt.org/).
+
 [Documentation](content/contributing/documentation.mdx) covers building, checking and publishing the site.
