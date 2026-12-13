@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import matter from 'gray-matter';
 import { builtPages } from './helpers';
 
 const CONTENT_DIR = path.join(__dirname, '..', '..', 'content');
@@ -12,8 +13,7 @@ const readPage = (file) => fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8')
 // A 'slug' in the front matter replaces the route, and a folder's README is
 // served at the folder's route.
 const pageRoute = (file) => {
-  const frontMatter = readPage(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
-  const slug = frontMatter.match(/^slug:\s*(\S+)\s*$/m)?.[1];
+  const { slug } = matter(readPage(file)).data;
 
   if (slug) {
     return slug;
