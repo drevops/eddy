@@ -876,7 +876,7 @@ final class AssembleTest extends UnitTestCase {
     $d12_later = ['12.1.0-beta1', '12.0.2', '12.0.0', '12.0.0-beta1'];
 
     // The tooling's base manifest supplies the PHPUnit constraint below 12.
-    $phpunit = '^9.6 || ^10.5 || ^11';
+    $phpunit = '^9.6.39 || ^10.5.67 || ^11.5.58';
 
     yield 'Drupal 10' => ['10', self::RELEASES, '10.6.18', $phpunit, NULL];
     yield 'Drupal 11' => ['11', self::RELEASES, '11.4.8', $phpunit, NULL];
@@ -1087,7 +1087,7 @@ final class AssembleTest extends UnitTestCase {
     $this->assertArrayHasKey('phpunit/phpunit', $build_json['require-dev'], 'The base supplies the packages of every tool.');
     $this->assertArrayHasKey('mglaman/phpstan-drupal', $build_json['require-dev'], 'The base supplies the packages of every tool.');
     $this->assertArrayNotHasKey('drush/drush', $build_json['require-dev'], 'A package set to false stays out.');
-    $this->assertArrayHasKey('rector/rector', $build_json['require-dev'], 'The build constraints of every tool stay.');
+    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The build constraints stay.');
     $this->assertStringContainsString('Removed drush/drush.', $output);
     $this->assertArrayNotHasKey('drevops/eddy-tooling', $build_json['require-dev']);
     $this->assertTrue($build_json['config']['allow-plugins']['phpstan/extension-installer']);
@@ -1126,7 +1126,7 @@ final class AssembleTest extends UnitTestCase {
     /** @var array{'require-dev': array<string, string>} $build_json */
 
     $this->assertArrayNotHasKey('phpunit/phpunit', $build_json['require-dev'], 'The Drupal 12 constraint goes with the package that the project removes.');
-    $this->assertArrayHasKey('rector/rector', $build_json['require-dev'], 'Without selected tools, the other build constraints stay.');
+    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The other build constraints stay.');
     $this->assertStringContainsString('Removed phpunit/phpunit.', $output);
   }
 
