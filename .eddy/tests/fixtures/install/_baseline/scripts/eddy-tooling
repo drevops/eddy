@@ -159,7 +159,8 @@ function manifest(): ?array {
     }
   }
 
-  $constraint = json_value($dev, 'require-dev', PACKAGE) ?? CONSTRAINT;
+  $require_dev = json_value($dev, 'require-dev');
+  $constraint = is_array($require_dev) && array_key_exists(PACKAGE, $require_dev) ? $require_dev[PACKAGE] : CONSTRAINT;
 
   if (!is_string($constraint) || $constraint === '') {
     fail(sprintf('%s requires %s in "require-dev" without a version constraint.', DEV_MANIFEST, PACKAGE));

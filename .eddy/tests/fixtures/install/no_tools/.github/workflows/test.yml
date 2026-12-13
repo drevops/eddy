@@ -14,7 +14,7 @@
        - name: Setup PHP
          uses: shivammathur/setup-php@__HASH__ # __VERSION__
          with:
-@@ -85,36 +76,6 @@
+@@ -85,38 +76,6 @@
          env:
            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
  
@@ -45,13 +45,15 @@
 -      - name: Lint code with NodeJS linters
 -        if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}
 -        working-directory: build
--        run: npm run lint
+-        run: |
+-          npm run lint-js
+-          npm run lint-css
 -        continue-on-error: ${{ vars.CI_NODEJS_LINT_IGNORE_FAILURE == '1' }}
 -
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -164,12 +125,6 @@
+@@ -166,12 +125,6 @@
              php-bound: max
              stability: canary
  
@@ -64,7 +66,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -179,9 +134,6 @@
+@@ -181,9 +134,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -74,7 +76,7 @@
  
      steps:
        - name: Checkout code
-@@ -253,51 +205,3 @@
+@@ -251,51 +201,3 @@
  
        - name: Provision site
          run: vendor/bin/eddy-provision

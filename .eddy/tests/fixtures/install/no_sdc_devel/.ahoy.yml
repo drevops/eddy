@@ -1,5 +1,5 @@
-@@ -79,10 +79,6 @@
-       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix)
+@@ -81,10 +81,6 @@
+       [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-fix-css)
        popd >/dev/null || exit 1
  
 -  lint-sdc:

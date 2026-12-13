@@ -1,4 +1,4 @@
-@@ -53,103 +53,25 @@
+@@ -53,105 +53,25 @@
      usage: Check coding standards for violations.
      cmd: |
        pushd "build" >/dev/null || exit 1
@@ -10,7 +10,8 @@
 -      vendor/bin/rector --clear-cache --dry-run
 -      ahoy title "Running Twig CS Fixer"
 -      vendor/bin/twig-cs-fixer
--      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint)
+-      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
+-      [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-css)
        popd >/dev/null || exit 1
 -      ahoy title "Running CSpell"
 -      vendor/bin/eddy-lint-spell
@@ -25,7 +26,8 @@
 -      vendor/bin/phpcbf
 -      ahoy title "Running Twig CS Fixer"
 -      vendor/bin/twig-cs-fixer --no-cache --fix
--      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix)
+-      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix-js)
+-      [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-fix-css)
        popd >/dev/null || exit 1
  
 -  lint-sdc:
