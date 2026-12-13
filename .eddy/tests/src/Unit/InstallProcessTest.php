@@ -895,7 +895,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessRendersWrapperText(): \Iterator {
-    $tooling = static fn(string $runners): string => '- `scripts/eddy-tooling` - Installs the tooling package into `vendor/`. It holds the tooling constraint and the Eddy release the project comes from. ' . $runners . ' before the tooling commands';
+    $tooling = static fn(string $runners): string => '- `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows. ' . $runners . ' before the tooling commands';
     $wrapper_rule = static fn(string $binaries): array => ['When ' . $binaries . ' exposes a command for a task', 'extend the ' . $binaries . ' target'];
 
     yield 'both wrappers' => [
