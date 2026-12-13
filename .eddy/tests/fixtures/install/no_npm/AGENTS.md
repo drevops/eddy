@@ -28,7 +28,7 @@
  
 @@ -109,14 +105,11 @@
  
- The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` places it in `build/`. A file of the same name committed to the project root replaces the tooling's copy as a whole.
+ The `drevops/eddy-tooling` package supplies the configuration file of each tool, and `assemble` copies it into `build/`. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run `assemble` again. A file in the project root replaces the tooling's copy as a whole.
  
 -- **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards

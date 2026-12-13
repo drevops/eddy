@@ -1,8 +1,0 @@
-@@ -16,7 +16,6 @@
-                 "cspell",
-                 "jest",
-                 "phpunit",
--                "functional_javascript",
-                 "renovate",
-                 "audit",
-                 "release_drafter",

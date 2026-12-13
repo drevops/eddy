@@ -85,7 +85,7 @@
  
  ## Coding standards
  
--The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and places it in the build. To change a tool's configuration, commit your own copy of its file to the project root, which replaces the tooling's copy as a whole:
+-The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. To change one, run `vendor/bin/eddy-eject <file>` to copy the tooling's version into the project root, edit the copy, then run the build again. A file in the project root replaces the tooling's copy as a whole:
 -- PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
 -- PHPStan analyzes PHP code statically.
 -- Drupal Rector finds deprecated PHP code and fixes it.

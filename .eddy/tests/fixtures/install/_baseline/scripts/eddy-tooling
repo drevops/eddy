@@ -9,9 +9,11 @@
  * build's own Composer install. This script installs the package into the
  * project-root 'vendor/' directory, with its commands in 'vendor/bin/eddy-*'.
  *
- * The version constraint and the patches for the package are read from
- * 'composer.dev.json' and written to the 'vendor/eddy-tooling.json' manifest,
- * together with a checksum of each local patch file. Composer runs from the
+ * The package installs from the releases that CONSTRAINT allows. A project's
+ * 'composer.dev.json' can set another constraint for the package in
+ * 'require-dev' and declare patches for it in 'extra.patches'. Both are
+ * written to the 'vendor/eddy-tooling.json' manifest, together with a
+ * checksum of each local patch file. Composer runs from the
  * project root, so local patch paths resolve against it. The install is
  * skipped while the manifest is unchanged and every command of the installed
  * package is in 'vendor/bin'. An install prints the version that Composer
@@ -30,6 +32,16 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\ToolingInstaller;
 
 const PACKAGE = 'drevops/eddy-tooling';
+
+/**
+ * The releases of the package that the project installs.
+ */
+const CONSTRAINT = '__VERSION__';
+
+/**
+ * The Eddy release that this file comes from, recorded by the Eddy installer.
+ */
+const SCAFFOLD_VERSION = '';
 
 const PACKAGE_DIR = 'vendor/drevops/eddy-tooling';
 
@@ -131,22 +143,26 @@ function installed_version(): ?string {
  * Build the Composer manifest that installs the package.
  *
  * @return array{require: array<string, string>, repositories?: list<array<string, string>>, config?: array<string, mixed>, extra?: array<string, mixed>}|null
- *   The manifest, or NULL when 'composer.dev.json' does not declare a version
- *   constraint for the package.
+ *   The manifest, or NULL when 'composer.dev.json' exists but can't be read,
+ *   or sets a constraint for the package that is not a non-empty string.
  */
 function manifest(): ?array {
-  $dev = json_decode((string) @file_get_contents(DEV_MANIFEST), TRUE);
+  $dev = [];
 
-  if (!is_array($dev)) {
-    fail(sprintf('Unable to read %s.', DEV_MANIFEST));
+  if (file_exists(DEV_MANIFEST)) {
+    $dev = json_decode((string) @file_get_contents(DEV_MANIFEST), TRUE);
 
-    return NULL;
+    if (!is_array($dev)) {
+      fail(sprintf('Unable to read %s.', DEV_MANIFEST));
+
+      return NULL;
+    }
   }
 
-  $constraint = json_value($dev, 'require-dev', PACKAGE);
+  $constraint = json_value($dev, 'require-dev', PACKAGE) ?? CONSTRAINT;
 
   if (!is_string($constraint) || $constraint === '') {
-    fail(sprintf('%s does not require %s in "require-dev".', DEV_MANIFEST, PACKAGE));
+    fail(sprintf('%s requires %s in "require-dev" without a version constraint.', DEV_MANIFEST, PACKAGE));
 
     return NULL;
   }

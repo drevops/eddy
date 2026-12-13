@@ -3,13 +3,13 @@
            persist-credentials: false
  
 -      # The tooling supplies the npm lock file, so its constraint in
--      # 'composer.dev.json' keys the cache.
+-      # 'scripts/eddy-tooling' keys the cache.
 -      - name: Setup Node.js
 -        uses: actions/setup-node@__HASH__ # __VERSION__
 -        with:
 -          node-version: __VERSION__
 -          cache: ${{ github.event_name == 'push' && 'npm' || '' }}
--          cache-dependency-path: composer.dev.json
+-          cache-dependency-path: scripts/eddy-tooling
 -
        - name: Setup PHP
          uses: shivammathur/setup-php@__HASH__ # __VERSION__
