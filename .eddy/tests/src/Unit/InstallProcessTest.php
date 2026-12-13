@@ -8,7 +8,6 @@ use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
 use function get_files;

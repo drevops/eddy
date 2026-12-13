@@ -815,7 +815,7 @@ function split_redraws(string $data): array {
  * Check whether a redraw only advances the spinner of a running step.
  *
  * @param string $part
- *   1 redraw from 'split_redraws()'.
+ *   A redraw from 'split_redraws()'.
  *
  * @return bool
  *   TRUE when the redraw rewrites 1 line with a spinner glyph and its label.

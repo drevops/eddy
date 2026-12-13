@@ -1019,6 +1019,7 @@ final class InstallHelpersTest extends UnitTestCase {
     self::assertDownloadOutput($output, TRUE);
     $run = self::stubInstallerRun(self::$sut);
     $this->assertSame(['--first'], $run['args']);
+    $this->assertIsArray($run['entries']);
     $this->assertNotContains(basename($installer), $run['entries'], 'The installer of the template runs without the downloaded installer in the directory.');
     $this->assertSame(self::stubInstaller(), File::read(self::$sut . '/.eddy/installer/install.php'));
     $this->assertSame(!$expected_removed, File::exists($installer_path));
