@@ -56,9 +56,9 @@ To confirm that a tag reached the destination, run `git ls-remote --tags <remote
 
 ## Approve a release
 
-A version tag deploys through the `release` environment, so its `Deploy` job waits until a required reviewer of that environment approves it. A push to the default branch or to a branch whose name ends in `.x`, such as `1.x`, deploys without an approval. Any other branch in the `push` filter, such as `develop`, waits for an approval too.
+A version tag deploys through the `release` environment, so its `Deploy` job waits until a required reviewer of that environment approves it. A push to the default branch or to a branch whose name ends in `.x` and holds no `-`, such as `1.x`, deploys without an approval. Any other branch in the `push` filter, such as `develop`, waits for an approval too.
 
-The `Deploy` job takes the environment only while the `DEPLOY_PROCEED` variable is `1`. While deployment is off, a tag's `Deploy` run reports that it's off without waiting.
+A tag's `Deploy` job waits for the approval even while deployment is off. After the approval, the job reports that deployment is off and passes.
 
 When the installer [configures your GitHub repository](../installation.mdx#configure-the-github-repository), it creates `release` with the token's user as its required reviewer. Without that setup, GitHub creates `release` with no reviewers on the first tag deployment, and tags deploy without an approval. To add reviewers yourself, open **Settings > Environments > release** and select **Required reviewers**.
 

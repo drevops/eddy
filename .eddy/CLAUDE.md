@@ -194,7 +194,7 @@ With `EDDY_GITHUB_TOKEN` set, the **Configure the GitHub repository** question o
 
 The default branch ruleset requires the pull request jobs of `GITHUB_REQUIRED_CHECK_WORKFLOWS`, read by `workflow_check_names()` from the project's own workflow files. The reader handles the YAML that the shipped workflows use: a job's `name` and `if` on 1 line and a matrix as an `include` list. `InstallGithubTest` fails until its names match the labels of every `test.yml` job, so a workflow change that the reader can't follow shows up there.
 
-The `release` environment gates tag deployments only. `deploy.yml` runs on `workflow_run`, whose ref is always the default branch, so the environment's branch policy can't tell a tag from a branch. The job's `environment` expression picks `release` for anything but the default branch and the `.x` branches, and an empty name for those.
+The `release` environment gates tag deployments only. `deploy.yml` runs on `workflow_run`, whose ref is always the default branch, so the environment's branch policy can't tell a tag from a branch. The job's `environment` expression picks `release` for anything but the default branch and the `.x` branches, and an empty name for those. A name counts as a `.x` branch only without a `-`, because a version tag with a suffix, such as `1.2.3-rc.x`, holds one. The expression doesn't read `DEPLOY_PROCEED`, because a project on the secret fallback would deploy its tags without the review.
 
 ## Template version
 
