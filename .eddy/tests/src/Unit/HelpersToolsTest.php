@@ -51,7 +51,7 @@ final class HelpersToolsTest extends UnitTestCase {
   ];
 
   public function testAssetsDir(): void {
-    $this->assertSame(self::toolingDir() . '/assets', self::locationsRealpath(assets_dir()));
+    $this->assertSame(self::locationsRealpath(self::toolingDir() . '/assets'), self::locationsRealpath(assets_dir()));
   }
 
   public function testAssetFiles(): void {
