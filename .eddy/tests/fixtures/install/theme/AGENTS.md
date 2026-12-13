@@ -18,7 +18,7 @@
 +- `tests/src/` - PHPUnit tests (Unit/, FunctionalJavascript/)
  - `build/` - Assembled Drupal codebase (symlinked extension)
  - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
- - `scripts/eddy-tooling` - Installs the tooling package into `vendor/`. It holds the tooling constraint and the Eddy release the project comes from. The command wrappers and CI run it before the tooling commands
+ - `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows. The command wrappers and CI run it before the tooling commands
 @@ -75,10 +74,10 @@
  
  ## Architecture

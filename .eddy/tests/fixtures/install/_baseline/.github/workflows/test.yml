@@ -44,13 +44,13 @@ jobs:
           persist-credentials: false
 
       # The tooling supplies the npm lock file, so its constraint in
-      # 'scripts/eddy-tooling' keys the cache.
+      # 'scripts/.eddy-tooling-version' keys the cache.
       - name: Setup Node.js
         uses: actions/setup-node@__HASH__ # __VERSION__
         with:
           node-version: __VERSION__
           cache: ${{ github.event_name == 'push' && 'npm' || '' }}
-          cache-dependency-path: scripts/eddy-tooling
+          cache-dependency-path: scripts/.eddy-tooling-version
 
       - name: Setup PHP
         uses: shivammathur/setup-php@__HASH__ # __VERSION__
@@ -72,7 +72,7 @@ jobs:
         uses: actions/cache@__HASH__ # __VERSION__
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
+          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/.eddy-tooling-version') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
@@ -235,7 +235,7 @@ jobs:
         uses: actions/cache@__HASH__ # __VERSION__
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
+          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/.eddy-tooling-version') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
