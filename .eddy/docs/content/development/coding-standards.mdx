@@ -92,7 +92,7 @@ Run the command again after you fix an error, so the baseline drops it, and comm
 
 CSpell checks prose, code and inline code in Markdown, and skips fenced code blocks. An unknown word fails the check. To make CSpell accept a word:
 
-- Add a word the whole project uses to `.cspell-project-words.txt`, 1 word per line, in lowercase and in alphabetical order.
+- Add a word the whole project uses to `.cspell-project-words.txt`, 1 word per line, in lowercase and in alphabetical order. The tooling supplies the file, so copy it into your project root first with `vendor/bin/eddy-eject .cspell-project-words.txt`.
 - Add a word only 1 file uses to that file, in a comment such as `cspell:ignore laminas` written in the file's own comment syntax. 1 comment can list several words, separated by spaces.
 
 The CSpell job of the Drupal.org GitLab CI templates reads the same `.cspell-project-words.txt`, so both pipelines accept the same words. When that job fails, its `_cspell_updated_project_words.txt` artifact holds your word list plus every unknown word. Remove the misspelled words from the artifact, then copy it over `.cspell-project-words.txt`.

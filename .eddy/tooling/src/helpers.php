@@ -2851,13 +2851,13 @@ const CSPELL_WORDS_FILE = '.cspell-project-words.txt';
  * Build the CSpell configuration that the tooling supplies to a project.
  *
  * CSpell loads no dictionary file through a configuration outside the
- * project root, so the words of the project's words file replace the
- * dictionary definition that reads it.
+ * project root, so the words of the words file replace the dictionary
+ * definition that reads a file of that name.
  *
  * @param string $config_file
- *   The tooling's '.cspell.json'.
+ *   The project's or the tooling's '.cspell.json'.
  * @param string $words_file
- *   The project's words file, which may be missing.
+ *   The project's or the tooling's words file, which may be missing.
  *
  * @return array<mixed>
  *   The configuration, with the words of the file in 'words', 1 per line,

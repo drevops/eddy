@@ -8,9 +8,10 @@
  * - Runs the CSpell that 'eddy-assemble' installs into 'build/node_modules'
  *   from 'package.json' and 'package-lock.json' of the build, which come from
  *   the tooling when the project has none.
- * - Runs from the project root with the project's '.cspell.json', or with the
- *   tooling's copy and the words of '.cspell-project-words.txt' when the
- *   project has no '.cspell.json'.
+ * - Runs from the project root with the project's '.cspell.json' and
+ *   '.cspell-project-words.txt' when the project has both. Otherwise it writes
+ *   'build/.cspell.json' from the project's or the tooling's '.cspell.json',
+ *   with the words of the project's or the tooling's words file.
  * - Fails before CSpell runs when the build has no CSpell.
  */
 
@@ -38,12 +39,16 @@ if (!is_file($cspell)) {
 }
 
 $arguments = '--no-progress';
+$tooling_copies = array_values(array_filter(['.cspell.json', CSPELL_WORDS_FILE], static fn(string $file): bool => !is_file($file)));
 
-if (!is_file('.cspell.json')) {
-  // The configuration is written on every run, so a word added to the words
-  // file applies without another assemble.
-  json_file_write($build_config, cspell_config(assets_dir() . '/.cspell.json', CSPELL_WORDS_FILE));
-  NOTE('Used the tooling copy of .cspell.json.');
+if ($tooling_copies !== []) {
+  $config = is_file('.cspell.json') ? '.cspell.json' : assets_dir() . '/.cspell.json';
+  $words = is_file(CSPELL_WORDS_FILE) ? CSPELL_WORDS_FILE : assets_dir() . '/' . CSPELL_WORDS_FILE;
+
+  // The configuration is written on every run, so a change to either file
+  // applies without another assemble.
+  json_file_write($build_config, cspell_config($config, $words));
+  NOTE('Used the tooling copy of %s.', implode(', ', $tooling_copies));
 
   // The root resolves the 'files' and 'ignorePaths' of the configuration
   // against the project instead of the build.

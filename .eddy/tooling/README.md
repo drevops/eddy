@@ -75,7 +75,7 @@ The package ships the configuration of every tool and the standard dev dependenc
 | ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
 | Stylelint                                | `.stylelintrc.js`                                                     |
 | Jest                                     | `jest.config.js`                                                      |
-| CSpell                                   | `.cspell.json`, read by `eddy-lint-spell`                             |
+| CSpell                                   | `.cspell.json`, `.cspell-project-words.txt`, read by `eddy-lint-spell` |
 | ESLint, Stylelint, CSpell and Jest       | `package.json`, `package-lock.json`, `.npmrc`                         |
 
 The build installs and configures every tool. The command wrappers and CI of a project run only the tools it selected when it was created.
@@ -101,7 +101,7 @@ vendor/bin/eddy-eject phpstan.neon
 
 `eddy-assemble` merges the package's `assets/composer.dev.json` with the project's `composer.dev.json`, when the project has one. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added. To leave a package out, set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.
 
-`eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` when the project has one. Otherwise it writes the package's copy to `build/.cspell.json` on every run, with the words of the project's `.cspell-project-words.txt`, the file that Drupal.org GitLab CI reads. So a project that lints its spelling needs only that words file.
+`eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` and `.cspell-project-words.txt` as they are when the project has both. Otherwise it writes `build/.cspell.json` on every run, from the project's or the package's `.cspell.json`, with the words of the project's or the package's `.cspell-project-words.txt`. Drupal.org GitLab CI reads that words file from the project root, so a project that adds words ejects it.
 
 ## Verbose output
 

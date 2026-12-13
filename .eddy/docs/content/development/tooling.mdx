@@ -131,8 +131,8 @@ It saves the report to `.logs/sdc-devel.json` and the Drush log to `.logs/sdc-de
 
 The command picks its configuration as follows:
 
-- When your project has a `.cspell.json`, CSpell reads it.
-- Otherwise the command writes the tooling's `.cspell.json` to `build/.cspell.json` on every run. It adds the words of your `.cspell-project-words.txt`, the file that Drupal.org GitLab CI reads, so a word you add there applies on the next run.
+- When your project has both a `.cspell.json` and a `.cspell-project-words.txt`, CSpell reads them.
+- Otherwise the command writes `build/.cspell.json` on every run, from your `.cspell.json` or the tooling's, with the words of your `.cspell-project-words.txt` or the tooling's. A word you add to your copy applies on the next run.
 
 When a `.skip_npm_build` file in your project root skips the npm install, the build has no CSpell, and the command skips the check and passes, like the other npm tools. Otherwise it fails before CSpell runs when the build has no CSpell, such as after a failed npm install.
 

@@ -370,10 +370,10 @@ List any change it shows for the pull request description, as a change that belo
 git checkout FETCH_HEAD -- scripts/eddy-tooling
 ```
 
-Then move the project's own CSpell words, when the project's `.cspell.json` holds a `words` list and the release's render holds `.cspell-project-words.txt`. Such a release keeps the words in that file, which the CSpell job of the Drupal.org GitLab CI templates also reads, and its `.cspell.json` loads the file as the `project-words` dictionary. An older release has no such file, so leave the `words` list as it is:
+Then move the project's own CSpell words, when the project's `.cspell.json` holds a `words` list and the release keeps the words in `.cspell-project-words.txt`, in its render or in the tooling. The CSpell job of the Drupal.org GitLab CI templates also reads that file, and the `.cspell.json` loads it as the `project-words` dictionary. An older release has no such file, so leave the `words` list as it is:
 
 1. List the project's own words: the `words` of `git show HEAD:.cspell.json` that the `words` of the base render's `.cspell.json` don't hold. Without a base, take every word.
-2. Add each of them to `.cspell-project-words.txt` in lowercase, 1 per line. When the project already had its own `.cspell-project-words.txt`, an `AA` conflict, keep every word of both sides.
+2. Add each of them to `.cspell-project-words.txt` in lowercase, 1 per line. When the release's render has no such file, the tooling supplies it: start the project's copy with `php vendor/bin/eddy-eject .cspell-project-words.txt` after the tooling of the release is installed. When the project already had its own `.cspell-project-words.txt`, an `AA` conflict, keep every word of both sides.
 3. Remove duplicates and sort the lines byte by byte, as `LC_ALL=C sort -u` does. The GitLab CI templates write their `_cspell_updated_project_words.txt` artifact in that order, so the artifact can later replace the file as it is.
 4. Remove the `words` list from `.cspell.json`, so the project keeps 1 word list, and keep the project's other changes there, such as its own `ignorePaths`. When the project keeps its own `.cspell.json`, make it load the words file: add the `project-words` entry of the template's `.cspell.json` to its `dictionaryDefinitions` and `project-words` to its `dictionaries`, unless it holds them already.
 

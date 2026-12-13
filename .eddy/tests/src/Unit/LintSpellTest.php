@@ -39,9 +39,13 @@ final class LintSpellTest extends UnitTestCase {
     yield 'Windows' => [TRUE];
   }
 
+  /**
+   * @param array<int, string> $expected_words
+   *   Words that the written configuration holds.
+   */
   #[DataProvider('dataProviderLintSpellWithToolingConfig')]
-  public function testLintSpellWithToolingConfig(?string $words, array $expected_words): void {
-    $this->createProject(FALSE);
+  public function testLintSpellWithToolingConfig(bool $config, ?string $words, string $expected_note, array $expected_words, array $expected_files): void {
+    $this->createProject($config, TRUE, FALSE);
 
     if ($words !== NULL) {
       File::dump($this->dir . '/.cspell-project-words.txt', $words);
@@ -53,21 +57,29 @@ final class LintSpellTest extends UnitTestCase {
 
     $this->assertSame(implode("\n", [
       '[TASK] Checking spelling.',
-      '       Used the tooling copy of .cspell.json.',
+      '       ' . $expected_note,
       'CSpell: Files checked: 12, Issues found: 0 in 0 files.',
       '[ OK ] Spelling checked.',
     ]) . "\n", $output);
 
-    $config = json_decode(File::read($this->dir . '/build/.cspell.json'), TRUE);
-    $this->assertIsArray($config);
-    $this->assertSame($expected_words, $config['words'] ?? [], 'The configuration holds the words of the words file.');
-    $this->assertArrayNotHasKey('dictionaryDefinitions', $config, 'The configuration reads no dictionary file.');
-    $this->assertNotContains('project-words', (array) ($config['dictionaries'] ?? []));
+    $written = json_decode(File::read($this->dir . '/build/.cspell.json'), TRUE);
+    $this->assertIsArray($written);
+    $this->assertSame($expected_files, $written['files'] ?? NULL, 'The configuration comes from the project when it has one.');
+
+    foreach ($expected_words as $word) {
+      $this->assertContains($word, (array) ($written['words'] ?? []), 'The configuration holds the words of the words file.');
+    }
+
+    $this->assertNotContains('project-words', (array) ($written['dictionaries'] ?? []));
   }
 
   public static function dataProviderLintSpellWithToolingConfig(): \Iterator {
-    yield 'no words file' => [NULL, []];
-    yield 'words file' => ["# Words of the extension.\nforcecrystal\n\nkyber\n", ['forcecrystal', 'kyber']];
+    $project_words = "# Words of the extension.\nforcecrystal\n\nkyber\n";
+    $tooling_files = ['**'];
+
+    yield 'project words file' => [FALSE, $project_words, 'Used the tooling copy of .cspell.json.', ['forcecrystal', 'kyber'], $tooling_files];
+    yield 'no project file' => [FALSE, NULL, 'Used the tooling copy of .cspell.json, .cspell-project-words.txt.', ['ahoy', 'alexskrypnyk'], $tooling_files];
+    yield 'project configuration' => [TRUE, NULL, 'Used the tooling copy of .cspell-project-words.txt.', ['ahoy', 'alexskrypnyk'], ['src/**']];
   }
 
   public function testLintSpellFailsOnIssues(): void {
@@ -120,13 +132,19 @@ final class LintSpellTest extends UnitTestCase {
    *   Whether the project has '.cspell.json'.
    * @param bool $cspell
    *   Whether the build installs CSpell.
+   * @param bool $words
+   *   Whether the project has '.cspell-project-words.txt'.
    */
-  protected function createProject(bool $config = TRUE, bool $cspell = TRUE): void {
+  protected function createProject(bool $config = TRUE, bool $cspell = TRUE, bool $words = TRUE): void {
     $this->dir = self::$tmp . '/lint_spell_' . uniqid();
     File::mkdir($this->dir . '/build');
 
     if ($config) {
-      File::dump($this->dir . '/.cspell.json', '{"files": ["**"]}');
+      File::dump($this->dir . '/.cspell.json', '{"files": ["src/**"]}');
+    }
+
+    if ($words) {
+      File::dump($this->dir . '/.cspell-project-words.txt', "forcecrystal\n");
     }
 
     if ($cspell) {

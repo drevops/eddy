@@ -552,60 +552,6 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * Removing a tool or an extension type removes exactly the CSpell words no
-   * file uses any more.
-   *
-   * @param array<string> $tools_remove
-   * @param array<string> $expected
-   */
-  #[DataProvider('dataProviderProcessRemovesCspellWords')]
-  public function testProcessRemovesCspellWords(array $tools_remove, array $expected, string $name = 'My Extension', bool $keep_script = FALSE, string $type = 'module'): void {
-    if (!$keep_script) {
-      File::remove(self::$sut . '/install.php');
-    }
-
-    $before = self::cspellWords();
-
-    process($name, strtolower(str_replace(' ', '_', $name)), $type, ['10', '11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE);
-
-    // The rename of the extension rewrites these placeholders.
-    $removed = array_values(array_diff($before, self::cspellWords(), ['alexskrypnyk', 'yournamespace', 'yourproject']));
-    sort($removed);
-    sort($expected);
-
-    $this->assertSame($expected, $removed);
-  }
-
-  public static function dataProviderProcessRemovesCspellWords(): \Iterator {
-    $phpcs = ['dealerdirect', 'phpcbf', 'phpcodesniffer', 'phpcompatibility', 'phpcs', 'squiz'];
-    $phpstan = ['jangregor', 'mglaman'];
-    $rector = ['palantirnet'];
-    $twigcs = ['twigcsfixer', 'vincentlanglet'];
-    $phpunit = ['behat', 'browserkit', 'codecov', 'mikey', 'phpspec', 'vfsstream'];
-    $functional_javascript = ['chromedriver', 'headful', 'lullabot', 'webdriver'];
-    $renovate = ['renovatebot'];
-    $audit = ['sarif', 'semgrep'];
-    $every_tool_but_cspell = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
-
-    yield 'no tool' => [[], []];
-    yield 'phpcs' => [['phpcs'], $phpcs];
-    yield 'phpstan' => [['phpstan'], $phpstan];
-    yield 'rector' => [['rector'], $rector];
-    yield 'twigcs' => [['twigcs'], $twigcs];
-    yield 'npm tools but CSpell' => [['eslint', 'stylelint', 'jest'], []];
-    yield 'functional_javascript' => [['functional_javascript'], $functional_javascript];
-    yield 'phpunit' => [['phpunit'], [...$phpunit, ...$functional_javascript]];
-    yield 'renovate' => [['renovate'], $renovate];
-    yield 'audit' => [['audit'], $audit];
-    yield 'every tool but CSpell' => [$every_tool_but_cspell, [...$phpcs, ...$phpstan, ...$rector, ...$twigcs, ...$phpunit, ...$functional_javascript, ...$renovate, ...$audit]];
-    yield 'word in the extension name' => [['phpunit'], [...array_diff($phpunit, ['behat']), ...$functional_javascript], 'Behat Tools'];
-    yield 'kept install.php' => [['phpunit'], [], 'My Extension', TRUE];
-    yield 'theme' => [[], ['noscript'], 'My Theme', FALSE, 'theme'];
-    yield 'theme without PHPUnit' => [['phpunit'], [...$phpunit, ...$functional_javascript, 'noscript'], 'My Theme', FALSE, 'theme'];
-    yield 'theme, kept install.php' => [[], [], 'My Theme', TRUE, 'theme'];
-  }
-
-  /**
    * The 'info' lines in 'AGENTS.md' name the WebDriver port only with
    * FunctionalJavascript.
    *
@@ -1818,18 +1764,6 @@ final class InstallProcessTest extends UnitTestCase {
     $triggers = is_array($workflow) && is_array($workflow['on'] ?? NULL) ? $workflow['on'] : [];
 
     return array_map(static fn(mixed $filters): mixed => is_array($filters) ? $filters['branches'] ?? NULL : NULL, $triggers);
-  }
-
-  /**
-   * Read the words of the SUT '.cspell-project-words.txt'.
-   *
-   * @return array<int, string>
-   *   The words, in lower case.
-   */
-  protected static function cspellWords(): array {
-    $words = array_filter(explode("\n", File::read(self::$sut . '/.cspell-project-words.txt')), static fn(string $word): bool => $word !== '');
-
-    return array_values(array_map(strtolower(...), $words));
   }
 
   /**

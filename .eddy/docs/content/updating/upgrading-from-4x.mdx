@@ -278,10 +278,7 @@ The rest of the template changed too, and an upgrade merges these files like any
   - When you keep the dev container, it adds the `devcontainer` manager and turns off major updates of the Eddy dev container image.
 
   It loses the npm manager, its package rules and the lock file maintenance, because the tooling supplies the npm files.
-- The project words of `.cspell.json` moved to `.cspell-project-words.txt`, 1 per line, so move your own words there. The word list changed in these ways:
-  - It adds `cweagans` for `scripts/eddy-tooling` and `isig` for `install.php`.
-  - It drops `killall` and `pkill`, which nothing in 5.x uses, and the `ignorePaths` that pointed into `.scaffold/`.
-  - It drops the words of the tools you don't keep, such as `lullabot` without FunctionalJavascript tests.
+- The project words of `.cspell.json` moved to `.cspell-project-words.txt`, 1 per line, which the tooling supplies. To keep your own words, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move them there. The tooling's word list adds `cweagans` for `scripts/eddy-tooling` and `isig` for `install.php`, and drops `killall`, `pkill` and the `ignorePaths` that pointed into `.scaffold/`.
   - It swaps `autologout` for `linkit`, the example module the template's `composer.json` suggests. Keep `autologout` if your project still uses that word.
 - `AGENTS.md` describes the tooling commands, `vendor/` and `scripts/eddy-tooling` in place of `.devtools/`, drops CircleCI and carries the new "Updating the scaffold" section.
 - `CONTRIBUTING.md` documents only the command wrappers you keep, or the `vendor/bin/eddy-*` commands when you keep neither. Carry your own notes over from the old copy.
