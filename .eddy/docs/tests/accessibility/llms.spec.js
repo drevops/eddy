@@ -5,11 +5,26 @@ import { builtPages } from './helpers';
 
 const CONTENT_DIR = path.join(__dirname, '..', '..', 'content');
 
-const contentPages = () => fs.readdirSync(CONTENT_DIR, { recursive: true }).filter((file) => file.endsWith('.mdx'));
+const contentPages = () => fs.readdirSync(CONTENT_DIR, { recursive: true }).map((file) => file.split(path.sep).join('/')).filter((file) => file.endsWith('.mdx'));
+
+const readPage = (file) => fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8');
+
+// A 'slug' in the front matter replaces the route, and a folder's README is
+// served at the folder's route.
+const pageRoute = (file) => {
+  const frontMatter = readPage(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  const slug = frontMatter.match(/^slug:\s*(\S+)\s*$/m)?.[1];
+
+  if (slug) {
+    return slug;
+  }
+
+  return `/${file.replace(/\.mdx$/, '').replace(/(^|\/)README$/, '')}`.replace(/(.)\/$/, '$1');
+};
 
 const countCommandTabs = (text) => (text.match(/<CommandTabs\b/g) || []).length;
 
-test('llms.txt links every page to a built page', async ({ request }) => {
+test('llms.txt links every page to its built page', async ({ request }) => {
   const response = await request.get('/llms.txt');
 
   expect(response.status()).toBe(200);
@@ -18,7 +33,7 @@ test('llms.txt links every page to a built page', async ({ request }) => {
   const pages = builtPages();
 
   expect(links.filter((link) => !pages.includes(link))).toEqual([]);
-  expect(new Set(links).size).toBe(contentPages().length);
+  expect([...links].sort()).toEqual(contentPages().map(pageRoute).sort());
 });
 
 test('llms-full.txt keeps every CommandTabs block', async ({ request }) => {
@@ -26,7 +41,7 @@ test('llms-full.txt keeps every CommandTabs block', async ({ request }) => {
 
   expect(response.status()).toBe(200);
 
-  const expected = contentPages().reduce((sum, file) => sum + countCommandTabs(fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8')), 0);
+  const expected = contentPages().reduce((sum, file) => sum + countCommandTabs(readPage(file)), 0);
 
   expect(countCommandTabs(await response.text())).toBe(expected);
 });
