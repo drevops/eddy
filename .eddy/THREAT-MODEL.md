@@ -49,7 +49,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 - reached by: P1, P5
 - input: the downloaded archive (the stamped `TEMPLATE_ARCHIVE_URL`, the GitHub archive of the version, or `INSTALL_TEMPLATE_ARCHIVE`), `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `SHA256SUMS` and `SHA256SUMS.asc`, the prompt answers and `INSTALL_*` variables, the `origin` remote URL.
 - invariants:
-  - I1 A stamped installer hashes the archive and refuses it unless the hash equals `TEMPLATE_ARCHIVE_SHA256`, before it writes or extracts anything. Enforced: `install.php` `template_archive`, `download_template`.
+  - I1 A stamped installer hashes the archive and refuses it unless the hash equals `TEMPLATE_ARCHIVE_SHA256`, before it writes or extracts anything. `INSTALL_TEMPLATE_ARCHIVE` replaces the stamped archive and its checksum: the hash must equal `INSTALL_TEMPLATE_ARCHIVE_SHA256`, and without that variable no hash check runs. Enforced: `install.php` `template_archive`, `download_template`.
   - I2 A checksum from the stamp or `INSTALL_TEMPLATE_ARCHIVE_SHA256` must be 64 hex digits, or the install stops. Enforced: `install.php` `template_archive_sha256`.
   - I3 An archive with no known checksum prints the "not verified" warning. The release workflow fails when a release installer prints it. Enforced: `install.php` `install_from_archive`; `.github/workflows/eddy-release.yml` steps `Check installer` and `Check published installer`.
   - I4 `SHA256SUMS.asc` passes only with a `VALIDSIG` line that names `SIGNING_KEY_FINGERPRINT`. `gpgv` checks it against a keyring that holds only the key fetched by that fingerprint. Enforced: `.eddy/installer/verify-release.php` `verify_release`, `is_signed_by`.
@@ -118,7 +118,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
   - I28 apt trusts only the Cloudflare key with the pinned fingerprint, and that keyring holds exactly 1 key. Enforced: `.eddy/devcontainer/Dockerfile` cloudflared `RUN` step.
   - I29 goss `SHA256SUMS` and `dgoss` must match pinned checksums. Enforced: `.github/workflows/eddy-publish-devcontainer.yml` `eddy-publish-devcontainer-build-image` env `GOSS_SHA256SUMS_SHA256` and `DGOSS_SHA256`.
   - I30 Only a push to `main`, or a manual run on `main` with a version, pushes images. A release run needs a version that no published Eddy release has, the `devcontainer-release` approval and a second check after it. Enforced: `.github/workflows/eddy-publish-devcontainer.yml` `PUSH_IMAGES` and `environment:`; `.eddy/ci/check-devcontainer-version.sh`; `.eddy/ci/recheck-devcontainer-version.sh`.
-  - I31 Renovate holds every update for 3 days, and no package rule shortens that. The release-keys rule has automerge off. Enforced: `renovate.json` `minimumReleaseAge` and `packageRules`; `.eddy/tests/src/Unit/RenovateConfigTest.php` `testMinimumReleaseAge`, `testUpdatePolicy`.
+  - I31 Renovate holds an update until its release is 3 days old, and no package rule shortens that age. The release-keys update has no release timestamp, so its rule skips the age check and turns automerge off. Enforced: `renovate.json` `minimumReleaseAge` and `packageRules`; `.eddy/tests/src/Unit/RenovateConfigTest.php` `testMinimumReleaseAge`, `testUpdatePolicy`.
   - I32 Every pinned checksum and image digest sits next to a version that a Renovate manager reads. Enforced: `.eddy/tests/src/Unit/DevcontainerTest.php`.
 - sinks: image layers that run in the developer's container, the GHCR push (`packages: write`), the image attestation.
 
@@ -146,4 +146,4 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 - G1 Every action is pinned by commit SHA, and every checkout sets `persist-credentials: false`. Enforced: `.github/workflows/eddy-test.yml` `eddy-test-workflows` (zizmor with `.eddy/tests/zizmor.yml`, and actionlint).
 - G2 A pull request that changes the workflows, `.eddy/ci/`, `.eddy/tooling/`, `.eddy/devcontainer/`, `.eddy/installer/`, the installer stamp, `scripts/eddy-tooling`, `install.php` or `.gitattributes` needs a code owner review. Enforced: `.github/CODEOWNERS`, with the `main` ruleset that `RELEASING.md` documents.
 - G3 Template-only paths stay out of generated projects and every archive. Enforced: `install.php` `scaffold_paths`; `.gitattributes` `export-ignore`; `.eddy/tests/src/Unit/InstallHelpersTest.php`.
-- G4 The repository holds no copy of the release signing key, and verifiers fetch it by the pinned fingerprint. Enforced: `.eddy/installer/verify-release.php` `SIGNING_KEY_URL`.
+- G4 Verifiers fetch the release signing key from keys.openpgp.org by the pinned fingerprint, never from the repository. Enforced: `.eddy/installer/verify-release.php` `SIGNING_KEY_URL`, `SIGNING_KEY_FINGERPRINT`.
