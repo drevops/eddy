@@ -93,6 +93,37 @@ const DEVCONTAINER_NAME_TOKEN = '__EDDY_DEVCONTAINER_NAME__';
  */
 const DEVCONTAINER_IMAGE_PATTERN = '#ghcr\.io/drevops/eddy-devcontainer-php[\d.]+:(?<tag>[^"@\s]+)(?:@sha256:[0-9a-f]{64})?#';
 
+/**
+ * The variable that holds the token of the GitHub repository setup.
+ */
+const GITHUB_TOKEN_VARIABLE = 'EDDY_GITHUB_TOKEN';
+
+/**
+ * The ID of the GitHub Actions app, which reports the checks of a workflow.
+ */
+const GITHUB_ACTIONS_APP_ID = 15368;
+
+/**
+ * The IDs of the maintain and admin repository roles in a bypass list.
+ */
+const GITHUB_ROLE_MAINTAIN = 2;
+const GITHUB_ROLE_ADMIN = 5;
+
+/**
+ * The exception code of a GitHub setting that is skipped rather than failed.
+ */
+const GITHUB_SKIPPED = 4030;
+
+/**
+ * The workflows whose pull request jobs the default branch ruleset requires.
+ */
+const GITHUB_REQUIRED_CHECK_WORKFLOWS = ['.github/workflows/test.yml', '.github/workflows/audit.yml'];
+
+/**
+ * The environment that gates the deployment of a version tag.
+ */
+const GITHUB_RELEASE_ENVIRONMENT = 'release';
+
 // phpcs:disable
 // @embed-start class=Prompty version=1.5.0 mode=compact sha256=11ff10fa1ee89782fb82d198cfe7ef5927f26427f7b3330f066632e15e598474 embedder=9b47d7d35b30cb580a4424df55a07375504e0e7b4da3fb1fc71d05dde6a2bbef
 /**
@@ -140,6 +171,10 @@ function main(array $argv): int {
     print_version();
 
     return 0;
+  }
+
+  if (($argv[1] ?? '') === 'github') {
+    return github_command();
   }
 
   $dir = (string) getcwd();
@@ -224,12 +259,29 @@ function main(array $argv): int {
       default: TRUE,
       description: 'AGENTS.md, CLAUDE.md and .claude/settings.json tell AI coding agents, such as Claude Code, how to build, check and update the project.',
     )
+    ->confirm(
+      'github',
+      'Configure the GitHub repository',
+      default: FALSE,
+      description: sprintf('Apply the repository settings, labels, security settings, release environment and rulesets on GitHub with the token in %s. It can create the repository and push the project.', GITHUB_TOKEN_VARIABLE),
+    )
+    ->when(static fn(): bool => github_token() !== '')
+    ->children();
+
+  github_prompts($flow, static fn(array $answers): string => $repository ?? origin_github_repository() ?? github_default_repository((string) $answers['machine_name']))
+    ->end()
     ->confirm('remove_self', 'Remove this script', description: 'Deletes install.php when the installation finishes. Your project has no use for it afterwards.')
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
   foreach (install_steps() as $step => [$label, $action]) {
     $flow->task($step, $label, static fn(array $answers): string => $action(install_settings($answers, $branches, $repository)), success: static fn(string $message): string => $message)->unnumbered();
   }
+
+  // The GitHub step changes only the repository on GitHub, so it runs once the
+  // project files are final, and the initial commit holds them.
+  $flow->task('install_github', 'Configuring the GitHub repository', static fn(array $answers): array => github_configure(github_settings($answers)), success: 'Configured the GitHub repository')
+    ->when(static fn(array $answers): bool => ($answers['github'] ?? NULL) === TRUE)
+    ->unnumbered();
 
   try {
     $results = $flow
@@ -440,7 +492,8 @@ function install_settings(array $answers, array $branches, ?string $repository):
     'remove_agents' => !$answers['agents'],
     'remove_self' => (bool) $answers['remove_self'],
     'branches' => $branches,
-    'repository' => $repository,
+    // A configured GitHub repository is the one the badges name.
+    'repository' => parse_github_repository((string) ($answers['github_repository'] ?? '')) ?? $repository,
   ];
 }
 
@@ -1920,6 +1973,1343 @@ function origin_github_repository(): ?string {
   exec('git remote get-url origin 2>' . null_device(), $output, $exit_code);
 
   return $exit_code === 0 ? github_repository_from_url($output[0] ?? '') : NULL;
+}
+
+/**
+ * Configure the GitHub repository of an existing project.
+ *
+ * It runs the GitHub questions of the installer on their own and leaves the
+ * project files untouched.
+ *
+ * @return int
+ *   The exit code.
+ */
+function github_command(): int {
+  if (github_token() === '') {
+    throw new \Exception(sprintf('Set %s to a GitHub token to configure the GitHub repository. See https://eddy.drevops.com/installation#configure-the-github-repository.', GITHUB_TOKEN_VARIABLE));
+  }
+
+  $flow = github_prompts(Prompty::flow(), static fn(): string => origin_github_repository() ?? github_default_repository(basename((string) getcwd())));
+  $flow->task('github_configure', 'Configuring the GitHub repository', static fn(array $answers): array => github_configure(github_settings($answers)), success: 'Configured the GitHub repository')->unnumbered();
+
+  try {
+    $results = $flow->run(
+      intro: 'Eddy - GitHub repository setup',
+      outro: 'GitHub repository settings complete.',
+      cancelled: 'Cancelled.',
+      failed: 'Failed.',
+      numbering: TRUE,
+      env_prefix: 'INSTALL_',
+      interactive: 'auto',
+    );
+  }
+  catch (\Exception $exception) {
+    if (!Prompty::isDrawn($exception)) {
+      throw $exception;
+    }
+
+    return 1;
+  }
+
+  return $results === NULL ? 1 : 0;
+}
+
+/**
+ * Add the questions of the GitHub repository setup to a flow.
+ *
+ * @param PromptyFlow $flow
+ *   The flow, with the scope the questions go into open.
+ * @param \Closure $default_repository
+ *   Takes the answers and returns the default repository, as 'owner/name'.
+ *
+ * @return PromptyFlow
+ *   The flow.
+ */
+function github_prompts(PromptyFlow $flow, \Closure $default_repository): PromptyFlow {
+  return $flow
+    ->text('github_repository', 'GitHub repository', default: $default_repository, description: 'The repository to configure, as owner/name.', validate: github_repository_error(...))
+    ->confirm(
+      'github_create',
+      'Create the repository',
+      default: TRUE,
+      description: static fn(array $answers): string => sprintf("%s does not exist on GitHub, or the token can't access it. Yes creates it, commits the project and pushes it.", $answers['github_repository']),
+    )
+    ->when(static fn(array $answers): bool => !github_repository_exists((string) $answers['github_repository']))
+    ->children()
+    ->select('github_visibility', 'Visibility', options: ['public' => 'Public', 'private' => 'Private'], default: 'public')
+    ->end()
+    ->multiselect(
+      'github_settings',
+      'Repository settings',
+      options: github_settings_options(),
+      default: array_keys(github_settings_options()),
+      description: 'Each setting reads the repository first and changes only what differs.',
+    )
+    ->confirm(
+      'github_labels_prune',
+      'Delete labels not in the list',
+      default: FALSE,
+      description: 'Removes every other label, such as the ones GitHub adds to a new repository.',
+    )
+    ->when(static fn(array $answers): bool => in_array('labels', (array) $answers['github_settings'], TRUE));
+}
+
+/**
+ * Define the selectable settings of the GitHub repository setup.
+ *
+ * @return array<string, string>
+ *   Map of setting to its label, in the order they are applied.
+ */
+function github_settings_options(): array {
+  return [
+    'general' => 'General settings',
+    'labels' => 'Labels',
+    'security' => 'Security settings',
+    'immutable_releases' => 'Immutable releases',
+    'release_environment' => 'Release environment',
+    'tag_ruleset' => 'Tag ruleset',
+    'branch_ruleset' => 'Default branch ruleset with required checks',
+  ];
+}
+
+/**
+ * Build the settings of the GitHub repository setup from the answers.
+ *
+ * @param array $answers
+ *   The answers, keyed by prompt.
+ *
+ * @return array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool}
+ *   The settings that 'github_configure()' takes.
+ */
+function github_settings(array $answers): array {
+  return [
+    'repository' => (string) $answers['github_repository'],
+    // A repository that exists skips the prompt, which answers NULL.
+    'create' => ($answers['github_create'] ?? NULL) === TRUE,
+    'visibility' => (string) ($answers['github_visibility'] ?? 'public'),
+    'settings' => array_values(array_map(strval(...), (array) $answers['github_settings'])),
+    'labels_prune' => ($answers['github_labels_prune'] ?? NULL) === TRUE,
+  ];
+}
+
+/**
+ * Read the token of the GitHub repository setup.
+ *
+ * Only this variable counts, so a 'GITHUB_TOKEN' exported for another tool
+ * never changes a repository.
+ *
+ * @return string
+ *   The token, or an empty string when it is not set.
+ */
+function github_token(): string {
+  return trim((string) getenv(GITHUB_TOKEN_VARIABLE));
+}
+
+/**
+ * Read the base URL of the GitHub REST API.
+ *
+ * @return string
+ *   The URL without a trailing slash.
+ */
+function github_api_url(): string {
+  $url = trim((string) getenv('INSTALL_GITHUB_API_URL'));
+
+  return rtrim($url === '' ? 'https://api.github.com' : $url, '/');
+}
+
+/**
+ * Read the base URL that git pushes a created repository to.
+ *
+ * @return string
+ *   The URL without a trailing slash.
+ */
+function github_git_url(): string {
+  $url = trim((string) getenv('INSTALL_GITHUB_URL'));
+
+  return rtrim($url === '' ? 'https://github.com' : $url, '/');
+}
+
+/**
+ * Check a GitHub repository answer.
+ *
+ * @param string $value
+ *   The repository, as 'owner/name'.
+ *
+ * @return string|null
+ *   The reason the value is not valid, or NULL when it is.
+ */
+function github_repository_error(string $value): ?string {
+  if (trim($value) === '') {
+    return 'GitHub repository is required.';
+  }
+
+  try {
+    parse_github_repository($value);
+  }
+  catch (\Exception $exception) {
+    return $exception->getMessage();
+  }
+
+  return NULL;
+}
+
+/**
+ * Build the default repository from the login of the token.
+ *
+ * @param string $name
+ *   The repository name.
+ *
+ * @return string
+ *   The repository as 'login/name', or an empty string when the token can't
+ *   read its login.
+ */
+function github_default_repository(string $name): string {
+  try {
+    $user = github_expect(github_request('GET', 'user'), 'Metadata: read');
+  }
+  catch (\Exception) {
+    return '';
+  }
+
+  return is_array($user) && is_string($user['login'] ?? NULL) ? $user['login'] . '/' . $name : '';
+}
+
+/**
+ * Check whether a GitHub repository exists.
+ *
+ * The question that offers to create the repository asks this on every
+ * redraw, so the answer is kept per repository.
+ *
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return bool
+ *   Whether the token can read the repository.
+ */
+function github_repository_exists(string $repository): bool {
+  static $exists = [];
+
+  return $exists[$repository] ??= github_repository_state(github_request(...), $repository) !== NULL;
+}
+
+/**
+ * Send a request to the GitHub REST API with the setup token.
+ *
+ * @param string $method
+ *   The HTTP method.
+ * @param string $path
+ *   The path below the API URL, such as 'repos/owner/name'.
+ * @param array|null $body
+ *   The JSON body, or NULL for none.
+ *
+ * @return array{status: int, body: mixed, message: string}
+ *   The HTTP status, or 0 when the request failed, the decoded body and the
+ *   message GitHub returned with an error.
+ */
+function github_request(string $method, string $path, ?array $body = NULL): array {
+  $headers = [
+    'Accept: application/vnd.github+json',
+    'Authorization: Bearer ' . github_token(),
+    'User-Agent: eddy-installer',
+    'X-GitHub-Api-Version: 2022-11-28',
+  ];
+
+  $content = $body === NULL ? '' : (string) json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+  if ($body !== NULL) {
+    $headers[] = 'Content-Type: application/json';
+  }
+
+  // GitHub rejects a PUT without a length, and the stream sends none for an
+  // empty body.
+  if ($method !== 'GET') {
+    $headers[] = 'Content-Length: ' . strlen($content);
+  }
+
+  $context = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $content, 'ignore_errors' => TRUE, 'timeout' => 30]]);
+  $stream = @fopen(github_api_url() . '/' . ltrim($path, '/'), 'r', FALSE, $context);
+
+  if ($stream === FALSE) {
+    return ['status' => 0, 'body' => NULL, 'message' => (string) (error_get_last()['message'] ?? 'the request failed')];
+  }
+
+  $response = (string) stream_get_contents($stream);
+  $meta = stream_get_meta_data($stream);
+  fclose($stream);
+
+  return github_response((array) ($meta['wrapper_data'] ?? []), $response);
+}
+
+/**
+ * Parse a response of the GitHub REST API.
+ *
+ * @param array<int, string> $headers
+ *   The response headers. A redirect adds a status line per response.
+ * @param string $content
+ *   The response body.
+ *
+ * @return array{status: int, body: mixed, message: string}
+ *   The status of the last response, the decoded body and the error message.
+ */
+function github_response(array $headers, string $content): array {
+  $status = 0;
+
+  foreach ($headers as $header) {
+    if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string) $header, $matches) === 1) {
+      $status = (int) $matches[1];
+    }
+  }
+
+  $body = $content === '' ? NULL : json_decode($content, TRUE);
+  $message = is_array($body) && is_string($body['message'] ?? NULL) ? $body['message'] : '';
+
+  foreach (is_array($body) && is_array($body['errors'] ?? NULL) ? $body['errors'] : [] as $error) {
+    $detail = is_array($error) ? ($error['message'] ?? $error['code'] ?? '') : $error;
+
+    if (is_string($detail) && $detail !== '') {
+      $message .= ': ' . $detail;
+    }
+  }
+
+  return ['status' => $status, 'body' => $body, 'message' => $message];
+}
+
+/**
+ * Return the body of a response with an expected status.
+ *
+ * @param array{status: int, body: mixed, message: string} $response
+ *   The response.
+ * @param string $permission
+ *   The token permission the request needs, such as 'Administration: write'.
+ * @param array<int> $statuses
+ *   The statuses that mean success.
+ *
+ * @return mixed
+ *   The decoded body.
+ *
+ * @throws \RuntimeException
+ *   When the status is another one. The code is 'GITHUB_SKIPPED' when the
+ *   token or the plan doesn't allow the request.
+ */
+function github_expect(array $response, string $permission, array $statuses = [200]): mixed {
+  if (in_array($response['status'], $statuses, TRUE)) {
+    return $response['body'];
+  }
+
+  $message = $response['message'];
+
+  // GitHub answers a feature that the plan lacks with 403 or 422, and names
+  // the plan in the message.
+  if (preg_match('/upgrade to github|github pro|github team|advanced security/i', $message) === 1) {
+    throw new \RuntimeException('needs a public repository or a paid plan', GITHUB_SKIPPED);
+  }
+
+  if ($response['status'] === 403) {
+    throw new \RuntimeException(sprintf('token lacks %s', $permission), GITHUB_SKIPPED);
+  }
+
+  throw new \RuntimeException($response['status'] === 0 ? $message : trim(sprintf('HTTP %d %s', $response['status'], $message)));
+}
+
+/**
+ * Configure the GitHub repository.
+ *
+ * Each setting reads the repository and changes only what differs, so a run
+ * repeats safely. A setting that the token or the plan doesn't allow is
+ * skipped, and the other settings still run.
+ *
+ * @param array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool} $settings
+ *   The settings that 'github_settings()' builds.
+ * @param \Closure|null $request
+ *   Sends a request, as 'github_request()' does. Defaults to that function.
+ *
+ * @return list<string>
+ *   The line that reports each setting.
+ *
+ * @throws \Exception
+ *   When a setting failed, with every line as the message.
+ */
+function github_configure(array $settings, ?\Closure $request = NULL): array {
+  $request ??= github_request(...);
+  $repository = $settings['repository'];
+
+  $origin = origin_github_repository();
+
+  if ($origin !== NULL && strcasecmp($origin, $repository) !== 0) {
+    throw new \Exception(sprintf("GitHub repository %s does not match the 'origin' remote %s. Change the answer or the remote.", $repository, $origin));
+  }
+
+  $lines = [];
+  $state = github_repository_state($request, $repository);
+
+  if ($state === NULL) {
+    if (!$settings['create']) {
+      return [sprintf("Repository: skipped (%s does not exist, or the token can't access it)", $repository)];
+    }
+
+    $lines[] = 'Repository: ' . github_create_repository($request, $repository, $settings['visibility'] === 'private');
+    $lines[] = 'Push: ' . github_push($repository);
+    $state = github_repository_state($request, $repository) ?? throw new \Exception(sprintf('GitHub repository %s was created but could not be read.', $repository));
+  }
+
+  $failed = FALSE;
+
+  foreach (github_sections($request, $repository, $state, $settings) as $label => $apply) {
+    try {
+      $lines[] = $label . ': ' . $apply();
+    }
+    catch (\RuntimeException $exception) {
+      $skipped = $exception->getCode() === GITHUB_SKIPPED;
+      $failed = $failed || !$skipped;
+      $lines[] = sprintf('%s: %s (%s)', $label, $skipped ? 'skipped' : 'failed', $exception->getMessage());
+    }
+  }
+
+  if ($failed) {
+    throw new \Exception(implode("\n", $lines));
+  }
+
+  return $lines;
+}
+
+/**
+ * List the settings to apply, in order.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param array $state
+ *   The repository, as GitHub returns it.
+ * @param array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool} $settings
+ *   The settings that 'github_settings()' builds.
+ *
+ * @return array<string, \Closure(): string>
+ *   Map of the label of each selected setting to the function that applies it
+ *   and reports the change.
+ */
+function github_sections(\Closure $request, string $repository, array $state, array $settings): array {
+  $private = ($state['private'] ?? FALSE) === TRUE;
+  $default_branch = (string) ($state['default_branch'] ?? 'main');
+  $selected = array_flip($settings['settings']);
+  $sections = [];
+
+  if (isset($selected['general'])) {
+    $sections['General settings'] = static fn(): string => github_apply_general($request, $repository, $state);
+  }
+
+  if (isset($selected['labels'])) {
+    $sections['Labels'] = static fn(): string => github_apply_labels($request, $repository, $settings['labels_prune']);
+  }
+
+  if (isset($selected['security'])) {
+    $sections['Secret scanning'] = static fn(): string => github_apply_secret_scanning($request, $repository, $state);
+    $sections['Dependabot alerts'] = static fn(): string => github_apply_dependabot_alerts($request, $repository);
+    $sections['Private vulnerability reporting'] = static fn(): string => github_apply_vulnerability_reporting($request, $repository, $private);
+    $sections['Workflow token'] = static fn(): string => github_apply_workflow_token($request, $repository);
+  }
+
+  if (isset($selected['immutable_releases'])) {
+    $sections['Immutable releases'] = static fn(): string => github_apply_immutable_releases($request, $repository);
+  }
+
+  if (isset($selected['release_environment'])) {
+    $sections['Release environment'] = static fn(): string => github_apply_release_environment($request, $repository, $default_branch);
+  }
+
+  if (isset($selected['tag_ruleset'])) {
+    $sections['Tag ruleset'] = static fn(): string => github_apply_ruleset($request, $repository, github_tag_ruleset());
+  }
+
+  if (isset($selected['branch_ruleset'])) {
+    $sections['Default branch ruleset'] = static fn(): string => github_apply_ruleset($request, $repository, github_branch_ruleset(github_required_checks($private)));
+  }
+
+  return $sections;
+}
+
+/**
+ * Read a GitHub repository.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return array|null
+ *   The repository, as GitHub returns it, or NULL when it does not exist or
+ *   the token can't access it.
+ *
+ * @throws \RuntimeException
+ *   When the request fails for another reason.
+ */
+function github_repository_state(\Closure $request, string $repository): ?array {
+  $response = $request('GET', 'repos/' . $repository);
+
+  if ($response['status'] === 404) {
+    return NULL;
+  }
+
+  return (array) github_expect($response, 'Metadata: read');
+}
+
+/**
+ * Create a GitHub repository.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param bool $private
+ *   Whether the repository is private.
+ *
+ * @return string
+ *   What was created.
+ */
+function github_create_repository(\Closure $request, string $repository, bool $private): string {
+  [$owner, $name] = explode('/', $repository, 2);
+  $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
+  $path = strcasecmp($owner, (string) ($user['login'] ?? '')) === 0 ? 'user/repos' : 'orgs/' . $owner . '/repos';
+
+  try {
+    github_expect($request('POST', $path, ['name' => $name, 'private' => $private]), 'Administration: write', [201]);
+  }
+  catch (\RuntimeException $exception) {
+    throw new \Exception(sprintf('Could not create GitHub repository %s: %s.', $repository, $exception->getMessage()), 0, $exception);
+  }
+
+  return sprintf('created %s (%s)', $repository, $private ? 'private' : 'public');
+}
+
+/**
+ * Commit the project when it has no commit, and push it to a new repository.
+ *
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return string
+ *   What was pushed.
+ */
+function github_push(string $repository): string {
+  if (!is_dir('.git')) {
+    github_git(['init', '--initial-branch=main']);
+  }
+
+  $notes = [];
+
+  if (github_git(['rev-parse', '--verify', '--quiet', 'HEAD'], FALSE)[0] !== 0) {
+    if (trim(github_git(['config', 'user.email'], FALSE)[1]) === '') {
+      throw new \Exception('Set your git email with \'git config --global user.email "you@example.com"\' to commit the project before it is pushed.');
+    }
+
+    github_git(['add', '--all']);
+    github_git(['commit', '--quiet', '--message', 'Initial commit.']);
+    $notes[] = 'committed the project';
+  }
+  elseif (trim(github_git(['status', '--porcelain'])[1]) !== '') {
+    $notes[] = 'uncommitted changes stay local';
+  }
+
+  $url = github_git_url() . '/' . $repository . '.git';
+
+  if (github_git(['remote', 'get-url', 'origin'], FALSE)[0] !== 0) {
+    github_git(['remote', 'add', 'origin', $url]);
+  }
+
+  $branch = trim(github_git(['rev-parse', '--abbrev-ref', 'HEAD'])[1]);
+
+  // The token goes through the environment, so it appears in no command line
+  // and no git config file.
+  github_git(['push', '--quiet', '--set-upstream', 'origin', $branch], TRUE, [
+    'GIT_CONFIG_COUNT' => '1',
+    'GIT_CONFIG_KEY_0' => 'http.' . github_git_url() . '/.extraheader',
+    'GIT_CONFIG_VALUE_0' => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . github_token()),
+    'GIT_TERMINAL_PROMPT' => '0',
+  ]);
+
+  return implode(', ', ['pushed ' . $branch, ...$notes]);
+}
+
+/**
+ * Run git in the current directory.
+ *
+ * @param array<int, string> $arguments
+ *   The git arguments.
+ * @param bool $required
+ *   Whether a non-zero exit code throws.
+ * @param array<string, string> $env
+ *   Variables added to the environment.
+ *
+ * @return array{int, string}
+ *   The exit code and the output.
+ *
+ * @throws \Exception
+ *   When the command fails and is required.
+ */
+function github_git(array $arguments, bool $required = TRUE, array $env = []): array {
+  $process = proc_open(['git', ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, NULL, $env === [] ? NULL : [...getenv(), ...$env]);
+
+  if (!is_resource($process)) {
+    // @codeCoverageIgnoreStart
+    throw new \Exception('Could not run git.');
+    // @codeCoverageIgnoreEnd
+  }
+
+  $output = (string) stream_get_contents($pipes[1]);
+  $error = (string) stream_get_contents($pipes[2]);
+  fclose($pipes[1]);
+  fclose($pipes[2]);
+  $exit_code = proc_close($process);
+
+  if ($required && $exit_code !== 0) {
+    throw new \Exception(sprintf("'git %s' failed: %s", $arguments[0], trim($error . $output)));
+  }
+
+  return [$exit_code, $output];
+}
+
+/**
+ * Apply the general settings.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param array $state
+ *   The repository, as GitHub returns it.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_general(\Closure $request, string $repository, array $state): string {
+  $desired = [
+    'allow_merge_commit' => FALSE,
+    'allow_squash_merge' => TRUE,
+    'allow_rebase_merge' => TRUE,
+    'squash_merge_commit_title' => 'PR_TITLE',
+    'squash_merge_commit_message' => 'BLANK',
+    'allow_auto_merge' => TRUE,
+    'allow_update_branch' => TRUE,
+    'delete_branch_on_merge' => TRUE,
+    'has_issues' => TRUE,
+    'has_wiki' => FALSE,
+    'has_projects' => FALSE,
+    'has_discussions' => FALSE,
+  ];
+
+  $changes = array_filter($desired, static fn(mixed $value, string $key): bool => ($state[$key] ?? NULL) !== $value, ARRAY_FILTER_USE_BOTH);
+
+  if ($changes === []) {
+    return 'unchanged';
+  }
+
+  // GitHub validates the squash title and message as a pair.
+  if (isset($changes['squash_merge_commit_title']) || isset($changes['squash_merge_commit_message'])) {
+    $changes['squash_merge_commit_title'] = $desired['squash_merge_commit_title'];
+    $changes['squash_merge_commit_message'] = $desired['squash_merge_commit_message'];
+  }
+
+  github_expect($request('PATCH', 'repos/' . $repository, $changes), 'Administration: write');
+
+  return 'updated ' . implode(', ', array_keys($changes));
+}
+
+/**
+ * Define the labels of the repository.
+ *
+ * @return array<string, array{string, string}>
+ *   Map of label name to its color and description.
+ */
+function github_labels(): array {
+  return [
+    'AUTOMERGE' => ['934BF4', 'Pull request has been approved and set to automerge'],
+    'BLOCKED' => ['D93F0B', 'Issue or pull request is blocked'],
+    'CONFLICT' => ['BC143E', 'Pull request has a conflict that needs to be resolved before it can be merged'],
+    'Dependencies' => ['62E795', 'Pull request was raised automatically by a dependency bot'],
+    'DO NOT MERGE' => ['D93F0B', 'Do not merge this pull request'],
+    'Do not review' => ['D93F0B', 'Do not review this pull request'],
+    'Needs review' => ['5319E7', 'Pull request needs a review from assigned developers'],
+    'Ready for test' => ['0E8A16', 'Pull request is ready for manual testing'],
+    'Ready to be merged' => ['C2E0C6', 'Pull request is ready to be merged (assigned after testing is complete)'],
+    'Requires more work' => ['B60205', 'Pull request was reviewed and reviewer(s) asked to work further on the pull request'],
+    'UPSTREAM' => ['FBCA04', 'Issue or pull request is related to an upstream project'],
+    'URGENT' => ['D93F0B', 'Pull request needs to be urgently reviewed'],
+  ];
+}
+
+/**
+ * Apply the labels.
+ *
+ * GitHub matches label names without regard to case, so a label that differs
+ * only in case is renamed rather than duplicated.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param bool $prune
+ *   Whether to delete the labels that are not in the list.
+ *
+ * @return string
+ *   The number of labels created, updated, unchanged and deleted.
+ */
+function github_apply_labels(\Closure $request, string $repository, bool $prune): string {
+  $existing = [];
+
+  foreach ((array) github_expect($request('GET', 'repos/' . $repository . '/labels?per_page=100'), 'Issues: read') as $label) {
+    $existing[strtolower((string) $label['name'])] = $label;
+  }
+
+  $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0];
+
+  foreach (github_labels() as $name => [$color, $description]) {
+    $current = $existing[strtolower($name)] ?? NULL;
+    unset($existing[strtolower($name)]);
+
+    if ($current === NULL) {
+      github_expect($request('POST', 'repos/' . $repository . '/labels', ['name' => $name, 'color' => $color, 'description' => $description]), 'Issues: write', [201]);
+      $counts['created']++;
+      continue;
+    }
+
+    if ($current['name'] === $name && strcasecmp((string) $current['color'], $color) === 0 && (string) ($current['description'] ?? '') === $description) {
+      $counts['unchanged']++;
+      continue;
+    }
+
+    github_expect($request('PATCH', 'repos/' . $repository . '/labels/' . rawurlencode((string) $current['name']), ['new_name' => $name, 'color' => $color, 'description' => $description]), 'Issues: write');
+    $counts['updated']++;
+  }
+
+  if ($prune) {
+    foreach ($existing as $label) {
+      github_expect($request('DELETE', 'repos/' . $repository . '/labels/' . rawurlencode((string) $label['name'])), 'Issues: write', [204]);
+    }
+
+    $counts['deleted'] = count($existing);
+  }
+
+  return implode(', ', array_map(static fn(string $key, int $count): string => $count . ' ' . $key, array_keys($counts), $counts));
+}
+
+/**
+ * Turn on secret scanning and push protection.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param array $state
+ *   The repository, as GitHub returns it.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_secret_scanning(\Closure $request, string $repository, array $state): string {
+  // Secret scanning on a private repository needs GitHub Secret Protection.
+  if (($state['private'] ?? FALSE) === TRUE) {
+    throw new \RuntimeException('needs a public repository', GITHUB_SKIPPED);
+  }
+
+  $features = array_filter(['secret_scanning', 'secret_scanning_push_protection'], static fn(string $feature): bool => ($state['security_and_analysis'][$feature]['status'] ?? '') !== 'enabled');
+
+  if ($features === []) {
+    return 'unchanged';
+  }
+
+  github_expect($request('PATCH', 'repos/' . $repository, ['security_and_analysis' => array_fill_keys($features, ['status' => 'enabled'])]), 'Administration: write');
+
+  return 'enabled ' . implode(', ', $features);
+}
+
+/**
+ * Turn on Dependabot alerts.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_dependabot_alerts(\Closure $request, string $repository): string {
+  $path = 'repos/' . $repository . '/vulnerability-alerts';
+  $response = $request('GET', $path);
+
+  // GitHub answers 204 when the alerts are on and 404 when they are off.
+  if ($response['status'] !== 404) {
+    github_expect($response, 'Administration: read', [204]);
+
+    return 'unchanged';
+  }
+
+  github_expect($request('PUT', $path), 'Administration: write', [204]);
+
+  return 'enabled';
+}
+
+/**
+ * Turn on private vulnerability reporting.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param bool $private
+ *   Whether the repository is private.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_vulnerability_reporting(\Closure $request, string $repository, bool $private): string {
+  if ($private) {
+    throw new \RuntimeException('needs a public repository', GITHUB_SKIPPED);
+  }
+
+  $path = 'repos/' . $repository . '/private-vulnerability-reporting';
+
+  if ((((array) github_expect($request('GET', $path), 'Administration: read'))['enabled'] ?? FALSE) === TRUE) {
+    return 'unchanged';
+  }
+
+  github_expect($request('PUT', $path), 'Administration: write', [204]);
+
+  return 'enabled';
+}
+
+/**
+ * Make the default workflow token read-only.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_workflow_token(\Closure $request, string $repository): string {
+  $path = 'repos/' . $repository . '/actions/permissions/workflow';
+
+  if ((((array) github_expect($request('GET', $path), 'Administration: read'))['default_workflow_permissions'] ?? '') === 'read') {
+    return 'unchanged';
+  }
+
+  github_expect($request('PUT', $path, ['default_workflow_permissions' => 'read']), 'Administration: write', [204]);
+
+  return 'set to read-only';
+}
+
+/**
+ * Turn on immutable releases.
+ *
+ * GitHub can still report the setting as off right after turning it on, so
+ * it is read back and turned on 1 more time.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_immutable_releases(\Closure $request, string $repository): string {
+  $path = 'repos/' . $repository . '/immutable-releases';
+  $read = static function () use ($request, $path): array {
+    $response = $request('GET', $path);
+
+    return $response['status'] === 404 ? [] : (array) github_expect($response, 'Administration: read');
+  };
+
+  $current = $read();
+
+  if (($current['enforced_by_owner'] ?? FALSE) === TRUE) {
+    return 'unchanged (enforced by the owner)';
+  }
+
+  if (($current['enabled'] ?? FALSE) === TRUE) {
+    return 'unchanged';
+  }
+
+  for ($attempt = 1; $attempt <= 2; $attempt++) {
+    github_expect($request('PUT', $path), 'Administration: write', [204]);
+
+    if (($read()['enabled'] ?? FALSE) === TRUE) {
+      return 'enabled';
+    }
+  }
+
+  throw new \RuntimeException('still disabled after 2 attempts');
+}
+
+/**
+ * Create or update the environment that gates the deployment of a tag.
+ *
+ * The deployment runs on 'workflow_run', whose ref is always the default
+ * branch, so the environment allows only that branch. It requires a review
+ * from the token's user, unless it already names reviewers, and allows that
+ * user to approve their own deployment.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param string $default_branch
+ *   The default branch of the repository.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_release_environment(\Closure $request, string $repository, string $default_branch): string {
+  $path = 'repos/' . $repository . '/environments/' . GITHUB_RELEASE_ENVIRONMENT;
+  $response = $request('GET', $path);
+  $environment = $response['status'] === 404 ? NULL : (array) github_expect($response, 'Actions: read');
+
+  $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
+  $body = github_release_environment_body($environment, (int) ($user['id'] ?? 0));
+
+  if ($body !== NULL) {
+    github_expect($request('PUT', $path, $body), 'Administration: write');
+  }
+
+  $policies = (array) github_expect($request('GET', $path . '/deployment-branch-policies?per_page=100'), 'Actions: read');
+  $names = array_map(static fn(array $policy): string => ($policy['type'] ?? 'branch') . ':' . ($policy['name'] ?? ''), (array) ($policies['branch_policies'] ?? []));
+  $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
+
+  if ($policy_added) {
+    github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $default_branch, 'type' => 'branch']), 'Administration: write');
+  }
+
+  if ($environment === NULL) {
+    return sprintf('created %s for %s with a required review', GITHUB_RELEASE_ENVIRONMENT, $default_branch);
+  }
+
+  return $body === NULL && !$policy_added ? 'unchanged' : sprintf('updated %s for %s with a required review', GITHUB_RELEASE_ENVIRONMENT, $default_branch);
+}
+
+/**
+ * Build the body that brings the release environment up to date.
+ *
+ * A PUT replaces the protection rules, so the body carries the wait timer and
+ * the reviewers the environment already has.
+ *
+ * @param array|null $environment
+ *   The environment, as GitHub returns it, or NULL when it does not exist.
+ * @param int $reviewer_id
+ *   The user to require a review from when the environment names none.
+ *
+ * @return array|null
+ *   The body, or NULL when the environment needs no change.
+ */
+function github_release_environment_body(?array $environment, int $reviewer_id): ?array {
+  $custom = ($environment['deployment_branch_policy']['custom_branch_policies'] ?? FALSE) === TRUE;
+  $body = ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE]];
+  $reviewers = [];
+
+  foreach ((array) ($environment['protection_rules'] ?? []) as $rule) {
+    if (($rule['type'] ?? '') === 'wait_timer') {
+      $body['wait_timer'] = (int) $rule['wait_timer'];
+    }
+
+    if (($rule['type'] ?? '') === 'required_reviewers') {
+      $body['prevent_self_review'] = ($rule['prevent_self_review'] ?? FALSE) === TRUE;
+
+      foreach ((array) ($rule['reviewers'] ?? []) as $reviewer) {
+        $reviewers[] = ['type' => (string) $reviewer['type'], 'id' => (int) $reviewer['reviewer']['id']];
+      }
+    }
+  }
+
+  if ($environment !== NULL && $custom && $reviewers !== []) {
+    return NULL;
+  }
+
+  $body['prevent_self_review'] ??= FALSE;
+  $body['reviewers'] = $reviewers === [] ? [['type' => 'User', 'id' => $reviewer_id]] : $reviewers;
+
+  return $body;
+}
+
+/**
+ * Define the tag ruleset.
+ *
+ * A tag push starts a deployment, so only the maintain and admin roles can
+ * create, move or delete a tag.
+ *
+ * @return array{body: array, rule_types: list<string>, actor_ids: list<int>}
+ *   The ruleset body, and the rule types and role IDs it manages.
+ */
+function github_tag_ruleset(): array {
+  return [
+    'body' => [
+      'name' => 'tags',
+      'target' => 'tag',
+      'enforcement' => 'active',
+      'conditions' => ['ref_name' => ['include' => ['~ALL'], 'exclude' => []]],
+      'rules' => [['type' => 'creation'], ['type' => 'update'], ['type' => 'deletion']],
+      'bypass_actors' => [github_role_actor(GITHUB_ROLE_MAINTAIN), github_role_actor(GITHUB_ROLE_ADMIN)],
+    ],
+    'rule_types' => ['creation', 'update', 'deletion'],
+    'actor_ids' => [GITHUB_ROLE_MAINTAIN, GITHUB_ROLE_ADMIN],
+  ];
+}
+
+/**
+ * Define the default branch ruleset.
+ *
+ * @param list<string> $checks
+ *   The required checks. Without any, the ruleset keeps the checks it has.
+ *
+ * @return array{body: array, rule_types: list<string>, actor_ids: list<int>}
+ *   The ruleset body, and the rule types and role IDs it manages.
+ */
+function github_branch_ruleset(array $checks): array {
+  $rules = [['type' => 'deletion'], ['type' => 'non_fast_forward']];
+  $rule_types = ['deletion', 'non_fast_forward'];
+
+  if ($checks !== []) {
+    $rules[] = [
+      'type' => 'required_status_checks',
+      'parameters' => [
+        'strict_required_status_checks_policy' => FALSE,
+        'do_not_enforce_on_create' => FALSE,
+        'required_status_checks' => array_map(static fn(string $check): array => ['context' => $check, 'integration_id' => GITHUB_ACTIONS_APP_ID], $checks),
+      ],
+    ];
+    $rule_types[] = 'required_status_checks';
+  }
+
+  return [
+    'body' => [
+      'name' => 'default-branch',
+      'target' => 'branch',
+      'enforcement' => 'active',
+      'conditions' => ['ref_name' => ['include' => ['~DEFAULT_BRANCH'], 'exclude' => []]],
+      'rules' => $rules,
+      'bypass_actors' => [github_role_actor(GITHUB_ROLE_ADMIN)],
+    ],
+    'rule_types' => $rule_types,
+    'actor_ids' => [GITHUB_ROLE_ADMIN],
+  ];
+}
+
+/**
+ * Build the bypass actor of a repository role.
+ *
+ * @param int $id
+ *   The role ID.
+ *
+ * @return array{actor_id: int, actor_type: string, bypass_mode: string}
+ *   The bypass actor.
+ */
+function github_role_actor(int $id): array {
+  return ['actor_id' => $id, 'actor_type' => 'RepositoryRole', 'bypass_mode' => 'always'];
+}
+
+/**
+ * Create or update a ruleset.
+ *
+ * The ruleset is found by its name, so a ruleset of another name stays as it
+ * is. An update keeps the rules and bypass actors that the ruleset doesn't
+ * manage.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param array{body: array, rule_types: list<string>, actor_ids: list<int>} $ruleset
+ *   The ruleset, as 'github_branch_ruleset()' defines it.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_ruleset(\Closure $request, string $repository, array $ruleset): string {
+  $body = $ruleset['body'];
+  $path = 'repos/' . $repository . '/rulesets';
+  $id = NULL;
+
+  foreach ((array) github_expect($request('GET', $path . '?per_page=100&includes_parents=false'), 'Administration: read') as $item) {
+    if (($item['name'] ?? '') === $body['name'] && ($item['target'] ?? '') === $body['target'] && ($item['source_type'] ?? 'Repository') === 'Repository') {
+      $id = (int) $item['id'];
+      break;
+    }
+  }
+
+  $checks = array_column((array) (array_column($body['rules'], 'parameters', 'type')['required_status_checks']['required_status_checks'] ?? []), 'context');
+  $details = $body['name'] . ($checks === [] ? '' : sprintf(' with %d required checks: %s', count($checks), implode('; ', $checks)));
+
+  if ($id === NULL) {
+    github_expect($request('POST', $path, $body), 'Administration: write', [201]);
+
+    return 'created ' . $details;
+  }
+
+  $existing = (array) github_expect($request('GET', $path . '/' . $id), 'Administration: read');
+  $body['rules'] = [...$body['rules'], ...array_values(array_filter((array) ($existing['rules'] ?? []), static fn(array $rule): bool => !in_array($rule['type'] ?? '', $ruleset['rule_types'], TRUE)))];
+  $body['bypass_actors'] = [...$body['bypass_actors'], ...array_values(array_filter((array) ($existing['bypass_actors'] ?? []), static fn(array $actor): bool => !(($actor['actor_type'] ?? '') === 'RepositoryRole' && in_array((int) ($actor['actor_id'] ?? 0), $ruleset['actor_ids'], TRUE))))];
+
+  $current = array_intersect_key($existing, $body);
+
+  if (github_normalize($current) === github_normalize($body)) {
+    return 'unchanged';
+  }
+
+  github_expect($request('PUT', $path . '/' . $id, $body), 'Administration: write');
+
+  return 'updated ' . $details;
+}
+
+/**
+ * Sort the keys of every map in a value, so equal values compare equal.
+ *
+ * @param mixed $value
+ *   The value.
+ *
+ * @return mixed
+ *   The value with sorted keys.
+ */
+function github_normalize(mixed $value): mixed {
+  if (!is_array($value)) {
+    return $value;
+  }
+
+  $value = array_map(github_normalize(...), $value);
+
+  if (!array_is_list($value)) {
+    ksort($value);
+  }
+
+  return $value;
+}
+
+/**
+ * List the checks that the default branch ruleset requires.
+ *
+ * They are the jobs that the project's workflows run on a pull request, read
+ * from the workflow files, so they match the jobs of the project as it is.
+ *
+ * @param bool $private
+ *   Whether the repository is private.
+ *
+ * @return list<string>
+ *   The check names.
+ */
+function github_required_checks(bool $private): array {
+  $checks = [];
+
+  foreach (GITHUB_REQUIRED_CHECK_WORKFLOWS as $file) {
+    // The code scanning upload on a private repository needs GitHub Advanced
+    // Security, so its job would fail and block every merge.
+    if (!is_file($file) || ($private && $file === '.github/workflows/audit.yml')) {
+      continue;
+    }
+
+    $checks = [...$checks, ...workflow_check_names((string) file_get_contents($file))];
+  }
+
+  return array_values(array_unique($checks));
+}
+
+/**
+ * List the check names that a workflow reports on a pull request.
+ *
+ * It reads the subset of YAML that the shipped workflows use: a job's 'name'
+ * and 'if' on 1 line, and a matrix as an 'include' list of flat entries. A
+ * job whose name uses a matrix value it can't resolve, or whose 'if' rules
+ * out a pull request, reports no name.
+ *
+ * @param string $content
+ *   The workflow file.
+ *
+ * @return list<string>
+ *   The check names, or an empty list when the workflow has no
+ *   'pull_request' trigger.
+ */
+function workflow_check_names(string $content): array {
+  if (!workflow_has_pull_request_trigger($content)) {
+    return [];
+  }
+
+  $jobs = [];
+  $job = NULL;
+  $in_jobs = FALSE;
+  $include_indent = NULL;
+  $entry = NULL;
+
+  foreach (preg_split('/\R/', $content) ?: [] as $line) {
+    $trimmed = trim($line);
+
+    if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+      continue;
+    }
+
+    $indent = strlen($line) - strlen(ltrim($line));
+
+    if ($indent === 0) {
+      $in_jobs = $trimmed === 'jobs:';
+      continue;
+    }
+
+    if (!$in_jobs) {
+      continue;
+    }
+
+    if ($indent === 2 && preg_match('/^([A-Za-z0-9_-]+):$/', $trimmed, $matches) === 1) {
+      $job = $matches[1];
+      $jobs[$job] = ['name' => NULL, 'if' => '', 'include' => []];
+      $include_indent = NULL;
+      continue;
+    }
+
+    if ($job === NULL) {
+      continue;
+    }
+
+    if ($include_indent !== NULL && $indent <= $include_indent) {
+      $include_indent = NULL;
+    }
+
+    if ($include_indent !== NULL) {
+      if (str_starts_with($trimmed, '- ')) {
+        $jobs[$job]['include'][] = [];
+        $entry = count($jobs[$job]['include']) - 1;
+        $trimmed = substr($trimmed, 2);
+      }
+
+      if ($entry !== NULL && preg_match('/^([A-Za-z0-9_-]+):\s*(.*)$/', $trimmed, $matches) === 1) {
+        $jobs[$job]['include'][$entry][$matches[1]] = workflow_scalar($matches[2]);
+      }
+
+      continue;
+    }
+
+    if ($trimmed === 'include:') {
+      $include_indent = $indent;
+      $entry = NULL;
+      continue;
+    }
+
+    if ($indent === 4 && preg_match('/^(name|if):\s*(.*)$/', $trimmed, $matches) === 1) {
+      $jobs[$job][$matches[1]] = workflow_scalar($matches[2]);
+    }
+  }
+
+  $names = [];
+
+  foreach ($jobs as $id => $definition) {
+    if (preg_match("/github\.event_name\s*!=\s*'pull_request'/", (string) $definition['if']) === 1) {
+      continue;
+    }
+
+    foreach ($definition['include'] === [] ? [[]] : $definition['include'] as $matrix) {
+      $name = workflow_job_name($definition['name'] ?? (string) $id, $matrix);
+
+      if ($name !== NULL) {
+        $names[] = $name;
+      }
+    }
+  }
+
+  return array_values(array_unique($names));
+}
+
+/**
+ * Check whether a workflow runs on a pull request.
+ *
+ * @param string $content
+ *   The workflow file.
+ *
+ * @return bool
+ *   Whether the top-level 'on' key lists the 'pull_request' event, as a map
+ *   key, a list item or the only event. 'pull_request_target' doesn't count.
+ */
+function workflow_has_pull_request_trigger(string $content): bool {
+  $in_on = FALSE;
+
+  foreach (preg_split('/\R/', $content) ?: [] as $line) {
+    if (trim($line) === '' || str_starts_with(trim($line), '#')) {
+      continue;
+    }
+
+    if (!str_starts_with($line, ' ')) {
+      if (preg_match('/^[\'"]?on[\'"]?:\s*(.*)$/', $line, $matches) !== 1) {
+        $in_on = FALSE;
+        continue;
+      }
+
+      if (preg_match('/(?:^|[\s\[,])pull_request(?:$|[\s\],])/', $matches[1]) === 1) {
+        return TRUE;
+      }
+
+      $in_on = TRUE;
+      continue;
+    }
+
+    if ($in_on && preg_match('/^  (?:- )?pull_request(?::.*)?$/', $line) === 1) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+ * Read a YAML scalar from a workflow file.
+ *
+ * @param string $value
+ *   The text after the key.
+ *
+ * @return string
+ *   The value without its quotes or trailing comment.
+ */
+function workflow_scalar(string $value): string {
+  $value = trim($value);
+
+  if (preg_match('/^\'((?:[^\']|\'\')*)\'/', $value, $matches) === 1) {
+    return str_replace("''", "'", $matches[1]);
+  }
+
+  if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $matches) === 1) {
+    return stripcslashes($matches[1]);
+  }
+
+  return trim((string) preg_replace('/\s+#.*$/', '', $value));
+}
+
+/**
+ * Render the name of a job for 1 matrix entry.
+ *
+ * @param string $template
+ *   The job name, with '${{ matrix.<key> }}' and
+ *   '${{ matrix.<key> || '<default>' }}' expressions.
+ * @param array<string, string> $matrix
+ *   The matrix entry.
+ *
+ * @return string|null
+ *   The name, or NULL when it holds an expression that can't be resolved.
+ */
+function workflow_job_name(string $template, array $matrix): ?string {
+  $resolved = TRUE;
+
+  $name = preg_replace_callback('/\$\{\{\s*(.+?)\s*\}\}/', static function (array $matches) use ($matrix, &$resolved): string {
+    if (preg_match("/^matrix\.([A-Za-z0-9_-]+)(?:\s*\|\|\s*'([^']*)')?$/", $matches[1], $parts) !== 1) {
+      $resolved = FALSE;
+
+      return '';
+    }
+
+    $value = $matrix[$parts[1]] ?? '';
+
+    if ($value === '' && !isset($parts[2])) {
+      $resolved = FALSE;
+    }
+
+    return $value === '' ? ($parts[2] ?? '') : $value;
+  }, $template);
+
+  return $resolved ? (string) $name : NULL;
 }
 
 /**
