@@ -167,9 +167,15 @@ function main(array $argv): int {
   $repository = parse_github_repository((string) getenv('INSTALL_GITHUB_REPOSITORY'));
 
   $flow = Prompty::flow()
-    ->text('name', 'Extension name', default: 'My Extension')
-    ->text('machine_name', 'Machine name', default: static fn(array $answers): string => convert_string((string) $answers['name'], 'file_name'), validate: machine_name_error(...))
-    ->select('type', 'Extension type', options: extension_type_options())
+    ->text('name', 'Extension name', default: 'My Extension', description: 'The human-readable name that Drupal shows in its admin pages and the README uses as its title.')
+    ->text(
+      'machine_name',
+      'Machine name',
+      default: static fn(array $answers): string => convert_string((string) $answers['name'], 'file_name'),
+      description: 'Files, classes and services are renamed after it. It starts with a lowercase letter and holds only lowercase letters, digits and underscores.',
+      validate: machine_name_error(...),
+    )
+    ->select('type', 'Extension type', options: extension_type_options(), description: 'The installer keeps only the files that this type uses.', hints: extension_type_hints())
     ->multiselect(
       'drupal_version',
       'Target Drupal versions',
@@ -178,13 +184,20 @@ function main(array $argv): int {
       description: 'CI runs against every selected major. Check any other major you also support.',
       required: 'Select at least 1 Drupal version.',
     )
-    ->multiselect('command_wrapper', 'Command wrapper', options: command_wrapper_options())
+    ->multiselect(
+      'command_wrapper',
+      'Command wrapper',
+      options: command_wrapper_options(),
+      description: "Short commands that your project's contributors run to build, lint and test it. Select 1, both to let each contributor use the one they have, or neither to run the tooling commands directly.",
+      hints: command_wrapper_hints(),
+    )
     ->multiselect(
       'tools',
       'Tools',
       options: tool_options(),
       default: static fn(array $answers): array => tool_default((string) $answers['type']),
       description: static fn(array $answers): string => $answers['type'] === 'theme' ? 'All tools are included by default. Uncheck any to remove from your project.' : 'All tools but SDC Devel are included by default. Check or uncheck any to change your project.',
+      hints: tool_hints(),
     )
     ->confirm(
       'renovate_automerge',
@@ -211,7 +224,7 @@ function main(array $argv): int {
       default: TRUE,
       description: 'AGENTS.md, CLAUDE.md and .claude/settings.json tell AI coding agents, such as Claude Code, how to build, check and update the project.',
     )
-    ->confirm('remove_self', 'Remove this script')
+    ->confirm('remove_self', 'Remove this script', description: 'Deletes install.php when the installation finishes. Your project has no use for it afterwards.')
     ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
   foreach (install_steps() as $step => [$label, $action]) {
@@ -259,6 +272,19 @@ function extension_type_options(): array {
 }
 
 /**
+ * Define the hints shown under the focused extension type.
+ *
+ * @return array<string, string>
+ *   Map of extension type to its hint.
+ */
+function extension_type_hints(): array {
+  return [
+    'module' => 'Adds features to a site through services, routes, forms and configuration.',
+    'theme' => 'Sets how a site looks through Twig templates, CSS and JavaScript.',
+  ];
+}
+
+/**
  * Define the selectable command wrappers.
  *
  * @return array<string, string>
@@ -268,6 +294,19 @@ function command_wrapper_options(): array {
   return [
     'ahoy' => 'Ahoy',
     'makefile' => 'Makefile',
+  ];
+}
+
+/**
+ * Define the hints shown under the focused command wrapper.
+ *
+ * @return array<string, string>
+ *   Map of command wrapper to its hint.
+ */
+function command_wrapper_hints(): array {
+  return [
+    'ahoy' => 'Adds .ahoy.yml for commands such as "ahoy build" and "ahoy test". Contributors install Ahoy to run them.',
+    'makefile' => 'Adds a Makefile for commands such as "make build" and "make test". Most macOS and Linux systems already have Make.',
   ];
 }
 
@@ -295,6 +334,33 @@ function tool_options(): array {
     'release_drafter' => 'Release Drafter',
     'assign_author' => 'Assign author',
     'pr_template' => 'Pull request template',
+  ];
+}
+
+/**
+ * Define the hints shown under the focused development tool.
+ *
+ * @return array<string, string>
+ *   Map of tool machine name to its hint.
+ */
+function tool_hints(): array {
+  return [
+    'phpcs' => 'Checks and fixes PHP against the Drupal, DrupalPractice, DrevOps and PHPCompatibility coding standards.',
+    'phpstan' => 'Finds bugs in PHP through static analysis, with Drupal-aware rules.',
+    'rector' => 'Rewrites deprecated Drupal code and applies PHP upgrade and code quality sets.',
+    'twigcs' => 'Checks and fixes the formatting of Twig templates.',
+    'sdc_devel' => 'Validates the Single Directory Components in components/ on the provisioned site.',
+    'eslint' => 'Checks and fixes JavaScript, with Prettier formatting.',
+    'stylelint' => 'Checks and fixes CSS.',
+    'cspell' => 'Checks spelling across the code and documentation.',
+    'jest' => 'Runs the JavaScript unit tests.',
+    'phpunit' => 'Runs the PHP tests in tests/src.',
+    'functional_javascript' => 'Runs browser tests in Chrome, locally or in a Selenium container.',
+    'renovate' => 'Opens pull requests that update npm packages, GitHub Actions and other pinned versions.',
+    'audit' => 'Uploads OpenSSF Scorecard, CodeQL and Semgrep results to GitHub code scanning.',
+    'release_drafter' => 'Keeps a draft GitHub release listing the pull requests merged since the last release.',
+    'assign_author' => 'Assigns each pull request without an assignee to its author.',
+    'pr_template' => 'Prefills the description of each new pull request.',
   ];
 }
 

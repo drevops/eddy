@@ -283,6 +283,38 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   /**
+   * Each selectable option of a prompt has a hint, and each hint an option.
+   *
+   * The providers hold function names, because they run before
+   * 'setUpBeforeClass()' loads 'install.php'.
+   *
+   * @param callable-string $options_function
+   *   The function that returns the options, keyed by value.
+   * @param callable-string $hints_function
+   *   The function that returns the hints, keyed by value.
+   */
+  #[DataProvider('dataProviderOptionHints')]
+  public function testOptionHints(string $options_function, string $hints_function): void {
+    $options = $options_function();
+    $hints = $hints_function();
+
+    $this->assertIsArray($options);
+    $this->assertIsArray($hints);
+    $this->assertSame(array_keys($options), array_keys($hints));
+
+    foreach ($hints as $key => $hint) {
+      $this->assertIsString($hint);
+      $this->assertNotSame('', trim($hint), sprintf('The hint for "%s" is empty.', $key));
+    }
+  }
+
+  public static function dataProviderOptionHints(): \Iterator {
+    yield 'extension types' => ['extension_type_options', 'extension_type_hints'];
+    yield 'command wrappers' => ['command_wrapper_options', 'command_wrapper_hints'];
+    yield 'tools' => ['tool_options', 'tool_hints'];
+  }
+
+  /**
    * The tooling's newest stable major is the highest pre-selected major.
    *
    * The tooling builds that major by default, so a project installed with the
