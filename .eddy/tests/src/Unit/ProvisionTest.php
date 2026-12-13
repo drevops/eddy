@@ -521,9 +521,10 @@ final class ProvisionTest extends UnitTestCase {
   #[DataProvider('dataProviderProvisionFailsWhenDatabaseIsNotRemoved')]
   public function testProvisionFailsWhenDatabaseIsNotRemoved(bool $is_file, bool $is_link): void {
     $extension_name = 'test_extension';
-    $db_file = site_db_file($extension_name);
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
+    $db_file = site_db_file($extension_name);
+    $this->assertStringStartsWith(self::PROJECT_ROOT . '/build/', $db_file, 'The path must come from the mocked working directory.');
     $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
     $this->mockFunction('file_get_contents', fn(string $file): string => str_ends_with($file, '.info.yml') ? "name: Test\ntype: module\n" : '');
     $this->mockIsFile([$db_file => $is_file, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
