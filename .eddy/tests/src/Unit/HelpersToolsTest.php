@@ -9,6 +9,7 @@ use function DrevOps\Eddy\Tooling\assets_dir;
 use function DrevOps\Eddy\Tooling\cspell_config;
 use function DrevOps\Eddy\Tooling\dev_manifest;
 use function DrevOps\Eddy\Tooling\dev_removals;
+use function DrevOps\Eddy\Tooling\managed_files;
 use function DrevOps\Eddy\Tooling\render_tool_config;
 use function DrevOps\Eddy\Tooling\strip_marker_blocks;
 use function DrevOps\Eddy\Tooling\tool_config_files;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\asset_files')]
 #[CoversFunction('DrevOps\Eddy\Tooling\dev_manifest')]
 #[CoversFunction('DrevOps\Eddy\Tooling\dev_removals')]
+#[CoversFunction('DrevOps\Eddy\Tooling\managed_files')]
 #[CoversFunction('DrevOps\Eddy\Tooling\tool_config_files')]
 #[CoversFunction('DrevOps\Eddy\Tooling\render_tool_config')]
 #[CoversFunction('DrevOps\Eddy\Tooling\strip_marker_blocks')]
@@ -62,6 +64,34 @@ final class HelpersToolsTest extends UnitTestCase {
     File::mkdir($dir . '/nested');
 
     $this->assertSame(['.npmrc', 'composer.dev.json', 'phpcs.xml'], asset_files($dir));
+  }
+
+  /**
+   * @param array<int, string> $project_files
+   * @param array{committed: list<string>, generated: list<string>} $expected
+   */
+  #[DataProvider('dataProviderManagedFiles')]
+  public function testManagedFiles(array $project_files, array $expected): void {
+    $dir = self::$tmp . '/assets';
+    File::dump($dir . '/phpcs.xml', '');
+    File::dump($dir . '/.npmrc', '');
+    File::dump($dir . '/composer.dev.json', '');
+
+    foreach ($project_files as $file) {
+      File::dump(self::$sut . '/' . $file, '');
+    }
+
+    chdir(self::$sut);
+
+    $this->assertSame($expected, managed_files($dir));
+  }
+
+  public static function dataProviderManagedFiles(): \Iterator {
+    yield 'no project file' => [[], ['committed' => [], 'generated' => ['.npmrc', 'composer.dev.json', 'phpcs.xml']]];
+    yield '1 project file' => [['phpcs.xml'], ['committed' => ['phpcs.xml'], 'generated' => ['.npmrc', 'composer.dev.json']]];
+    yield 'every project file' => [['phpcs.xml', '.npmrc', 'composer.dev.json'], ['committed' => ['.npmrc', 'composer.dev.json', 'phpcs.xml'], 'generated' => []]];
+    yield 'a project file the tooling does not ship' => [['phpcs.xml', 'phpcs.d11.xml', 'README.md'], ['committed' => ['phpcs.xml'], 'generated' => ['.npmrc', 'composer.dev.json']]];
+    yield 'a directory named like a tooling file' => [['.npmrc/file'], ['committed' => [], 'generated' => ['.npmrc', 'composer.dev.json', 'phpcs.xml']]];
   }
 
   public function testToolConfigFilesList(): void {

@@ -11,7 +11,9 @@
  * default); the running server's XDebug state; the
  * WebDriver port, which the summary shows only in a project with
  * FunctionalJavascript tests; the build directory; the SQLite database path;
- * and the active Drupal install profile.
+ * the active Drupal install profile; and the files of the tooling that the
+ * project commits and that 'eddy-assemble' generates, from the list that
+ * 'eddy-eject' reads.
  *
  * Any value that cannot be resolved prints '-' rather than failing.
  *
@@ -79,6 +81,8 @@ $fields = [
   'build-dir' => fn(): string => $build_dir,
   'database' => fn(): string => $db_file,
   'drupal-profile' => fn(): string => $drupal_profile,
+  'committed-files' => fn(): string => info_file_list(managed_files(assets_dir())['committed']),
+  'generated-files' => fn(): string => info_file_list(managed_files(assets_dir())['generated']),
 ];
 
 // -----------------------------------------------------------------------------
@@ -129,6 +133,9 @@ echo 'Build dir:          ' . $values['build-dir'] . "\n";
 echo 'Database:           ' . $values['database'] . "\n";
 echo 'Drupal profile:     ' . $values['drupal-profile'] . "\n";
 echo "\n";
+echo 'Committed files:    ' . $values['committed-files'] . "\n";
+echo 'Generated files:    ' . $values['generated-files'] . "\n";
+echo "\n";
 
 // -----------------------------------------------------------------------------
 // Local helpers.
@@ -161,6 +168,16 @@ function info_tool_version(string $command, string $pattern): string {
   }
 
   return trim($matches[1]);
+}
+
+/**
+ * Join file names for display, or return '-' for none.
+ *
+ * @param list<string> $files
+ *   The file names.
+ */
+function info_file_list(array $files): string {
+  return $files === [] ? '-' : implode(', ', $files);
 }
 
 /**

@@ -97,7 +97,9 @@ To change a file, copy the package's version into the project root with `eddy-ej
 vendor/bin/eddy-eject phpstan.neon
 ```
 
-`eddy-eject` writes the file as `eddy-assemble` renders it for the extension. It accepts several files at once, and lists the files of the package when you name none. It won't overwrite a file the project already has.
+`eddy-eject` writes the file as `eddy-assemble` renders it for the extension. It accepts several files at once, and lists the files of the package when you name none. It won't overwrite a file the project already has. The `eject` command of `make` and Ahoy runs it.
+
+`eddy-info` lists the files of the package that the project commits and the ones that `eddy-assemble` generates. Its `committed-files` and `generated-files` fields print each list on its own.
 
 `eddy-assemble` merges the package's `assets/composer.dev.json` with the project's `composer.dev.json`, when the project has one. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added. To leave a package out, set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.
 

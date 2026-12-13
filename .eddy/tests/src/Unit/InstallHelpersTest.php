@@ -606,6 +606,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'both wrappers, selected in the other order' => [['makefile', 'ahoy'], 'build', '`make build` or `ahoy build`'];
     yield 'ahoy' => [['ahoy'], 'lint', '`ahoy lint`'];
     yield 'makefile' => [['makefile'], 'test', '`make test`'];
+    yield 'command with an argument' => [['ahoy', 'makefile'], 'eject <file>', '`make eject <file>` or `ahoy eject <file>`'];
     yield 'binaries' => [['ahoy', 'makefile'], '', '`make` or `ahoy`'];
     yield 'no wrapper' => [[], 'build', ''];
     yield 'unknown wrapper' => [['unknown'], 'build', ''];
