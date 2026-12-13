@@ -102,6 +102,8 @@ if (lines.length > 0) {
   }
 }
 
+input = recolorFaintText(input);
+
 // Atom One Dark palette. svg-term indexes ANSI colours by numeric attribute
 // 0-15 - named keys like 'blue' are silently ignored and fall through to
 // ansi-to-rgb's dark VGA defaults.
@@ -139,6 +141,85 @@ const options = {
 
 if (at !== null) {
   options.at = at;
+}
+
+/**
+ * Recolours faint text in an asciicast v2 recording to bright black.
+ *
+ * svg-term's terminal drops SGR 2 (faint), so faint text would render like
+ * any other text. Bright black is the colour most terminal themes give it.
+ *
+ * @param {string} cast
+ *   The recording: a JSON header line, then 1 JSON event per line.
+ *
+ * @return {string}
+ *   The recording with each SGR 2 replaced by SGR 90.
+ */
+function recolorFaintText(cast) {
+  let isFaint = false;
+
+  const recolorSequence = (sequence, paramList) => {
+    const params = paramList.split(';');
+    const output = [];
+    let isChanged = false;
+
+    for (let i = 0; i < params.length; i++) {
+      // The arguments of an extended colour are colour values, not
+      // attributes, so a '2' among them is not faint.
+      if (['38', '48', '58'].includes(params[i])) {
+        const count = {'5': 2, '2': 4}[params[i + 1]] || 0;
+        output.push(...params.slice(i, i + count + 1));
+        i += count;
+
+        continue;
+      }
+
+      if (params[i] === '2') {
+        isFaint = true;
+        isChanged = true;
+        output.push('90');
+
+        continue;
+      }
+
+      // SGR 22 ends faint text, so it also restores the default colour.
+      if (params[i] === '22' && isFaint) {
+        isFaint = false;
+        isChanged = true;
+        output.push('22', '39');
+
+        continue;
+      }
+
+      if (/^0*$/.test(params[i])) {
+        isFaint = false;
+      }
+
+      output.push(params[i]);
+    }
+
+    return isChanged ? `\x1b[${output.join(';')}m` : sequence;
+  };
+
+  return cast.split('\n').map((line, index) => {
+    if (index === 0 || line.trim() === '') {
+      return line;
+    }
+
+    try {
+      const event = JSON.parse(line);
+
+      if (event[1] !== 'o') {
+        return line;
+      }
+
+      event[2] = event[2].replace(/\x1b\[([0-9;]*)m/g, recolorSequence);
+
+      return JSON.stringify(event);
+    } catch (_) {
+      return line;
+    }
+  }).join('\n');
 }
 
 try {
