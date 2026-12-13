@@ -47,13 +47,13 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 ### S1 Installer and template download
 - paths: `.eddy/installer/**`, `.eddy/docs/scripts/stamp-installer.mjs`, `.eddy/docs/src/installer.js`, `.gitattributes`
 - reached by: P1, P5
-- input: the downloaded archive (the stamped `TEMPLATE_ARCHIVE_URL`, the GitHub archive of the version, or `INSTALL_TEMPLATE_ARCHIVE`), `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `SHA256SUMS` and `SHA256SUMS.asc`, the prompt answers and `INSTALL_*` variables, the `origin` remote URL.
+- input: the downloaded archive (the stamped `TEMPLATE_ARCHIVE_URL`, the GitHub archive of the version, or `INSTALL_TEMPLATE_ARCHIVE`), `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `SHA256SUMS` and `SHA256SUMS.asc`, the prompt answers and `INSTALL_*` variables, the `origin` remote URL, `EDDY_GITHUB_TOKEN`, and the GitHub API responses of the repository setup.
 - invariants:
   - I1 A stamped installer hashes the archive and refuses it unless the hash equals `TEMPLATE_ARCHIVE_SHA256`, before it writes or extracts anything. `INSTALL_TEMPLATE_ARCHIVE` replaces the stamped archive and its checksum: the hash must equal `INSTALL_TEMPLATE_ARCHIVE_SHA256`, and without that variable no hash check runs. Enforced: `.eddy/installer/install.php` `template_archive`, `download_template`.
   - I2 A checksum from the stamp or `INSTALL_TEMPLATE_ARCHIVE_SHA256` must be 64 hex digits, or the install stops. Enforced: `.eddy/installer/install.php` `template_archive_sha256`.
   - I3 An archive with no known checksum prints the "not verified" warning. The release workflow fails when a release installer prints it. Enforced: `.eddy/installer/install.php` `install_from_archive`; `.github/workflows/eddy-release.yml` steps `Check installer` and `Check published installer`.
   - I4 `SHA256SUMS.asc` passes only with a `VALIDSIG` line that names `SIGNING_KEY_FINGERPRINT`. `gpgv` checks it against a keyring that holds only the key fetched by that fingerprint. Enforced: `.eddy/installer/verify-release.php` `verify_release`, `is_signed_by`.
-- sinks: `tar -xzf` into the developer's directory, `proc_open` of the extracted `.eddy/installer/install.php`, rewrites and deletions under the target directory.
+- sinks: `tar -xzf` into the developer's directory, `proc_open` of the extracted `.eddy/installer/install.php`, rewrites and deletions under the target directory. With `EDDY_GITHUB_TOKEN` set, the GitHub setup and the `github` command send the token to `INSTALL_GITHUB_API_URL` and, through a git `extraheader`, to `INSTALL_GITHUB_URL`. They create a repository (public by default), push the project, and change its settings, rulesets and `release` environment.
 
 ### S2 Installer release pipeline
 - paths: `.github/workflows/eddy-release.yml`, `.github/release-drafter.yml`, `.eddy/ci/check-release-tag.sh`, `.eddy/ci/check-tooling-release.sh`, `.eddy/ci/check-devcontainer-tag.sh`, `.eddy/ci/check-devcontainer-images.sh`, `.eddy/ci/sign-checksums.sh`, `.eddy/ci/create-eddy-release.sh`, `.eddy/ci/lib.sh`, `RELEASING.md`
@@ -105,6 +105,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 - invariants:
   - I23 `deploy.yml` runs only for a successful `push` run of `Test` from the same repository, and checks out the commit that run tested. Enforced: `.github/workflows/deploy.yml` `jobs.deploy.if` and `ref: ${{ github.event.workflow_run.head_sha }}`.
   - I24 Each of these workflows sets `permissions: {}` at the top, and each job grants its own. Enforced: the top-level `permissions:` of each file.
+  - I39 A version tag deploys only after a required reviewer of the `release` environment approves it, when the environment has reviewers. Only the default branch and `.x` branches without a `-` skip the environment. Enforced: `.github/workflows/deploy.yml` `jobs.deploy.environment`.
 - sinks: `DEPLOY_SSH_KEY` and the push to Drupal.org, `CODECOV_TOKEN`, the write token of Release Drafter.
 
 ### S6 Dev container image
