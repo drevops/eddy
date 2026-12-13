@@ -134,7 +134,6 @@ final class InstallProcessTest extends UnitTestCase {
       'RELEASING.dist.md',
       'SECURITY.dist.md',
       'LICENSE.txt',
-      'MIGRATION.md',
       'logo.svg',
       '.github/CODEOWNERS',
       '.github/workflows/eddy-test.yml',

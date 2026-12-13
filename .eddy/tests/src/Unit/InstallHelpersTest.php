@@ -2341,8 +2341,8 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'eddy directory' => ['.eddy', TRUE, FALSE];
     yield 'eddy directory below the root' => ['docs/.eddy', TRUE, TRUE];
     yield 'file named like the eddy directory' => ['.eddy', FALSE, FALSE];
-    yield 'scaffold file' => ['MIGRATION.md', FALSE, FALSE];
-    yield 'scaffold file below the root' => ['docs/MIGRATION.md', FALSE, TRUE];
+    yield 'scaffold file' => ['LICENSE.txt', FALSE, FALSE];
+    yield 'scaffold file below the root' => ['docs/LICENSE.txt', FALSE, TRUE];
     yield 'scaffold workflow' => ['.github/workflows/eddy-test.yml', FALSE, FALSE];
     yield 'shipped workflow' => ['.github/workflows/test.yml', FALSE, TRUE];
     yield 'file named like an excluded directory' => ['docs/vendor', FALSE, TRUE];
