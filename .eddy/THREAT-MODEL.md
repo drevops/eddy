@@ -92,6 +92,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
   - I20 `eddy-assemble` applies a dependency patch only after a clean `patch --dry-run`. Enforced: `.eddy/tooling/src/helpers.php` `patch_package`.
   - I21 `eddy-deploy` pushes nothing unless `DEPLOY_PROCEED` is `1`. Enforced: `.eddy/tooling/src/eddy-deploy`.
   - I22 With the tunnel on, Drupal trusts proxy headers only from `127.0.0.1` and `::1`. Enforced: `.eddy/tooling/src/helpers.php` `tunnel_write_settings`.
+  - I39 `eddy-eject`, which `make eject` and `ahoy eject` call with the developer's arguments, writes only names that match a file of the tooling's assets directory, and refuses a path the project already has. Enforced: `.eddy/tooling/src/eddy-eject` (`asset_files` check before any write).
 - sinks: shell commands through `passthru`, `git push --force` to `DEPLOY_REMOTE`, `docker run`, Composer installs, the public Cloudflare quick tunnel.
 
 ### S5 Shipped workflows
