@@ -104,7 +104,9 @@ Generated projects install the tooling from the releases that the `CONSTRAINT` o
 
 7. Commit the change on its own, with a message such as `Raised the 'drevops/eddy-tooling' constraint to '~1.2.1'.`.
 
-## Step 4: Update the root dependencies
+## Step 4: Update the tooling dependencies
+
+The dependency manifests live in `.eddy/tooling/assets/`, so projects get an update only with a tooling release that holds it. The updates of this step reach projects with the next tooling release that the constraint allows, not with this Eddy release. To ship them with this release, run this step in a pull request of its own before the tooling release, then raise the constraint to that release in Step 3. Say in the pull request description which tooling release carries the updates.
 
 Follow 3 rules for every dependency, the same policy that `renovate.json` sets for projects:
 

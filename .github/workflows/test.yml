@@ -135,7 +135,13 @@ jobs:
       - name: Lint code with NodeJS linters
         if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}
         working-directory: build
-        run: npm run lint
+        run: |
+          #;< DEV_ESLINT
+          npm run lint-js
+          #;> DEV_ESLINT
+          #;< DEV_STYLELINT
+          npm run lint-css
+          #;> DEV_STYLELINT
         continue-on-error: ${{ vars.CI_NODEJS_LINT_IGNORE_FAILURE == '1' }}
       #;> DEV_NODEJS_LINT
 

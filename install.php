@@ -1878,8 +1878,8 @@ function remove_tools(array $tools_remove): void {
     }
   }
 
-  // The shared 'npm run lint' pipeline step covers ESLint and Stylelint;
-  // remove it only when both are gone.
+  // The NodeJS lint step of CI covers ESLint and Stylelint, so it goes only
+  // when both are gone.
   $nodejs_lint = array_diff(['eslint', 'stylelint'], $tools_remove) !== [];
 
   if (!$nodejs_lint) {

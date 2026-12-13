@@ -33,9 +33,18 @@ abstract class ToolingTestCase extends FunctionalTestCase {
   protected int $defaultIdleTimeout = 120;
 
   /**
+   * The 'DRUPAL_VERSION' of the process and of '$_ENV' before the test.
+   *
+   * @var array{process: string|false, env: mixed}
+   */
+  protected array $drupalVersionBefore = ['process' => FALSE, 'env' => NULL];
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
+    $this->drupalVersionBefore = ['process' => getenv('DRUPAL_VERSION'), 'env' => $_ENV['DRUPAL_VERSION'] ?? NULL];
+
     parent::setUp();
 
     // The tooling hides the Composer output, and Composer runs longer on
@@ -58,8 +67,6 @@ abstract class ToolingTestCase extends FunctionalTestCase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
-    unset($_ENV['DRUPAL_VERSION']);
-
     self::webserverStop(self::$sut, self::webserverPort());
     sleep(1);
 
@@ -69,6 +76,18 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     }
 
     parent::tearDown();
+
+    // The parent unsets the variable instead of restoring a value it had.
+    if ($this->drupalVersionBefore['process'] !== FALSE) {
+      putenv('DRUPAL_VERSION=' . $this->drupalVersionBefore['process']);
+    }
+
+    if ($this->drupalVersionBefore['env'] === NULL) {
+      unset($_ENV['DRUPAL_VERSION']);
+    }
+    else {
+      $_ENV['DRUPAL_VERSION'] = $this->drupalVersionBefore['env'];
+    }
   }
 
   /**

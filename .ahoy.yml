@@ -69,9 +69,12 @@ commands:
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer
       #;> DEV_TWIGCS
-      #;< DEV_NODEJS_LINT
-      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint)
-      #;> DEV_NODEJS_LINT
+      #;< DEV_ESLINT
+      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
+      #;> DEV_ESLINT
+      #;< DEV_STYLELINT
+      [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-css)
+      #;> DEV_STYLELINT
       popd >/dev/null || exit 1
       #;< DEV_CSPELL
       ahoy title "Running CSpell"
@@ -94,9 +97,12 @@ commands:
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer --no-cache --fix
       #;> DEV_TWIGCS
-      #;< DEV_NODEJS_LINT
-      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix)
-      #;> DEV_NODEJS_LINT
+      #;< DEV_ESLINT
+      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix-js)
+      #;> DEV_ESLINT
+      #;< DEV_STYLELINT
+      [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-fix-css)
+      #;> DEV_STYLELINT
       popd >/dev/null || exit 1
 
   #;< DEV_SDC

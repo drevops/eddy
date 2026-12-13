@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 #[CoversFunction('DrevOps\Eddy\Tooling\default_drupal_version')]
+#[CoversFunction('DrevOps\Eddy\Tooling\drupal_majors_allowed')]
 #[Group('p0')]
 final class HelpersDefaultDrupalVersionTest extends UnitTestCase {
 
@@ -36,6 +37,14 @@ final class HelpersDefaultDrupalVersionTest extends UnitTestCase {
     yield 'newest stable major' => ['core_version_requirement: ^11 || ^12', '12'];
     yield 'major without a stable release' => ['core_version_requirement: ^11 || ^12 || ^13', '12'];
     yield 'only majors without a stable release' => ['core_version_requirement: ^14 || ^13', '13'];
+    yield 'comment after the value' => ['core_version_requirement: ^11 # Support ^12 next.', '11'];
+    yield 'quoted value' => ["core_version_requirement: '^10 || ^11'", '11'];
+    yield 'comparison range' => ['core_version_requirement: >=11 <12', '11'];
+    yield 'open comparison' => ['core_version_requirement: >=10.3', '12'];
+    yield 'upper bound inside a major' => ['core_version_requirement: <11.5', '11'];
+    yield 'tilde with a patch' => ['core_version_requirement: ~10.3.1', '10'];
+    yield 'bare tilde major' => ['core_version_requirement: ~11', '11'];
+    yield 'open comparison above the stable major' => ['core_version_requirement: >=13', '13'];
   }
 
   public function testDefaultDrupalVersionFindsInfoFile(): void {

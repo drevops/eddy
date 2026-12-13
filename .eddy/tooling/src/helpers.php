@@ -1998,16 +1998,17 @@ const DRUPAL_STABLE_MAJOR = 12;
  * Get the Drupal version a project builds when DRUPAL_VERSION is not set.
  *
  * A major without a stable release can require a newer PHP than the other
- * majors, so the default is the highest major in 'core_version_requirement'
- * up to DRUPAL_STABLE_MAJOR. When every listed major is newer, it is the
- * lowest listed major.
+ * majors, so the default is the highest major that 'core_version_requirement'
+ * allows, up to DRUPAL_STABLE_MAJOR. When every allowed major is newer, it is
+ * the lowest allowed major.
  *
  * @param string $info_file
  *   Path to the extension's '.info.yml' file, or an empty string for the
  *   first '*.info.yml' file in the current directory.
  *
  * @return string
- *   The major, such as '11', or DRUPAL_STABLE_MAJOR when the file lists none.
+ *   The major, such as '11', or DRUPAL_STABLE_MAJOR when the file allows none
+ *   or holds a constraint that drupal_majors_allowed() can't read.
  */
 function default_drupal_version(string $info_file = ''): string {
   if ($info_file === '') {
@@ -2015,8 +2016,9 @@ function default_drupal_version(string $info_file = ''): string {
   }
 
   $requirement = preg_match('/^core_version_requirement:(.*)$/m', file_read($info_file), $matches) === 1 ? $matches[1] : '';
-  preg_match_all('/[\^~]\s*(\d+)/', $requirement, $majors);
-  $majors = array_map(intval(...), $majors[1]);
+  // A YAML comment and the quotes around a value are not part of it.
+  $requirement = trim((string) preg_replace('/\s#.*$/', '', $requirement), " \t'\"");
+  $majors = drupal_majors_allowed($requirement);
 
   if ($majors === []) {
     return (string) DRUPAL_STABLE_MAJOR;
@@ -2025,6 +2027,61 @@ function default_drupal_version(string $info_file = ''): string {
   $stable = array_filter($majors, static fn(int $major): bool => $major <= DRUPAL_STABLE_MAJOR);
 
   return (string) ($stable === [] ? min($majors) : max($stable));
+}
+
+/**
+ * List the Drupal majors that a Composer version constraint allows.
+ *
+ * A major counts when the constraint accepts its first or its last release,
+ * so '^10.3' and '<11.5' both allow their major.
+ *
+ * @param string $constraint
+ *   The constraint, such as '^10.3 || ^11' or '>=11 <12'.
+ *
+ * @return list<int>
+ *   The majors from 8 to 20 that the constraint allows, in ascending order.
+ *   Empty for a constraint in a form that version_satisfies() can't read.
+ */
+function drupal_majors_allowed(string $constraint): array {
+  // A caret or tilde constraint becomes the range it stands for.
+  $ranges = preg_replace_callback('/([\^~])\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?/', static function (array $matches): string {
+    $major = (int) $matches[2];
+    $minor = isset($matches[3]) ? (int) $matches[3] : NULL;
+    $lower = $matches[2] . ($minor === NULL ? '' : '.' . $minor) . (isset($matches[4]) ? '.' . $matches[4] : '');
+    // '~X.Y.Z' allows only patch releases of 'X.Y'.
+    $upper = $matches[1] === '~' && isset($matches[4]) ? $major . '.' . ($minor + 1) : (string) ($major + 1);
+
+    return '>=' . $lower . ' <' . $upper;
+  }, $constraint) ?? '';
+
+  $majors = [];
+
+  foreach (range(8, 20) as $major) {
+    $first = version_satisfies($major . '.0.0', $ranges);
+    $last = version_satisfies($major . '.999.999', $ranges);
+
+    if ($first === NULL || $last === NULL) {
+      return [];
+    }
+
+    if ($first || $last) {
+      $majors[] = $major;
+    }
+  }
+
+  // A range inside 1 major, such as '~10.3.1', holds neither end of it.
+  preg_match_all('/\d+(?:\.\d+)*/', $ranges, $versions);
+
+  foreach ($versions[0] as $version) {
+    if (version_satisfies($version, $ranges) === TRUE) {
+      $majors[] = (int) $version;
+    }
+  }
+
+  $majors = array_values(array_unique($majors));
+  sort($majors);
+
+  return $majors;
 }
 
 /**

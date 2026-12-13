@@ -196,10 +196,14 @@ lint:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer && popd >/dev/null || exit 1
 	@#;> DEV_TWIGCS
-	@#;< DEV_NODEJS_LINT
+	@#;< DEV_ESLINT
 	$(call title,Running ESLint)
-	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint) && popd >/dev/null || exit 1
-	@#;> DEV_NODEJS_LINT
+	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-js) && popd >/dev/null || exit 1
+	@#;> DEV_ESLINT
+	@#;< DEV_STYLELINT
+	$(call title,Running Stylelint)
+	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-css) && popd >/dev/null || exit 1
+	@#;> DEV_STYLELINT
 	@#;< DEV_CSPELL
 	$(call title,Running CSpell)
 	$(TOOLING)/eddy-lint-spell
@@ -218,10 +222,14 @@ lint-fix:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer --no-cache --fix && popd >/dev/null || exit 1
 	@#;> DEV_TWIGCS
-	@#;< DEV_NODEJS_LINT
+	@#;< DEV_ESLINT
 	$(call title,Running ESLint)
-	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-fix) && popd >/dev/null || exit 1
-	@#;> DEV_NODEJS_LINT
+	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-fix-js) && popd >/dev/null || exit 1
+	@#;> DEV_ESLINT
+	@#;< DEV_STYLELINT
+	$(call title,Running Stylelint)
+	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-fix-css) && popd >/dev/null || exit 1
+	@#;> DEV_STYLELINT
 
 #;< DEV_SDC
 lint-sdc:

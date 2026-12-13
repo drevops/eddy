@@ -295,9 +295,12 @@ vendor/bin/rector --clear-cache --dry-run
 #;< DEV_TWIGCS
 vendor/bin/twig-cs-fixer
 #;> DEV_TWIGCS
-#;< DEV_NODEJS_LINT
-npm run lint
-#;> DEV_NODEJS_LINT
+#;< DEV_ESLINT
+npm run lint-js
+#;> DEV_ESLINT
+#;< DEV_STYLELINT
+npm run lint-css
+#;> DEV_STYLELINT
 #;< DEV_CSPELL
 cd ..
 vendor/bin/eddy-lint-spell
@@ -333,9 +336,12 @@ vendor/bin/phpcbf
 #;< DEV_TWIGCS
 vendor/bin/twig-cs-fixer --no-cache --fix
 #;> DEV_TWIGCS
-#;< DEV_NODEJS_LINT
-npm run lint-fix
-#;> DEV_NODEJS_LINT
+#;< DEV_ESLINT
+npm run lint-fix-js
+#;> DEV_ESLINT
+#;< DEV_STYLELINT
+npm run lint-fix-css
+#;> DEV_STYLELINT
 cd ..
 ```
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->

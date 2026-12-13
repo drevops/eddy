@@ -22,7 +22,8 @@ vendor/bin/phpcs
 vendor/bin/phpstan
 vendor/bin/rector --clear-cache --dry-run
 vendor/bin/twig-cs-fixer
-npm run lint
+npm run lint-js
+npm run lint-css
 cd ..
 vendor/bin/eddy-lint-spell`}
 />
@@ -67,7 +68,8 @@ CSpell comes from the build's `node_modules` and runs from the project root. It 
 vendor/bin/rector --clear-cache
 vendor/bin/phpcbf
 vendor/bin/twig-cs-fixer --no-cache --fix
-npm run lint-fix`}
+npm run lint-fix-js
+npm run lint-fix-css`}
 />
 
 Review the changes before you commit them. When an automatic fix is wrong, adjust [the tool's configuration](tooling.mdx#override-a-tools-configuration) to suppress the issue or change the fix.

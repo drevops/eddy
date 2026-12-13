@@ -430,6 +430,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'not an object' => ['"text"', $unreadable];
     yield 'empty constraint' => ['{"require-dev": {"drevops/eddy-tooling": ""}}', $invalid];
     yield 'constraint is not a string' => ['{"require-dev": {"drevops/eddy-tooling": 1}}', $invalid];
+    yield 'null constraint' => ['{"require-dev": {"drevops/eddy-tooling": null}}', $invalid];
   }
 
   #[DataProvider('dataProviderDefaultConstraint')]
