@@ -1419,9 +1419,11 @@ function trim_claude_settings_permissions(array $command_wrapper): void {
   $config['permissions']['allow'] = array_values(array_filter(
     $config['permissions']['allow'],
     static function ($permission) use ($command_wrapper): bool {
+      // A settings file of an earlier install allows each wrapper as a whole,
+      // such as 'Bash(make:*)'.
       $wrapper = match (TRUE) {
-        is_string($permission) && str_starts_with($permission, 'Bash(ahoy ') => 'ahoy',
-        is_string($permission) && str_starts_with($permission, 'Bash(make ') => 'makefile',
+        is_string($permission) && preg_match('/^Bash\(ahoy[ :]/', $permission) === 1 => 'ahoy',
+        is_string($permission) && preg_match('/^Bash\(make[ :]/', $permission) === 1 => 'makefile',
         default => NULL,
       };
 

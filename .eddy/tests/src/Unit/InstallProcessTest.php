@@ -1892,6 +1892,19 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'invalid structure' => ['{"foo": "bar"}', \RuntimeException::class, 'Invalid .claude/settings.json structure.'];
   }
 
+  /**
+   * A settings file of an earlier install allows each wrapper as a whole, and
+   * the rule of a wrapper that is not selected goes the same way.
+   */
+  public function testProcessTrimsWholeWrapperClaudeRules(): void {
+    File::dump(self::$sut . '/.claude/settings.json', '{"permissions": {"allow": ["Bash(ahoy:*)", "Bash(make:*)", "Bash(make build:*)", "Bash(git status)"], "deny": []}}');
+
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE);
+
+    $decoded = json_decode(File::read(self::$sut . '/.claude/settings.json'), TRUE);
+    $this->assertSame(['permissions' => ['allow' => ['Bash(ahoy:*)', 'Bash(git status)'], 'deny' => []]], $decoded);
+  }
+
   public function testProcessSkipsWhenClaudeSettingsMissing(): void {
     File::remove(self::$sut . '/.claude/settings.json');
 
