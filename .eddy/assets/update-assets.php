@@ -128,9 +128,6 @@ function get_jobs(): array {
       // draw depends on timing. CI also turns colors off, so FORCE_COLOR
       // turns them back on.
       'env' => ['CI' => 'true', 'FORCE_COLOR' => '1'],
-      // 'ahoy lint' installs the CSpell dependencies when they are missing,
-      // and npm's install output differs between runs.
-      'prepare' => 'npm install --no-audit --no-fund',
     ],
     'test' => [
       'command' => 'ahoy test',

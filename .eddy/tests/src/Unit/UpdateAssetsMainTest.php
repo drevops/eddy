@@ -115,7 +115,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   public static function dataProviderMain(): \Iterator {
     $install = ['record: install', 'render: install'];
     $build = ['record: build', 'render: build'];
-    $lint = ['run: npm install --no-audit --no-fund', 'record: lint', 'render: lint'];
+    $lint = ['record: lint', 'render: lint'];
     $test = ['run: ahoy browser-start', 'record: test', 'render: test'];
 
     yield 'every asset' => [
@@ -260,7 +260,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   }
 
   public static function dataProviderMainFails(): \Iterator {
-    $before_lint = ['export', 'export: tooling', 'record: install', 'render: install', 'record: build', 'render: build'];
+    $before_test = ['export', 'export: tooling', 'record: install', 'render: install', 'record: build', 'render: build', 'record: lint', 'render: lint'];
 
     yield 'exporting the tooling fails' => [
       [],
@@ -279,12 +279,12 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       ['export', 'export: tooling', 'remove: workspace'],
     ];
     yield 'preparing an asset fails' => [
-      ['npm install --no-audit --no-fund' => [1, ['npm error code E404']]],
+      ['ahoy browser-start' => [1, ['Chrome is not installed.']]],
       NULL,
       FALSE,
       NULL,
-      "Preparing 'lint' failed:\nnpm error code E404",
-      [...$before_lint, 'run: npm install --no-audit --no-fund', 'run: ahoy stop', 'remove: workspace'],
+      "Preparing 'test' failed:\nChrome is not installed.",
+      [...$before_test, 'run: ahoy browser-start', 'run: ahoy browser-stop', 'run: ahoy stop', 'remove: workspace'],
     ];
     yield 'recording an asset fails' => [
       [],
