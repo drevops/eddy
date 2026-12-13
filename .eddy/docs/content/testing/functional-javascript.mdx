@@ -43,17 +43,19 @@ The tests need a `chromedriver` that matches the major version of your Chrome. `
 
 ## Run the browser in Docker
 
-To run the browser in a Docker Selenium container instead, set `WEBDRIVER_BACKEND=selenium`. The container can't reach the host's `localhost`, so start the webserver on all interfaces. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
+To run the browser in a Docker Selenium container instead, set `WEBDRIVER_BACKEND=selenium`. The container can't reach the host's `localhost`, so start the webserver on all interfaces. Other machines on your network can then open the site too, so the last command stops the webserver:
 
 <CommandTabs
   make={`WEBSERVER_HOST=0.0.0.0 make start
 make provision
 WEBDRIVER_BACKEND=selenium make test-functional-javascript
-make browser-stop`}
+make browser-stop
+make stop`}
   ahoy={`WEBSERVER_HOST=0.0.0.0 ahoy start
 ahoy provision
 WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
-ahoy browser-stop`}
+ahoy browser-stop
+ahoy stop`}
   none={`WEBSERVER_HOST=0.0.0.0 vendor/bin/eddy-start
 vendor/bin/eddy-provision
 WEBDRIVER_BACKEND=selenium vendor/bin/eddy-browser-start
@@ -67,7 +69,8 @@ cd build
 WEBDRIVER_BACKEND=selenium php -d pcov.directory=.. vendor/bin/phpunit \\
   --testsuite functional-javascript
 cd ..
-vendor/bin/eddy-browser-stop`}
+vendor/bin/eddy-browser-stop
+vendor/bin/eddy-stop`}
 />
 
 The browser reaches the webserver at an address that depends on the backend:

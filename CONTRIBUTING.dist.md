@@ -534,7 +534,7 @@ The `test` and `test-functional-javascript` commands start the browser before th
 The `browser-start` command reuses a browser of the selected backend that already answers on the WebDriver port. Otherwise, it replaces this project's own browser of either backend, so you can switch `WEBDRIVER_BACKEND` without running `browser-stop` first. When anything else holds the port, `browser-start` fails and names it. The `browser-stop` command stops only this project's own browser, so the browser of another project on the same port keeps running.
 <!-- #;> DEV_COMMAND_WRAPPER -->
 
-To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so stop the webserver when the tests finish:
+To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
 <!-- #;< DEV_MAKEFILE -->
 
 ```bash
@@ -542,6 +542,7 @@ WEBSERVER_HOST=0.0.0.0 make start
 make provision
 WEBDRIVER_BACKEND=selenium make test-functional-javascript
 make browser-stop
+make stop
 ```
 <!-- #;> DEV_MAKEFILE -->
 <!-- #;< DEV_AHOY -->
@@ -551,6 +552,7 @@ WEBSERVER_HOST=0.0.0.0 ahoy start
 ahoy provision
 WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
 ahoy browser-stop
+ahoy stop
 ```
 <!-- #;> DEV_AHOY -->
 <!-- #;< DEV_NO_COMMAND_WRAPPER -->
@@ -571,6 +573,7 @@ WEBDRIVER_BACKEND=selenium php -d pcov.directory=.. vendor/bin/phpunit \
   --testsuite functional-javascript
 cd ..
 vendor/bin/eddy-browser-stop
+vendor/bin/eddy-stop
 ```
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
