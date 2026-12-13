@@ -89,7 +89,8 @@ RUN version=1.0.12 && \
       | sort -u | xargs -r dpkg-query --search | cut -d: -f1 | sort -u | xargs -r apt-mark manual > /dev/null && \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/* ~/.pie ~/.cache/composer
+    rm -rf /var/lib/apt/lists/* ~/.config/pie ~/.cache/composer ~/.composer/.htaccess && \
+    find ~ -maxdepth 1 \( -name .cache -o -name .config \) -type d -empty -delete
 
 # Install Node.js, the major version that the CI of a project runs. The C
 # headers stay out: node-gyp downloads the headers of the running version.

@@ -322,7 +322,7 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * Renovate finds every version and checksum that a '# renovate:' comment marks.
+   * Renovate finds every version and checksum that a 'renovate:' comment marks.
    *
    * A checksum pinned next to a version is captured as the digest of that
    * version, so a version update also updates the checksum.
@@ -386,7 +386,7 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * Renovate moves the commit of the Node.js release keys that the image trusts.
+   * Renovate moves the commit of the Node.js release keys of the image.
    */
   public function testRenovateTracksNodeReleaseKeys(): void {
     $renovate = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
@@ -654,7 +654,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $managers = array_values(array_filter((array) ($renovate['customManagers'] ?? []), static fn(mixed $manager): bool => is_array($manager) && ($manager['customType'] ?? NULL) === 'regex' && !array_key_exists('datasourceTemplate', $manager)));
 
-    if (count($managers) !== 1 || !is_array($managers[0])) {
+    if (count($managers) !== 1) {
       self::fail('renovate.json must hold 1 regex custom manager that reads the datasource from a "# renovate:" comment.');
     }
 

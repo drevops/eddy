@@ -58,7 +58,8 @@
             "matchDepNames": ["nodejs/release-keys"],
             "groupName": "Node.js release keys",
             "groupSlug": "node-release-keys",
-            "automerge": false
+            "automerge": false,
+            "minimumReleaseAgeBehaviour": "timestamp-optional"
         },
         {
             "matchManagers": ["npm"],
