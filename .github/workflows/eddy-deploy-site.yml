@@ -3,7 +3,7 @@ name: Eddy - Deploy site
 # Deploys the site in '.eddy/docs'.
 #
 # A push to 'main' deploys the dev site to Netlify, and a pull request deploys
-# a preview of it. The dev site serves the 'install.php' of its commit at
+# a preview of it. The dev site serves the installer of its commit at
 # '/install'.
 #
 # A version tag, or a manual run with a version, deploys the prod site to

@@ -242,15 +242,15 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  # Checks the minified Prompty in 'install.php' against the signed Prompty
-  # release that its '@embed-start' marker names.
+  # Checks the minified Prompty in '.eddy/installer/install.php' against the
+  # signed Prompty release that its '@embed-start' marker names.
   eddy-test-embed:
     name: Test embedded Prompty
 
     runs-on: ubuntu-26.04
 
     permissions:
-      contents: read # Read 'install.php'.
+      contents: read # Read the installer.
 
     steps:
       - name: Checkout code
@@ -267,8 +267,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' install.php)"
-          [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::The @embed-start marker of install.php names no Prompty version."; exit 1; }
+          version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' .eddy/installer/install.php)"
+          [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::The @embed-start marker of .eddy/installer/install.php names no Prompty version."; exit 1; }
           echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
           gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
 
@@ -286,16 +286,16 @@ jobs:
           sha256sum --ignore-missing -c SHA256SUMS
 
       - name: Check the embedded code
-        run: php .prompty/embed.php --check install.php --sums .prompty/SHA256SUMS
+        run: php .prompty/embed.php --check .eddy/installer/install.php --sums .prompty/SHA256SUMS
 
       # Proves that the check above fails on a changed copy, so it can't pass
       # without checking anything.
       - name: Check that a changed copy fails
         run: |
-          cp install.php .prompty/changed.php
+          cp .eddy/installer/install.php .prompty/changed.php
           sed -i '/@embed-start/{n;s/^/ /;}' .prompty/changed.php
           if php .prompty/embed.php --check .prompty/changed.php --sums .prompty/SHA256SUMS > .prompty/changed.txt; then
-            echo '::error::The check passed on a changed copy of install.php.'
+            echo '::error::The check passed on a changed copy of the installer.'
             exit 1
           fi
           cat .prompty/changed.txt

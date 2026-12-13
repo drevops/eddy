@@ -73,9 +73,9 @@ final class InstallTest extends FunctionalTestCase {
     File::copy(self::$repo, self::$sut);
     // The archive's copy holds the version that 'git archive' stamps, so the
     // installer of the working tree replaces it.
-    File::copy(self::rootDir() . '/install.php', self::$sut . '/install.php');
+    File::copy(self::installerPath(), self::$sut . '/.eddy/installer/install.php');
 
-    $this->processRun('php', [self::$sut . '/install.php'], [], self::installEnv(array_replace(self::defaultAnswers(), $answers)));
+    $this->processRun('php', [self::$sut . '/.eddy/installer/install.php'], [], self::installEnv(array_replace(self::defaultAnswers(), $answers)));
 
     $this->assertProcessSuccessful();
 
@@ -84,14 +84,14 @@ final class InstallTest extends FunctionalTestCase {
     ]);
 
     // A kept installer must still run.
-    if (File::exists(self::$sut . '/install.php')) {
-      $this->processRun('php', [self::$sut . '/install.php', '--help']);
+    if (File::exists(self::$sut . '/.eddy/installer/install.php')) {
+      $this->processRun('php', [self::$sut . '/.eddy/installer/install.php', '--help']);
       $this->assertProcessSuccessful();
       $this->assertProcessOutputContains('Eddy - project installation.');
     }
 
     // A kept installer holds the placeholders it replaces.
-    foreach (File::scandir(self::$sut, [self::$sut . '/install.php']) as $file) {
+    foreach (File::scandir(self::$sut, [self::$sut . '/.eddy/installer/install.php']) as $file) {
       $this->assertStringNotContainsString('yourExtension', File::read($file), substr($file, strlen(self::$sut) + 1) . ' holds the camelCase placeholder.');
     }
 
@@ -311,7 +311,7 @@ final class InstallTest extends FunctionalTestCase {
     sort($expected);
     sort($actual);
 
-    $this->assertContains('install.php', $actual, 'The archive holds the installer.');
+    $this->assertContains('.eddy/installer/install.php', $actual, 'The archive holds the installer.');
     $this->assertSame($expected, $actual, 'The archive holds every tracked file that .gitattributes does not mark export-ignore, and nothing else.');
   }
 
@@ -375,7 +375,7 @@ final class InstallTest extends FunctionalTestCase {
 
     yield 'installer under another name' => ['installer.php', $none, [], $installed, [...$template, 'install.php', 'installer.php']];
 
-    yield 'kept installer' => ['install.php', $none, ['remove_self' => 'false'], [...$installed, 'install.php'], $template];
+    yield 'kept installer' => ['install.php', $none, ['remove_self' => 'false'], [...$installed, '.eddy/installer/install.php'], [...array_diff($template, ['.eddy']), 'install.php']];
   }
 
   public function testInstallDownloadToFile(): void {
@@ -549,7 +549,7 @@ final class InstallTest extends FunctionalTestCase {
    */
   protected function createProject(string $installer, callable $setup): string {
     $project = self::$tmp . '/project';
-    File::copy(self::rootDir() . '/install.php', $project . '/' . $installer);
+    File::copy(self::installerPath(), $project . '/' . $installer);
     $setup($project);
     $this->processCwd = $project;
 

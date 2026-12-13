@@ -12,4 +12,4 @@ The [development site](https://drevops-eddy-docs.netlify.app) serves the docs fr
 
 Their source lives in [`.eddy/docs/content/contributing/`](.eddy/docs/content/contributing), and [`.eddy/CLAUDE.md`](.eddy/CLAUDE.md) is the full maintenance reference. To cut a release, follow [`RELEASING.md`](RELEASING.md).
 
-`php install.php` replaces this file with the generated project's own `CONTRIBUTING.md`, which it renders from `CONTRIBUTING.dist.md`. Keep notes about the scaffold in the docs, and notes for generated projects in `CONTRIBUTING.dist.md`.
+`php .eddy/installer/install.php` replaces this file with the generated project's own `CONTRIBUTING.md`, which it renders from `CONTRIBUTING.dist.md`. Keep notes about the scaffold in the docs, and notes for generated projects in `CONTRIBUTING.dist.md`.

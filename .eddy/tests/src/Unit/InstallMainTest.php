@@ -29,7 +29,7 @@ final class InstallMainTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/install.php';
+    require_once self::installerPath();
     self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build']);
     chdir(self::$sut);
     self::envUnsetPrefix('INSTALL_');
@@ -69,8 +69,8 @@ final class InstallMainTest extends UnitTestCase {
   public static function dataProviderMain(): \Iterator {
     yield 'default answers' => [
       [],
-      ['acme_widgets.info.yml', 'acme_widgets.module', '.ahoy.yml', 'scripts/eddy-tooling', 'install.php'],
-      ['your_extension.info.yml', 'Makefile', 'composer.dev.json', 'phpunit.d10.xml', 'phpstan.neon', 'package.json', '.cspell.json', 'scripts/assemble-example.sh'],
+      ['acme_widgets.info.yml', 'acme_widgets.module', '.ahoy.yml', 'scripts/eddy-tooling'],
+      ['your_extension.info.yml', 'Makefile', 'composer.dev.json', 'phpunit.d10.xml', 'phpstan.neon', 'package.json', '.cspell.json', 'scripts/assemble-example.sh', '.eddy'],
       ['Drupal 11', 'Kept Ahoy', 'Kept every tool', 'Left the dev dependencies and the tool configuration to the tooling', 'Named the module acme_widgets', 'Removed the example scripts', '2. Build: ahoy build', 'Acme Widgets (acme_widgets) is ready.'],
     ];
     yield 'machine name derived from an empty answer' => [

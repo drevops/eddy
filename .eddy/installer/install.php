@@ -31,11 +31,11 @@
  * - INSTALL_DOWNLOADED: Set to '1' by an installer that downloaded the
  *   template, for the installer of the template, which then draws no intro.
  *
- * Usage:
+ * Usage, from the root of a copy of the template:
  * @code
- * php install.php
- * php install.php --help
- * php install.php --version
+ * php .eddy/installer/install.php
+ * php .eddy/installer/install.php --help
+ * php .eddy/installer/install.php --version
  * @endcode
  */
 
@@ -74,6 +74,11 @@ const TEMPLATE_ARCHIVE_SHA256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
  * count against an empty directory.
  */
 const RELEASE_CHECKSUM_FILES = ['SHA256SUMS', 'SHA256SUMS.asc'];
+
+/**
+ * The path of the installer in a copy of the template, from its root.
+ */
+const TEMPLATE_INSTALLER = '.eddy/installer/install.php';
 
 /**
  * The name that the dev container holds between 2 install steps.
@@ -126,7 +131,7 @@ class Prompty{protected const ESCAPE_TIMEOUT=50000;protected const NULL_DEVICE=P
  */
 function main(array $argv): int {
   if (array_intersect(['help', '--help', '-h', '-?'], $argv)) {
-    print_help();
+    print_help($argv[0] ?? TEMPLATE_INSTALLER);
 
     return 0;
   }
@@ -155,7 +160,7 @@ function main(array $argv): int {
       $listed[] = sprintf('%d more', count($entries) - 5);
     }
 
-    throw new \Exception(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer in a copy of the template, or in an empty directory to download the template there.', join_list($listed)));
+    throw new \Exception(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer from the root of a copy of the template, or in an empty directory to download the template there.', join_list($listed)));
   }
 
   $branches = parse_branch_list((string) getenv('INSTALL_BRANCHES'));
@@ -531,18 +536,20 @@ function extension_type_specs(): array {
 
 /**
  * Print help.
+ *
+ * @param string $script
+ *   The path of the installer, as it was run.
  */
-function print_help(): void {
-  $script_name = basename(__FILE__);
+function print_help(string $script = TEMPLATE_INSTALLER): void {
   $out = <<<EOF
 Eddy - project installation.
 ----------------------------
 
 Usage:
-  php {$script_name}
+  php {$script}
 
-Run it in a copy of the template. In an empty directory, it downloads its own
-version of the template first.
+Run it from the root of a copy of the template. In an empty directory, it
+downloads its own version of the template first.
 
 Options:
   --help                This help.
@@ -962,7 +969,7 @@ function install_extension(array $settings): string {
 
   process_extension_type_text($settings['type']);
 
-  process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository());
+  process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository(), $settings['remove_self'] ? NULL : __FILE__);
 
   replace_devcontainer_name(DEVCONTAINER_NAME_TOKEN, $settings['name']);
 
@@ -1412,8 +1419,11 @@ function process_readme(string $extension_name): void {
  * @param string|null $repository
  *   The GitHub repository the README badges name, as 'owner/name', or NULL
  *   to name the machine name for both parts.
+ * @param string|null $keep
+ *   A file inside the template-only paths to keep, such as a kept installer,
+ *   or NULL to remove them whole.
  */
-function process_internal(string $extension_name, string $extension_machine_name, string $extension_type, ?string $repository = NULL): void {
+function process_internal(string $extension_name, string $extension_machine_name, string $extension_type, ?string $repository = NULL, ?string $keep = NULL): void {
   $extension_machine_name_class = convert_string($extension_machine_name, 'class_name');
 
   // Protect the attribution link from bulk replacements.
@@ -1526,7 +1536,7 @@ function process_internal(string $extension_name, string $extension_machine_name
 
   foreach (scaffold_paths() as $pattern) {
     foreach (glob($pattern) ?: [] as $path) {
-      is_dir($path) ? remove_dir($path) : @unlink($path);
+      is_dir($path) ? remove_dir($path, $keep) : @unlink($path);
     }
   }
 
@@ -2271,13 +2281,19 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 
   $entries = array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
   $is_installer_in_dir = realpath(dirname($installer)) === realpath($dir);
-  // The template holds an 'install.php' that replaces a copy of that name.
   $installer_content = $is_installer_in_dir ? (string) file_get_contents($installer) : NULL;
 
   // An empty directory takes the download path again on the next run, so a
   // run that fails at any point restores it.
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
+
+    // The installer of the template rewrites every file in the directory and
+    // keeps the words that any of them uses, so this copy leaves first.
+    if ($is_installer_in_dir) {
+      unlink($installer);
+    }
+
     $exit_code = run_installer($dir, $args);
   }
   catch (\Exception $exception) {
@@ -2296,18 +2312,11 @@ function install_from_archive(string $dir, string $installer, array $args): int 
     return $exit_code;
   }
 
-  // The checksums describe the release installer, which the template's copy
-  // replaced, so they match no file in the directory any more.
+  // The checksums describe the release installer, which left the directory.
   foreach (RELEASE_CHECKSUM_FILES as $file) {
     if (is_file($dir . DIRECTORY_SEPARATOR . $file)) {
       unlink($dir . DIRECTORY_SEPARATOR . $file);
     }
-  }
-
-  // The template replaced a copy saved as 'install.php', so only a copy saved
-  // under another name is left behind.
-  if ($is_installer_in_dir && basename($installer) !== 'install.php') {
-    unlink($installer);
   }
 
   return 0;
@@ -2457,8 +2466,8 @@ function move_entries(string $src, string $dst): void {
  *   When the directory holds no installer.
  */
 function run_installer(string $dir, array $args): int {
-  if (!is_file($dir . DIRECTORY_SEPARATOR . 'install.php')) {
-    throw new \Exception(sprintf('The template in %s holds no install.php.', $dir));
+  if (!is_file($dir . DIRECTORY_SEPARATOR . TEMPLATE_INSTALLER)) {
+    throw new \Exception(sprintf('The template in %s holds no %s.', $dir, TEMPLATE_INSTALLER));
   }
 
   // An 'env' array for 'proc_open()' drops the variables set to an empty
@@ -2472,7 +2481,7 @@ function run_installer(string $dir, array $args): int {
   @fseek(STDOUT, 0, SEEK_END);
   @fseek(STDERR, 0, SEEK_END);
 
-  $process = proc_open([PHP_BINARY, 'install.php', ...$args], [STDIN, STDOUT, STDERR], $pipes, $dir);
+  $process = proc_open([PHP_BINARY, TEMPLATE_INSTALLER, ...$args], [STDIN, STDOUT, STDERR], $pipes, $dir);
   putenv($downloaded === FALSE ? 'INSTALL_DOWNLOADED' : 'INSTALL_DOWNLOADED=' . $downloaded);
 
   if ($process === FALSE) {
@@ -2687,7 +2696,7 @@ function remove_string_content(string $token): void {
  * Remove blocks between token markers from project files.
  *
  * Removes all content between lines containing "#;< TOKEN" and "#;> TOKEN"
- * markers, inclusive. 'get_marker_files()' lists the files it walks.
+ * markers, inclusive. 'get_files()' lists the files it walks.
  *
  * @param string $token
  *   The token name used in the markers.
@@ -2696,7 +2705,7 @@ function remove_tokens_with_content(string $token): void {
   $start_marker = '#;< ' . $token;
   $end_marker = '#;> ' . $token;
 
-  foreach (get_marker_files() as $file) {
+  foreach (get_files() as $file) {
     $content = file_get_contents($file);
 
     if ($content === FALSE) {
@@ -2810,10 +2819,10 @@ function uncomment_line(string $file, string $start_string): void {
 /**
  * Remove all lines containing special comment markers from project files.
  *
- * 'get_marker_files()' lists the files it walks.
+ * 'get_files()' lists the files it walks.
  */
 function remove_special_comments(): void {
-  foreach (get_marker_files() as $file) {
+  foreach (get_files() as $file) {
     $content = file_get_contents($file);
 
     if ($content === FALSE) {
@@ -2864,21 +2873,6 @@ function get_files(): array {
   }
 
   return $files;
-}
-
-/**
- * Get the template files that may hold markers.
- *
- * The root 'install.php' is left out. Its code spells out the marker syntax,
- * so stripping marker lines from it would delete code.
- *
- * @return array<string>
- *   Array of file paths.
- */
-function get_marker_files(): array {
-  $installer = getcwd() . '/install.php';
-
-  return array_values(array_filter(get_files(), static fn(string $file): bool => $file !== $installer));
 }
 
 /**
@@ -3145,8 +3139,11 @@ function null_device(): string {
  *
  * @param string $dir
  *   Path to the directory to remove.
+ * @param string|null $keep
+ *   A file inside the directory to keep, along with the directories that
+ *   hold it, or NULL to remove everything.
  */
-function remove_dir(string $dir): void {
+function remove_dir(string $dir, ?string $keep = NULL): void {
   if (!is_dir($dir)) {
     return;
   }
@@ -3158,15 +3155,42 @@ function remove_dir(string $dir): void {
     return;
   }
 
+  $kept = $keep === NULL ? FALSE : realpath($keep);
+
   // The iterator does not descend into a link to a directory.
   $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
 
   /** @var \SplFileInfo $item */
   foreach ($items as $item) {
-    $item->isDir() && !$item->isLink() ? rmdir($item->getPathname()) : remove_link_or_file($item->getPathname());
+    $path = $item->getPathname();
+
+    if ($kept !== FALSE && is_path_within($kept, $path)) {
+      continue;
+    }
+
+    $item->isDir() && !$item->isLink() ? rmdir($path) : remove_link_or_file($path);
   }
 
-  rmdir($dir);
+  if ($kept === FALSE || !is_path_within($kept, $dir)) {
+    rmdir($dir);
+  }
+}
+
+/**
+ * Check whether a path is another path or lies below it.
+ *
+ * @param string $path
+ *   The real path to check.
+ * @param string $container
+ *   The path of the file or the directory to check against.
+ *
+ * @return bool
+ *   TRUE when the path is the container or lies below it.
+ */
+function is_path_within(string $path, string $container): bool {
+  $real = realpath($container);
+
+  return $real !== FALSE && ($path === $real || str_starts_with($path, $real . DIRECTORY_SEPARATOR));
 }
 
 /**

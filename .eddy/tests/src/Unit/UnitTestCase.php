@@ -126,6 +126,10 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
     return dirname(__DIR__, 4);
   }
 
+  protected static function installerPath(): string {
+    return self::rootDir() . '/.eddy/installer/install.php';
+  }
+
   protected static function toolingDir(): string {
     return self::rootDir() . '/.eddy/tooling';
   }

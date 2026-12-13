@@ -34,7 +34,7 @@ final class TemplateMarkersTest extends UnitTestCase {
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/install.php';
+    require_once self::installerPath();
     parent::setUpBeforeClass();
   }
 
@@ -187,7 +187,6 @@ final class TemplateMarkersTest extends UnitTestCase {
    *
    * Walks the project tree without the directories that 'get_files()' in
    * 'install.php' skips, '.eddy' among them, and local build output.
-   * 'install.php' is skipped because its code spells out marker syntax.
    *
    * @return \Iterator<string, array{path: string}>
    *   The absolute paths, keyed by path relative to the project root.
@@ -207,10 +206,6 @@ final class TemplateMarkersTest extends UnitTestCase {
       }
 
       if (!$file->isFile()) {
-        continue;
-      }
-
-      if ($file->getPathname() === $root . '/install.php') {
         continue;
       }
 

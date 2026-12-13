@@ -110,7 +110,7 @@ const END_PAUSE = 3.0;
 function get_jobs(): array {
   return [
     'install' => [
-      'command' => 'php install.php',
+      'command' => 'php .eddy/installer/install.php',
       'frames' => 'redraws',
       'steps' => install_steps(),
       'timeout' => 60,
@@ -157,7 +157,7 @@ settle
 type_text "Your Extension"
 press "\r"
 
-# Text: Machine name - keep the default, which install.php derives from the
+# Text: Machine name - keep the default, which the installer derives from the
 # extension name.
 expect "Machine name"
 press "\r"
@@ -466,7 +466,7 @@ function create_workspace(string $project_dir): string {
 
   $output = shell_exec($command);
 
-  if (!file_exists($workspace_dir . '/install.php')) {
+  if (!file_exists($workspace_dir . '/.eddy/installer/install.php')) {
     throw new \RuntimeException('Failed to export git archive: ' . (is_string($output) ? $output : 'unknown error'));
   }
 

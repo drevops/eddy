@@ -222,7 +222,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
         $this->assertSame($this->projectDir, $matches[1]);
         $this->workspaceDir = $matches[2];
         $this->steps[] = 'export';
-        File::dump($this->workspaceDir . '/install.php', '<?php');
+        File::dump($this->workspaceDir . '/.eddy/installer/install.php', '<?php');
 
         return '';
       }

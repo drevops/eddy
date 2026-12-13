@@ -73,8 +73,11 @@
 #;> DEV_PHPUNIT
 
 #;< META
-# Template-only paths, which install.php removes from every project.
-/.eddy                         export-ignore
+# Template-only paths, which the installer removes from every project. The
+# archive keeps the installer, which a download runs.
+/.eddy/**                      export-ignore
+/.eddy/installer               -export-ignore
+/.eddy/installer/install.php   -export-ignore export-subst text eol=lf
 /.github/CODEOWNERS            export-ignore
 /.github/workflows/eddy-*.yml  export-ignore
 /LICENSE.txt                   export-ignore
@@ -82,5 +85,4 @@
 /SECURITY.md                   export-ignore
 /logo.svg                      export-ignore
 /scripts/.eddy-tooling-version export-ignore
-install.php                    export-subst text eol=lf
 #;> META

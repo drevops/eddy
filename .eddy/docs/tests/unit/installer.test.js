@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import installer, { ARCHIVE_SHA256_PLACEHOLDER, ARCHIVE_URL_PLACEHOLDER, VERSION_PLACEHOLDER, describeCheckout, stampInstaller, stampInstallerFile } from '../../src/installer';
+import installer, { ARCHIVE_SHA256_PLACEHOLDER, ARCHIVE_URL_PLACEHOLDER, INSTALLER_PATH, VERSION_PLACEHOLDER, describeCheckout, stampInstaller, stampInstallerFile } from '../../src/installer';
 
 const SITE_DIR = path.join(__dirname, '..', '..');
 
@@ -12,7 +12,7 @@ const SHA256 = 'a'.repeat(64);
 
 const source = (version = VERSION_PLACEHOLDER, url = ARCHIVE_URL_PLACEHOLDER, sha256 = ARCHIVE_SHA256_PLACEHOLDER) => `<?php\nconst TEMPLATE_VERSION = '${version}';\nconst TEMPLATE_ARCHIVE_URL = '${url}';\nconst TEMPLATE_ARCHIVE_SHA256 = '${sha256}';\n`;
 
-const install = () => fs.readFileSync(path.join(ROOT_DIR, 'install.php'), 'utf8');
+const install = () => fs.readFileSync(path.join(ROOT_DIR, INSTALLER_PATH), 'utf8');
 
 describe('stampInstaller', () => {
   test.each(['5.0.0', '5.0.0-alpha4', '5.0.0-3-g1a2b3c4', '1a2b3c4', '5.0.0+build_1'])('writes the version %p into the source', (version) => {
@@ -95,7 +95,7 @@ describe('stampInstallerFile', () => {
   });
 
   test('writes the stamped installer to the destination', () => {
-    stampInstallerFile(path.join(ROOT_DIR, 'install.php'), '/release/install.php', '5.0.0', URL, SHA256);
+    stampInstallerFile(path.join(ROOT_DIR, INSTALLER_PATH), '/release/install.php', '5.0.0', URL, SHA256);
 
     expect(write).toHaveBeenCalledWith('/release/install.php', install().replace(VERSION_PLACEHOLDER, '5.0.0').replace(ARCHIVE_URL_PLACEHOLDER, URL).replace(ARCHIVE_SHA256_PLACEHOLDER, SHA256));
   });
@@ -104,12 +104,12 @@ describe('stampInstallerFile', () => {
     ['an empty version', ''],
     ['no version', undefined],
   ])('rejects %s', (name, version) => {
-    expect(() => stampInstallerFile(path.join(ROOT_DIR, 'install.php'), '/release/install.php', version, URL, SHA256)).toThrow('Pass the release version to stamp into the installer.');
+    expect(() => stampInstallerFile(path.join(ROOT_DIR, INSTALLER_PATH), '/release/install.php', version, URL, SHA256)).toThrow('Pass the release version to stamp into the installer.');
     expect(write).not.toHaveBeenCalled();
   });
 
   test('rejects an invalid archive', () => {
-    expect(() => stampInstallerFile(path.join(ROOT_DIR, 'install.php'), '/release/install.php', '5.0.0', URL, '')).toThrow('Invalid template archive checksum ""');
+    expect(() => stampInstallerFile(path.join(ROOT_DIR, INSTALLER_PATH), '/release/install.php', '5.0.0', URL, '')).toThrow('Invalid template archive checksum ""');
     expect(write).not.toHaveBeenCalled();
   });
 });
@@ -128,7 +128,7 @@ describe('installer plugin', () => {
   test.each([
     ['options', { release: false }],
     ['no options', undefined],
-  ])('serves install.php at /install with the version of the checkout and %s', async (name, options) => {
+  ])('serves the installer at /install with the version of the checkout and %s', async (name, options) => {
     await installer({ siteDir: SITE_DIR }, options).postBuild({ outDir: '/site/build' });
 
     expect(write).toHaveBeenCalledWith(path.join('/site/build', 'install'), install().replace(VERSION_PLACEHOLDER, describeCheckout(ROOT_DIR)));
@@ -141,6 +141,6 @@ describe('installer plugin', () => {
   });
 });
 
-test.each([VERSION_PLACEHOLDER, ARCHIVE_URL_PLACEHOLDER, ARCHIVE_SHA256_PLACEHOLDER])('install.php holds the placeholder %p once', (placeholder) => {
+test.each([VERSION_PLACEHOLDER, ARCHIVE_URL_PLACEHOLDER, ARCHIVE_SHA256_PLACEHOLDER])('the installer holds the placeholder %p once', (placeholder) => {
   expect(install().split(placeholder)).toHaveLength(2);
 });

@@ -5,6 +5,7 @@ parameters:
   paths:
     - src
     - ../assets/update-assets.php
+    - ../installer/install.php
     - ../installer/verify-release.php
     - ../skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
     - ../tooling/src/eddy-assemble
@@ -22,11 +23,10 @@ parameters:
     - ../tooling/src/eddy-qrcode
     - ../tooling/src/eddy-start
     - ../tooling/src/eddy-stop
-    - ../../install.php
     - ../../scripts/eddy-tooling
 
   scanFiles:
-    - ../../install.php
+    - ../installer/install.php
 
   excludePaths:
     - vendor/*

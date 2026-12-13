@@ -198,7 +198,7 @@ After you change the domain, run the workflow again, because the published site 
 
 ## The installer
 
-On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release. A release build serves no installer, and the prod site job fails when the build holds `/install`. A development build, such as a local build, the development site or a preview, serves the root `install.php` at `/install`. `src/installer.js` writes that file after the build, with the `git describe` output of its commit in place of the version placeholder, so its installer installs that commit.
+On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release. A release build serves no installer, and the prod site job fails when the build holds `/install`. A development build, such as a local build, the development site or a preview, serves `.eddy/installer/install.php` at `/install`. `src/installer.js` writes that file after the build, with the `git describe` output of its commit in place of the version placeholder, so its installer installs that commit.
 
 `.github/workflows/eddy-release.yml` builds that installer when you push a version tag. It stamps `install.php` with the version and with the URL and SHA-256 checksum of the template archive, through `scripts/stamp-installer.mjs` and `stampInstaller()` from `src/installer.js`. Then it signs and attests the files, attaches them to the draft release and publishes the release. [`RELEASING.md`](https://github.com/drevops/eddy/blob/main/RELEASING.md) covers each step and how to release a version.
 

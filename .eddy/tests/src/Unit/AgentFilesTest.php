@@ -25,7 +25,7 @@ final class AgentFilesTest extends UnitTestCase {
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/install.php';
+    require_once self::installerPath();
     parent::setUpBeforeClass();
   }
 

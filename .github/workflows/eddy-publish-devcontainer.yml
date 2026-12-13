@@ -31,7 +31,7 @@ on:
       - '.eddy/tests/src/Functional/DevcontainerProjectTest.php'
       - '.eddy/tooling/src/**'
       - '.github/workflows/eddy-publish-devcontainer.yml'
-      - 'install.php'
+      - '.eddy/installer/install.php'
 
   workflow_dispatch:
     inputs:
@@ -131,8 +131,8 @@ jobs:
       fail-fast: false
 
       matrix:
-        # Every PHP version that a Drupal major supports in install.php, which
-        # 'DevcontainerTest' checks.
+        # Every PHP version that a Drupal major supports in the installer,
+        # which 'DevcontainerTest' checks.
         php: ['8.3', '8.4', '8.5']
         arch: [amd64, arm64]
         include:

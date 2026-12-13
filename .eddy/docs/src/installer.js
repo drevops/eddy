@@ -2,7 +2,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// 'git archive' expands this placeholder in the 'install.php' of a release
+// The installer, relative to the repository root.
+export const INSTALLER_PATH = path.join('.eddy', 'installer', 'install.php');
+
+// 'git archive' expands this placeholder in the installer of a release
 // download, and the build replaces it in the copy it serves.
 export const VERSION_PLACEHOLDER = '$Format:%(describe:tags=true)$';
 
@@ -76,8 +79,8 @@ export const stampInstallerFile = (source, destination, version, archiveUrl, arc
   fs.writeFileSync(destination, stampInstaller(fs.readFileSync(source, 'utf8'), version, archiveUrl, archiveSha256));
 };
 
-// Serves the root 'install.php' at '/install' with the 'git describe' output
-// of the checkout as its version. With the 'release' option, the build serves
+// Serves the installer at '/install' with the 'git describe' output of the
+// checkout as its version. With the 'release' option, the build serves
 // no installer.
 export default function installerPlugin(context, options = {}) {
   const root = path.resolve(context.siteDir, '..', '..');
@@ -89,7 +92,7 @@ export default function installerPlugin(context, options = {}) {
         return;
       }
 
-      const source = fs.readFileSync(path.join(root, 'install.php'), 'utf8');
+      const source = fs.readFileSync(path.join(root, INSTALLER_PATH), 'utf8');
 
       fs.writeFileSync(path.join(outDir, 'install'), stampInstaller(source, describeCheckout(root)));
     },

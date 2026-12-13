@@ -592,7 +592,7 @@ final class UpdateAssetsTest extends UnitTestCase {
   public static function dataProviderCreateExpectScript(): \Iterator {
     yield 'install' => [
       'install',
-      ['set timeout 60', 'type_text {php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
+      ['set timeout 60', 'type_text {php .eddy/installer/install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
       ['set env(CI)', 'set env(WEBSERVER_HOST)'],
     ];
     yield 'build' => [
@@ -613,7 +613,7 @@ final class UpdateAssetsTest extends UnitTestCase {
   }
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {
-    $install = File::read(self::rootDir() . '/install.php');
+    $install = File::read(self::installerPath());
     preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'\w+',\s*'([^']+)'/m", $install, $labels);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
 
