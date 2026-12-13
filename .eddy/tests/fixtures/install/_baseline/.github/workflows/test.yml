@@ -72,7 +72,7 @@ jobs:
         uses: actions/cache@__HASH__ # __VERSION__
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'composer.dev.json') }}
+          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
@@ -233,7 +233,7 @@ jobs:
         uses: actions/cache@__HASH__ # __VERSION__
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'composer.dev.json') }}
+          key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
       - name: Install the tooling
