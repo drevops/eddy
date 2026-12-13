@@ -183,8 +183,11 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $expected_config = $has_global_home ? ['config' => ['platform' => ['php' => '8.3.0']], 'repositories' => [$repository]] : ['repositories' => [$repository]];
     $this->assertSame($expected_config, json_decode(File::read($home_dir . '/config.json'), TRUE));
 
+    $this->assertSame(0700, fileperms($home_dir) & 0777);
+
     if ($has_global_home) {
       $this->assertFileEquals($this->composerHome . '/auth.json', $home_dir . '/auth.json');
+      $this->assertSame(0600, fileperms($home_dir . '/auth.json') & 0777);
     }
     else {
       $this->assertFileDoesNotExist($home_dir . '/auth.json');

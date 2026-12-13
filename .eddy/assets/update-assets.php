@@ -498,7 +498,9 @@ function prepare_tooling(string $project_dir, string $workspace_dir): array {
   $home_dir = $workspace_dir . '/vendor/.eddy-assets/composer';
 
   mkdir($tooling_dir, 0755, TRUE);
-  mkdir($home_dir, 0755, TRUE);
+  // The home receives the global credentials, and the system temp directory
+  // can be shared with other users.
+  mkdir($home_dir, 0700, TRUE);
 
   info('Exporting the tooling to workspace...');
 
@@ -517,6 +519,7 @@ function prepare_tooling(string $project_dir, string $workspace_dir): array {
 
   if ($global_home !== '' && is_file($global_home . '/auth.json')) {
     copy($global_home . '/auth.json', $home_dir . '/auth.json');
+    chmod($home_dir . '/auth.json', 0600);
   }
 
   return array_filter(['COMPOSER_HOME' => $home_dir, 'COMPOSER_CACHE_DIR' => $cache_dir], static fn(string $value): bool => $value !== '');
