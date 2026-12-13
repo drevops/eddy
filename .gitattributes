@@ -78,7 +78,6 @@
 /.github/CODEOWNERS           export-ignore
 /.github/workflows/eddy-*.yml export-ignore
 /LICENSE.txt                  export-ignore
-/MIGRATION.md                 export-ignore
 /RELEASING.md                 export-ignore
 /SECURITY.md                  export-ignore
 /logo.svg                     export-ignore

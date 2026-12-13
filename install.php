@@ -3526,7 +3526,6 @@ function scaffold_paths(): array {
     '.github/CODEOWNERS',
     '.github/workflows/eddy-*.yml',
     'LICENSE.txt',
-    'MIGRATION.md',
     'RELEASING.md',
     'SECURITY.md',
     'logo.svg',
