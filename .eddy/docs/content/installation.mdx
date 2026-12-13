@@ -216,7 +216,7 @@ The installer rewrites the template in its directory. It makes these changes:
   - FunctionalJavascript tests that run with the theme as the default theme
 
   A module drops the `.theme` file and its Unit test.
-- Leaves the standard dev dependencies and the tool configuration files to the [tooling package](development/tooling.mdx#tool-defaults), so your project holds no `composer.dev.json` and no tool configuration file. It deletes the template's `package.json` and `package-lock.json`. The tooling points the linter and test configurations at 1 custom directory: `web/modules/custom` for a module or `web/themes/custom` for a theme. To ship an extension of the other type with yours, see [Bundled extensions](development/bundled-extensions.mdx).
+- Leaves the standard dev dependencies and the tool configuration files to the [tooling package](development/tooling.mdx#tool-defaults), so your project holds no `composer.dev.json`, no `package.json` and no tool configuration file. The tooling points the linter and test configurations at 1 custom directory: `web/modules/custom` for a module or `web/themes/custom` for a theme. To ship an extension of the other type with yours, see [Bundled extensions](development/bundled-extensions.mdx).
 - Removes what you didn't select:
 
   - A Drupal major: its CI jobs, its README badge and its part of `core_version_requirement`.

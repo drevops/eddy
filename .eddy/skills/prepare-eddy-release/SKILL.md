@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and the root `package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and `.eddy/tooling/assets/package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
 user-invocable: true
 ---
 
@@ -13,7 +13,7 @@ The skill changes 3 things, each in a commit of its own:
 | Change | Files |
 |---|---|
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `scripts/eddy-tooling`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
-| The other dependencies that projects get | `.eddy/tooling/assets/composer.dev.json`, `package.json`, `package-lock.json` and their copies in `.eddy/tooling/assets/` |
+| The other dependencies that projects get | `composer.dev.json`, `package.json` and `package-lock.json` in `.eddy/tooling/assets/` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
 
 Before the constraint raise, it writes the notes of that tooling release with the `create-eddy-tooling-release-notes` skill, while the release still holds the default notes of the workflow.
@@ -144,7 +144,7 @@ Follow 3 rules for every dependency, the same policy that `renovate.json` sets f
 
 ### npm
 
-The root `package.json` holds the linters and the test runner that projects with ESLint, Stylelint, CSpell or Jest get. Update it in a scratch directory: with a `node_modules/` in the root, npm rebuilds a lock file from its hidden lock and keeps old versions.
+`.eddy/tooling/assets/package.json` holds the linters and the test runner that projects with ESLint, Stylelint, CSpell or Jest get. Update it in a scratch directory, so the update leaves no `node_modules/` in the tooling.
 
 1. Copy both files into an empty scratch directory:
 
@@ -153,7 +153,7 @@ The root `package.json` holds the linters and the test runner that projects with
    ```
 
    ```bash
-   cp package.json package-lock.json .artifacts/tmp/prepare-release-npm/
+   cp .eddy/tooling/assets/package.json .eddy/tooling/assets/package-lock.json .artifacts/tmp/prepare-release-npm/
    ```
 
 2. Install the locked packages there, so `npm outdated` can compare them:
@@ -182,23 +182,13 @@ The root `package.json` holds the linters and the test runner that projects with
    npm --prefix .artifacts/tmp/prepare-release-npm update --ignore-scripts --before=BEFORE
    ```
 
-6. Copy both files back to the root, then check that the root installs from the new lock file:
+6. Copy both files back to the tooling's assets:
 
    ```bash
-   cp .artifacts/tmp/prepare-release-npm/package.json .artifacts/tmp/prepare-release-npm/package-lock.json .
+   cp .artifacts/tmp/prepare-release-npm/package.json .artifacts/tmp/prepare-release-npm/package-lock.json .eddy/tooling/assets/
    ```
 
-   ```bash
-   npm ci --ignore-scripts
-   ```
-
-   Copy them to the tooling's assets too. `ToolingDefaultsTest` fails until both copies match:
-
-   ```bash
-   cp package.json package-lock.json .eddy/tooling/assets/
-   ```
-
-7. Commit the change on its own, with a message such as `Updated the npm dependencies in 'package.json'.`.
+7. Commit the change on its own, with a message such as `Updated the npm dependencies of the tooling.`.
 
 ## Step 5: Set the dev container image
 

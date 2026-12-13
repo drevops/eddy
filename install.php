@@ -866,9 +866,9 @@ function install_tools(array $settings): string {
 /**
  * Leave the dev dependencies and the tool configuration to the tooling.
  *
- * The tooling ships a copy of every file in 'tooling_default_files()', and
- * 'eddy-assemble' places it in the build for each file that the project
- * doesn't have. The Eddy version goes into the 'SCAFFOLD_VERSION' constant of
+ * The tooling ships every tool configuration file and the npm manifest, and
+ * 'eddy-assemble' places each in the build unless the project has its own.
+ * The Eddy version goes into the 'SCAFFOLD_VERSION' constant of
  * 'scripts/eddy-tooling', where the update skill reads it.
  *
  * @param array $settings
@@ -878,10 +878,6 @@ function install_tools(array $settings): string {
  *   What the project leaves to the tooling.
  */
 function install_tooling_defaults(array $settings): string {
-  foreach (tooling_default_files() as $file) {
-    @unlink($file);
-  }
-
   // Without 'package.json', the project has no npm dependencies to update.
   remove_renovate_manager('npm');
 
@@ -890,19 +886,6 @@ function install_tooling_defaults(array $settings): string {
   }
 
   return 'Left the dev dependencies and the tool configuration to the tooling';
-}
-
-/**
- * List the files that the tooling supplies to a project.
- *
- * @return list<string>
- *   The file names, relative to the project root.
- */
-function tooling_default_files(): array {
-  return [
-    'package-lock.json',
-    'package.json',
-  ];
 }
 
 /**
