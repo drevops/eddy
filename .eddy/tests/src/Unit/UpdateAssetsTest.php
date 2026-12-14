@@ -658,9 +658,20 @@ final class UpdateAssetsTest extends UnitTestCase {
     preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)',\s*'([^']+)'/m", $install, $matches);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
 
-    // The recording runs without EDDY_GITHUB_TOKEN, so the GitHub questions
-    // never show.
-    $labels = array_values(array_filter($matches[2], static fn(int $index): bool => !str_starts_with($matches[1][$index], 'github'), ARRAY_FILTER_USE_KEY));
+    // The children of 'github' are declared in 'github_prompts()', after
+    // 'main()', and the stub repository of the recording exists, so the
+    // creation questions don't show.
+    $labels_by_key = array_combine($matches[1], $matches[2]);
+    $children = array_values(array_filter($matches[1], static fn(string $key): bool => str_starts_with($key, 'github_') && !in_array($key, ['github_create', 'github_visibility'], TRUE)));
+    $order = [];
+
+    foreach ($matches[1] as $key) {
+      if (!str_starts_with($key, 'github_')) {
+        $order = [...$order, $key, ...($key === 'github' ? $children : [])];
+      }
+    }
+
+    $labels = array_map(static fn(string $key): string => $labels_by_key[$key], $order);
 
     $this->assertNotSame([], $labels);
     $this->assertCount(count($labels), $patterns[1], 'Every install prompt has 1 expect statement, in order.');
