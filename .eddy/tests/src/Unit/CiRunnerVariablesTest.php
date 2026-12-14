@@ -71,6 +71,61 @@ final class CiRunnerVariablesTest extends UnitTestCase {
     $this->assertSame([], $unread, sprintf('test.yml declares runner flags that no step reads: %s', implode(', ', $unread)));
   }
 
+  public function testDuplicateLegSkipsEveryStep(): void {
+    $job = self::testJob();
+
+    $this->assertIsArray($job['env'] ?? NULL);
+    $this->assertSame("\${{ matrix.php-bound == 'min' && matrix.php-version == matrix.php-version-max }}", $job['env']['CI_IS_DUPLICATE_LEG'] ?? NULL);
+    $this->assertIsArray($job['steps'] ?? NULL);
+
+    $unguarded = [];
+
+    foreach ($job['steps'] as $step) {
+      $this->assertIsArray($step);
+      $this->assertIsString($step['name'] ?? NULL);
+
+      if (!str_contains(is_string($step['if'] ?? NULL) ? $step['if'] : '', "env.CI_IS_DUPLICATE_LEG != 'true'")) {
+        $unguarded[] = $step['name'];
+      }
+    }
+
+    $this->assertSame([], $unguarded, sprintf('test.yml runs steps on a duplicate leg: %s', implode(', ', $unguarded)));
+  }
+
+  public function testDuplicateLegNamesItsMaxLeg(): void {
+    $job = self::testJob();
+
+    $this->assertIsArray($job['strategy']['matrix']['include'] ?? NULL);
+
+    $legs = [];
+
+    foreach ($job['strategy']['matrix']['include'] as $leg) {
+      $this->assertIsArray($leg);
+      $legs[(string) $leg['drupal-version']][(string) $leg['php-bound']] = $leg;
+    }
+
+    $stable_mins = 0;
+
+    foreach ($job['strategy']['matrix']['include'] as $leg) {
+      $this->assertIsArray($leg);
+      $is_stable_min = !isset($leg['stability']) && $leg['php-bound'] === 'min';
+
+      if (!$is_stable_min) {
+        $this->assertArrayNotHasKey('php-version-max', $leg, sprintf('%s is not a stable min leg, so it has no max leg to compare with.', $leg['name']));
+        continue;
+      }
+
+      $stable_mins++;
+      $max = $legs[(string) $leg['drupal-version']]['max'] ?? NULL;
+
+      $this->assertIsArray($max, sprintf('%s has no stable max leg.', $leg['name']));
+      $this->assertArrayHasKey('php-version-max', $leg, sprintf('%s does not name the PHP version of its max leg.', $leg['name']));
+      $this->assertSame((string) $max['php-version'], (string) $leg['php-version-max'], sprintf('%s names a PHP version other than that of %s.', $leg['name'], $max['name']));
+    }
+
+    $this->assertGreaterThan(0, $stable_mins, 'test.yml has no stable min legs.');
+  }
+
   #[DataProvider('dataProviderAnchorsAreDeclaredOutsideToolBlocks')]
   public function testAnchorsAreDeclaredOutsideToolBlocks(string $path): void {
     $declared = self::declaredVariables($path);
@@ -171,6 +226,21 @@ final class CiRunnerVariablesTest extends UnitTestCase {
     }
 
     return $blocks;
+  }
+
+  /**
+   * Read the 'test' job of the test workflow.
+   *
+   * @return array<mixed>
+   *   The parsed job.
+   */
+  protected static function testJob(): array {
+    $parsed = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/test.yml'));
+
+    self::assertIsArray($parsed);
+    self::assertIsArray($parsed['jobs']['test'] ?? NULL);
+
+    return $parsed['jobs']['test'];
   }
 
   /**
