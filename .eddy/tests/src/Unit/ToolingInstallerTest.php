@@ -342,6 +342,91 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertStringContainsString('[FAIL] Unable to copy the alpha skill to .claude/skills/alpha.', $output);
   }
 
+  #[DataProvider('dataProviderSkillRenameFailure')]
+  public function testSkillRenameFailure(bool $replace, string $expected_message): void {
+    if ($replace) {
+      $this->installWithSkills();
+      File::remove('vendor/drevops/eddy-tooling/skills');
+      self::writeSkills(['alpha' => ['SKILL.md' => "alpha 2\n"], 'beta' => self::SKILLS['beta']]);
+    }
+    else {
+      File::mkdir('.claude', 0755);
+      $this->mockComposer(skills: self::SKILLS);
+    }
+
+    $this->mockFunction('rename', static fn(string $from, string $to): bool => FALSE, self::NAMESPACE);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString($expected_message, $output);
+
+    $this->mockRestore('rename', self::NAMESPACE);
+
+    $this->runMain(0);
+
+    $this->assertSame($replace ? "alpha 2\n" : "alpha\n", File::read('.claude/skills/alpha/SKILL.md'), 'The next run installs the skill.');
+    $this->assertSame([], glob('.claude/skills/.*eddy-tooling*') ?: [], 'The next run removes what the failed run left.');
+  }
+
+  public static function dataProviderSkillRenameFailure(): \Iterator {
+    yield 'new copy' => [FALSE, '[FAIL] Unable to copy the alpha skill to .claude/skills/alpha.'];
+    yield 'replaced copy' => [TRUE, '[FAIL] Unable to remove .claude/skills/alpha.'];
+  }
+
+  public function testSkillCopyFailureLeavesNoPartialCopy(): void {
+    File::mkdir('.claude', 0755);
+    $this->mockComposer(skills: self::SKILLS);
+    $this->mockFunction('file_put_contents', static fn(string $path, mixed ...$args): int|false => str_contains($path, '.claude/skills') ? FALSE : \file_put_contents($path, ...$args), self::NAMESPACE);
+
+    $this->runMain(1);
+
+    $this->assertSame(['.', '..'], scandir('.claude/skills'), 'A failed copy leaves no directory that would count as the project copy.');
+  }
+
+  public function testSkillRecoversAfterFailedRemoval(): void {
+    $this->installWithSkills();
+    File::remove('vendor/drevops/eddy-tooling/skills');
+    self::writeSkills(['alpha' => ['SKILL.md' => "alpha 2\n"], 'beta' => self::SKILLS['beta']]);
+    $this->mockFunction('rmdir', static fn(string $path): bool => str_contains($path, '.claude/skills') ? FALSE : \rmdir($path), self::NAMESPACE);
+
+    $this->runMain(1);
+
+    $this->assertDirectoryExists('.claude/skills/.alpha.eddy-tooling-old');
+
+    $this->mockRestore('rmdir', self::NAMESPACE);
+
+    $this->assertSame('', $this->runMain(0), 'The next run removes the retired copy without a message.');
+    $this->assertDirectoryDoesNotExist('.claude/skills/.alpha.eddy-tooling-old');
+    $this->assertSame("alpha 2\n", File::read('.claude/skills/alpha/SKILL.md'));
+  }
+
+  public function testSkillLeftoverRemovalFailure(): void {
+    $this->installWithSkills();
+    File::dump('.claude/skills/.alpha.eddy-tooling-new/SKILL.md', "partial\n");
+    $this->mockFunction('rmdir', static fn(string $path): bool => str_contains($path, '.claude/skills') ? FALSE : \rmdir($path), self::NAMESPACE);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString('[FAIL] Unable to remove .claude/skills/.alpha.eddy-tooling-new.', $output);
+  }
+
+  #[DataProvider('dataProviderSkillUnreadableDirectory')]
+  public function testSkillUnreadableDirectory(string $path, string $expected_message): void {
+    File::mkdir('.claude', 0755);
+    $this->mockComposer(skills: self::SKILLS);
+    $this->mockFunction('scandir', static fn(string $dir): array|false => $dir === $path ? FALSE : \scandir($dir), self::NAMESPACE);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString($expected_message, $output);
+    $this->assertDirectoryDoesNotExist('.claude/skills/alpha', 'An unreadable package installs no skill.');
+  }
+
+  public static function dataProviderSkillUnreadableDirectory(): \Iterator {
+    yield 'skills directory' => ['vendor/drevops/eddy-tooling/skills', '[FAIL] Unable to read vendor/drevops/eddy-tooling/skills.'];
+    yield 'skill subdirectory' => ['vendor/drevops/eddy-tooling/skills/alpha/references/', '[FAIL] Unable to read vendor/drevops/eddy-tooling/skills/alpha/references/.'];
+  }
+
   #[DataProvider('dataProviderSkillRemovalFailure')]
   public function testSkillRemovalFailure(array $skills, string $expected_path): void {
     $this->installWithSkills();

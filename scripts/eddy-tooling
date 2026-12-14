@@ -81,6 +81,16 @@ const SKILLS_DIR = '.claude/skills';
 const SKILL_RECORD = '.gitignore';
 
 /**
+ * The suffix of the hidden directory that a copy is written to first.
+ */
+const SKILL_STAGED = '.eddy-tooling-new';
+
+/**
+ * The suffix of the hidden directory that a replaced copy is moved to.
+ */
+const SKILL_RETIRED = '.eddy-tooling-old';
+
+/**
  * Install the package unless the installed copy matches the manifest.
  *
  * @return int
@@ -164,6 +174,45 @@ function install_skills(bool $report): bool {
     return TRUE;
   }
 
+  try {
+    $project_copies = sync_skills();
+  }
+  catch (\RuntimeException $exception) {
+    fail($exception->getMessage());
+
+    return FALSE;
+  }
+
+  if ($report && $project_copies !== []) {
+    info(sprintf('Used the project copy of %s.', implode(', ', $project_copies)));
+  }
+
+  return TRUE;
+}
+
+/**
+ * Bring the tooling copies of the skills in line with the package.
+ *
+ * A copy is written to a hidden staging directory and renamed into place, and
+ * a replaced or dropped copy is renamed to a hidden directory before it is
+ * removed. So a failed run leaves no partial copy, which would count as the
+ * project's, and the next run removes what the failed run left.
+ *
+ * @return list<string>
+ *   The paths of the skills that the project keeps its own copy of.
+ *
+ * @throws \RuntimeException
+ *   When a directory can't be read, or a copy can't be written or removed.
+ */
+function sync_skills(): array {
+  $leftovers = array_merge(glob(SKILLS_DIR . '/.*' . SKILL_STAGED, GLOB_ONLYDIR) ?: [], glob(SKILLS_DIR . '/.*' . SKILL_RETIRED, GLOB_ONLYDIR) ?: []);
+
+  foreach ($leftovers as $leftover) {
+    if (!remove_path($leftover)) {
+      throw new \RuntimeException(sprintf('Unable to remove %s.', $leftover));
+    }
+  }
+
   $shipped = shipped_skills();
   $project_copies = [];
 
@@ -171,8 +220,9 @@ function install_skills(bool $report): bool {
     $source = PACKAGE_SKILLS_DIR . '/' . $name;
     $target = SKILLS_DIR . '/' . $name;
     $checksum = skill_checksum($source);
+    $exists = file_exists($target) || is_link($target);
 
-    if (file_exists($target) || is_link($target)) {
+    if ($exists) {
       $recorded = recorded_checksum($target);
 
       if ($recorded === NULL || $recorded !== skill_checksum($target)) {
@@ -184,18 +234,26 @@ function install_skills(bool $report): bool {
       if ($recorded === $checksum) {
         continue;
       }
-
-      if (!remove_path($target)) {
-        fail(sprintf('Unable to remove %s.', $target));
-
-        return FALSE;
-      }
     }
 
-    if (!copy_skill($source, $target, $checksum)) {
-      fail(sprintf('Unable to copy the %s skill to %s.', $name, $target));
+    $staged = SKILLS_DIR . '/.' . $name . SKILL_STAGED;
 
-      return FALSE;
+    if (!copy_skill($source, $staged, $checksum)) {
+      remove_path($staged);
+
+      throw new \RuntimeException(sprintf('Unable to copy the %s skill to %s.', $name, $target));
+    }
+
+    if ($exists) {
+      retire_skill($target, FALSE);
+    }
+
+    if (!@rename($staged, $target)) {
+      throw new \RuntimeException(sprintf('Unable to copy the %s skill to %s.', $name, $target));
+    }
+
+    if ($exists) {
+      retire_skill($target, TRUE);
     }
 
     pass(sprintf('Installed the %s skill in %s.', $name, $target));
@@ -214,20 +272,34 @@ function install_skills(bool $report): bool {
       continue;
     }
 
-    if (!remove_path($target)) {
-      fail(sprintf('Unable to remove %s.', $target));
-
-      return FALSE;
-    }
+    retire_skill($target, FALSE);
+    retire_skill($target, TRUE);
 
     pass(sprintf('Removed %s, which %s no longer ships.', $target, PACKAGE));
   }
 
-  if ($report && $project_copies !== []) {
-    info(sprintf('Used the project copy of %s.', implode(', ', $project_copies)));
-  }
+  return $project_copies;
+}
 
-  return TRUE;
+/**
+ * Move a tooling copy of a skill out of place, or remove the moved copy.
+ *
+ * @param string $target
+ *   The directory of the copy.
+ * @param bool $remove
+ *   FALSE to rename the copy to its hidden retired directory, TRUE to remove
+ *   that directory.
+ *
+ * @throws \RuntimeException
+ *   When the copy can't be renamed or removed.
+ */
+function retire_skill(string $target, bool $remove): void {
+  $retired = SKILLS_DIR . '/.' . basename($target) . SKILL_RETIRED;
+  $done = $remove ? remove_path($retired) : @rename($target, $retired);
+
+  if (!$done) {
+    throw new \RuntimeException(sprintf('Unable to remove %s.', $target));
+  }
 }
 
 /**
@@ -236,11 +308,24 @@ function install_skills(bool $report): bool {
  * @return list<string>
  *   The names of the directories that hold a 'SKILL.md', sorted. An empty
  *   list for a package without skills.
+ *
+ * @throws \RuntimeException
+ *   When the skills directory of the package exists but can't be read.
  */
 function shipped_skills(): array {
+  if (!is_dir(PACKAGE_SKILLS_DIR)) {
+    return [];
+  }
+
+  $entries = @scandir(PACKAGE_SKILLS_DIR);
+
+  if ($entries === FALSE) {
+    throw new \RuntimeException(sprintf('Unable to read %s.', PACKAGE_SKILLS_DIR));
+  }
+
   $skills = [];
 
-  foreach (@scandir(PACKAGE_SKILLS_DIR) ?: [] as $entry) {
+  foreach ($entries as $entry) {
     if ($entry[0] !== '.' && is_file(PACKAGE_SKILLS_DIR . '/' . $entry . '/SKILL.md')) {
       $skills[] = $entry;
     }
@@ -280,9 +365,17 @@ function skill_checksum(string $dir): string {
  * @return list<string>
  *   The relative paths of the files, sorted, without the record of a tooling
  *   copy.
+ *
+ * @throws \RuntimeException
+ *   When a directory of the skill can't be read.
  */
 function skill_files(string $dir, string $prefix = ''): array {
-  $entries = @scandir($dir . '/' . $prefix) ?: [];
+  $entries = @scandir($dir . '/' . $prefix);
+
+  if ($entries === FALSE) {
+    throw new \RuntimeException(sprintf('Unable to read %s.', $dir . '/' . $prefix));
+  }
+
   $files = [];
 
   foreach (array_diff($entries, ['.', '..']) as $entry) {
