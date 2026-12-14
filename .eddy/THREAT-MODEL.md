@@ -5,7 +5,7 @@
 Eddy is a template for a contributed Drupal module or theme. A developer downloads `install.php` from `https://eddy.drevops.com/install`, a 302 to the installer of the latest GitHub release, and runs it on their own machine. The installer downloads the template archive and rewrites it into a project.
 Every generated project runs the shipped workflows, `scripts/eddy-tooling` and the `drevops/eddy-tooling` Composer package. That package is mirrored from `.eddy/tooling/` to `drevops/eddy-tooling` and served through Packagist. A project with a dev container runs the `ghcr.io/drevops/eddy-devcontainer-php<version>` images built from `.eddy/devcontainer/`.
 1 maintainer operates the repository, the release environments, the mirror, the GHCR packages and the docs site. `.github/CODEOWNERS` names 1 owner.
-`.eddy/`, `RELEASING.md` and the `eddy-*.yml` workflows don't ship: `scaffold_paths()` of the installer removes them, and `.gitattributes` marks them `export-ignore` apart from `.eddy/installer/install.php`, which every archive keeps. `.eddy/tests/`, `.eddy/ci/tests/`, `.eddy/assets/` and `.eddy/skills/` are maintainer tooling.
+`.eddy/`, `RELEASING.md` and the `eddy-*.yml` workflows don't ship: `scaffold_paths()` of the installer removes them, and `.gitattributes` marks them `export-ignore` apart from `.eddy/installer/install.php`, which every archive keeps. `.eddy/tests/`, `.eddy/ci/tests/`, `.eddy/assets/` and `.eddy/skills/` are maintainer tooling, apart from the update skill redirect that S4 describes, which projects download from `main`.
 Repository and mirror settings, such as rulesets, environments and immutable releases, live in GitHub. `RELEASING.md` and `.eddy/docs/content/contributing/tooling-releases.mdx` document them.
 
 ## Principals
