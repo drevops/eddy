@@ -444,6 +444,8 @@ Regeneration is reproducible: recording the same session twice produces the same
 
 The recordings still show what the recording machine has installed (PHP, PHPUnit, the resolved Drupal release) and what its environment changes, such as whether `GITHUB_TOKEN` is set.
 
+The install recording answers **Configure the GitHub repository** with Yes. Its job sets a demo `EDDY_GITHUB_TOKEN` and points `INSTALL_GITHUB_API_URL` at `.eddy/assets/github-api-stub.php`, which the PHP built-in server serves on port 8971 for the length of the run. The stub answers for `your-org/your_extension`, a repository with commits and none of the settings, so the recording shows the GitHub questions and the report of every setting and changes nothing on GitHub. A token in the recording machine's environment is cleared first. When a GitHub setting starts a new request, add its response to the stub, or the recording shows it as failed.
+
 Pass asset names to render only those, for example `php .eddy/assets/update-assets.php lint`. Every recording up to the last named one still runs, because each one prepares the workspace for the next.
 
 Required tools: `asciinema` 3, `expect`, `node`, `npm` and `ahoy`, plus what `ahoy build` and `ahoy test` need, such as Composer and a local Chrome. The script checks for the first 4 and aborts if any are missing.
