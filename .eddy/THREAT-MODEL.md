@@ -13,7 +13,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 - P2 Fork pull request author: any GitHub user. Controls: the code of a pull request, which `eddy-test.yml`, `test.yml`, the build legs of `eddy-publish-devcontainer.yml` and the dev job of `eddy-deploy-site.yml` run. Trusted for: nothing. Fork runs get no secrets and a read-only token, as GitHub runs them.
 - P3 Upstream publishers: Packagist, the GitHub release assets of `php/pie`, `ahoy-cli/ahoy` and `goss-org/goss`, `krakjoe/pcov` through the `pecl/pcov` entry on Packagist, nodejs.org, `nodejs/release-keys`, Debian and Cloudflare apt, MCR, npm and Docker Hub. Controls: the artifacts that the builds and the tooling download. Trusted for: content that matches a pinned checksum, digest or signature. The pcov source and cloudflared are trusted with no pin.
 - P4 Renovate bot: opens `deps/` pull requests that move versions, digests and pinned checksums. Controls: a version and the checksum on the line after it. Trusted for: an automerge after checks pass and the release is 3 days old. Updates of the Node.js release keys never automerge.
-- P5 Project developer: runs `install.php` and the tooling on their own machine or in CI. Controls: prompt answers, `INSTALL_*` variables, `composer.dev.json`, `.env`, `WEBSERVER_HOST`, `CLOUDFLARE_TUNNEL` and `DEPLOY_*`. Trusted for: their own machine and project.
+- P5 Project developer: runs `install.php` and the tooling on their own machine or in CI. Controls: prompt answers, `INSTALL_*` variables, `scripts/.eddy-tooling-version`, an optional `composer.dev.json`, the tool configuration files in the project root, `.env`, `WEBSERVER_HOST`, `CLOUDFLARE_TUNNEL` and `DEPLOY_*`. Trusted for: their own machine and project.
 - P6 Collaborator with write access: pushes branches of `drevops/eddy`. A branch whose name contains `eddy-tooling` runs its own copy of `eddy-mirror-tooling.yml`. Trusted for: opening pull requests. A merge to `main` needs a code owner review for the paths in `.github/CODEOWNERS`.
 - P7 Maintainer (code owner, maintain or admin role): merges to `main`, pushes version tags and approves the `installer-signing`, `tooling-mirror-branch`, `tooling-release` and `devcontainer-release` environments. Trusted for: everything.
 
@@ -22,7 +22,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 - A2 The `Eddy Release Signing` GPG key in the `installer-signing` environment: with it, any installer passes verification.
 - A3 The `DrevOps Eddy Publisher` App key: it can create tags on `drevops/eddy-tooling`. Every project installs the newest tag within its `~` constraint on a fresh install.
 - A4 The dev container images on GHCR: they run with the developer's workspace and credentials mounted.
-- A5 Files that ship to every project: the workflows, `scripts/eddy-tooling`, `renovate.json`, `.npmrc` and the command wrappers. Their secrets in a project: `DEPLOY_SSH_KEY` for the Drupal.org push, and `CODECOV_TOKEN`.
+- A5 Files that ship to every project: the workflows, `scripts/eddy-tooling`, `renovate.json` and the command wrappers. Their secrets in a project: `DEPLOY_SSH_KEY` for the Drupal.org push, and `CODECOV_TOKEN`.
 - A6 The docs sites on GitHub Pages (eddy.drevops.com) and Netlify, and `NETLIFY_AUTH_TOKEN`.
 - A7 The developer's machine: the local Drupal site, its webserver, WebDriver and tunnel ports.
 
@@ -65,7 +65,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
   - I7 The job signs the checksums only when the key that keys.openpgp.org confirms for `RELEASE_GPG_KEY_EMAIL` has the fingerprint of the secret key. Enforced: `.eddy/ci/sign-checksums.sh`.
   - I8 The job publishes the release only while the tag still points to `GITHUB_SHA`. A release that's already published passes only with the same installer. Enforced: `.eddy/ci/create-eddy-release.sh` `check_tag`; `.eddy/ci/lib.sh` `release_published_with`.
   - I9 The publish job checks `SHA256SUMS` and the attestation of each asset again after the artifact download. Enforced: `.github/workflows/eddy-release.yml` step `Verify release assets`.
-  - I10 The tooling release that the constraint allows is published and carries an attestation from `eddy-mirror-tooling.yml` on `main`. On an `X.Y.0` tag, it also holds `.eddy/tooling/` of the tag. Enforced: `.eddy/ci/check-tooling-release.sh`.
+  - I10 The tooling release that the constraint in `scripts/.eddy-tooling-version` starts from is published. On an `X.Y.0` tag, the newest release that the constraint allows carries an attestation from `eddy-mirror-tooling.yml` on `main`. That release also holds `.eddy/tooling/` of the tag, compared recursively. The comparison leaves out exactly the paths `README.md`, `assets/composer.dev.json`, `assets/package.json` and `assets/package-lock.json`, so the dependency manifests of the release can differ from the tag's. The constraint is the template's own, which generated projects never receive, so the check doesn't cover the release a new project installs (see S4). Enforced: `.eddy/ci/check-tooling-release.sh`.
   - I11 Each image that the template names carries an attestation from `eddy-publish-devcontainer.yml` on `main`, built from the tag's `.eddy/devcontainer/`. A pinned digest must match the image. Enforced: `.eddy/ci/check-devcontainer-images.sh`.
 - sinks: GPG signing, `gh release create` and `gh release edit`, build attestations (`id-token: write`).
 
@@ -82,17 +82,20 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 - sinks: `git push` to `drevops/eddy-tooling`, tag and release creation with the App token.
 
 ### S4 Tooling commands in projects
-- paths: `.eddy/tooling/**`, `scripts/eddy-tooling`, `scripts/*.sh`, `composer.dev.json`, `Makefile`, `.ahoy.yml`, `.npmrc`
+- paths: `.eddy/tooling/**`, `scripts/eddy-tooling`, `scripts/.eddy-tooling-version`, `scripts/*.sh`, `composer.dev.json`, `Makefile`, `.ahoy.yml`
 - reached by: P5, P3
-- input: environment variables (`WEBSERVER_*`, `WEBDRIVER_*`, `DEPLOY_*`, `CLOUDFLARE_TUNNEL`, `GITHUB_TOKEN`, `DRUPAL_VERSION`), the constraint and patches in `composer.dev.json`, the package that Packagist resolves for `drevops/eddy-tooling` with no lock file or checksum, Composer and npm packages, the Selenium image, the chromedriver download.
+- input: environment variables (`WEBSERVER_*`, `WEBDRIVER_*`, `DEPLOY_*`, `CLOUDFLARE_TUNNEL`, `GITHUB_TOKEN`, `DRUPAL_VERSION`), the constraint in `scripts/.eddy-tooling-version`, the patches in an optional `composer.dev.json`, the package that Packagist resolves for `drevops/eddy-tooling` with no lock file or checksum, Composer and npm packages, the Selenium image, the chromedriver download.
+- constraint: a generated project doesn't ship `scripts/.eddy-tooling-version`. The first run of `scripts/eddy-tooling` resolves `*`, the newest stable release of any major, and writes `~X.Y.Z` of that release to the file. Until the project commits the file, every CI run installs the newest release.
+- dev setup: the standard dev dependencies, the tool configuration files, `package.json`, `package-lock.json` and `.npmrc` come from `.eddy/tooling/assets/` of the package that Packagist resolves. The signed template archive holds none of them. A file of the same name in the project root replaces the tooling's copy, and `eddy-eject` writes that copy into the project root.
 - invariants:
   - I17 The Selenium container publishes WebDriver on `127.0.0.1` only. Enforced: `.eddy/tooling/src/eddy-browser-start` (`docker run ... -p 127.0.0.1:`).
   - I18 `eddy-browser-start` reuses a running chromedriver only when the current user owns it. Enforced: `.eddy/tooling/src/eddy-browser-start` `process_owned_by_current_user`.
-  - I19 npm runs no install scripts in the build or the chromedriver install. Enforced: `.eddy/tooling/src/eddy-assemble` (`npm ci --ignore-scripts`); `.eddy/tooling/src/eddy-browser-start` (`npx -y --ignore-scripts`); `.npmrc` `ignore-scripts=true`.
+  - I19 npm runs no install scripts in the build or the chromedriver install. Enforced: `.eddy/tooling/src/eddy-assemble` (`npm ci --ignore-scripts`); `.eddy/tooling/src/eddy-browser-start` (`npx -y --ignore-scripts`); `.eddy/tooling/assets/.npmrc` `ignore-scripts=true`, which `eddy-assemble` copies into `build/`.
   - I20 `eddy-assemble` applies a dependency patch only after a clean `patch --dry-run`. Enforced: `.eddy/tooling/src/helpers.php` `patch_package`.
   - I21 `eddy-deploy` pushes nothing unless `DEPLOY_PROCEED` is `1`. Enforced: `.eddy/tooling/src/eddy-deploy`.
   - I22 With the tunnel on, Drupal trusts proxy headers only from `127.0.0.1` and `::1`. Enforced: `.eddy/tooling/src/helpers.php` `tunnel_write_settings`.
   - I39 `eddy-eject`, which `make eject` and `ahoy eject` call with the developer's arguments, writes only names that match a file of the tooling's assets directory, and refuses a path the project already has. Enforced: `.eddy/tooling/src/eddy-eject` (`asset_files` check before any write).
+  - I40 `eddy-lint-spell` passes no developer input to the shell. Its `passthru()` command runs `build/node_modules/cspell/bin.mjs` with fixed arguments and quotes each path with `escapeshellarg()`. Enforced: `.eddy/tooling/src/eddy-lint-spell`.
 - sinks: shell commands through `passthru`, `git push --force` to `DEPLOY_REMOTE`, `docker run`, Composer installs, the public Cloudflare quick tunnel.
 
 ### S5 Shipped workflows

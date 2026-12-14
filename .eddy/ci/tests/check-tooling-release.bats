@@ -192,6 +192,19 @@ mock_attestation() {
   assert_output_contains "::error::Tooling 1.3.2, the newest release that '~1.3.0' allows, does not hold '.eddy/tooling/' of 5.5.0"
 }
 
+@test "Fails when the release changes a file whose name matches an excluded one apart from its dots" {
+  fixture_git_commit "${TOOLING_ORIGIN}" 'READMEXmd=old' 'assets/packageXjson=old' >/dev/null
+  git -C "${TOOLING_ORIGIN}" tag --force '1.3.2' >/dev/null
+  export GITHUB_SHA="$(fixture_git_commit "${WORK_DIR}" '.eddy/tooling/READMEXmd=new' '.eddy/tooling/assets/packageXjson=new')"
+  mock_releases '1.3.0' '1.3.2'
+  mock_fetch '1.3.2'
+
+  run "${CI_DIR}/check-tooling-release.sh"
+
+  assert_failure
+  assert_output_contains "::error::Tooling 1.3.2, the newest release that '~1.3.0' allows, does not hold '.eddy/tooling/' of 5.5.0"
+}
+
 @test "Fails when the release adds a file to the tooling" {
   fixture_git_commit "${WORK_DIR}" '.eddy/tooling/src/eddy-new=new' >/dev/null
   export GITHUB_SHA="$(git rev-parse HEAD)"
