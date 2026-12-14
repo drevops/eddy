@@ -10,6 +10,7 @@ use DrevOps\Eddy\Tests\Traits\GithubApiServerTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 use function github_api_url;
 use function github_apply_dependabot_alerts;
@@ -986,6 +987,7 @@ final class InstallGithubTest extends UnitTestCase {
     github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $request);
   }
 
+  #[RunInSeparateProcess]
   public function testConfigurePushesToEmptyRepository(): void {
     $remote = self::$sut . '/remote';
     File::mkdir($remote . '/jane');
@@ -993,6 +995,10 @@ final class InstallGithubTest extends UnitTestCase {
     File::dump(self::$sut . '/project/README.md', 'Widgets');
     File::dump(self::$sut . '/project/SHA256SUMS', 'checksums');
     chdir(self::$sut . '/project');
+
+    // A checksum file staged before the setup stays out of the commit too.
+    self::gitInit(self::$sut . '/project', ['--initial-branch=main']);
+    self::gitRun(self::$sut . '/project', ['add', 'SHA256SUMS']);
 
     $remote_url = 'file://' . (str_starts_with($remote, '/') ? '' : '/') . str_replace('\\', '/', $remote);
     self::envSetMultiple(['INSTALL_GITHUB_URL' => $remote_url, 'GIT_CONFIG_GLOBAL' => self::$sut . '/gitconfig', 'GIT_CONFIG_SYSTEM' => '/dev/null']);
@@ -1003,11 +1009,14 @@ final class InstallGithubTest extends UnitTestCase {
       'GET repos/jane/widgets/branches?per_page=1' => [200, []],
     ]);
 
-    $lines = github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $request);
+    $this->assertFalse(github_committed());
+
+    $lines = github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE], $request);
 
     $this->assertSame(['Push: pushed main, committed the project'], $lines);
     $this->assertNotContains('POST user/repos', array_column($this->requests, 0), 'An existing repository is not created again.');
     $this->assertSame('README.md', self::gitRun($remote . '/jane/widgets.git', ['ls-tree', '--name-only', 'main']), 'The checksum files stay out of the commit.');
+    $this->assertFileExists(self::$sut . '/project/SHA256SUMS', 'The checksum file stays on disk.');
     $this->assertTrue(github_committed());
   }
 
@@ -1110,6 +1119,28 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'other branch ignored' => ["    branches-ignore:\n      - 'releases/**'\n", ['Lint']];
     yield 'path filter' => ["    paths:\n      - 'src/**'\n", []];
     yield 'path exclusion' => ["    paths-ignore:\n      - 'docs/**'\n", []];
+    yield 'default activity types' => ["    types:\n      - opened\n      - synchronize\n      - reopened\n", ['Lint']];
+    yield 'closed only' => ["    types:\n      - closed\n", []];
+    yield 'opened only' => ["    types: [opened]\n", []];
+  }
+
+  /**
+   * @param array<int, string> $expected
+   */
+  #[DataProvider('dataProviderRequiredChecksTriggerForms')]
+  public function testRequiredChecksTriggerForms(string $on, array $expected): void {
+    chdir(self::$sut);
+    File::dump(self::$sut . '/.github/workflows/test.yml', $on . "jobs:\n  lint:\n    name: Lint\n");
+
+    $this->assertSame($expected, github_required_checks(FALSE, 'main'));
+  }
+
+  public static function dataProviderRequiredChecksTriggerForms(): \Iterator {
+    yield 'event list' => ["on: [push, pull_request]\n", ['Lint']];
+    yield 'empty inline mapping' => ["on:\n  pull_request: {}\n", ['Lint']];
+    yield 'inline filters' => ["on:\n  pull_request: {branches: [maintenance]}\n", []];
+    yield 'inline on mapping' => ["on: {pull_request: {branches: [maintenance]}}\n", []];
+    yield 'block with a comment' => ["on:\n  pull_request: # Every pull request.\n", ['Lint']];
   }
 
   public function testInstallerPath(): void {
@@ -1118,6 +1149,24 @@ final class InstallGithubTest extends UnitTestCase {
 
     chdir(self::$sut);
     $this->assertSame([], github_installer_path());
+
+    self::envSet('INSTALL_BOOTSTRAP', 'install.php');
+    $this->assertSame(['install.php'], github_installer_path(), 'The downloaded installer that ran this one is left out too.');
+  }
+
+  public function testConfigureMissingWithoutVisibility(): void {
+    chdir(self::$sut);
+    $request = $this->fakeRequest(['GET user' => [200, ['login' => 'jane', 'id' => 42]], 'POST user/repos' => [201, []]]);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('GitHub repository jane/widgets no longer exists. Answer the questions again to choose the visibility of a new one.');
+
+    try {
+      github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE], $request);
+    }
+    finally {
+      $this->assertNotContains('POST user/repos', array_column($this->requests, 0), 'No repository is created without a visibility.');
+    }
   }
 
   #[DataProvider('dataProviderRedirect')]
