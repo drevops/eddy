@@ -66,6 +66,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMainGithub(): void {
     $url = $this->githubApiStart([
       'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x']],
+      'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => '1.x']]],
       'PATCH repos/acme/widgets' => [200, []],
     ]);
     self::envSetMultiple(self::answers(['github' => 'true', 'github_repository' => 'acme/widgets', 'github_settings' => 'general']) + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url]);
@@ -98,6 +99,7 @@ final class InstallMainTest extends UnitTestCase {
     $enabled = ['status' => 'enabled'];
     $url = $this->githubApiStart([
       'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x', 'security_and_analysis' => ['secret_scanning' => $enabled, 'secret_scanning_push_protection' => $enabled]]],
+      'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => '1.x']]],
       'GET repos/acme/widgets/vulnerability-alerts' => [204, NULL],
       'GET repos/acme/widgets/private-vulnerability-reporting' => [200, ['enabled' => TRUE]],
       'GET repos/acme/widgets/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'read']],
@@ -126,7 +128,7 @@ final class InstallMainTest extends UnitTestCase {
   }
 
   public function testGithubCommandFails(): void {
-    $url = $this->githubApiStart(['GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x']]]);
+    $url = $this->githubApiStart(['GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x']], 'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => '1.x']]]]);
     self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'immutable_releases']);
 
     $output = $this->capture(fn() => $this->assertSame(1, main(['install.php', 'github'])));

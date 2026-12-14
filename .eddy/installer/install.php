@@ -2101,7 +2101,7 @@ function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $c
   $status = static fn(array $answers): string => $enabled($answers) ? github_repository_status((string) $answers['github_repository']) : 'ready';
 
   return $flow
-    ->text('github_repository', 'GitHub repository', default: $default_repository, description: 'The repository to configure, as owner/name.', validate: github_repository_error(...))
+    ->text('github_repository', 'GitHub repository', default: $default_repository, description: 'The repository to configure, as owner/name.', transform: trim(...), validate: github_repository_error(...))
     ->when($enabled)
     ->confirm(
       'github_create',
@@ -2174,7 +2174,7 @@ function github_settings_hints(): array {
  * @param array $answers
  *   The answers, keyed by prompt.
  *
- * @return array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool}
+ * @return array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool}
  *   The settings that 'github_configure()' takes.
  */
 function github_settings(array $answers): array {
@@ -2182,7 +2182,8 @@ function github_settings(array $answers): array {
     'repository' => (string) $answers['github_repository'],
     // A repository that exists skips the prompt, which answers NULL.
     'create' => ($answers['github_create'] ?? NULL) === TRUE,
-    'visibility' => (string) ($answers['github_visibility'] ?? 'public'),
+    // Only a repository that is missing asks for its visibility.
+    'visibility' => isset($answers['github_visibility']) ? (string) $answers['github_visibility'] : NULL,
     'settings' => array_values(array_map(strval(...), (array) $answers['github_settings'])),
     'labels_prune' => ($answers['github_labels_prune'] ?? NULL) === TRUE,
   ];
@@ -2564,7 +2565,7 @@ function github_field(array $item, string $key): string {
  * repeats safely. A setting that the token or the plan doesn't allow is
  * skipped, and the other settings still run.
  *
- * @param array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool} $settings
+ * @param array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool} $settings
  *   The settings that 'github_settings()' builds.
  * @param \Closure|null $request
  *   Sends a request, as 'github_request()' does. Defaults to that function.
@@ -2598,6 +2599,11 @@ function github_configure(array $settings, ?\Closure $request = NULL): array {
     if ($state === NULL) {
       $lines[] = 'Repository: ' . github_create_repository($request, $repository, $settings['visibility'] === 'private');
     }
+    // A repository that appeared after the visibility answer can be public
+    // when private was asked for, so nothing is pushed to it.
+    elseif ($settings['visibility'] !== NULL && (($state['private'] ?? FALSE) === TRUE) !== ($settings['visibility'] === 'private')) {
+      throw new \Exception(sprintf('GitHub repository %s already exists and is not %s. Change its visibility on GitHub or answer the questions again.', $repository, $settings['visibility']));
+    }
 
     $lines[] = 'Push: ' . github_push($repository, $branch);
     $state = github_repository_state($request, $repository) ?? throw new \Exception(sprintf('GitHub repository %s was created but could not be read.', $repository));
@@ -2629,7 +2635,7 @@ function github_configure(array $settings, ?\Closure $request = NULL): array {
  * An installer in an empty directory removes the project when the install
  * fails, so a failure here reports its lines instead of failing the install.
  *
- * @param array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool} $settings
+ * @param array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool} $settings
  *   The settings that 'github_settings()' builds.
  *
  * @return list<string>
@@ -2721,13 +2727,13 @@ function github_url_names(string $url, string $repository): bool {
  *   The repository, as 'owner/name'.
  *
  * @return bool
- *   Whether the repository has no branch. A failed request counts as a
- *   repository with commits, so nothing is pushed on a guess.
+ *   Whether the repository has no branch.
+ *
+ * @throws \RuntimeException
+ *   When the branches can't be read, so nothing is pushed on a guess.
  */
 function github_repository_empty(\Closure $request, string $repository): bool {
-  $response = $request('GET', 'repos/' . $repository . '/branches?per_page=1');
-
-  return $response['status'] === 200 && $response['body'] === [];
+  return github_expect($request('GET', 'repos/' . $repository . '/branches?per_page=1'), 'Metadata: read') === [];
 }
 
 /**
@@ -2804,7 +2810,7 @@ function github_initial_branch(): string {
  *   The repository, as 'owner/name'.
  * @param array $state
  *   The repository, as GitHub returns it.
- * @param array{repository: string, create: bool, visibility: string, settings: list<string>, labels_prune: bool} $settings
+ * @param array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool} $settings
  *   The settings that 'github_settings()' builds.
  *
  * @return array<string, \Closure(): string>
@@ -2952,7 +2958,10 @@ function github_push(string $repository, string $branch): string {
 
   // The token goes through the environment, so it appears in no command line
   // and no git config file.
-  github_git(['push', '--quiet', '--set-upstream', 'origin', $branch], TRUE, [
+  // Only the branch goes out: a tag pushed before the tag ruleset and the
+  // release environment exist would deploy without an approval.
+  $refspec = 'refs/heads/' . $branch . ':refs/heads/' . $branch;
+  github_git(['push', '--quiet', '--no-follow-tags', '--set-upstream', 'origin', $refspec], TRUE, [
     'GIT_CONFIG_COUNT' => '1',
     'GIT_CONFIG_KEY_0' => 'http.' . github_git_url() . '/.extraheader',
     'GIT_CONFIG_VALUE_0' => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . github_token()),
@@ -3586,6 +3595,12 @@ function github_required_checks(bool $private, string $default_branch): array {
       continue;
     }
 
+    // A path filter skips the workflow on a pull request that changes no
+    // matching file, so its checks would never report there.
+    if (workflow_event_branches($content, 'pull_request', 'paths') !== [] || workflow_event_branches($content, 'pull_request', 'paths-ignore') !== []) {
+      continue;
+    }
+
     $checks = [...$checks, ...workflow_check_names($content)];
   }
 
@@ -3616,15 +3631,61 @@ function workflow_branches_match(array $patterns, string $branch): bool {
 
   foreach ($patterns as $pattern) {
     $negated = str_starts_with($pattern, '!');
-    $glob = preg_quote($negated ? substr($pattern, 1) : $pattern, '#');
-    $regex = strtr($glob, ['\*\*' => '.*', '\*' => '[^/]*', '\?' => '.']);
+    $regex = workflow_glob_regex($negated ? substr($pattern, 1) : $pattern);
 
-    if (preg_match('#^' . $regex . '$#', $branch) === 1) {
+    if (@preg_match('#^' . $regex . '$#', $branch) === 1) {
       $included = !$negated;
     }
   }
 
   return $included;
+}
+
+/**
+ * Convert a branch filter pattern of a workflow trigger to a regex.
+ *
+ * GitHub reads '*' as any characters but '/', '**' as any characters, '?' as
+ * 0 or 1 and '+' as 1 or more of the character before it, and '[...]' as 1
+ * character of a set or range.
+ *
+ * @param string $pattern
+ *   The pattern, without a leading '!'.
+ *
+ * @return string
+ *   The regex, without delimiters, for the '#' delimiter.
+ */
+function workflow_glob_regex(string $pattern): string {
+  $regex = '';
+  $length = strlen($pattern);
+
+  for ($index = 0; $index < $length; $index++) {
+    $char = $pattern[$index];
+
+    if ($char === '*') {
+      $double = ($pattern[$index + 1] ?? '') === '*';
+      $regex .= $double ? '.*' : '[^/]*';
+      $index += $double ? 1 : 0;
+      continue;
+    }
+
+    // A quantifier with nothing before it matches itself.
+    if (($char === '?' || $char === '+') && $regex !== '') {
+      $regex .= $char;
+      continue;
+    }
+
+    $end = $char === '[' ? strpos($pattern, ']', $index + 1) : FALSE;
+
+    if ($end !== FALSE) {
+      $regex .= '[' . addcslashes(substr($pattern, $index + 1, $end - $index - 1), '\\#') . ']';
+      $index = $end;
+      continue;
+    }
+
+    $regex .= preg_quote($char, '#');
+  }
+
+  return $regex;
 }
 
 /**

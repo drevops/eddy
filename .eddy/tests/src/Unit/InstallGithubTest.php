@@ -376,7 +376,7 @@ final class InstallGithubTest extends UnitTestCase {
   public static function dataProviderSettings(): \Iterator {
     yield 'existing repository' => [
       ['github_repository' => 'acme/widgets', 'github_create' => NULL, 'github_visibility' => NULL, 'github_settings' => ['general', 'labels'], 'github_labels_prune' => FALSE],
-      ['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => ['general', 'labels'], 'labels_prune' => FALSE],
+      ['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['general', 'labels'], 'labels_prune' => FALSE],
     ];
     yield 'created private repository' => [
       ['github_repository' => 'acme/widgets', 'github_create' => TRUE, 'github_visibility' => 'private', 'github_settings' => [], 'github_labels_prune' => TRUE],
@@ -865,6 +865,7 @@ final class InstallGithubTest extends UnitTestCase {
     ];
     yield 'missing repository' => [['GET repos/acme/widgets' => [404, ['message' => 'Not Found']]], $all, [], "GitHub repository acme/widgets does not exist, holds no commits, or the token can't access it."];
     yield 'empty repository' => [['GET repos/acme/widgets/branches?per_page=1' => [200, []]], $all, [], 'holds no commits'];
+    yield 'branches unreadable' => [['GET repos/acme/widgets/branches?per_page=1' => [500, ['message' => 'Server Error']]], $all, [], 'HTTP 500 Server Error'];
     yield 'rate limited' => [['GET repos/acme/widgets/actions/permissions/workflow' => [403, ['message' => 'API rate limit exceeded']]], ['security'], [], 'Workflow token: failed (rate limited (HTTP 403 API rate limit exceeded), so run the setup again later)'];
     yield 'unreadable repository' => [['GET repos/acme/widgets' => [401, ['message' => 'Bad credentials']]], $all, [], 'HTTP 401 Bad credentials'];
   }
@@ -1010,6 +1011,24 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertTrue(github_committed());
   }
 
+  public function testConfigureVisibilityChanged(): void {
+    chdir(self::$sut);
+    $request = $this->fakeRequest([
+      'GET repos/jane/widgets' => [200, ['private' => FALSE, 'default_branch' => 'main']],
+      'GET repos/jane/widgets/branches?per_page=1' => [200, []],
+    ]);
+
+    try {
+      github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'private', 'settings' => [], 'labels_prune' => FALSE], $request);
+      $this->fail('A repository with another visibility must stop the push.');
+    }
+    catch (\Exception $exception) {
+      $this->assertSame('GitHub repository jane/widgets already exists and is not private. Change its visibility on GitHub or answer the questions again.', $exception->getMessage());
+    }
+
+    $this->assertDirectoryDoesNotExist(self::$sut . '/.git', 'Nothing is committed or pushed.');
+  }
+
   #[DataProvider('dataProviderInitialBranch')]
   public function testInitialBranch(?string $workflow, string $expected): void {
     chdir(self::$sut);
@@ -1051,7 +1070,15 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'single star' => [['releases/*'], 'releases/1', TRUE];
     yield 'single star across a slash' => [['releases/*'], 'releases/a/b', FALSE];
     yield 'double star' => [['releases/**'], 'releases/a/b', TRUE];
-    yield 'question mark' => [['?.x'], '1.x', TRUE];
+    yield 'question mark at the start' => [['?.x'], '?.x', TRUE];
+    yield 'optional character' => [['release-1?.x'], 'release-.x', TRUE];
+    yield 'optional character present' => [['release-1?.x'], 'release-1.x', TRUE];
+    yield 'optional character repeated' => [['release-1?.x'], 'release-11.x', FALSE];
+    yield 'repeated character' => [['release-1+.x'], 'release-111.x', TRUE];
+    yield 'character set' => [['[12].x'], '2.x', TRUE];
+    yield 'character outside the set' => [['[12].x'], '3.x', FALSE];
+    yield 'character range' => [['[0-9].x'], '7.x', TRUE];
+    yield 'unclosed set' => [['[1.x'], '[1.x', TRUE];
     yield 'dot is literal' => [['1.x'], '1-x', FALSE];
     yield 'later exclusion' => [['releases/**', '!releases/preview'], 'releases/preview', FALSE];
     yield 'exclusion of another branch' => [['releases/**', '!releases/preview'], 'releases/1', TRUE];
@@ -1075,6 +1102,8 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'excluded by a negation' => ["    branches:\n      - '**'\n      - '!main'\n", []];
     yield 'ignored' => ["    branches-ignore:\n      - main\n", []];
     yield 'other branch ignored' => ["    branches-ignore:\n      - 'releases/**'\n", ['Lint']];
+    yield 'path filter' => ["    paths:\n      - 'src/**'\n", []];
+    yield 'path exclusion' => ["    paths-ignore:\n      - 'docs/**'\n", []];
   }
 
   public function testInstallerPath(): void {
