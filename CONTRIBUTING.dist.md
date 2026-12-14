@@ -671,10 +671,19 @@ Maintainers turn on these settings in the repository's **Settings**, so the work
 | Dependabot alerts | On |
 | Private vulnerability reporting | On |
 | Default workflow token | Read-only |
-| Default branch ruleset | Pull requests and required checks, with no deletion and no force push |
+| Default branch ruleset | Required checks, with no deletion and no force push |
 | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
+| `release` environment | Required reviewers approve each version tag before it deploys |
 
 Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
+
+To apply these settings, the `release` environment and the labels, export a GitHub token as `EDDY_GITHUB_TOKEN` and run this command from the repository root:
+
+```bash
+curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-install.php github && rm eddy-install.php
+```
+
+[Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
 <!-- #;< DEV_AUDIT -->
 
 The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.

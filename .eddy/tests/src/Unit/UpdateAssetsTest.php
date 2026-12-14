@@ -655,13 +655,28 @@ final class UpdateAssetsTest extends UnitTestCase {
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {
     $install = File::read(self::installerPath());
-    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'\w+',\s*'([^']+)'/m", $install, $labels);
+    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)',\s*'([^']+)'/m", $install, $matches);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
 
-    $this->assertNotSame([], $labels[1]);
-    $this->assertCount(count($labels[1]), $patterns[1], 'Every install prompt has 1 expect statement, in order.');
+    // The children of 'github' are declared in 'github_prompts()', after
+    // 'main()', and the stub repository of the recording exists, so the
+    // creation questions don't show.
+    $labels_by_key = array_combine($matches[1], $matches[2]);
+    $children = array_values(array_filter($matches[1], static fn(string $key): bool => str_starts_with($key, 'github_') && !in_array($key, ['github_create', 'github_visibility'], TRUE)));
+    $order = [];
 
-    foreach ($labels[1] as $index => $label) {
+    foreach ($matches[1] as $key) {
+      if (!str_starts_with($key, 'github_')) {
+        $order = [...$order, $key, ...($key === 'github' ? $children : [])];
+      }
+    }
+
+    $labels = array_map(static fn(string $key): string => $labels_by_key[$key], $order);
+
+    $this->assertNotSame([], $labels);
+    $this->assertCount(count($labels), $patterns[1], 'Every install prompt has 1 expect statement, in order.');
+
+    foreach ($labels as $index => $label) {
       $this->assertStringStartsWith($patterns[1][$index], $label);
     }
   }

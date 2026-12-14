@@ -186,6 +186,16 @@ The repository goes in after the generic replacements, which would rewrite an ow
 
 The license badge names no repository: it states GPL-2.0-or-later. GitHub detects a license only from a license file, and a generated project has none, because Drupal.org adds `LICENSE.txt` to every release it packages and asks projects not to commit one. The deployment pushes the project's commits as they are, so it can't leave a committed license file out either.
 
+## GitHub repository setup
+
+With `EDDY_GITHUB_TOKEN` set, the **Configure the GitHub repository** question opens the GitHub questions as its children. The installer's `github` command asks the same questions on their own and leaves the project files untouched. `github_prompts()` builds both, and every child takes a `when()` condition, because Prompty skips the children of a step only when the step's own condition is false, not when it's answered no.
+
+`github_configure()` runs the settings of `github_sections()` in order, as the last step of the flow, so a created repository commits the final project. In an install, `github_install_step()` turns a failure into report lines that end in `GITHUB_RETRY` and keeps the exit code at 0, because an installer in an empty directory removes the project of a failed install. `github_request()` follows redirects itself, within the origin of the API URL only, so the token never reaches another host. Each setting takes the request function, so `InstallGithubTest` passes a fake that records requests. `InstallMainTest` runs the whole flow against a PHP built-in server from `GithubApiServerTrait`, through `INSTALL_GITHUB_API_URL`. `github_expect()` turns a 403, or a message that names a GitHub plan, into a `GITHUB_SKIPPED` exception, which reports `skipped` and keeps the exit code at 0.
+
+The default branch ruleset requires the pull request jobs of `GITHUB_REQUIRED_CHECK_WORKFLOWS`, read by `workflow_check_names()` from the project's own workflow files. The reader handles the YAML that the shipped workflows use: a job's `name` and `if` on 1 line and a matrix as an `include` list. `InstallGithubTest` fails until its names match the labels of every `test.yml` job, so a workflow change that the reader can't follow shows up there.
+
+The `release` environment gates tag deployments only. `deploy.yml` runs on `workflow_run`, whose ref is always the default branch, so the environment's branch policy can't tell a tag from a branch. The job's `environment` expression picks `release` for anything but the default branch and the `.x` branches, and an empty name for those. A name counts as a `.x` branch only without a `-`, because a version tag with a suffix, such as `1.2.3-rc.x`, holds one. The expression doesn't read `DEPLOY_PROCEED`, because a project on the secret fallback would deploy its tags without the review.
+
 ## Template version
 
 The `TEMPLATE_VERSION` constant of `install.php` holds the Eddy release of the installer. `--version` prints it, and an installer in an empty directory downloads the template archive of that release (see below).
@@ -433,6 +443,8 @@ Regeneration is reproducible: recording the same session twice produces the same
 - Values that change on every run, such as timings, random IDs, the one-time login link and the workspace path, are replaced with fixed ones.
 
 The recordings still show what the recording machine has installed (PHP, PHPUnit, the resolved Drupal release) and what its environment changes, such as whether `GITHUB_TOKEN` is set.
+
+The install recording answers **Configure the GitHub repository** with Yes. Its job sets a demo `EDDY_GITHUB_TOKEN` and points `INSTALL_GITHUB_API_URL` at `.eddy/assets/github-api-stub.php`, which the PHP built-in server serves on port 8971 for the length of the run. The stub answers for `your-org/your_extension`, a repository with commits and none of the settings, so the recording shows the GitHub questions and the report of every setting and changes nothing on GitHub. A token in the recording machine's environment is cleared first. When a GitHub setting starts a new request, add its response to the stub, or the recording shows it as failed.
 
 Pass asset names to render only those, for example `php .eddy/assets/update-assets.php lint`. Every recording up to the last named one still runs, because each one prepares the workspace for the next.
 

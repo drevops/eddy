@@ -238,8 +238,18 @@ final class DocumentationTest extends UnitTestCase {
 
   public static function dataProviderUpdateSkillAnswersInstallPrompt(): \Iterator {
     foreach (self::installPromptVariables() as $variable) {
+      // The GitHub questions are children of 'github', which the update skill
+      // answers 'false', so they never run in a render.
+      if (str_starts_with($variable, 'INSTALL_GITHUB_')) {
+        continue;
+      }
+
       yield $variable => ['variable' => $variable];
     }
+  }
+
+  public function testUpdateSkillSkipsGithubSetup(): void {
+    $this->assertStringContainsString("INSTALL_GITHUB=false \\\n", File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
   }
 
   #[DataProvider('dataProviderUpdateSkillVariableIsInstallVariable')]

@@ -90,6 +90,17 @@ const STEP_DELAY = 1.0;
 const END_PAUSE = 3.0;
 
 /**
+ * The port of the GitHub API stub that the install recording talks to.
+ */
+const GITHUB_STUB_PORT = 8971;
+
+/**
+ * The files of the GitHub API stub's process ID and output, in the workspace.
+ */
+const GITHUB_STUB_PID = 'vendor/.eddy-assets/github-api-stub.pid';
+const GITHUB_STUB_LOG = 'vendor/.eddy-assets/github-api-stub.log';
+
+/**
  * Get all job definitions, in the order they run.
  *
  * Each recording runs in the workspace the previous ones left: install sets
@@ -112,8 +123,13 @@ function get_jobs(): array {
     'install' => [
       'command' => 'php .eddy/installer/install.php',
       'frames' => 'redraws',
+      // The GitHub questions show only with a token, and the stub answers
+      // their requests, so the recording changes nothing on GitHub.
+      'env' => ['EDDY_GITHUB_TOKEN' => 'demo', 'INSTALL_GITHUB_API_URL' => 'http://127.0.0.1:' . GITHUB_STUB_PORT],
       'steps' => install_steps(),
       'timeout' => 60,
+      'prepare' => github_stub_start(),
+      'cleanup' => github_stub_stop(),
     ],
     'build' => [
       'command' => 'ahoy build',
@@ -139,6 +155,42 @@ function get_jobs(): array {
       'cleanup' => 'ahoy browser-stop',
     ],
   ];
+}
+
+/**
+ * Build the command that starts the GitHub API stub of the install recording.
+ *
+ * The command records the process ID of the server, then waits until that
+ * process answers with the stub's own response. Another listener on the port
+ * fails the start, with the server's output.
+ *
+ * @return string
+ *   The command, run in the workspace.
+ */
+function github_stub_start(): string {
+  $pid = escapeshellarg(GITHUB_STUB_PID);
+  $log = escapeshellarg(GITHUB_STUB_LOG);
+  $url = escapeshellarg(sprintf('http://127.0.0.1:%d/user', GITHUB_STUB_PORT));
+
+  // The braces keep the workspace directory for the whole command, and the
+  // redirects leave the server holding none of the generator's pipes.
+  return sprintf('{ php -S 127.0.0.1:%d %s < /dev/null > %s 2>&1 & echo $! > %s; } && ', GITHUB_STUB_PORT, escapeshellarg(__DIR__ . '/github-api-stub.php'), $log, $pid)
+    . sprintf('for attempt in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; kill -0 "$(cat %1$s)" 2>/dev/null || break; curl -fs %2$s | grep -q your-org && exit 0; done; ', $pid, $url)
+    . sprintf('cat %s; exit 1', $log);
+}
+
+/**
+ * Build the command that stops the GitHub API stub of the install recording.
+ *
+ * Only the process that the start recorded is stopped.
+ *
+ * @return string
+ *   The command, run in the workspace.
+ */
+function github_stub_stop(): string {
+  $pid = escapeshellarg(GITHUB_STUB_PID);
+
+  return sprintf('if [ -f %1$s ]; then kill "$(cat %1$s)" 2>/dev/null; rm -f %1$s; fi; true', $pid);
 }
 
 /**
@@ -190,6 +242,25 @@ press "\r"
 
 # Confirm: Keep AI agent files - accept the default "Yes".
 expect "Keep AI agent files"
+press "\r"
+
+# Confirm: Configure the GitHub repository - "Yes". The stub GitHub API
+# answers for a repository that exists, so the creation questions don't show.
+expect "Configure the GitHub repository"
+press "y"
+press "\r"
+
+# Text: GitHub repository - keep the default, the token's login and the
+# machine name.
+expect "GitHub repository"
+press "\r"
+
+# Multi-select: Repository settings - keep every pre-checked setting.
+expect "Repository settings"
+press "\r"
+
+# Confirm: Delete labels not in the list - accept the default "No".
+expect "Delete labels not in the list"
 press "\r"
 
 expect "Remove this script"
@@ -635,6 +706,10 @@ proc press {key} {
 
 cd {{$workspace_dir}}
 
+# A GitHub setup token of the host would reach GitHub. A job sets its own
+# below, with the API URL of the stub.
+unset -nocomplain env(EDDY_GITHUB_TOKEN)
+unset -nocomplain env(INSTALL_GITHUB_API_URL)
 {$env}
 # The prompt, the colors tools pick from TERM and the macOS bash banner
 # would otherwise depend on the environment this script runs in.

@@ -181,6 +181,15 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_PROCEED' => ['INSTALL_PROCEED'];
     yield 'INSTALL_BRANCHES' => ['INSTALL_BRANCHES'];
     yield 'INSTALL_GITHUB_REPOSITORY' => ['INSTALL_GITHUB_REPOSITORY'];
+    yield 'github command' => ['install.php github'];
+    yield 'EDDY_GITHUB_TOKEN' => ['EDDY_GITHUB_TOKEN'];
+    yield 'INSTALL_GITHUB' => ['INSTALL_GITHUB '];
+    yield 'INSTALL_GITHUB_CREATE' => ['INSTALL_GITHUB_CREATE'];
+    yield 'INSTALL_GITHUB_VISIBILITY' => ['INSTALL_GITHUB_VISIBILITY'];
+    yield 'INSTALL_GITHUB_SETTINGS' => ['INSTALL_GITHUB_SETTINGS'];
+    yield 'INSTALL_GITHUB_LABELS_PRUNE' => ['INSTALL_GITHUB_LABELS_PRUNE'];
+    yield 'INSTALL_GITHUB_API_URL' => ['INSTALL_GITHUB_API_URL'];
+    yield 'INSTALL_GITHUB_URL' => ['INSTALL_GITHUB_URL'];
     yield 'INSTALL_TEMPLATE_ARCHIVE' => ['INSTALL_TEMPLATE_ARCHIVE'];
     yield 'INSTALL_TEMPLATE_ARCHIVE_SHA256' => ['INSTALL_TEMPLATE_ARCHIVE_SHA256'];
   }
@@ -688,17 +697,19 @@ final class InstallHelpersTest extends UnitTestCase {
    * @param array<string> $expected
    */
   #[DataProvider('dataProviderNextSteps')]
-  public function testNextSteps(array $command_wrapper, array $expected): void {
-    $this->assertSame(implode("\n", $expected), next_steps($command_wrapper));
+  public function testNextSteps(array $command_wrapper, bool $committed, array $expected): void {
+    $this->assertSame(implode("\n", $expected), next_steps($command_wrapper, $committed));
   }
 
   public static function dataProviderNextSteps(): \Iterator {
     $commit = '  1. Commit: git init && git add -A && git commit -m "Initial commit."';
 
-    yield 'ahoy' => [['ahoy'], ['Next steps:', $commit, '  2. Build: ahoy build', '  3. Check: ahoy lint && ahoy test', '  4. Docs: https://eddy.drevops.com']];
-    yield 'makefile' => [['makefile'], ['Next steps:', $commit, '  2. Build: make build', '  3. Check: make lint && make test', '  4. Docs: https://eddy.drevops.com']];
-    yield 'both wrappers' => [['ahoy', 'makefile'], ['Next steps:', $commit, '  2. Build: make build', '  3. Check: make lint && make test', '  4. Docs: https://eddy.drevops.com']];
-    yield 'no wrapper' => [[], ['Next steps:', $commit, '  2. Build and check: follow the commands in CONTRIBUTING.md', '  3. Docs: https://eddy.drevops.com']];
+    yield 'ahoy' => [['ahoy'], FALSE, ['Next steps:', $commit, '  2. Build: ahoy build', '  3. Check: ahoy lint && ahoy test', '  4. Docs: https://eddy.drevops.com']];
+    yield 'makefile' => [['makefile'], FALSE, ['Next steps:', $commit, '  2. Build: make build', '  3. Check: make lint && make test', '  4. Docs: https://eddy.drevops.com']];
+    yield 'both wrappers' => [['ahoy', 'makefile'], FALSE, ['Next steps:', $commit, '  2. Build: make build', '  3. Check: make lint && make test', '  4. Docs: https://eddy.drevops.com']];
+    yield 'no wrapper' => [[], FALSE, ['Next steps:', $commit, '  2. Build and check: follow the commands in CONTRIBUTING.md', '  3. Docs: https://eddy.drevops.com']];
+    yield 'committed' => [['ahoy'], TRUE, ['Next steps:', '  1. Build: ahoy build', '  2. Check: ahoy lint && ahoy test', '  3. Docs: https://eddy.drevops.com']];
+    yield 'committed without a wrapper' => [[], TRUE, ['Next steps:', '  1. Build and check: follow the commands in CONTRIBUTING.md', '  2. Docs: https://eddy.drevops.com']];
   }
 
   public function testInstallDrupalVersionsWithoutMajor(): void {

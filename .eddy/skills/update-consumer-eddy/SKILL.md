@@ -187,6 +187,7 @@ INSTALL_RENOVATE_AUTOMERGE='<renovate_automerge>' \
 INSTALL_EXAMPLES=false \
 INSTALL_DEVCONTAINER='<devcontainer>' \
 INSTALL_AGENTS='<agents>' \
+INSTALL_GITHUB=false \
 INSTALL_REMOVE_SELF=true \
 INSTALL_PROCEED=true \
 INSTALL_GITHUB_REPOSITORY='<repository>' \
@@ -207,6 +208,8 @@ Wrap every value in single quotes, never double quotes. The values come from the
 The script is `.eddy/installer/install.php` with the `INSTALL_` prefix in releases after 4.x. A release whose render holds no `.eddy/installer/install.php` ships the script as `install.php` in the render's root: run `php install.php` there. A 4.x release ships it as `init.php` instead: run `php init.php --help` first, then run `php init.php` with the prefix it lists (`DEX_` in 4.19.0, `PROMPTY_` before it). 4.x releases also ask for the CI provider, and 4.18.0 and 4.19.0 whether to keep the Cloudflare tunnel scripts, so pass those variables too, with the values from Step 1.
 
 `INSTALL_EXAMPLES=false` drops the scaffold's example lifecycle scripts. The project's own hooks in `scripts/` never take part in the merge, so they stay as they are.
+
+`INSTALL_GITHUB=false` keeps the render off GitHub when `EDDY_GITHUB_TOKEN` is set in your shell. A release that doesn't read it ignores it.
 
 `<renovate_automerge>` is the Renovate automerge answer from Step 1: `false` keeps `"automerge": false` in the render's `renovate.json`, so the update leaves the project's choice alone. The installer asks only when `<tools>` holds `renovate`, and ignores the variable otherwise.
 

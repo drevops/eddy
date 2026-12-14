@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
+use function DrevOps\Eddy\Assets\github_stub_start;
+use function DrevOps\Eddy\Assets\github_stub_stop;
 use function DrevOps\Eddy\Assets\main;
 use function DrevOps\Eddy\Assets\prepare_tooling;
 
@@ -98,7 +100,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
 
     $output = $this->capture(fn() => main($only, $this->assetsDir, $this->projectDir));
 
-    $this->assertSame($expected_steps, $this->steps);
+    $this->assertSame(self::resolveSteps($expected_steps), $this->steps);
 
     foreach (['install', 'build', 'lint', 'test'] as $name) {
       $this->assertSame(in_array($name, $expected_rendered, TRUE), File::exists($this->assetsDir . '/' . $name . '.svg'), sprintf('Rendered %s.svg.', $name));
@@ -113,24 +115,25 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   }
 
   public static function dataProviderMain(): \Iterator {
-    $install = ['record: install', 'render: install'];
+    [$start, $stop] = self::stubSteps();
+    $install = [$start, 'record: install', 'render: install'];
     $build = ['record: build', 'render: build'];
     $lint = ['record: lint', 'render: lint'];
     $test = ['run: ahoy browser-start', 'record: test', 'render: test'];
 
     yield 'every asset' => [
       [],
-      ['export', 'export: tooling', ...$install, ...$build, ...$lint, ...$test, 'run: ahoy browser-stop', 'run: ahoy stop', 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', ...$install, ...$build, ...$lint, ...$test, 'run: ahoy browser-stop', 'run: ahoy stop', $stop, 'remove: workspace', 'remove: recordings'],
       ['install', 'build', 'lint', 'test'],
     ];
     yield 'the first asset' => [
       ['install'],
-      ['export', 'export: tooling', ...$install, 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', ...$install, $stop, 'remove: workspace', 'remove: recordings'],
       ['install'],
     ];
     yield 'a later asset records the ones before it' => [
       ['lint'],
-      ['export', 'export: tooling', 'record: install', 'record: build', ...$lint, 'run: ahoy stop', 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', $start, 'record: install', 'record: build', ...$lint, 'run: ahoy stop', $stop, 'remove: workspace', 'remove: recordings'],
       ['lint'],
     ];
   }
@@ -141,7 +144,8 @@ final class UpdateAssetsMainTest extends UnitTestCase {
 
     $output = $this->capture(fn() => main(['build'], $this->assetsDir, $this->projectDir));
 
-    $this->assertSame(['export', 'export: tooling', 'record: install', 'record: build', 'render: build', 'run: ahoy stop', 'remove: workspace'], $this->steps);
+    [$start, $stop] = self::stubSteps();
+    $this->assertSame(self::resolveSteps(['export', 'export: tooling', $start, 'record: install', 'record: build', 'render: build', 'run: ahoy stop', $stop, 'remove: workspace']), $this->steps);
     $this->assertStringContainsString('Keeping recordings: ' . $this->recordingsDir, $output);
 
     foreach (['install.exp', 'install.cast', 'build.exp', 'build.cast', 'build.canonical.cast'] as $file) {
@@ -157,6 +161,13 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     }
 
     $this->assertStringContainsString('set env(WEBSERVER_HOST) {0.0.0.0}', File::read($this->recordingsDir . '/build.exp'));
+
+    // A token of the host never reaches the recording, and the install job
+    // sets the stub's own after clearing it.
+    $install = File::read($this->recordingsDir . '/install.exp');
+    $this->assertStringContainsString('unset -nocomplain env(EDDY_GITHUB_TOKEN)', File::read($this->recordingsDir . '/build.exp'));
+    $this->assertLessThan(strpos($install, 'set env(EDDY_GITHUB_TOKEN) {demo}'), strpos($install, 'unset -nocomplain env(EDDY_GITHUB_TOKEN)'));
+    $this->assertStringContainsString('set env(INSTALL_GITHUB_API_URL) {http://127.0.0.1:8971}', $install);
   }
 
   #[DataProvider('dataProviderPrepareTooling')]
@@ -265,13 +276,14 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       $this->assertStringEndsWith("\n" . 'Recordings kept in ' . $this->recordingsDir, $exception->getMessage());
     }
 
-    $this->assertSame($expected_steps, $this->steps);
+    $this->assertSame(self::resolveSteps($expected_steps), $this->steps);
     $this->assertDirectoryDoesNotExist($this->workspaceDir);
     $this->assertDirectoryExists($this->recordingsDir);
   }
 
   public static function dataProviderMainFails(): \Iterator {
-    $before_test = ['export', 'export: tooling', 'record: install', 'render: install', 'record: build', 'render: build', 'record: lint', 'render: lint'];
+    [$start, $stop] = self::stubSteps();
+    $before_test = ['export', 'export: tooling', $start, 'record: install', 'render: install', 'record: build', 'render: build', 'record: lint', 'render: lint'];
 
     yield 'exporting the tooling fails' => [
       [],
@@ -295,7 +307,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       FALSE,
       NULL,
       "Preparing 'test' failed:\nChrome is not installed.",
-      [...$before_test, 'run: ahoy browser-start', 'run: ahoy browser-stop', 'run: ahoy stop', 'remove: workspace'],
+      [...$before_test, 'run: ahoy browser-start', 'run: ahoy browser-stop', 'run: ahoy stop', $stop, 'remove: workspace'],
     ];
     yield 'recording an asset fails' => [
       [],
@@ -303,8 +315,36 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       FALSE,
       NULL,
       "Recording 'build' failed. The session exited with code 1. Its last output:\n\$ ahoy build",
-      ['export', 'export: tooling', 'record: install', 'render: install', 'record: build', 'run: ahoy stop', 'remove: workspace'],
+      ['export', 'export: tooling', $start, 'record: install', 'render: install', 'record: build', 'run: ahoy stop', $stop, 'remove: workspace'],
     ];
+  }
+
+  /**
+   * Name the steps that start and stop the GitHub API stub.
+   *
+   * The commands are quoted only once the test mocks the quoting, so a data
+   * provider names them and 'resolveSteps()' fills them in.
+   *
+   * @return array{string, string}
+   *   The start step and the stop step.
+   */
+  protected static function stubSteps(): array {
+    return ['{stub start}', '{stub stop}'];
+  }
+
+  /**
+   * Fill in the commands of the GitHub API stub steps.
+   *
+   * @param list<string> $steps
+   *   The steps, with the names that 'stubSteps()' returns.
+   *
+   * @return list<string>
+   *   The steps with the commands the generator runs.
+   */
+  protected static function resolveSteps(array $steps): array {
+    $commands = ['{stub start}' => 'run: ' . github_stub_start(), '{stub stop}' => 'run: ' . github_stub_stop()];
+
+    return array_map(static fn(string $step): string => $commands[$step] ?? $step, $steps);
   }
 
   /**

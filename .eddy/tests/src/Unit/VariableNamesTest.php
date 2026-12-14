@@ -16,7 +16,8 @@ use Symfony\Component\Yaml\Yaml;
  * name carries a project segment such as 'EDDY_' or 'DREVOPS_'. A
  * segment that spells a package or a GitHub App, such as 'EDDY_TOOLING' for
  * 'eddy-tooling' or 'EDDY_PUBLISHER' for 'DrevOps Eddy Publisher', names what
- * the variable configures and is allowed.
+ * the variable configures and is allowed. 'EDDY_GITHUB_TOKEN', the token of
+ * the installer's GitHub repository setup, is the 1 named exception.
  *
  * Every toggle that lets a CI step fail without failing its job is named
  * 'CI_<TOOL>_IGNORE_FAILURE'.
@@ -101,6 +102,10 @@ final class VariableNamesTest extends UnitTestCase {
     yield 'app name at the end' => ['EDDY_PUBLISHER=1', []];
     yield 'longer word after the app name' => ['EDDY_PUBLISHERS', ['EDDY_PUBLISHERS']];
     yield 'app word after another project name' => ['VORTEX_PUBLISHER_A', ['VORTEX_PUBLISHER_A']];
+    yield 'installer token' => ['export EDDY_GITHUB_TOKEN=github_pat_a', []];
+    yield 'longer name after the installer token' => ['EDDY_GITHUB_TOKEN_A', ['EDDY_GITHUB_TOKEN_A']];
+    yield 'other GitHub name' => ['EDDY_GITHUB_A', ['EDDY_GITHUB_A']];
+    yield 'prefix before the installer token' => ['CI_EDDY_GITHUB_TOKEN', ['CI_EDDY_GITHUB_TOKEN']];
     yield 'functional prefixes' => ['CI_PHPCS_IGNORE_FAILURE INSTALL_NAME', []];
   }
 
@@ -142,7 +147,8 @@ final class VariableNamesTest extends UnitTestCase {
   protected static function projectNames(string $content): array {
     preg_match_all(self::PROJECT_SEGMENT, $content, $matches);
 
-    return array_values(array_unique($matches[0]));
+    // The installer's setup token keeps its name as a whole name only.
+    return array_values(array_unique(array_diff($matches[0], ['EDDY_GITHUB_TOKEN'])));
   }
 
   /**
