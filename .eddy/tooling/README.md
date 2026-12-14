@@ -37,7 +37,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-lint-sdc`      | Validate the extension's Single Directory Components with `drupal/sdc_devel`, and fail on findings at or above `SDC_DEVEL_FAIL_LEVEL` (default `warning`). |
 | `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
-| `eddy-eject`         | Copy configuration files of this package into the project root, or take over a skill copy, to change them there. See [Tool defaults](#tool-defaults) and [Agent skills](#agent-skills). |
+| `eddy-eject`         | Copy configuration files of this package into the project root, to change them there. See [Tool defaults](#tool-defaults). |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
 | `eddy-browser-stop`  | Stop the WebDriver backend.                                                                                             |
@@ -107,13 +107,7 @@ vendor/bin/eddy-eject phpstan.neon
 
 ## Agent skills
 
-The package ships skills for AI coding agents in `skills/`. `create-drupalorg-project-page` writes the body of the extension's Drupal.org project page. `update-consumer-eddy` downloads the steps of a scaffold update from Eddy and follows them. When the project has a `.claude/` directory, each run of `scripts/eddy-tooling` copies the skills into `.claude/skills/`. Each copy holds a `.gitignore` that keeps it out of git and records the checksum of its files.
-
-The installer replaces a copy whose files match the checksum, and removes one that the package no longer ships. It leaves alone a copy without the `.gitignore` or with changed files. To change a skill, take over its copy:
-
-```bash
-vendor/bin/eddy-eject .claude/skills/create-drupalorg-project-page
-```
+The package ships skills for AI coding agents in `skills/`. `create-drupalorg-project-page` writes the body of the extension's Drupal.org project page. `update-consumer-eddy` merges a new Eddy release into the project. The project's `AGENTS.md` points agents at each `vendor/drevops/eddy-tooling/skills/<name>/SKILL.md`, so a skill matches the installed release.
 
 ## Verbose output
 

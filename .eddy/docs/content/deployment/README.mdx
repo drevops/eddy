@@ -5,8 +5,6 @@ sidebar_position: 6
 description: How Eddy mirrors your extension and its tags to Drupal.org, or any other git remote, after CI passes.
 ---
 
-import CommandTabs from '@site/src/components/CommandTabs';
-
 # Deployment
 
 You develop on GitHub, and CI pushes to Drupal.org. After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on. It ends with updating your Drupal.org project page.
@@ -134,22 +132,9 @@ Deployment pushes your code and tags. The description on your Drupal.org project
 
 Drupal.org starts every project page from a template: an intro, then 7 sections that each ask a question. The skill answers each question for people new to Drupal. It reads your `README.md` first, then the extension itself, such as its `.info.yml` file, routes and configuration forms. The first 200 characters of the intro are the summary that Drupal.org shows when people browse projects. When your project can't answer a section, such as "Similar projects", the skill asks you. It leaves a section out only when you agree.
 
-The skill ships with the [tooling package](../development/tooling.mdx), so it matches the tooling release your project installs. Every run of `scripts/eddy-tooling` copies it into `.claude/skills/create-drupalorg-project-page/`. A fresh clone gets the copy the first time you run a command wrapper, such as `ahoy info`.
+The skill ships with the [tooling package](../development/tooling.mdx#agent-skills) as `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`, so it matches the tooling release your project installs.
 
-1. In your project, ask Claude Code to "update the Drupal.org project page", or run `/create-drupalorg-project-page`.
-
-   A project installed without the AI agent files has no `.claude/` directory, so it gets no copy. In that project, point your agent at the package's copy: `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`.
-
+1. In your project, ask your AI agent to "update the Drupal.org project page". Your project's `AGENTS.md` points the agent at the skill. In a project installed without the AI agent files, tell the agent to follow the skill's `SKILL.md` yourself.
 2. Answer the questions the skill asks about the sections your project can't fill. The skill writes the page to `.logs/project-page.html`.
 3. On Drupal.org, edit your project and replace its description with the content of `.logs/project-page.html`.
-
-To change how the skill writes the page, take over its copy, then edit it:
-
-<CommandTabs
-  make={`make eject .claude/skills/create-drupalorg-project-page`}
-  ahoy={`ahoy eject .claude/skills/create-drupalorg-project-page`}
-  none={`vendor/bin/eddy-eject .claude/skills/create-drupalorg-project-page`}
-/>
-
-`scripts/eddy-tooling` replaces only a copy it wrote that nobody changed.
 

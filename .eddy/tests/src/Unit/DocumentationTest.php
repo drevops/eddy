@@ -23,9 +23,9 @@ use PHPUnit\Framework\Attributes\Group;
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
  *
- * The guides fetch the full update skill from the URL that the tooling copy
- * of the skill fetches, and 'AGENTS.md' and the deployment guide name the
- * skills that the tooling installs, so either side can change alone.
+ * The guides and the redirect download the update skill from its path in the
+ * tooling, and 'AGENTS.md' and the deployment guide name the path of each
+ * skill in the package, so a skill can move without them.
  *
  * The update skill answers every 'install.php' prompt through a variable and
  * detects every tool it offers, so either can be added to 'install.php' alone.
@@ -61,6 +61,11 @@ final class DocumentationTest extends UnitTestCase {
    * Variables that the shell or the SSH agent set, not the project.
    */
   protected const array PROCESS_VARIABLES = ['HOME', 'SSH_AGENT_PID', 'TERM', 'XDG_CONFIG_HOME'];
+
+  /**
+   * The URL of the update skill on the main branch.
+   */
+  protected const string UPDATE_SKILL_URL = 'https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md';
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
@@ -167,29 +172,27 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderGuideFetchesUpdateSkill')]
-  public function testGuideFetchesUpdateSkill(string $path): void {
-    $url = self::updateSkillUrl();
-
-    $this->assertStringContainsString($url, File::read($path), sprintf('The guide does not fetch the update skill from %s, as the tooling copy of the skill does.', $url));
+  /**
+   * A project without the skill in its tooling downloads it from 'main'.
+   */
+  #[DataProvider('dataProviderFetchesUpdateSkill')]
+  public function testFetchesUpdateSkill(string $path): void {
+    $this->assertStringContainsString(self::UPDATE_SKILL_URL, File::read($path), sprintf('%s does not download the update skill from %s.', basename($path), self::UPDATE_SKILL_URL));
   }
 
-  public static function dataProviderGuideFetchesUpdateSkill(): \Iterator {
+  public static function dataProviderFetchesUpdateSkill(): \Iterator {
     yield 'updating guide' => ['path' => self::rootDir() . '/.eddy/docs/content/updating/README.mdx'];
     yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
+    yield 'redirect' => ['path' => self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md'];
   }
 
-  public function testUpdateSkillUrlNamesFullSkill(): void {
-    $prefix = 'https://raw.githubusercontent.com/drevops/eddy/main/';
-    $url = self::updateSkillUrl();
-
-    $this->assertStringStartsWith($prefix, $url, 'The tooling copy of the update skill must fetch the full skill from the main branch.');
-    $this->assertFileExists(self::rootDir() . '/' . substr($url, strlen($prefix)), 'The tooling copy of the update skill fetches a file that the repository does not hold.');
+  public function testUpdateSkillUrlNamesUpdateSkill(): void {
+    $this->assertSame(self::updateSkillPath(), self::rootDir() . '/' . substr(self::UPDATE_SKILL_URL, strlen('https://raw.githubusercontent.com/drevops/eddy/main/')));
   }
 
   #[DataProvider('dataProviderAgentsNamesToolingSkill')]
   public function testAgentsNamesToolingSkill(string $name): void {
-    $this->assertStringContainsString('`.claude/skills/' . $name . '/`', File::read(self::rootDir() . '/AGENTS.md'), sprintf('AGENTS.md does not point agents at the %s skill that the tooling installs.', $name));
+    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/' . $name . '/SKILL.md`', File::read(self::rootDir() . '/AGENTS.md'), sprintf('AGENTS.md does not point agents at the %s skill that the tooling ships.', $name));
   }
 
   public static function dataProviderAgentsNamesToolingSkill(): \Iterator {
@@ -201,27 +204,8 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testDeploymentGuideNamesProjectPageSkill(): void {
-    $guide = File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx');
-
     $this->assertFileExists(self::toolingDir() . '/skills/create-drupalorg-project-page/SKILL.md');
-    $this->assertStringContainsString('`.claude/skills/create-drupalorg-project-page/`', $guide, 'The deployment guide does not name the copy of the project page skill.');
-    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', $guide, 'The deployment guide does not name the project page skill in the package, which a project without agent files reads.');
-  }
-
-  /**
-   * Read the URL that the tooling copy of the update skill fetches.
-   *
-   * @return string
-   *   The URL of the full update skill.
-   */
-  protected static function updateSkillUrl(): string {
-    $stub = File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md');
-
-    if (preg_match('/^\s*curl .*?(https:\/\/\S+)$/m', $stub, $matches) !== 1) {
-      self::fail('The tooling copy of the update skill fetches no URL with curl.');
-    }
-
-    return $matches[1];
+    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx'), 'The deployment guide does not name the project page skill in the package.');
   }
 
   #[DataProvider('dataProviderUpdateSkillAnswersInstallPrompt')]
@@ -792,7 +776,7 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   protected static function updateSkillPath(): string {
-    return self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md';
+    return self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md';
   }
 
   protected static function upgradeGuidePath(): string {

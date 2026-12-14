@@ -17,9 +17,9 @@ Upgrade an extension created from a 4.x release to 5.x first, as [Upgrade a 4.x 
 
 ## Update with Claude Code
 
-In your project, ask Claude Code to "update scaffold". Claude runs the `update-consumer-eddy` skill, which the tooling copies into `.claude/skills/` (see [Agent skills](../development/tooling.mdx#agent-skills)). That copy downloads the [full skill](https://github.com/drevops/eddy/blob/main/.eddy/skills/update-consumer-eddy/SKILL.md) from Eddy's `main` branch and follows it.
+In your project, ask Claude Code to "update scaffold". Your project's `AGENTS.md` points Claude at the [`update-consumer-eddy`](https://github.com/drevops/eddy/blob/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md) skill in `vendor/drevops/eddy-tooling/skills/`, which the [tooling package](../development/tooling.mdx#agent-skills) ships.
 
-A project from an older release has no copy, and neither does a project installed without the AI agent files. In such a project, download the full skill yourself, then run `/update-consumer-eddy` in Claude Code:
+A project whose tooling release doesn't ship the skill has no such file, and a project installed without the AI agent files has no `AGENTS.md`. In such a project, download the skill yourself, then run `/update-consumer-eddy` in Claude Code:
 
 ```bash
 mkdir -p .claude/skills/update-consumer-eddy
@@ -27,7 +27,7 @@ mkdir -p .claude/skills/update-consumer-eddy
 
 ```bash
 curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
-  https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md
+  https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md
 ```
 
 The update leaves the agent files out of a project without them, because the skill reads your answer from whether `AGENTS.md` exists.
@@ -43,7 +43,7 @@ The merge leaves out your extension's own code, the paths that step 4 of [Update
 
 - It takes `scripts/eddy-tooling` from the release, even when you changed it. The pull request lists your change as one that belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
 - It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, and the pull request names the old and the new constraint.
-- It removes the skill copies that an older `AGENTS.md` downloaded into `.claude/skills/`, so the tooling installs its own copies.
+- It removes the skill copies that an older `AGENTS.md` downloaded into `.claude/skills/` and git doesn't track, since `AGENTS.md` now points at the skills in the tooling.
 - It removes a template file that the release removed, even when you changed it, and lists it in the pull request.
 - It removes the template's copies of the [files that the tooling supplies](../development/tooling.mdx#tool-defaults), such as `phpcs.xml`, including the ones you changed. A file you took over in an earlier update stays, unless the lint or the tests fail inside it. Then it fixes what the tooling's lint and tests report in your code. It brings back a change only when no code change can replace it, such as a test suite of your own, in a fresh [copy of the tooling's file](../development/tooling.mdx#override-a-tools-configuration). The pull request lists each file it brought back with its reason, and the code changes that replaced the rest. Your `composer.dev.json` keeps only what you added or changed, and goes when nothing is left.
 - When you keep your `package.json`, it keeps your `package-lock.json` and regenerates it when the merged `package.json` changed.

@@ -48,7 +48,7 @@ A 4.x project can't fetch the skill, so fetch it once yourself, from the project
 
    ```bash
    curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md
+     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md
    ```
 
 3. If Claude Code was already running when you downloaded the skill, restart it. A session that started before the download might not list the skill, and reports "Unknown skill: update-consumer-eddy".
@@ -97,7 +97,7 @@ In 5.x, it's Eddy at [`drevops/eddy`](https://github.com/drevops/eddy), on the `
 What to do:
 
 - Delete `.claude/skills/update-consumer-drupal-extension-scaffold/`.
-- In `AGENTS.md`, replace the "Updating the scaffold" section with [the one Eddy ships](https://github.com/drevops/eddy/blob/main/AGENTS.md#updating-the-scaffold). Its download command, `curl -fsSL`, fails on an HTTP error instead of saving the error page.
+- In `AGENTS.md`, replace the "Updating the scaffold" section with [the "Agent skills" section Eddy ships](https://github.com/drevops/eddy/blob/main/AGENTS.md#agent-skills). It points the agent at the update skill in the tooling package.
 - In `.gitignore`, delete the `.claude/skills/update-consumer-drupal-extension-scaffold/` line. The `.claude/*` rule before it already ignores everything in `.claude/` except `settings.json`, the new skill's directory included.
 - In `README.md`, credit [Eddy](https://github.com/drevops/eddy) in the closing line instead of the Drupal Extension Scaffold.
 

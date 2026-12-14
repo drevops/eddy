@@ -390,19 +390,19 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 
 ## Agent skills
 
-The `drevops/eddy-tooling` package ships agent skills, and `scripts/eddy-tooling` copies them into `.claude/skills/` every time it runs, replacing each copy that nobody changed. Each copy holds a `.gitignore` that keeps it out of git. A fresh clone has no copies until the tooling is installed.
+The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
 
 <!-- #;< DEV_COMMAND_WRAPPER -->
-When a skill below is missing, run `make info` or `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `make eject <file>` or `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+When `vendor/` has no such file, such as in a fresh clone, run `make info` or `ahoy info` first, which installs the tooling.
 <!-- #;> DEV_COMMAND_WRAPPER -->
 <!-- #;< DEV_NO_COMMAND_WRAPPER -->
-When a skill below is missing, run `php scripts/eddy-tooling`, which installs the tooling and copies the skills. To change a skill, run `vendor/bin/eddy-eject` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+When `vendor/` has no such file, such as in a fresh clone, run `php scripts/eddy-tooling` first, which installs the tooling.
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
 ### Updating the scaffold
 
-When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), invoke the `update-consumer-eddy` skill in `.claude/skills/update-consumer-eddy/` and follow its steps.
+When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), follow `vendor/drevops/eddy-tooling/skills/update-consumer-eddy/SKILL.md`.
 
 ### Drupal.org project page
 
-When the user asks to write or update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), invoke the `create-drupalorg-project-page` skill in `.claude/skills/create-drupalorg-project-page/` and follow its steps. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.
+When the user asks to write or update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), follow `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.

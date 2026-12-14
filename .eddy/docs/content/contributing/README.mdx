@@ -29,11 +29,11 @@ The `.eddy/` directory holds these parts:
   - `install.php` - the one-off interactive installer that renames, rewrites and prunes the template files for a new project. Run it from the project root as `php .eddy/installer/install.php`. In an empty directory, it downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
   - `verify-release.php` - `eddy-release.yml` runs it to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
-- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)). Its `skills/` directory holds the [agent skills](../development/tooling.mdx#agent-skills) that `scripts/eddy-tooling` copies into a project's `.claude/skills/`:
+- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)). Its `skills/` directory holds the [agent skills](../development/tooling.mdx#agent-skills) that a project's `AGENTS.md` points agents at in `vendor/drevops/eddy-tooling/skills/`:
   - `create-drupalorg-project-page` - writes the body of a project's [Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page) from the Drupal.org template in its `references/template-project.html`.
-  - `update-consumer-eddy` - downloads the full update skill from `.eddy/skills/` on `main` and follows it.
-- `.eddy/skills/` - the Claude Code skills that run from `main` or from a clone of Eddy:
-  - `update-consumer-eddy` - the full update skill, which the tooling's copy downloads.
+  - `update-consumer-eddy` - merges a new Eddy release into a project.
+- `.eddy/skills/` - the Claude Code skills that run from a clone of Eddy:
+  - `update-consumer-eddy` - a redirect to the update skill in `.eddy/tooling/skills/`, for projects whose `AGENTS.md` still downloads this path. Eddy 5.6 removes it.
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
   - `prepare-eddy-release` - writes the notes of the latest tooling release, then updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
 

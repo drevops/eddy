@@ -63,7 +63,7 @@ The package installs the following commands into `vendor/bin`:
 | `eddy-lint-sdc`      | Validates the extension's Single Directory Components with `drupal/sdc_devel`, and fails on findings at `SDC_DEVEL_FAIL_LEVEL` or worse. |
 | `eddy-lint-spell`    | Checks your project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Writes every error that PHPStan reports to `phpstan-baseline.neon` in the project root.                              |
-| `eddy-eject`         | Copies configuration files of the package into your project root, or hands a skill copy over to your project, to change them there. See [Override a tool's configuration](#override-a-tools-configuration) and [Agent skills](#agent-skills). |
+| `eddy-eject`         | Copies configuration files of the package into your project root, to change them there. See [Override a tool's configuration](#override-a-tools-configuration). |
 | `eddy-deploy`        | Mirrors the extension to a remote git repository, such as Drupal.org. CI runs it.                                       |
 | `eddy-browser-start` | Starts the WebDriver backend for FunctionalJavascript tests. When neither your shell nor `.env` sets `WEBDRIVER_PORT`, discovers a free port from 4444 to 4543 and writes it to `.env`. |
 | `eddy-browser-stop`  | Stops the WebDriver backend.                                                                                            |
@@ -204,30 +204,14 @@ A tooling release no longer changes a file that your project holds. The `info` c
 
 ## Agent skills
 
-The package ships skills for AI coding agents, such as Claude Code, in its `skills/` directory. Each run of `scripts/eddy-tooling` copies them into `.claude/skills/` when your project has a `.claude/` directory:
+The package ships skills for AI coding agents, such as Claude Code, in its `skills/` directory. Your project's `AGENTS.md` points the agent at each one in `vendor/drevops/eddy-tooling/skills/`, so a skill matches the tooling release your project installs and nothing is copied into your project:
 
 | Skill                           | What it does                                                                                         |
 |---------------------------------|------------------------------------------------------------------------------------------------------|
 | `create-drupalorg-project-page` | Writes the body of your [Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page). |
-| `update-consumer-eddy`          | Downloads the steps of the [scaffold update](../updating/README.mdx) from Eddy's `main` branch and follows them, so the steps match the newest release. |
+| `update-consumer-eddy`          | Merges a new Eddy release into your project, as [Update the scaffold](../updating/README.mdx) describes. |
 
-Each copy holds a `.gitignore` that keeps the copy out of git and records a checksum of its files. The installer treats each copy as follows:
-
-- It replaces a copy whose files match the checksum, so the copy follows the tooling release your project installs.
-- It removes such a copy when the installed release no longer ships the skill.
-- It leaves alone a copy without the `.gitignore`, and a copy whose files changed. After a fresh install of the package, it names each of them.
-
-Other skills in `.claude/skills/` stay as they are. Git ignores `.claude/skills/` unless you answered yes to "Commit agent skills" in `install.php`.
-
-To change a skill, take over its copy:
-
-<CommandTabs
-  make={`make eject .claude/skills/create-drupalorg-project-page`}
-  ahoy={`ahoy eject .claude/skills/create-drupalorg-project-page`}
-  none={`vendor/bin/eddy-eject .claude/skills/create-drupalorg-project-page`}
-/>
-
-`eddy-eject` removes the `.gitignore` of the copy, or copies the skill when your project has no copy. The installer then leaves the copy alone. A project that commits `.claude/skills/` can commit the copy.
+A fresh clone has no `vendor/` until a command wrapper or `scripts/eddy-tooling` installs the tooling, so `AGENTS.md` has the agent run `ahoy info` or `make info` first.
 
 ## Command output
 

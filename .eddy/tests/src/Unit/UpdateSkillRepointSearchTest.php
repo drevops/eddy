@@ -88,7 +88,7 @@ final class UpdateSkillRepointSearchTest extends UnitTestCase {
    *   The command, with the placeholders replaced by the names of a project.
    */
   protected static function repointSearchCommand(): string {
-    $skill = File::read(self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md');
+    $skill = File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md');
 
     preg_match('/^## Step \d+: Repoint references to the example extension\n(.*?)(?=^## |\z)/ms', $skill, $section);
     preg_match('/^```bash\n(.*?)\n```/ms', $section[1] ?? '', $block);
