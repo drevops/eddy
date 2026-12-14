@@ -5,6 +5,8 @@ sidebar_position: 6
 description: How Eddy mirrors your extension and its tags to Drupal.org, or any other git remote, after CI passes.
 ---
 
+import CommandTabs from '@site/src/components/CommandTabs';
+
 # Deployment
 
 You develop on GitHub, and CI pushes to Drupal.org. After the tests pass, CI mirrors the code to a destination repository: your extension's repository on Drupal.org, or any other git remote. This page covers what deploys, the order that deployments run in, the host keys the push trusts and what turns deployment on. It ends with updating your Drupal.org project page.
@@ -141,5 +143,13 @@ The skill ships with the [tooling package](../development/tooling.mdx), so it ma
 2. Answer the questions the skill asks about the sections your project can't fill. The skill writes the page to `.logs/project-page.html`.
 3. On Drupal.org, edit your project and replace its description with the content of `.logs/project-page.html`.
 
-To change how the skill writes the page, run `ahoy eject .claude/skills/create-drupalorg-project-page` and edit the copy. `scripts/eddy-tooling` replaces only a copy it wrote that nobody changed.
+To change how the skill writes the page, take over its copy, then edit it:
+
+<CommandTabs
+  make={`make eject .claude/skills/create-drupalorg-project-page`}
+  ahoy={`ahoy eject .claude/skills/create-drupalorg-project-page`}
+  none={`vendor/bin/eddy-eject .claude/skills/create-drupalorg-project-page`}
+/>
+
+`scripts/eddy-tooling` replaces only a copy it wrote that nobody changed.
 
