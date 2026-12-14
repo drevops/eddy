@@ -12,7 +12,7 @@ use function install_agents;
 use function process;
 
 /**
- * Tests the "Keep AI agent files" and "Commit agent skills" answers.
+ * Tests the "Keep AI agent files" answer of 'install.php'.
  *
  * 'remove_self' is always passed as FALSE, as in 'InstallProcessTest'.
  */
@@ -126,31 +126,6 @@ final class AgentFilesTest extends UnitTestCase {
       $this->assertContains($matches[2], $commands[$matches[1]], sprintf('%s must name a command of the wrapper.', $rule));
       $this->assertNotSame('drush', $matches[2], 'Drush runs any PHP through php:eval, so it must prompt.');
     }
-  }
-
-  /**
-   * The tooling's skill copies hold their own '.gitignore', so only the
-   * project's own skills reach git when the rule is kept.
-   */
-  #[DataProvider('dataProviderCommitSkills')]
-  public function testCommitSkills(bool $remove_agents, bool $commit_skills, bool $expected): void {
-    process('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, remove_agents: $remove_agents, commit_skills: $commit_skills);
-
-    $gitignore = File::read(self::$sut . '/.gitignore');
-
-    $this->assertSame($expected, str_contains($gitignore, "\n!.claude/skills/\n"), 'The rule that lets git track .claude/skills presence mismatch.');
-    $this->assertStringContainsString("\n.claude/*\n!.claude/settings.json\n", $gitignore, 'The rules that keep local Claude Code files out of git stay.');
-    $this->assertStringNotContainsString('#;', $gitignore, '.gitignore keeps a marker line.');
-    $this->assertStringNotContainsString("\n\n\n", $gitignore, '.gitignore holds a double blank line.');
-    $this->assertStringEndsWith("\n", $gitignore);
-    $this->assertStringEndsNotWith("\n\n", $gitignore, '.gitignore ends with a blank line.');
-  }
-
-  public static function dataProviderCommitSkills(): \Iterator {
-    yield 'ignored' => [FALSE, FALSE, FALSE];
-    yield 'committed' => [FALSE, TRUE, TRUE];
-    yield 'committed, without agent files' => [TRUE, TRUE, FALSE];
-    yield 'ignored, without agent files' => [TRUE, FALSE, FALSE];
   }
 
   public function testKeep(): void {

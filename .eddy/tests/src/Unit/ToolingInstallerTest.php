@@ -30,11 +30,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   protected const string INSTALLED = '{"packages": [{"name": "drevops/eddy-tooling", "version": "1.0.2"}]}';
 
-  protected const array SKILLS = [
-    'alpha' => ['SKILL.md' => "alpha\n", 'references/template.html' => "<p>template</p>\n"],
-    'beta' => ['SKILL.md' => "beta\n"],
-  ];
-
   /**
    * Commands passed to passthru().
    *
@@ -215,234 +210,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $this->assertSame('', $output, 'A current install prints nothing.');
     $this->assertCount(1, $this->commands, 'A current install does not run Composer.');
-  }
-
-  public function testInstallsSkills(): void {
-    $output = $this->installWithSkills();
-
-    $this->assertStringContainsString("[ OK ] Installed the alpha skill in .claude/skills/alpha.\n[ OK ] Installed the beta skill in .claude/skills/beta.\n", $output);
-    $this->assertSame("alpha\n", File::read('.claude/skills/alpha/SKILL.md'));
-    $this->assertSame("<p>template</p>\n", File::read('.claude/skills/alpha/references/template.html'));
-    $this->assertSame("beta\n", File::read('.claude/skills/beta/SKILL.md'));
-
-    foreach (['alpha', 'beta'] as $name) {
-      $this->assertMatchesRegularExpression("/\\A# drevops\\/eddy-tooling installed this skill and replaces it on every install\\.\n# A copy without this file, or with changed files, is the project's own\\.\n# sha256:[0-9a-f]{64}\n\\*\n\\z/", File::read('.claude/skills/' . $name . '/.gitignore'));
-    }
-
-    $this->assertSame('', $this->runMain(0), 'A current install with current skill copies prints nothing.');
-  }
-
-  public function testSkipsSkillsWithoutClaudeDirectory(): void {
-    $this->mockComposer(skills: self::SKILLS);
-
-    $output = $this->runMain(0);
-
-    $this->assertStringNotContainsString('skill', $output);
-    $this->assertDirectoryDoesNotExist('.claude');
-  }
-
-  public function testReportsProjectCopies(): void {
-    File::dump('.claude/skills/alpha/SKILL.md', "mine\n");
-
-    $output = $this->installWithSkills();
-
-    $this->assertStringContainsString('[INFO] Used the project copy of .claude/skills/alpha.', $output);
-    $this->assertStringNotContainsString('Installed the alpha skill', $output);
-    $this->assertSame("mine\n", File::read('.claude/skills/alpha/SKILL.md'));
-    $this->assertFileDoesNotExist('.claude/skills/alpha/.gitignore');
-    $this->assertSame('', $this->runMain(0), 'A current install does not list the project copies.');
-  }
-
-  /**
-   * @param array<string, string> $write
-   *   Files to write after the first install, keyed by path.
-   * @param array<int, string> $remove
-   *   Paths to remove after the first install.
-   * @param array<string, array<string, string>>|null $skills
-   *   The skills of a new package release, or NULL to keep the installed ones.
-   * @param array<string, string> $expected_files
-   *   The expected content of files after the second run, keyed by path.
-   * @param array<int, string> $expected_absent
-   *   Paths expected to be absent after the second run.
-   */
-  #[DataProvider('dataProviderSkillCopies')]
-  public function testSkillCopies(array $write, array $remove, ?array $skills, string $expected_output, array $expected_files, array $expected_absent = []): void {
-    $this->installWithSkills();
-
-    self::writeFiles($write);
-
-    foreach ($remove as $path) {
-      File::remove($path);
-    }
-
-    if ($skills !== NULL) {
-      File::remove('vendor/drevops/eddy-tooling/skills');
-      self::writeSkills($skills);
-    }
-
-    $this->assertSame($expected_output, $this->runMain(0));
-    $this->assertCount(1, $this->commands, 'The skills are copied without a reinstall.');
-
-    foreach ($expected_files as $path => $content) {
-      $this->assertSame($content, File::read($path), $path);
-    }
-
-    foreach ($expected_absent as $path) {
-      $this->assertFileDoesNotExist($path);
-    }
-  }
-
-  public static function dataProviderSkillCopies(): \Iterator {
-    $changed = ['alpha' => ['SKILL.md' => "alpha 2\n"], 'beta' => self::SKILLS['beta']];
-    $dropped = ['alpha' => self::SKILLS['alpha']];
-
-    yield 'current copies' => [[], [], NULL, '', ['.claude/skills/alpha/SKILL.md' => "alpha\n"]];
-    yield 'removed copy' => [[], ['.claude/skills/alpha'], NULL, "[ OK ] Installed the alpha skill in .claude/skills/alpha.\n", ['.claude/skills/alpha/SKILL.md' => "alpha\n"]];
-    yield 'changed skill' => [[], [], $changed, "[ OK ] Installed the alpha skill in .claude/skills/alpha.\n", ['.claude/skills/alpha/SKILL.md' => "alpha 2\n"], ['.claude/skills/alpha/references']];
-    yield 'dropped skill' => [[], [], $dropped, "[ OK ] Removed .claude/skills/beta, which drevops/eddy-tooling no longer ships.\n", ['.claude/skills/alpha/SKILL.md' => "alpha\n"], ['.claude/skills/beta']];
-    yield 'changed file in copy' => [['.claude/skills/alpha/SKILL.md' => "mine\n"], [], $changed, '', ['.claude/skills/alpha/SKILL.md' => "mine\n"]];
-    yield 'added file in copy' => [['.claude/skills/alpha/notes.md' => "notes\n"], [], $changed, '', ['.claude/skills/alpha/SKILL.md' => "alpha\n", '.claude/skills/alpha/notes.md' => "notes\n"]];
-    yield 'copy without record' => [[], ['.claude/skills/alpha/.gitignore'], $changed, '', ['.claude/skills/alpha/SKILL.md' => "alpha\n"]];
-    yield 'record without checksum' => [['.claude/skills/alpha/.gitignore' => "*\n"], [], $changed, '', ['.claude/skills/alpha/SKILL.md' => "alpha\n"]];
-    yield 'dropped changed copy' => [['.claude/skills/beta/SKILL.md' => "mine\n"], [], $dropped, '', ['.claude/skills/beta/SKILL.md' => "mine\n"]];
-    yield 'project skill' => [['.claude/skills/own/SKILL.md' => "own\n"], [], $dropped, "[ OK ] Removed .claude/skills/beta, which drevops/eddy-tooling no longer ships.\n", ['.claude/skills/own/SKILL.md' => "own\n"]];
-    yield 'package without skills' => [[], [], [], "[ OK ] Removed .claude/skills/alpha, which drevops/eddy-tooling no longer ships.\n[ OK ] Removed .claude/skills/beta, which drevops/eddy-tooling no longer ships.\n", [], ['.claude/skills/alpha', '.claude/skills/beta']];
-  }
-
-  #[DataProvider('dataProviderSkillCopyFailure')]
-  public function testSkillCopyFailure(string $function): void {
-    File::mkdir('.claude', 0755);
-    $this->mockComposer(skills: self::SKILLS);
-
-    $real = '\\' . $function;
-
-    if (!is_callable($real)) {
-      $this->fail(sprintf('%s is not a function.', $function));
-    }
-
-    $this->mockFunction($function, static fn(string $path, mixed ...$args): mixed => str_contains($path, '.claude/skills') ? FALSE : $real($path, ...$args), self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString('[FAIL] Unable to copy the alpha skill to .claude/skills/alpha.', $output);
-  }
-
-  public static function dataProviderSkillCopyFailure(): \Iterator {
-    yield 'directory' => ['mkdir'];
-    yield 'record' => ['file_put_contents'];
-  }
-
-  public function testSkillFileCopyFailure(): void {
-    File::mkdir('.claude', 0755);
-    $this->mockComposer(skills: self::SKILLS);
-    $this->mockFunction('copy', static fn(string $from, string $to): bool => FALSE, self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString('[FAIL] Unable to copy the alpha skill to .claude/skills/alpha.', $output);
-  }
-
-  #[DataProvider('dataProviderSkillRenameFailure')]
-  public function testSkillRenameFailure(bool $replace, string $expected_message): void {
-    if ($replace) {
-      $this->installWithSkills();
-      File::remove('vendor/drevops/eddy-tooling/skills');
-      self::writeSkills(['alpha' => ['SKILL.md' => "alpha 2\n"], 'beta' => self::SKILLS['beta']]);
-    }
-    else {
-      File::mkdir('.claude', 0755);
-      $this->mockComposer(skills: self::SKILLS);
-    }
-
-    $this->mockFunction('rename', static fn(string $from, string $to): bool => FALSE, self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString($expected_message, $output);
-
-    $this->mockRestore('rename', self::NAMESPACE);
-
-    $this->runMain(0);
-
-    $this->assertSame($replace ? "alpha 2\n" : "alpha\n", File::read('.claude/skills/alpha/SKILL.md'), 'The next run installs the skill.');
-    $this->assertSame([], glob('.claude/skills/.*eddy-tooling*') ?: [], 'The next run removes what the failed run left.');
-  }
-
-  public static function dataProviderSkillRenameFailure(): \Iterator {
-    yield 'new copy' => [FALSE, '[FAIL] Unable to copy the alpha skill to .claude/skills/alpha.'];
-    yield 'replaced copy' => [TRUE, '[FAIL] Unable to remove .claude/skills/alpha.'];
-  }
-
-  public function testSkillCopyFailureLeavesNoPartialCopy(): void {
-    File::mkdir('.claude', 0755);
-    $this->mockComposer(skills: self::SKILLS);
-    $this->mockFunction('file_put_contents', static fn(string $path, mixed ...$args): int|false => str_contains($path, '.claude/skills') ? FALSE : \file_put_contents($path, ...$args), self::NAMESPACE);
-
-    $this->runMain(1);
-
-    $this->assertSame(['.', '..'], scandir('.claude/skills'), 'A failed copy leaves no directory that would count as the project copy.');
-  }
-
-  public function testSkillRecoversAfterFailedRemoval(): void {
-    $this->installWithSkills();
-    File::remove('vendor/drevops/eddy-tooling/skills');
-    self::writeSkills(['alpha' => ['SKILL.md' => "alpha 2\n"], 'beta' => self::SKILLS['beta']]);
-    $this->mockFunction('rmdir', static fn(string $path): bool => str_contains($path, '.claude/skills') ? FALSE : \rmdir($path), self::NAMESPACE);
-
-    $this->runMain(1);
-
-    $this->assertDirectoryExists('.claude/skills/.alpha.eddy-tooling-old');
-
-    $this->mockRestore('rmdir', self::NAMESPACE);
-
-    $this->assertSame('', $this->runMain(0), 'The next run removes the retired copy without a message.');
-    $this->assertDirectoryDoesNotExist('.claude/skills/.alpha.eddy-tooling-old');
-    $this->assertSame("alpha 2\n", File::read('.claude/skills/alpha/SKILL.md'));
-  }
-
-  public function testSkillLeftoverRemovalFailure(): void {
-    $this->installWithSkills();
-    File::dump('.claude/skills/.alpha.eddy-tooling-new/SKILL.md', "partial\n");
-    $this->mockFunction('rmdir', static fn(string $path): bool => str_contains($path, '.claude/skills') ? FALSE : \rmdir($path), self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString('[FAIL] Unable to remove .claude/skills/.alpha.eddy-tooling-new.', $output);
-  }
-
-  #[DataProvider('dataProviderSkillUnreadableDirectory')]
-  public function testSkillUnreadableDirectory(string $path, string $expected_message): void {
-    File::mkdir('.claude', 0755);
-    $this->mockComposer(skills: self::SKILLS);
-    $this->mockFunction('scandir', static fn(string $dir): array|false => $dir === $path ? FALSE : \scandir($dir), self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString($expected_message, $output);
-    $this->assertDirectoryDoesNotExist('.claude/skills/alpha', 'An unreadable package installs no skill.');
-  }
-
-  public static function dataProviderSkillUnreadableDirectory(): \Iterator {
-    yield 'skills directory' => ['vendor/drevops/eddy-tooling/skills', '[FAIL] Unable to read vendor/drevops/eddy-tooling/skills.'];
-    yield 'skill subdirectory' => ['vendor/drevops/eddy-tooling/skills/alpha/references/', '[FAIL] Unable to read vendor/drevops/eddy-tooling/skills/alpha/references/.'];
-  }
-
-  #[DataProvider('dataProviderSkillRemovalFailure')]
-  public function testSkillRemovalFailure(array $skills, string $expected_path): void {
-    $this->installWithSkills();
-    File::remove('vendor/drevops/eddy-tooling/skills');
-    self::writeSkills($skills);
-
-    $this->mockFunction('rmdir', static fn(string $path): bool => str_contains($path, '.claude/skills') ? FALSE : \rmdir($path), self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString(sprintf('[FAIL] Unable to remove %s.', $expected_path), $output);
-  }
-
-  public static function dataProviderSkillRemovalFailure(): \Iterator {
-    yield 'changed skill' => [['alpha' => ['SKILL.md' => "alpha 2\n"], 'beta' => self::SKILLS['beta']], '.claude/skills/alpha'];
-    yield 'dropped skill' => [['alpha' => self::SKILLS['alpha']], '.claude/skills/beta'];
   }
 
   #[DataProvider('dataProviderInstalledVersion')]
@@ -860,38 +627,6 @@ final class ToolingInstallerTest extends UnitTestCase {
   }
 
   /**
-   * Write the skills that the installed package ships.
-   *
-   * @param array<string, array<string, string>> $skills
-   *   The files of each skill, keyed by the skill name and then by the path in
-   *   the skill.
-   */
-  protected static function writeSkills(array $skills): void {
-    foreach ($skills as $name => $files) {
-      foreach ($files as $path => $content) {
-        File::dump('vendor/drevops/eddy-tooling/skills/' . $name . '/' . $path, $content);
-      }
-    }
-  }
-
-  /**
-   * Install the package with skills, into a project with a '.claude/'.
-   *
-   * @param array<string, array<string, string>> $skills
-   *   The files of each skill, keyed by the skill name and then by the path in
-   *   the skill.
-   *
-   * @return string
-   *   The output of the install.
-   */
-  protected function installWithSkills(array $skills = self::SKILLS): string {
-    File::mkdir('.claude', 0755);
-    $this->mockComposer(skills: $skills);
-
-    return $this->runMain(0);
-  }
-
-  /**
    * Mock the Composer run.
    *
    * @param int $exit_code
@@ -905,12 +640,9 @@ final class ToolingInstallerTest extends UnitTestCase {
    * @param string|null $installed
    *   The content of 'vendor/composer/installed.json' that Composer writes, or
    *   NULL to write none.
-   * @param array<string, array<string, string>> $skills
-   *   The files of each skill that the installed package ships, keyed by the
-   *   skill name and then by the path in the skill.
    */
-  protected function mockComposer(int $exit_code = 0, string $output = '', array $bins = self::BINS, array $watched_paths = [], ?string $installed = self::INSTALLED, array $skills = []): void {
-    $this->mockFunction('passthru', function (string $command, mixed &...$args) use ($exit_code, $output, $bins, $watched_paths, $installed, $skills): null {
+  protected function mockComposer(int $exit_code = 0, string $output = '', array $bins = self::BINS, array $watched_paths = [], ?string $installed = self::INSTALLED): void {
+    $this->mockFunction('passthru', function (string $command, mixed &...$args) use ($exit_code, $output, $bins, $watched_paths, $installed): null {
       // The installer passes the manifest to Composer in the COMPOSER
       // variable, so the command is recorded with it as a prefix.
       $this->commands[] = sprintf('COMPOSER=%s %s', escapeshellarg((string) getenv('COMPOSER')), $command);
@@ -930,8 +662,6 @@ final class ToolingInstallerTest extends UnitTestCase {
         if ($installed !== NULL) {
           File::dump('vendor/composer/installed.json', $installed);
         }
-
-        self::writeSkills($skills);
       }
 
       echo $output;

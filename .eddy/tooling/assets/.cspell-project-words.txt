@@ -54,7 +54,6 @@ myextension
 nohup
 normalise
 noscript
-onlydir
 palantirnet
 pcov
 phpcbf

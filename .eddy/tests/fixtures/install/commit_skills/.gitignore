@@ -1,6 +1,0 @@
-@@ -10,3 +10,5 @@
- !.claude
- .claude/*
- !.claude/settings.json
-+# The skills that the tooling installs carry a '.gitignore' of their own.
-+!.claude/skills/

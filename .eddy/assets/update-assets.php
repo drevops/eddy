@@ -244,10 +244,6 @@ press "\r"
 expect "Keep AI agent files"
 press "\r"
 
-# Confirm: Commit agent skills - accept the default "No".
-expect "Commit agent skills"
-press "\r"
-
 # Confirm: Configure the GitHub repository - "Yes". The stub GitHub API
 # answers for a repository that exists, so the creation questions don't show.
 expect "Configure the GitHub repository"

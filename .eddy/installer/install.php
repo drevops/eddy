@@ -273,13 +273,6 @@ function main(array $argv): int {
       description: 'AGENTS.md, CLAUDE.md and .claude/settings.json tell AI coding agents, such as Claude Code, how to build, check and update the project.',
     )
     ->confirm(
-      'commit_skills',
-      'Commit agent skills',
-      default: FALSE,
-      description: 'The tooling installs its skills into .claude/skills and keeps them out of git. Answer yes to commit your own skills there, and the ones you eject from the tooling to change them.',
-    )
-    ->when(static fn(array $answers): bool => $answers['agents'] === TRUE)
-    ->confirm(
       'github',
       'Configure the GitHub repository',
       default: FALSE,
@@ -493,8 +486,8 @@ function machine_name_error(string $machine_name): ?string {
  *   The settings that the steps of 'install_steps()' take: 'name',
  *   'machine_name', 'type', 'drupal_versions', 'command_wrapper',
  *   'tools_remove', 'renovate_automerge', 'remove_examples',
- *   'remove_devcontainer', 'remove_agents', 'commit_skills', 'remove_self',
- *   'branches' and 'repository'.
+ *   'remove_devcontainer', 'remove_agents', 'remove_self', 'branches' and
+ *   'repository'.
  */
 function install_settings(array $answers, array $branches, ?string $repository): array {
   return [
@@ -512,8 +505,6 @@ function install_settings(array $answers, array $branches, ?string $repository):
     'remove_devcontainer' => !$answers['devcontainer'],
     // The prompt asks whether to keep the agent files.
     'remove_agents' => !$answers['agents'],
-    // A project without agent files skips the prompt, which answers NULL.
-    'commit_skills' => ($answers['commit_skills'] ?? FALSE) === TRUE,
     'remove_self' => (bool) $answers['remove_self'],
     'branches' => $branches,
     // A configured GitHub repository is the one the badges name.
@@ -736,9 +727,6 @@ Environment variables (to pre-fill prompts):
   INSTALL_AGENTS          Keep AI agent files (AGENTS.md, CLAUDE.md and
                           .claude/settings.json): true or false. They are kept
                           by default.
-  INSTALL_COMMIT_SKILLS   Commit agent skills in .claude/skills: true or false.
-                          Defaults to false. Read only when the agent files
-                          are kept.
   INSTALL_GITHUB          Configure the GitHub repository: true or false.
                           Defaults to false. Read only when EDDY_GITHUB_TOKEN
                           is set.
@@ -832,10 +820,8 @@ function print_version(): void {
  *   Whether Renovate merges its updates automatically.
  * @param bool $remove_agents
  *   Whether to remove the agent files.
- * @param bool $commit_skills
- *   Whether git tracks the agent skills in '.claude/skills'.
  */
-function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE, bool $commit_skills = FALSE): void {
+function process(string $extension_name, string $extension_machine_name, string $extension_type, array $drupal_versions, array $command_wrapper, array $tools_remove, bool $remove_examples, bool $remove_self, array $branches = [], ?string $repository = NULL, bool $remove_devcontainer = TRUE, bool $renovate_automerge = TRUE, bool $remove_agents = FALSE): void {
   // Validate required values.
   if ($extension_name === '') {
     throw new \Exception('Name is required.');
@@ -881,7 +867,6 @@ function process(string $extension_name, string $extension_machine_name, string 
     'remove_examples' => $remove_examples,
     'remove_devcontainer' => $remove_devcontainer,
     'remove_agents' => $remove_agents,
-    'commit_skills' => $commit_skills,
     'remove_self' => $remove_self,
     'branches' => $branches,
     'repository' => $repository,
@@ -925,18 +910,11 @@ function install_steps(): array {
  *   The settings that 'install_settings()' builds.
  *
  * @return string
- *   Whether the project has the agent files, and whether git tracks its
- *   skills.
+ *   Whether the project has the agent files.
  */
 function install_agents(array $settings): string {
-  $commit_skills = !$settings['remove_agents'] && ($settings['commit_skills'] ?? FALSE);
-
-  if (!$commit_skills) {
-    remove_tokens_with_content('DEV_COMMIT_SKILLS');
-  }
-
   if (!$settings['remove_agents']) {
-    return $commit_skills ? 'Kept the agent files and committed skills' : 'Kept the agent files';
+    return 'Kept the agent files';
   }
 
   @unlink('AGENTS.md');
@@ -1670,11 +1648,6 @@ function process_internal(string $extension_name, string $extension_machine_name
     replace_string_content('YourNamespace/your_extension', $repository_token);
   }
 
-  // Protect the update skill URL from bulk replacements.
-  $update_skill_url = 'https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md';
-  $update_skill_url_token = '__UPDATE_SKILL_URL__';
-  replace_string_content($update_skill_url, $update_skill_url_token);
-
   replace_string_content('YourNamespace', $extension_machine_name);
   replace_string_content('yournamespace', $extension_machine_name);
   replace_string_content('alexskrypnyk', $extension_machine_name);
@@ -1702,9 +1675,6 @@ function process_internal(string $extension_name, string $extension_machine_name
     replace_string_content($repository_token, $repository);
   }
 
-  // Restore the update skill URL.
-  replace_string_content($update_skill_url_token, $update_skill_url);
-
   remove_string_content('# Uncomment the lines below in your project.');
   uncomment_line('.gitattributes', 'AGENTS.md');
   uncomment_line('.gitattributes', 'CLAUDE.md');
@@ -1726,7 +1696,6 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', '.stylelintrc.js');
   uncomment_line('.gitattributes', '.twig-cs-fixer.php');
   uncomment_line('.gitattributes', 'Makefile');
-  uncomment_line('.gitattributes', 'THREAT-MODEL.md');
   uncomment_line('.gitattributes', 'composer.dev.json');
   uncomment_line('.gitattributes', 'jest.config.js');
   uncomment_line('.gitattributes', 'patches');

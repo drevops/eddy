@@ -12,7 +12,6 @@
 !.claude
 .claude/*
 !.claude/settings.json
-#;< DEV_COMMIT_SKILLS
-# The skills that the tooling installs carry a '.gitignore' of their own.
+#;< META
 !.claude/skills/
-#;> DEV_COMMIT_SKILLS
+#;> META

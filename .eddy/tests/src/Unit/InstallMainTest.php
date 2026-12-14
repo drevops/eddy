@@ -223,12 +223,6 @@ final class InstallMainTest extends UnitTestCase {
       [],
       ['Kept the agent files'],
     ];
-    yield 'committed skills' => [
-      ['commit_skills' => 'true'],
-      ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
-      [],
-      ['Kept the agent files and committed skills'],
-    ];
     yield 'no agent files' => [
       ['agents' => 'false'],
       ['acme_widgets.info.yml'],
@@ -332,7 +326,7 @@ final class InstallMainTest extends UnitTestCase {
 
     // 'remove_self' stays answered, so the repository copy is kept.
     yield 'every prompt but remove_self' => [
-      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'agents', 'commit_skills', 'proceed'],
+      ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'agents', 'proceed'],
       ['my_extension.info.yml', 'my_extension.module', 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
       ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
       ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'Kept the agent files', 'My Extension (my_extension) is ready.'],
@@ -380,7 +374,6 @@ final class InstallMainTest extends UnitTestCase {
       'examples' => 'false',
       'devcontainer' => 'false',
       'agents' => 'true',
-      'commit_skills' => 'false',
       'remove_self' => 'false',
       'proceed' => 'true',
     ];

@@ -8,9 +8,6 @@
  * - Writes each named file to the project root as 'eddy-assemble' renders it
  *   for the extension. 'eddy-assemble' then copies the project's file into
  *   the build in place of the tooling's.
- * - Takes over each named skill in '.claude/skills/': removes the record of a
- *   copy that 'scripts/eddy-tooling' wrote, or copies the skill when the
- *   project has none. 'scripts/eddy-tooling' then leaves the copy alone.
  * - Lists the files of the tooling when no file is named.
  * - Fails for a file that the tooling does not ship and for a file that the
  *   project already has, before it writes any file.
@@ -22,28 +19,24 @@ namespace DrevOps\Eddy\Tooling;
 
 require_once __DIR__ . '/helpers.php';
 
-$files = array_values(array_unique(array_map(static fn(string $file): string => rtrim($file, '/'), array_slice($argv ?? [], 1))));
+$files = array_values(array_unique(array_slice($argv ?? [], 1)));
 $assets = asset_files(assets_dir());
-$skills = skill_paths(skills_dir());
-$shipped = [...$assets, ...$skills];
 
 if ($files === []) {
   INFO('Usage: vendor/bin/eddy-eject <file> [<file> ...]');
-  INFO('Files of the tooling: %s.', implode(', ', $shipped));
+  INFO('Files of the tooling: %s.', implode(', ', $assets));
   quit(0);
 }
 
 TASK('Ejecting %s.', implode(', ', $files));
 
-$unknown = array_diff($files, $shipped);
+$unknown = array_diff($files, $assets);
 
 if ($unknown !== []) {
-  FAIL('The tooling does not ship %s. Files of the tooling: %s.', implode(', ', $unknown), implode(', ', $shipped));
+  FAIL('The tooling does not ship %s. Files of the tooling: %s.', implode(', ', $unknown), implode(', ', $assets));
 }
 
-// A skill copy that 'scripts/eddy-tooling' wrote is the tooling's, so
-// ejecting it hands the copy over to the project.
-$existing = array_filter($files, static fn(string $file): bool => file_exists($file) && !(in_array($file, $skills, TRUE) && is_tooling_skill_copy($file)));
+$existing = array_filter($files, file_exists(...));
 
 if ($existing !== []) {
   FAIL('The project already has %s. Remove it to eject the tooling copy.', implode(', ', $existing));
@@ -52,26 +45,7 @@ if ($existing !== []) {
 $extension_info = extension_info();
 
 foreach ($files as $file) {
-  if (!in_array($file, $skills, TRUE)) {
-    file_write_or_fail($file, render_tool_config($file, file_read_or_fail(assets_dir() . '/' . $file), $extension_info['type'], $extension_info['name']));
-
-    continue;
-  }
-
-  if (!file_exists($file)) {
-    copy_dir(skills_dir() . '/' . basename($file), $file);
-
-    continue;
-  }
-
-  if (!@unlink($file . '/' . SKILL_RECORD)) {
-    FAIL('Unable to remove %s.', $file . '/' . SKILL_RECORD);
-  }
+  file_write_or_fail($file, render_tool_config($file, file_read_or_fail(assets_dir() . '/' . $file), $extension_info['type'], $extension_info['name']));
 }
 
-if (array_diff($files, $skills) === []) {
-  PASS('Ejected %s. The tooling no longer replaces the copies.', implode(', ', $files));
-}
-else {
-  PASS('Ejected %s. Commit the files, then run assemble to use them in the build.', implode(', ', $files));
-}
+PASS('Ejected %s. Commit the files, then run assemble to use them in the build.', implode(', ', $files));

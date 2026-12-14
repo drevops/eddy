@@ -177,7 +177,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_EXAMPLES' => ['INSTALL_EXAMPLES'];
     yield 'INSTALL_DEVCONTAINER' => ['INSTALL_DEVCONTAINER'];
     yield 'INSTALL_AGENTS' => ['INSTALL_AGENTS'];
-    yield 'INSTALL_COMMIT_SKILLS' => ['INSTALL_COMMIT_SKILLS'];
     yield 'INSTALL_REMOVE_SELF' => ['INSTALL_REMOVE_SELF'];
     yield 'INSTALL_PROCEED' => ['INSTALL_PROCEED'];
     yield 'INSTALL_BRANCHES' => ['INSTALL_BRANCHES'];
