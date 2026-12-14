@@ -324,11 +324,12 @@ final class UpdateAssetsMainTest extends UnitTestCase {
    *   The start step and the stop step.
    */
   protected static function stubSteps(): array {
-    $router = escapeshellarg(self::rootDir() . '/.eddy/assets/github-api-stub.php');
+    // The generator names the router by its __DIR__, with native separators.
+    $router = self::shellQuote(self::rootDir() . DIRECTORY_SEPARATOR . '.eddy' . DIRECTORY_SEPARATOR . 'assets/github-api-stub.php');
 
     return [
       sprintf('run: (php -S 127.0.0.1:8971 %s > /dev/null 2>&1 &) && sleep 1', $router),
-      sprintf('run: pkill -f %s || true', escapeshellarg('127.0.0.1:8971')),
+      sprintf('run: pkill -f %s || true', self::shellQuote('127.0.0.1:8971')),
     ];
   }
 
