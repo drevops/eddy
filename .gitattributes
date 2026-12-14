@@ -41,6 +41,7 @@
 #;< DEV_MAKEFILE
 # Makefile           export-ignore
 #;> DEV_MAKEFILE
+# THREAT-MODEL.md    export-ignore
 # composer.dev.json  export-ignore
 #;< DEV_JEST
 # jest.config.js     export-ignore
