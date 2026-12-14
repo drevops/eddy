@@ -2110,7 +2110,7 @@ function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $c
     )
     ->when($creating)
     ->children()
-    ->select('github_visibility', 'Visibility', options: ['public' => 'Public', 'private' => 'Private'], default: 'public')
+    ->select('github_visibility', 'Visibility', options: ['public' => 'Public', 'private' => 'Private'], default: 'public', description: 'A private repository skips secret scanning, private vulnerability reporting and the code scanning check, which need a paid plan there.')
     ->when(static fn(array $answers): bool => $creating($answers) && $answers['github_create'] === TRUE)
     ->end()
     ->multiselect(
@@ -2119,6 +2119,7 @@ function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $c
       options: github_settings_options(),
       default: array_keys(github_settings_options()),
       description: 'Each setting reads the repository first and changes only what differs.',
+      hints: github_settings_hints(),
     )
     ->when($enabled)
     ->confirm(
@@ -2145,6 +2146,24 @@ function github_settings_options(): array {
     'release_environment' => 'Release environment',
     'tag_ruleset' => 'Tag ruleset',
     'branch_ruleset' => 'Default branch ruleset with required checks',
+  ];
+}
+
+/**
+ * Describe what each setting of the GitHub repository setup applies.
+ *
+ * @return array<string, string>
+ *   Map of setting to its hint.
+ */
+function github_settings_hints(): array {
+  return [
+    'general' => 'Squash and rebase merges, auto-merge, branch deletion after a merge, and no wiki, projects or discussions.',
+    'labels' => '12 labels for pull request triage, such as AUTOMERGE and Needs review.',
+    'security' => 'Secret scanning with push protection, Dependabot alerts, private vulnerability reporting and a read-only workflow token.',
+    'immutable_releases' => 'Locks the tag and the assets of every published release.',
+    'release_environment' => 'Makes each version tag wait for your approval before it deploys.',
+    'tag_ruleset' => 'Lets only the maintain and admin roles create, move or delete a tag.',
+    'branch_ruleset' => 'Blocks deleting and force-pushing the default branch, and requires the CI checks of your workflows.',
   ];
 }
 

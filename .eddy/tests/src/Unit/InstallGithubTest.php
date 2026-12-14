@@ -41,6 +41,7 @@ use function github_required_checks;
 use function github_response;
 use function github_role_actor;
 use function github_settings;
+use function github_settings_hints;
 use function github_settings_options;
 use function github_tag_ruleset;
 use function workflow_branches_match;
@@ -377,6 +378,7 @@ final class InstallGithubTest extends UnitTestCase {
 
   public function testSettingsOptions(): void {
     $this->assertSame(['general', 'labels', 'security', 'immutable_releases', 'release_environment', 'tag_ruleset', 'branch_ruleset'], array_keys(github_settings_options()));
+    $this->assertSame(array_keys(github_settings_options()), array_keys(github_settings_hints()), 'Every setting has 1 hint, in the order of the options.');
   }
 
   /**
