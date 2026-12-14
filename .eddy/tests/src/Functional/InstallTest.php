@@ -179,6 +179,12 @@ final class InstallTest extends FunctionalTestCase {
       ],
     ];
 
+    yield 'commit_skills' => [
+      [
+        'commit_skills' => 'true',
+      ],
+    ];
+
     yield 'branches' => [
       [
         'branches' => '2.x,3.x',
@@ -587,6 +593,7 @@ final class InstallTest extends FunctionalTestCase {
       'examples' => 'false',
       'devcontainer' => 'false',
       'agents' => 'true',
+      'commit_skills' => 'false',
       'remove_self' => 'true',
       'proceed' => 'true',
     ];

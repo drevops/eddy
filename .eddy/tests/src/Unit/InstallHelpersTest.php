@@ -177,6 +177,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_EXAMPLES' => ['INSTALL_EXAMPLES'];
     yield 'INSTALL_DEVCONTAINER' => ['INSTALL_DEVCONTAINER'];
     yield 'INSTALL_AGENTS' => ['INSTALL_AGENTS'];
+    yield 'INSTALL_COMMIT_SKILLS' => ['INSTALL_COMMIT_SKILLS'];
     yield 'INSTALL_REMOVE_SELF' => ['INSTALL_REMOVE_SELF'];
     yield 'INSTALL_PROCEED' => ['INSTALL_PROCEED'];
     yield 'INSTALL_BRANCHES' => ['INSTALL_BRANCHES'];
@@ -2307,8 +2308,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'chromedriver' => ['.chromedriver', TRUE, TRUE];
     yield 'composer lock' => ['composer.lock', FALSE, TRUE];
     yield 'claude local settings' => ['.claude/settings.local.json', FALSE, TRUE];
-    yield 'update skill' => ['.claude/skills/update-consumer-eddy', TRUE, TRUE];
-    yield 'project page skill' => ['.claude/skills/convert-drupal-project-page', TRUE, TRUE];
     yield 'claude directory' => ['.claude', TRUE, FALSE];
     yield 'claude settings' => ['.claude/settings.json', FALSE, FALSE];
     yield 'claude skills' => ['.claude/skills', TRUE, FALSE];

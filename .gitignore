@@ -12,8 +12,7 @@
 !.claude
 .claude/*
 !.claude/settings.json
-#;< META
+#;< DEV_COMMIT_SKILLS
+# The skills that the tooling installs carry a '.gitignore' of their own.
 !.claude/skills/
-.claude/skills/update-consumer-eddy/
-.claude/skills/convert-drupal-project-page/
-#;> META
+#;> DEV_COMMIT_SKILLS
