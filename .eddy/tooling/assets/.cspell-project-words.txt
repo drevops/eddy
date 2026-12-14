@@ -26,6 +26,7 @@ dealerdirect
 devpod
 docblocks
 drevops
+drupalorg
 drupaltest
 drush
 endcode
@@ -53,6 +54,7 @@ myextension
 nohup
 normalise
 noscript
+onlydir
 palantirnet
 pcov
 phpcbf
