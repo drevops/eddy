@@ -92,6 +92,31 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->assertSame('', $this->processGet()->getOutput(), 'The recorded release is current, so the next run prints nothing.');
   }
 
+  #[Group('posix')]
+  public function testRecordsNewestReleaseAfterRecordFailure(): void {
+    self::composerHomeWrite('1.0.0', FALSE);
+
+    chmod(self::$sut . '/scripts', 0555);
+
+    try {
+      $this->runInstaller();
+    }
+    finally {
+      chmod(self::$sut . '/scripts', 0755);
+    }
+
+    $this->assertProcessFailed();
+    $this->assertProcessOutputContains('[ OK ] Installed drevops/eddy-tooling 1.0.0.');
+    $this->assertProcessOutputContains('[FAIL] Unable to record the installed release of drevops/eddy-tooling in scripts/.eddy-tooling-version.');
+    $this->assertFileDoesNotExist(self::$sut . '/scripts/.eddy-tooling-version');
+
+    $this->runInstaller();
+    $this->assertProcessSuccessful();
+    $this->assertProcessOutputContains('[INFO] Installing the newest release of drevops/eddy-tooling.');
+    $this->assertProcessOutputContains('[ OK ] Recorded ~1.0.0 in scripts/.eddy-tooling-version. Commit it to keep this release.');
+    $this->assertStringEqualsFile(self::$sut . '/scripts/.eddy-tooling-version', "~1.0.0\n");
+  }
+
   public function testPatches(): void {
     // The patch plugin comes from Packagist.
     self::composerHomeWrite('1.0.0', TRUE);
