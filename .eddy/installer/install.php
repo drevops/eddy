@@ -35,6 +35,8 @@
  *   'INSTALL_TEMPLATE_ARCHIVE' must match.
  * - INSTALL_DOWNLOADED: Set to '1' by an installer that downloaded the
  *   template, for the installer of the template, which then draws no intro.
+ * - INSTALL_BOOTSTRAP: Set by an installer that downloaded the template to its
+ *   own path in the template directory, which a first commit leaves out.
  *
  * Usage, from the root of a copy of the template:
  * @code
@@ -2596,6 +2598,12 @@ function github_configure(array $settings, ?\Closure $request = NULL): array {
     // repository exists.
     $branch = github_initial_branch();
 
+    // An empty repository that was deleted after the questions asks no
+    // visibility, so nothing decides the visibility of a new one.
+    if ($state === NULL && $settings['visibility'] === NULL) {
+      throw new \Exception(sprintf('GitHub repository %s no longer exists. Answer the questions again to choose the visibility of a new one.', $repository));
+    }
+
     if ($state === NULL) {
       $lines[] = 'Repository: ' . github_create_repository($request, $repository, $settings['visibility'] === 'private');
     }
@@ -2737,21 +2745,29 @@ function github_repository_empty(\Closure $request, string $repository): bool {
 }
 
 /**
- * Read the path of the running installer within the current directory.
+ * Read the paths of the installers within the current directory.
  *
  * @return list<string>
- *   The path relative to the current directory, or an empty list when the
- *   installer runs from elsewhere.
+ *   The path of the running installer relative to the current directory, when
+ *   it runs from there, and the downloaded installer in 'INSTALL_BOOTSTRAP'
+ *   that ran it.
  */
 function github_installer_path(): array {
   $file = realpath(__FILE__);
   $cwd = realpath((string) getcwd());
+  $paths = [];
 
-  if ($file === FALSE || $cwd === FALSE || !str_starts_with($file, $cwd . DIRECTORY_SEPARATOR)) {
-    return [];
+  if ($file !== FALSE && $cwd !== FALSE && str_starts_with($file, $cwd . DIRECTORY_SEPARATOR)) {
+    $paths[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen($cwd) + 1));
   }
 
-  return [str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen($cwd) + 1))];
+  $bootstrap = trim((string) getenv('INSTALL_BOOTSTRAP'));
+
+  if ($bootstrap !== '') {
+    $paths[] = $bootstrap;
+  }
+
+  return array_values(array_unique($paths));
 }
 
 /**
@@ -2940,6 +2956,8 @@ function github_push(string $repository, string $branch): string {
     $excluded = [...RELEASE_CHECKSUM_FILES, ...github_installer_path()];
     $excludes = array_map(static fn(string $file): string => ':(exclude)' . $file, $excluded);
     github_git(['add', '--all', '--', '.', ...$excludes]);
+    // A file staged before the setup stays in the index through 'add'.
+    github_git(['rm', '-r', '--cached', '--quiet', '--ignore-unmatch', '--', ...$excluded]);
 
     // The update skill reads the release of the project from this message.
     $version = template_version(TEMPLATE_VERSION);
@@ -2955,6 +2973,9 @@ function github_push(string $repository, string $branch): string {
   if (github_git(['remote', 'get-url', 'origin'], FALSE)[0] !== 0) {
     github_git(['remote', 'add', 'origin', github_git_url() . '/' . $repository . '.git']);
   }
+
+  // A 'url.<base>.insteadOf' rule can send the push of a new remote elsewhere.
+  github_check_origin($repository);
 
   // The token goes through the environment, so it appears in no command line
   // and no git config file.
@@ -3601,6 +3622,20 @@ function github_required_checks(bool $private, string $default_branch): array {
       continue;
     }
 
+    // A trigger written as an inline mapping holds filters that this reader
+    // doesn't parse, so its checks can't be shown to run.
+    if (!in_array(workflow_event_value($content, 'pull_request'), ['', '{}', 'null', '~'], TRUE)) {
+      continue;
+    }
+
+    // A check reports on the head of a pull request only when the workflow
+    // runs on both its opening and every push to it.
+    $types = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request', 'types'));
+
+    if ($types !== [] && array_diff(['opened', 'synchronize'], $types) !== []) {
+      continue;
+    }
+
     $checks = [...$checks, ...workflow_check_names($content)];
   }
 
@@ -3848,6 +3883,46 @@ function workflow_has_pull_request_trigger(string $content): bool {
   }
 
   return FALSE;
+}
+
+/**
+ * Read the value written after an event key of the top-level 'on' key.
+ *
+ * @param string $content
+ *   The workflow YAML.
+ * @param string $event
+ *   The event, such as 'pull_request'.
+ *
+ * @return string
+ *   The text after '<event>:' on its own line, the inline 'on' mapping when
+ *   'on' holds one, or an empty string for a block value, a list item or an
+ *   event that isn't there.
+ */
+function workflow_event_value(string $content, string $event): string {
+  $in_on = FALSE;
+
+  foreach (preg_split('/\R/', $content) ?: [] as $line) {
+    if (trim($line) === '' || str_starts_with(trim($line), '#')) {
+      continue;
+    }
+
+    if (!str_starts_with($line, ' ')) {
+      $in_on = preg_match('/^[\'"]?on[\'"]?:\s*(.*)$/', $line, $matches) === 1;
+      $value = $in_on ? trim((string) preg_replace('/(^|\s)#.*$/', '', $matches[1])) : '';
+
+      if (str_starts_with($value, '{')) {
+        return $value;
+      }
+
+      continue;
+    }
+
+    if ($in_on && preg_match('/^  ' . preg_quote($event, '/') . ':\s*(.*)$/', $line, $matches) === 1) {
+      return trim((string) preg_replace('/(^|\s)#.*$/', '', $matches[1]));
+    }
+  }
+
+  return '';
 }
 
 /**
@@ -4382,7 +4457,7 @@ function install_from_archive(string $dir, string $installer, array $args): int 
   // run that fails at any point restores it.
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
-    $exit_code = run_installer($dir, $args);
+    $exit_code = run_installer($dir, $args, dirname((string) realpath($installer)) === realpath($dir) ? basename($installer) : '');
   }
   catch (\Exception $exception) {
     restore_directory($dir, $entries, $installer, $installer_content);
@@ -4550,6 +4625,10 @@ function move_entries(string $src, string $dst): void {
  *   The template directory.
  * @param array<int, string> $args
  *   The arguments for the installer.
+ * @param string $bootstrap
+ *   The path of the downloaded installer that runs this one, relative to the
+ *   template directory, or an empty string for none. 'INSTALL_BOOTSTRAP'
+ *   carries it, so a first commit leaves it out.
  *
  * @return int
  *   The exit code of the installer.
@@ -4557,7 +4636,7 @@ function move_entries(string $src, string $dst): void {
  * @throws \Exception
  *   When the directory holds no installer.
  */
-function run_installer(string $dir, array $args): int {
+function run_installer(string $dir, array $args, string $bootstrap = ''): int {
   if (!is_file($dir . DIRECTORY_SEPARATOR . TEMPLATE_INSTALLER)) {
     throw new \Exception(sprintf('The template in %s holds no %s.', $dir, TEMPLATE_INSTALLER));
   }
@@ -4565,7 +4644,9 @@ function run_installer(string $dir, array $args): int {
   // An 'env' array for 'proc_open()' drops the variables set to an empty
   // string, which are answers too, so the installer inherits the environment.
   $downloaded = getenv('INSTALL_DOWNLOADED');
+  $previous_bootstrap = getenv('INSTALL_BOOTSTRAP');
   putenv('INSTALL_DOWNLOADED=1');
+  putenv($bootstrap === '' ? 'INSTALL_BOOTSTRAP' : 'INSTALL_BOOTSTRAP=' . $bootstrap);
 
   // 'echo' writes past the STDOUT and STDERR streams, which stay at position
   // 0, and proc_open() moves the offset of a file to that position. A child
@@ -4575,6 +4656,7 @@ function run_installer(string $dir, array $args): int {
 
   $process = proc_open([PHP_BINARY, TEMPLATE_INSTALLER, ...$args], [STDIN, STDOUT, STDERR], $pipes, $dir);
   putenv($downloaded === FALSE ? 'INSTALL_DOWNLOADED' : 'INSTALL_DOWNLOADED=' . $downloaded);
+  putenv($previous_bootstrap === FALSE ? 'INSTALL_BOOTSTRAP' : 'INSTALL_BOOTSTRAP=' . $previous_bootstrap);
 
   if ($process === FALSE) {
     // @codeCoverageIgnoreStart

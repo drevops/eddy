@@ -47,12 +47,13 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 ### S1 Installer and template download
 - paths: `.eddy/installer/**`, `.eddy/docs/scripts/stamp-installer.mjs`, `.eddy/docs/src/installer.js`, `.gitattributes`
 - reached by: P1, P5
-- input: the downloaded archive (the stamped `TEMPLATE_ARCHIVE_URL`, the GitHub archive of the version, or `INSTALL_TEMPLATE_ARCHIVE`), `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `SHA256SUMS` and `SHA256SUMS.asc`, the prompt answers and `INSTALL_*` variables, the `origin` remote URL, `EDDY_GITHUB_TOKEN`, and the GitHub API responses of the repository setup.
+- input: the downloaded archive (the stamped `TEMPLATE_ARCHIVE_URL`, the GitHub archive of the version, or `INSTALL_TEMPLATE_ARCHIVE`), `INSTALL_TEMPLATE_ARCHIVE_SHA256`, `SHA256SUMS` and `SHA256SUMS.asc`, the prompt answers and `INSTALL_*` variables, the `origin` remote URL, `EDDY_GITHUB_TOKEN`, `INSTALL_BOOTSTRAP`, and the GitHub API responses of the repository setup.
 - invariants:
   - I1 A stamped installer hashes the archive and refuses it unless the hash equals `TEMPLATE_ARCHIVE_SHA256`, before it writes or extracts anything. `INSTALL_TEMPLATE_ARCHIVE` replaces the stamped archive and its checksum: the hash must equal `INSTALL_TEMPLATE_ARCHIVE_SHA256`, and without that variable no hash check runs. Enforced: `.eddy/installer/install.php` `template_archive`, `download_template`.
   - I2 A checksum from the stamp or `INSTALL_TEMPLATE_ARCHIVE_SHA256` must be 64 hex digits, or the install stops. Enforced: `.eddy/installer/install.php` `template_archive_sha256`.
   - I3 An archive with no known checksum prints the "not verified" warning. The release workflow fails when a release installer prints it. Enforced: `.eddy/installer/install.php` `install_from_archive`; `.github/workflows/eddy-release.yml` steps `Check installer` and `Check published installer`.
   - I4 `SHA256SUMS.asc` passes only with a `VALIDSIG` line that names `SIGNING_KEY_FINGERPRINT`. `gpgv` checks it against a keyring that holds only the key fetched by that fingerprint. Enforced: `.eddy/installer/verify-release.php` `verify_release`, `is_signed_by`.
+  - I42 The GitHub setup sends the token to `origin` only after the fetch URL and every push URL of `origin`, as git resolves them, name the configured repository. It checks again after it adds `origin`. Enforced: `.eddy/installer/install.php` `github_check_origin`, called from `github_configure` and `github_push`.
 - sinks: `tar -xzf` into the developer's directory, `proc_open` of the extracted `.eddy/installer/install.php`, rewrites and deletions under the target directory. With `EDDY_GITHUB_TOKEN` set, the GitHub setup and the `github` command send the token to `INSTALL_GITHUB_API_URL` and, through a git `extraheader`, to `INSTALL_GITHUB_URL`. They create a repository (public by default), push the project, and change its settings, rulesets and `release` environment.
 
 ### S2 Installer release pipeline
