@@ -156,10 +156,10 @@
  
  ## Agent skills
  
- The `drevops/eddy-tooling` package ships agent skills, and `scripts/eddy-tooling` copies them into `.claude/skills/` every time it runs, replacing each copy that nobody changed. Each copy holds a `.gitignore` that keeps it out of git. A fresh clone has no copies until the tooling is installed.
+ The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
  
--When a skill below is missing, run `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
-+When a skill below is missing, run `make info` or `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `make eject <file>` or `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+-When `vendor/` has no such file, such as in a fresh clone, run `ahoy info` first, which installs the tooling.
++When `vendor/` has no such file, such as in a fresh clone, run `make info` or `ahoy info` first, which installs the tooling.
  
  ### Updating the scaffold
  
