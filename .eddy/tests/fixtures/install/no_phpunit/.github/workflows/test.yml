@@ -19,7 +19,7 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -282,40 +275,3 @@
+@@ -289,40 +282,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
