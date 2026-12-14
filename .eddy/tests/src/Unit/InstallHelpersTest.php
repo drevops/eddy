@@ -624,6 +624,18 @@ final class InstallHelpersTest extends UnitTestCase {
     }
   }
 
+  public function testCiTestJobsBuildDistinctPairs(): void {
+    $pairs = [];
+
+    foreach (self::ciJobs(['test']) as $job) {
+      $pairs[] = 'Drupal ' . $job['drupal'] . ' on PHP ' . $job['php'];
+    }
+
+    $duplicates = array_keys(array_filter(array_count_values($pairs), static fn(int $count): bool => $count > 1));
+
+    $this->assertSame([], $duplicates, sprintf('test.yml builds the same pair in several test jobs: %s', implode(', ', $duplicates)));
+  }
+
   public function testExtensionTypeSpecsNameTemplateFiles(): void {
     $this->assertSame(['module', 'theme'], array_keys(extension_type_specs()));
 

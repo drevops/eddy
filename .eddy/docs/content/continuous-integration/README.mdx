@@ -45,7 +45,7 @@ Each job caches Composer downloads under a key that changes every month. Builds 
 
 ## The version matrix
 
-CI tests a selection of PHP and Drupal pairs. 10 jobs cover the lowest and highest supported PHP on each Drupal major. On Drupal 11 and 12, they also cover the next minor pre-release and the oldest tested minor:
+CI tests a selection of PHP and Drupal pairs. 9 jobs cover the lowest and highest supported PHP on each Drupal major. On Drupal 11 and 12, they also cover the next minor pre-release and the oldest tested minor:
 
 | Job                                       | PHP   | Drupal    | Role                                              |
 |-------------------------------------------|-------|-----------|---------------------------------------------------|
@@ -56,7 +56,6 @@ CI tests a selection of PHP and Drupal pairs. 10 jobs cover the lowest and highe
 | `Test Drupal 11 legacy, PHP 8.3 min`      | `8.3` | `11.1.0`  | Newest patch of the oldest tested Drupal 11 minor |
 | `Test Drupal 11 canary, PHP 8.5 max`      | `8.5` | `11@beta` | Next Drupal 11 minor pre-release                  |
 | `Test Drupal 12 stable, PHP 8.5 min`      | `8.5` | `12`      | Drupal 12 on the lowest supported PHP             |
-| `Test Drupal 12 stable, PHP 8.5 max`      | `8.5` | `12`      | Drupal 12 on the highest supported PHP            |
 | `Test Drupal 12 legacy, PHP 8.5 min`      | `8.5` | `12.0.0`  | Newest patch of the oldest tested Drupal 12 minor |
 | `Test Drupal 12 canary, PHP 8.5 max`      | `8.5` | `12@beta` | Next Drupal 12 minor pre-release                  |
 
@@ -80,9 +79,7 @@ PHP versions are pinned bounds: each job sets an explicit PHP version. `max` cha
 
 ## Drupal 12
 
-Drupal 12 requires PHP 8.5, so Eddy tests Drupal 12 on PHP 8.5 alone. `Test Drupal 12 stable, PHP 8.5 min` matches `Test Drupal 12 stable, PHP 8.5 max`, so it skips every step and passes. Its check still reports, so a branch protection rule can keep requiring it.
-
-Each `stable` `min` job reads the PHP version of its `max` job from the `php-version-max` key of its matrix entry. The `min` job skips its steps only while the 2 versions match.
+Drupal 12 requires PHP 8.5, so Eddy tests Drupal 12 on PHP 8.5 alone. Its lowest and highest supported PHP are the same, so `Test Drupal 12 stable, PHP 8.5 min` is its only `stable` job. A `max` job joins it when Drupal 12 supports a newer PHP.
 
 The Drupal 12 jobs use the same kinds of values as the Drupal 11 jobs (`12`, `12.0.0` and `12@beta`) and follow Drupal 12's releases on their own:
 
