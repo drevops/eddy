@@ -380,7 +380,7 @@ Then move the project's own CSpell words, when the project's `.cspell.json` hold
 1. List the project's own words: the `words` of `git show HEAD:.cspell.json` that the `words` of the base render's `.cspell.json` don't hold. Without a base, take every word.
 2. Add each of them to `.cspell-project-words.txt` in lowercase, 1 per line. When the release's render has no such file, the tooling supplies it: start the project's copy with `php vendor/bin/eddy-eject .cspell-project-words.txt` after the tooling of the release is installed. When the project already had its own `.cspell-project-words.txt`, an `AA` conflict, keep every word of both sides.
 3. Remove duplicates and sort the lines byte by byte, as `LC_ALL=C sort -u` does. The GitLab CI templates write their `_cspell_updated_project_words.txt` artifact in that order, so the artifact can later replace the file as it is.
-4. Remove the `words` list from `.cspell.json`, so the project keeps 1 word list, and keep the project's other changes there, such as its own `ignorePaths`. When the project keeps its own `.cspell.json`, make it load the words file: add the `project-words` entry of the template's `.cspell.json` to its `dictionaryDefinitions` and `project-words` to its `dictionaries`, unless it holds them already.
+4. When the bullet on the files that the tooling supplies removed the project's `.cspell.json`, leave it removed: the tooling's copy loads the words file. Note the project's other changes to it, such as its own `ignorePaths`, with that bullet's notes, so Step 13 settles them. When the project still holds its own `.cspell.json`, such as one kept in an earlier update, remove the `words` list from it, so the project keeps 1 word list. Then make it load the words file: add the `project-words` entry of the template's `.cspell.json` to its `dictionaryDefinitions` and `project-words` to its `dictionaries`, unless it holds them already.
 
 Stage each file once it is resolved (`git add <file>`), until the listing above prints nothing.
 
@@ -580,7 +580,7 @@ Both lint **warnings** and **errors** must be fixed - warnings are not accepted.
 
 ### Settle the tool configuration overrides
 
-Skip this when Steps 8 and 11 removed no changed file that the tooling supplies. Otherwise the build above ran against the tooling's copies, and the lint and the tests report what the project's changes used to allow. Make the extension pass them before bringing any change back:
+When Steps 8 and 11 removed a changed file that the tooling supplies, the build above ran against the tooling's copies, and the lint and the tests report what the project's changes used to allow. Make the extension pass them before bringing any change back. When the build itself fails on a removed file, such as a `package.json` that held an npm package the build needs, bring that change back first as step 3 describes, then build again:
 
 1. Fix what they report in the extension's code, each kind of fix in a commit of its own. The usual ones are syntax newer than the PHP version that PHPCS checks with PHPCompatibility, such as `new Foo()->bar()` where `(new Foo())->bar()` works on every version; a function newer than that version, such as `array_any()`; Rector's changes, which `ahoy lint-fix` or `make lint-fix` applies; and PHPStan findings, such as an always-true `instanceof` that `treatPhpDocTypesAsCertain: false` was hiding.
 2. For a finding the code has on purpose, such as a test fixture trait that the tests read through reflection, put an inline ignore with the identifier and the reason next to it, in place of the project's config-level ignore: `@phpstan-ignore trait.unused (read through reflection)` for PHPStan, `// phpcs:ignore <Sniff.Name> -- <reason>` for PHPCS.
@@ -594,7 +594,7 @@ Skip this when Steps 8 and 11 removed no changed file that the tooling supplies.
 
 A change that only makes a check stricter than the tooling's, such as a higher PHPStan level, passes without its file, so drop it too. Note each dropped change for the pull request, with the code changes that replaced it or that it needed none.
 
-An override that the project kept in an earlier update isn't part of the merge, so it stays as it is. When the lint or the tests fail inside it, such as a `rector.php` that calls `withSetProviders()`, which the tooling's Rector no longer has, settle it the same way: note what it changes against the tooling's copy in `vendor/drevops/eddy-tooling/assets/`, remove it with `git rm`, run the build, the lint and the tests again, and follow the steps above.
+An override that the project kept in an earlier update isn't part of the merge, so it stays as it is. On every update, whether or not Steps 8 and 11 removed a file, when the lint or the tests fail inside it, such as a `rector.php` that calls `withSetProviders()`, which the tooling's Rector no longer has, settle it the same way: note what it changes against the tooling's copy in `vendor/drevops/eddy-tooling/assets/`, remove it with `git rm`, run the build, the lint and the tests again, and follow the steps above.
 
 Without a wrapper, the pull request's CI is the first to run the lint and the tests against the tooling's copies. Apply the same steps to what it reports.
 
