@@ -1097,11 +1097,12 @@ final class InstallProcessTest extends UnitTestCase {
    * Every 'export-ignore' line of '.gitattributes' ships uncommented.
    */
   public function testProcessUncommentsGitattributes(): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy', 'make'], [], FALSE, FALSE, [], NULL, FALSE);
+    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy', 'makefile'], [], FALSE, FALSE, [], NULL, FALSE);
 
     $gitattributes = File::read(self::$sut . '/.gitattributes');
 
     $this->assertDoesNotMatchRegularExpression('/^#\s*\S+\s+export-ignore$/m', $gitattributes, '.gitattributes ships an export-ignore line that has no uncomment_line() call.');
+    $this->assertMatchesRegularExpression('/^Makefile +export-ignore$/m', $gitattributes, '.gitattributes misses the Makefile entry.');
     $this->assertMatchesRegularExpression('/^THREAT-MODEL\.md +export-ignore$/m', $gitattributes, '.gitattributes misses the THREAT-MODEL.md entry.');
   }
 
