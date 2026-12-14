@@ -5,8 +5,8 @@
 -      CI_IS_SDC_RUNNER: true
  
      steps:
-       - name: Checkout code
-@@ -271,11 +270,6 @@
+       - name: Skip a duplicate leg
+@@ -278,11 +277,6 @@
        - name: Provision site
          if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' }}
          run: vendor/bin/eddy-provision

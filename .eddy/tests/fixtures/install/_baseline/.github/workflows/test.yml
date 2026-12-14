@@ -192,6 +192,13 @@ jobs:
       CI_IS_SDC_RUNNER: true
 
     steps:
+      - name: Skip a duplicate leg
+        if: ${{ env.CI_IS_DUPLICATE_LEG == 'true' }}
+        env:
+          DRUPAL_MAJOR: ${{ matrix.drupal-major }}
+          PHP_VERSION: ${{ matrix.php-version }}
+        run: echo "::notice::PHP ${PHP_VERSION} is both the lowest and the highest PHP version of Drupal ${DRUPAL_MAJOR}, so the max leg runs this build."
+
       - name: Checkout code
         if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' }}
         uses: actions/checkout@__HASH__ # __VERSION__
