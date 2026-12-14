@@ -388,46 +388,21 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 - CSpell runs from the project root
 <!-- #;> DEV_CSPELL -->
 
-## Updating the scaffold
+## Agent skills
 
-When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), fetch the update skill from GitHub into the local `.claude/skills/` directory, then invoke it:
+The `drevops/eddy-tooling` package ships agent skills, and `scripts/eddy-tooling` copies them into `.claude/skills/` every time it runs, replacing each copy that nobody changed. Each copy holds a `.gitignore` that keeps it out of git. A fresh clone has no copies until the tooling is installed.
 
-1. Create the target directory if it does not exist:
+<!-- #;< DEV_COMMAND_WRAPPER -->
+When a skill below is missing, run `make info` or `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `make eject <file>` or `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+<!-- #;> DEV_COMMAND_WRAPPER -->
+<!-- #;< DEV_NO_COMMAND_WRAPPER -->
+When a skill below is missing, run `php scripts/eddy-tooling`, which installs the tooling and copies the skills. To change a skill, run `vendor/bin/eddy-eject` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+<!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
-   ```bash
-   mkdir -p .claude/skills/update-consumer-eddy
-   ```
+### Updating the scaffold
 
-2. Download the skill:
+When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), invoke the `update-consumer-eddy` skill in `.claude/skills/update-consumer-eddy/` and follow its steps.
 
-   ```bash
-   curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md
-   ```
+### Drupal.org project page
 
-3. Invoke the `update-consumer-eddy` skill and follow its steps.
-
-The skill directory is git-ignored - it is fetched on demand and not committed to the project.
-
-## Drupal.org project page
-
-When the user asks to update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), fetch the skill and its converter script from GitHub into the local `.claude/skills/` directory, then invoke it:
-
-1. Create the target directory if it does not exist:
-
-   ```bash
-   mkdir -p .claude/skills/convert-drupal-project-page/scripts
-   ```
-
-2. Download the skill and its converter script:
-
-   ```bash
-   curl -fsSL -o .claude/skills/convert-drupal-project-page/SKILL.md \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/SKILL.md
-   curl -fsSL -o .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
-   ```
-
-3. Invoke the `convert-drupal-project-page` skill and follow its steps. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.
-
-The skill directory is git-ignored - it is fetched on demand and not committed to the project.
+When the user asks to write or update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), invoke the `create-drupalorg-project-page` skill in `.claude/skills/create-drupalorg-project-page/` and follow its steps. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.

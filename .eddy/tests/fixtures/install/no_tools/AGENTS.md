@@ -147,12 +147,19 @@
  - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
  - **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
  
-@@ -140,8 +121,6 @@
+@@ -140,14 +121,12 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `build/site_force_crystal.sqlite`, so `assemble` and `reset` remove it with the build
 -- The PHP and JavaScript quality tools run from within the `build/` directory
 -- CSpell runs from the project root
  
- ## Updating the scaffold
+ ## Agent skills
+ 
+ The `drevops/eddy-tooling` package ships agent skills, and `scripts/eddy-tooling` copies them into `.claude/skills/` every time it runs, replacing each copy that nobody changed. Each copy holds a `.gitignore` that keeps it out of git. A fresh clone has no copies until the tooling is installed.
+ 
+-When a skill below is missing, run `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
++When a skill below is missing, run `make info` or `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `make eject <file>` or `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+ 
+ ### Updating the scaffold
  

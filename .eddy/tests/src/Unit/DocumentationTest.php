@@ -23,8 +23,9 @@ use PHPUnit\Framework\Attributes\Group;
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
  *
- * The upgrade guide repeats the update skill commands from 'AGENTS.md', so
- * either copy can change alone.
+ * The guides fetch the full update skill from the URL that the tooling copy
+ * of the skill fetches, and 'AGENTS.md' and the deployment guide name the
+ * skills that the tooling installs, so either side can change alone.
  *
  * The update skill answers every 'install.php' prompt through a variable and
  * detects every tool it offers, so either can be added to 'install.php' alone.
@@ -166,69 +167,61 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderUpgradeGuideFetchesUpdateSkill')]
-  public function testUpgradeGuideFetchesUpdateSkill(string $line): void {
-    $guide = File::read(self::upgradeGuidePath());
+  #[DataProvider('dataProviderGuideFetchesUpdateSkill')]
+  public function testGuideFetchesUpdateSkill(string $path): void {
+    $url = self::updateSkillUrl();
 
-    // The comparison is line by line, so the list item that holds a command
-    // block can indent it differently.
-    $lines = array_map(trim(...), explode("\n", $guide));
-
-    $this->assertContains($line, $lines, sprintf('The upgrade guide does not fetch the update skill the way AGENTS.md does: `%s` is missing.', $line));
+    $this->assertStringContainsString($url, File::read($path), sprintf('The guide does not fetch the update skill from %s, as the tooling copy of the skill does.', $url));
   }
 
-  public static function dataProviderUpgradeGuideFetchesUpdateSkill(): \Iterator {
-    foreach (self::agentsSectionCommands('Updating the scaffold') as $line) {
-      yield $line => ['line' => $line];
+  public static function dataProviderGuideFetchesUpdateSkill(): \Iterator {
+    yield 'updating guide' => ['path' => self::rootDir() . '/.eddy/docs/content/updating/README.mdx'];
+    yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
+  }
+
+  public function testUpdateSkillUrlNamesFullSkill(): void {
+    $prefix = 'https://raw.githubusercontent.com/drevops/eddy/main/';
+    $url = self::updateSkillUrl();
+
+    $this->assertStringStartsWith($prefix, $url, 'The tooling copy of the update skill must fetch the full skill from the main branch.');
+    $this->assertFileExists(self::rootDir() . '/' . substr($url, strlen($prefix)), 'The tooling copy of the update skill fetches a file that the repository does not hold.');
+  }
+
+  #[DataProvider('dataProviderAgentsNamesToolingSkill')]
+  public function testAgentsNamesToolingSkill(string $name): void {
+    $this->assertStringContainsString('`.claude/skills/' . $name . '/`', File::read(self::rootDir() . '/AGENTS.md'), sprintf('AGENTS.md does not point agents at the %s skill that the tooling installs.', $name));
+  }
+
+  public static function dataProviderAgentsNamesToolingSkill(): \Iterator {
+    foreach (glob(self::toolingDir() . '/skills/*/SKILL.md') ?: [] as $path) {
+      $name = basename(dirname($path));
+
+      yield $name => ['name' => $name];
     }
   }
 
-  #[DataProvider('dataProviderDeploymentGuideFetchesProjectPageSkill')]
-  public function testDeploymentGuideFetchesProjectPageSkill(string $line): void {
+  public function testDeploymentGuideNamesProjectPageSkill(): void {
     $guide = File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx');
 
-    $lines = array_map(trim(...), explode("\n", $guide));
-
-    $this->assertContains($line, $lines, sprintf('The deployment guide does not fetch the project page skill the way AGENTS.md does: `%s` is missing.', $line));
-  }
-
-  public static function dataProviderDeploymentGuideFetchesProjectPageSkill(): \Iterator {
-    foreach (self::agentsSectionCommands('Drupal.org project page') as $line) {
-      yield $line => ['line' => $line];
-    }
+    $this->assertFileExists(self::toolingDir() . '/skills/create-drupalorg-project-page/SKILL.md');
+    $this->assertStringContainsString('`.claude/skills/create-drupalorg-project-page/`', $guide, 'The deployment guide does not name the copy of the project page skill.');
+    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', $guide, 'The deployment guide does not name the project page skill in the package, which a project without agent files reads.');
   }
 
   /**
-   * List the lines of the bash blocks in a section of 'AGENTS.md'.
+   * Read the URL that the tooling copy of the update skill fetches.
    *
-   * @return list<string>
-   *   The trimmed lines that are not empty.
+   * @return string
+   *   The URL of the full update skill.
    */
-  protected static function agentsSectionCommands(string $heading): array {
-    $agents = File::read(self::rootDir() . '/AGENTS.md');
+  protected static function updateSkillUrl(): string {
+    $stub = File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md');
 
-    preg_match('/^## ' . preg_quote($heading, '/') . '\n(.*?)(?=^## |\z)/ms', $agents, $matches);
-    $section = $matches[1] ?? '';
-
-    self::assertNotSame('', $section, sprintf('AGENTS.md has no "%s" section.', $heading));
-
-    preg_match_all('/```bash\n(.*?)```/s', $section, $blocks);
-
-    self::assertNotSame([], $blocks[1], sprintf('The "%s" section of AGENTS.md has no bash blocks.', $heading));
-
-    $lines = [];
-
-    foreach ($blocks[1] as $block) {
-      foreach (explode("\n", $block) as $line) {
-        $line = trim($line);
-
-        if ($line !== '') {
-          $lines[] = $line;
-        }
-      }
+    if (preg_match('/^\s*curl .*?(https:\/\/\S+)$/m', $stub, $matches) !== 1) {
+      self::fail('The tooling copy of the update skill fetches no URL with curl.');
     }
 
-    return $lines;
+    return $matches[1];
   }
 
   #[DataProvider('dataProviderUpdateSkillAnswersInstallPrompt')]
@@ -298,7 +291,6 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public static function dataProviderToolingPhpFloorIsDocumented(): \Iterator {
-    yield 'update skill' => ['path' => self::updateSkillPath()];
     yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
     yield 'tooling README' => ['path' => self::toolingDir() . '/README.md'];
     yield 'tooling page' => ['path' => self::docsDir() . '/development/tooling.mdx'];

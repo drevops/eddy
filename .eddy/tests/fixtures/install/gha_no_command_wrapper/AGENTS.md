@@ -106,3 +106,12 @@
  
  - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
+@@ -147,7 +117,7 @@
+ 
+ The `drevops/eddy-tooling` package ships agent skills, and `scripts/eddy-tooling` copies them into `.claude/skills/` every time it runs, replacing each copy that nobody changed. Each copy holds a `.gitignore` that keeps it out of git. A fresh clone has no copies until the tooling is installed.
+ 
+-When a skill below is missing, run `ahoy info`, which installs the tooling and copies the skills. To change a skill, run `ahoy eject <file>` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
++When a skill below is missing, run `php scripts/eddy-tooling`, which installs the tooling and copies the skills. To change a skill, run `vendor/bin/eddy-eject` with the skill's directory, such as `.claude/skills/create-drupalorg-project-page`. The copy then belongs to the project, and the tooling leaves it alone.
+ 
+ ### Updating the scaffold
+ 

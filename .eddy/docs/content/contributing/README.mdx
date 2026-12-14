@@ -29,14 +29,15 @@ The `.eddy/` directory holds these parts:
   - `install.php` - the one-off interactive installer that renames, rewrites and prunes the template files for a new project. Run it from the project root as `php .eddy/installer/install.php`. In an empty directory, it downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
   - `verify-release.php` - `eddy-release.yml` runs it to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
-- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)).
-- `.eddy/skills/` - the Claude Code skills:
-  - `update-consumer-eddy` - generated projects fetch it to update themselves.
-  - `convert-drupal-project-page` - generated projects fetch it and its converter script to [update their Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page) from `README.md`. `ConvertDrupalProjectPageTest` tests the script.
+- `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)). Its `skills/` directory holds the [agent skills](../development/tooling.mdx#agent-skills) that `scripts/eddy-tooling` copies into a project's `.claude/skills/`:
+  - `create-drupalorg-project-page` - writes the body of a project's [Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page) from the Drupal.org template in its `references/template-project.html`.
+  - `update-consumer-eddy` - downloads the full update skill from `.eddy/skills/` on `main` and follows it.
+- `.eddy/skills/` - the Claude Code skills that run from `main` or from a clone of Eddy:
+  - `update-consumer-eddy` - the full update skill, which the tooling's copy downloads.
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
   - `prepare-eddy-release` - writes the notes of the latest tooling release, then updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
 
-  Put a new skill for maintaining Eddy here too. `install.php` leaves `.claude/skills/` to a project's own skills, so a skill tracked there ships to every generated project. `InstallHelpersTest` fails while git tracks a file in `.claude/skills/`.
+  Put a new skill for maintaining Eddy here too, and a skill for projects in `.eddy/tooling/skills/`. `install.php` leaves `.claude/skills/` to a project's own skills, so a skill tracked there ships to every generated project. `InstallHelpersTest` fails while git tracks a file in `.claude/skills/`.
 - `.eddy/CLAUDE.md` - the [maintenance reference](#the-maintenance-reference).
 
 Put notes for generated projects in `README.dist.md` and `CONTRIBUTING.dist.md`, which become a generated project's own `README.md` and `CONTRIBUTING.md`. `README.md`, `CONTRIBUTING.md`, `RELEASING.md`, `SECURITY.md`, `LICENSE.txt`, `logo.svg` and `.github/CODEOWNERS` belong to Eddy itself.

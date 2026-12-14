@@ -20,5 +20,5 @@
  - The PHP and JavaScript quality tools run from within the `build/` directory
 -- CSpell runs from the project root
  
- ## Updating the scaffold
+ ## Agent skills
  
