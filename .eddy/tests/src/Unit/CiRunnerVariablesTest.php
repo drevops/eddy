@@ -73,12 +73,13 @@ final class CiRunnerVariablesTest extends UnitTestCase {
 
   public function testDuplicateLegSkipsEveryStep(): void {
     $job = self::testJob();
+    $env = $job['env'] ?? NULL;
+    $steps = $job['steps'] ?? NULL;
 
-    $this->assertIsArray($job['env'] ?? NULL);
-    $this->assertSame("\${{ matrix.php-bound == 'min' && matrix.php-version == matrix.php-version-max }}", $job['env']['CI_IS_DUPLICATE_LEG'] ?? NULL);
-    $this->assertIsArray($job['steps'] ?? NULL);
+    $this->assertIsArray($env);
+    $this->assertSame("\${{ matrix.php-bound == 'min' && matrix.php-version == matrix.php-version-max }}", $env['CI_IS_DUPLICATE_LEG'] ?? NULL);
+    $this->assertIsArray($steps);
 
-    $steps = $job['steps'];
     $gate = array_shift($steps);
 
     $this->assertIsArray($gate);
@@ -89,10 +90,15 @@ final class CiRunnerVariablesTest extends UnitTestCase {
 
     foreach ($steps as $step) {
       $this->assertIsArray($step);
-      $this->assertIsString($step['name'] ?? NULL);
 
-      if (!str_contains(is_string($step['if'] ?? NULL) ? $step['if'] : '', "env.CI_IS_DUPLICATE_LEG != 'true'")) {
-        $unguarded[] = $step['name'];
+      $name = $step['name'] ?? NULL;
+      $condition = $step['if'] ?? '';
+
+      $this->assertIsString($name);
+      $this->assertIsString($condition);
+
+      if (!str_contains($condition, "env.CI_IS_DUPLICATE_LEG != 'true'")) {
+        $unguarded[] = $name;
       }
     }
 
@@ -100,21 +106,36 @@ final class CiRunnerVariablesTest extends UnitTestCase {
   }
 
   public function testDuplicateLegNamesItsMaxLeg(): void {
-    $job = self::testJob();
+    $strategy = self::testJob()['strategy'] ?? NULL;
+    $this->assertIsArray($strategy);
 
-    $this->assertIsArray($job['strategy']['matrix']['include'] ?? NULL);
+    $matrix = $strategy['matrix'] ?? NULL;
+    $this->assertIsArray($matrix);
 
+    $include = $matrix['include'] ?? NULL;
+    $this->assertIsArray($include);
+
+    $all = [];
     $legs = [];
 
-    foreach ($job['strategy']['matrix']['include'] as $leg) {
-      $this->assertIsArray($leg);
-      $legs[(string) $leg['drupal-version']][(string) $leg['php-bound']] = $leg;
+    foreach ($include as $entry) {
+      $this->assertIsArray($entry);
+
+      $leg = [];
+
+      foreach ($entry as $key => $value) {
+        $this->assertIsScalar($value);
+        $leg[(string) $key] = (string) $value;
+      }
+
+      $all[] = $leg;
+      $legs[$leg['drupal-version'] ?? ''][$leg['php-bound'] ?? ''] = $leg;
     }
 
     $stable_mins = 0;
 
-    foreach ($job['strategy']['matrix']['include'] as $leg) {
-      $this->assertIsArray($leg);
+    foreach ($all as $leg) {
+      $leg += ['name' => '', 'drupal-version' => '', 'php-bound' => ''];
       $is_stable_min = !isset($leg['stability']) && $leg['php-bound'] === 'min';
 
       if (!$is_stable_min) {
@@ -123,11 +144,11 @@ final class CiRunnerVariablesTest extends UnitTestCase {
       }
 
       $stable_mins++;
-      $max = $legs[(string) $leg['drupal-version']]['max'] ?? NULL;
+      $max = $legs[$leg['drupal-version']]['max'] ?? NULL;
 
       $this->assertIsArray($max, sprintf('%s has no stable max leg.', $leg['name']));
       $this->assertArrayHasKey('php-version-max', $leg, sprintf('%s does not name the PHP version of its max leg.', $leg['name']));
-      $this->assertSame((string) $max['php-version'], (string) $leg['php-version-max'], sprintf('%s names a PHP version other than that of %s.', $leg['name'], $max['name']));
+      $this->assertSame($max['php-version'] ?? NULL, $leg['php-version-max'], sprintf('%s names a PHP version other than that of %s.', $leg['name'], $max['name'] ?? ''));
     }
 
     $this->assertGreaterThan(0, $stable_mins, 'test.yml has no stable min legs.');
@@ -245,9 +266,14 @@ final class CiRunnerVariablesTest extends UnitTestCase {
     $parsed = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/test.yml'));
 
     self::assertIsArray($parsed);
-    self::assertIsArray($parsed['jobs']['test'] ?? NULL);
 
-    return $parsed['jobs']['test'];
+    $jobs = $parsed['jobs'] ?? NULL;
+    self::assertIsArray($jobs);
+
+    $job = $jobs['test'] ?? NULL;
+    self::assertIsArray($job);
+
+    return $job;
   }
 
   /**
