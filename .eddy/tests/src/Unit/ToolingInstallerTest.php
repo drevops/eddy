@@ -458,7 +458,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $this->assertStringContainsString('[FAIL] Unable to record the installed release of drevops/eddy-tooling in scripts/.eddy-tooling-version.', $output);
     $this->assertFalse(is_file('scripts/.eddy-tooling-version'), 'No constraint is recorded.');
-    $this->assertFileDoesNotExist('vendor/eddy-tooling.json', 'A failed record leaves no manifest, so the next run installs again.');
+    $this->assertSame(['require' => ['drevops/eddy-tooling' => '*']], json_decode(File::read('vendor/eddy-tooling.json'), TRUE), 'The manifest keeps the unrecorded constraint.');
 
     if ($directory) {
       File::rmdir('scripts/.eddy-tooling-version');
@@ -468,7 +468,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $output = $this->runMain(0);
 
-    $this->assertCount(2, $this->commands, 'The next run installs again.');
+    $this->assertCount(2, $this->commands, 'A manifest that holds no recorded constraint is never current, so the next run installs again.');
     $this->assertStringContainsString('[ OK ] Recorded ~1.4.2 in scripts/.eddy-tooling-version. Commit it to keep this release.', $output);
     $this->assertSame("~1.4.2\n", File::read('scripts/.eddy-tooling-version'));
   }
@@ -478,17 +478,6 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'development version' => ['dev-main', FALSE];
     yield 'pre-release' => ['1.5.0-rc.1', FALSE];
     yield 'unwritable version file' => ['1.4.2', TRUE];
-  }
-
-  public function testRecordFailureKeepsManifest(): void {
-    File::remove('scripts/.eddy-tooling-version');
-    $this->mockComposer(0, '', self::BINS, [], json_encode(['packages' => [['name' => 'drevops/eddy-tooling', 'version' => 'dev-main']]], JSON_THROW_ON_ERROR));
-    $this->mockFunction('unlink', fn(string $path): bool => $path === 'vendor/eddy-tooling.json' ? FALSE : unlink($path), self::NAMESPACE);
-
-    $output = $this->runMain(1);
-
-    $this->assertStringContainsString('[FAIL] Unable to record the installed release of drevops/eddy-tooling in scripts/.eddy-tooling-version.', $output);
-    $this->assertStringContainsString('[FAIL] Unable to remove vendor/eddy-tooling.json.', $output);
   }
 
   public function testIgnoresDevManifestConstraint(): void {
