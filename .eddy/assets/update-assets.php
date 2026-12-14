@@ -172,7 +172,9 @@ function github_stub_start(): string {
   $log = escapeshellarg(GITHUB_STUB_LOG);
   $url = escapeshellarg(sprintf('http://127.0.0.1:%d/user', GITHUB_STUB_PORT));
 
-  return sprintf('php -S 127.0.0.1:%d %s > %s 2>&1 & echo $! > %s; ', GITHUB_STUB_PORT, escapeshellarg(__DIR__ . '/github-api-stub.php'), $log, $pid)
+  // The braces keep the workspace directory for the whole command, and the
+  // redirects leave the server holding none of the generator's pipes.
+  return sprintf('{ php -S 127.0.0.1:%d %s < /dev/null > %s 2>&1 & echo $! > %s; } && ', GITHUB_STUB_PORT, escapeshellarg(__DIR__ . '/github-api-stub.php'), $log, $pid)
     . sprintf('for attempt in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; kill -0 "$(cat %1$s)" 2>/dev/null || break; curl -fs %2$s | grep -q your-org && exit 0; done; ', $pid, $url)
     . sprintf('cat %s; exit 1', $log);
 }
