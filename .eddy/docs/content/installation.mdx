@@ -37,7 +37,7 @@ The installer itself needs only PHP, curl and tar. The other tools build, check 
 8. [Configure branch protection](continuous-integration/branch-protection.mdx).
 9. [Set up deployment](deployment/setup.mdx) to Drupal.org.
 
-With a GitHub token, the installer does steps 6-8 for you. See [Configure the GitHub repository](#configure-the-github-repository).
+With a GitHub token, the installer can create the repository, commit your project with the release in the message, push it and configure branch protection. See [Configure the GitHub repository](#configure-the-github-repository). Commit and push `scripts/.eddy-tooling-version` after your first build.
 
 :::tip Starting from GitHub's Use this template
 
@@ -282,7 +282,7 @@ To create a repository, give the token access to **All repositories** of its own
 
 Without a terminal, set the answers as `INSTALL_GITHUB`, `INSTALL_GITHUB_REPOSITORY`, `INSTALL_GITHUB_CREATE`, `INSTALL_GITHUB_VISIBILITY`, `INSTALL_GITHUB_SETTINGS` and `INSTALL_GITHUB_LABELS_PRUNE`. `php install.php --help` lists their values.
 
-A created repository gets 1 commit with your whole project. Its branch is the first of the [workflow branches](#what-the-installer-changes), such as `1.x`, so CI runs on the first push. In a directory that already has commits, the installer pushes them as they are and leaves uncommitted changes out. A repository that exists but holds no commits gets the same push, so you can create it on GitHub first.
+A created repository gets 1 commit with your whole project. Its message names the Eddy release, such as `Updated scaffold to 5.3.0.`, as step 7 of the [overview](#overview) asks. Its branch is the first of the [workflow branches](#what-the-installer-changes), such as `1.x`, so CI runs on the first push. In a directory that already has commits, the installer pushes them as they are and leaves uncommitted changes out. A repository that exists but holds no commits gets the same push, so you can create it on GitHub first.
 
 When the repository already has an `origin` remote, the installer stops if your answer names another repository. It never changes the remote.
 
@@ -296,7 +296,7 @@ Each setting reads the repository first and changes only what differs, so you ca
 | Labels | 12 labels for pull request triage, such as `AUTOMERGE`, `Needs review` and `DO NOT MERGE` |
 | Security settings | Secret scanning with push protection, Dependabot alerts, private vulnerability reporting and a read-only default workflow token. A private repository skips secret scanning and private vulnerability reporting. |
 | Immutable releases | GitHub locks the tag and the assets of every release you publish |
-| Release environment | The `release` environment, limited to the default branch. The token's user becomes its required reviewer, unless it already has reviewers. A version tag [waits for that approval](deployment/README.mdx#approve-a-release) before it deploys. |
+| Release environment | The `release` environment, limited to the default branch. The token's user becomes its required reviewer, unless it already has reviewers, and administrators can't bypass the review. A version tag [waits for that approval](deployment/README.mdx#approve-a-release) before it deploys. |
 | Tag ruleset | The `tags` ruleset: only the maintain and admin roles create, move or delete a tag |
 | Default branch ruleset with required checks | The `default-branch` ruleset: no deletion, no force push and the CI checks of your workflows, with the admin role allowed to bypass it |
 

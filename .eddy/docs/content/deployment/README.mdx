@@ -60,7 +60,7 @@ A version tag deploys through the `release` environment, so its `Deploy` job wai
 
 A tag's `Deploy` job waits for the approval even while deployment is off. After the approval, the job reports that deployment is off and passes.
 
-When the installer [configures your GitHub repository](../installation.mdx#configure-the-github-repository), it creates `release` with the token's user as its required reviewer. Without that setup, GitHub creates `release` with no reviewers on the first tag deployment, and tags deploy without an approval. To add reviewers yourself, open **Settings > Environments > release** and select **Required reviewers**.
+When the installer [configures your GitHub repository](../installation.mdx#configure-the-github-repository), it creates `release` with the token's user as its required reviewer. It also turns off the administrator bypass, so an administrator who isn't a reviewer can't skip the approval. Without that setup, GitHub creates `release` with no reviewers on the first tag deployment, and tags deploy without an approval. To add reviewers yourself, open **Settings > Environments > release** and select **Required reviewers**.
 
 Required reviewers work on every public repository. On a private repository, they need a GitHub plan that offers them. Without reviewers, a tag deploys without waiting.
 

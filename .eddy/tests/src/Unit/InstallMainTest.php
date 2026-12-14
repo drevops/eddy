@@ -76,7 +76,7 @@ final class InstallMainTest extends UnitTestCase {
     $this->assertStringContainsString('Configured the GitHub repository', $output);
     $this->assertStringContainsString('Acme Widgets (acme_widgets) is ready.', $output);
     $this->assertStringContainsString('https://codecov.io/gh/acme/widgets/graph/badge.svg', File::read(self::$sut . '/README.md'));
-    $this->assertSame(['GET repos/acme/widgets', 'GET repos/acme/widgets', 'GET repos/acme/widgets/branches?per_page=1', 'PATCH repos/acme/widgets'], array_column($this->githubApiRequests(), 'key'));
+    $this->assertSame(['GET repos/acme/widgets', 'GET repos/acme/widgets/branches?per_page=1', 'GET repos/acme/widgets', 'GET repos/acme/widgets/branches?per_page=1', 'PATCH repos/acme/widgets'], array_column($this->githubApiRequests(), 'key'));
   }
 
   public function testMainGithubFails(): void {

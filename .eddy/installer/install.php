@@ -1870,19 +1870,20 @@ function workflow_push_branches(string $content): array {
 /**
  * Read the branches that a trigger of a workflow filters on.
  *
- * Reads a block or a single-line flow sequence under 'on.<event>.branches'
+ * Reads a block or a single-line flow sequence under 'on.<event>.<filter>'
  * and keeps each branch as written, quotes included.
  *
  * @param string $content
  *   The workflow YAML.
  * @param string $event
  *   The trigger, such as 'push' or 'pull_request'.
+ * @param string $filter
+ *   The filter key: 'branches' or 'branches-ignore'.
  *
  * @return array<int, string>
- *   The branches, or an empty array when the trigger has no 'branches'
- *   filter.
+ *   The branches, or an empty array when the trigger has no such filter.
  */
-function workflow_event_branches(string $content, string $event): array {
+function workflow_event_branches(string $content, string $event, string $filter = 'branches'): array {
   $branches = [];
   $keys = [];
   $list_indent = NULL;
@@ -1917,7 +1918,7 @@ function workflow_event_branches(string $content, string $event): array {
 
     [, , $key, $value] = $matches;
 
-    if ($key === 'branches' && array_values($keys) === ['on', $event]) {
+    if ($key === $filter && array_values($keys) === ['on', $event]) {
       if ($value === '') {
         $list_indent = $indent;
       }
@@ -2097,7 +2098,7 @@ function github_command(): int {
  */
 function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $create, ?\Closure $enabled = NULL): PromptyFlow {
   $enabled ??= static fn(): bool => TRUE;
-  $creating = static fn(array $answers): bool => $enabled($answers) && !github_repository_exists((string) $answers['github_repository']);
+  $status = static fn(array $answers): string => $enabled($answers) ? github_repository_status((string) $answers['github_repository']) : 'ready';
 
   return $flow
     ->text('github_repository', 'GitHub repository', default: $default_repository, description: 'The repository to configure, as owner/name.', validate: github_repository_error(...))
@@ -2106,12 +2107,12 @@ function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $c
       'github_create',
       'Create the repository',
       default: $create,
-      description: static fn(array $answers): string => sprintf("%s does not exist on GitHub, or the token can't access it. Yes creates it, commits the project and pushes it.", $answers['github_repository']),
+      description: static fn(array $answers): string => sprintf("%s does not exist on GitHub, holds no commits, or the token can't access it. Yes creates it when it's missing, commits the project and pushes it.", $answers['github_repository']),
     )
-    ->when($creating)
+    ->when(static fn(array $answers): bool => $status($answers) !== 'ready')
     ->children()
     ->select('github_visibility', 'Visibility', options: ['public' => 'Public', 'private' => 'Private'], default: 'public', description: 'A private repository skips secret scanning, private vulnerability reporting and the code scanning check, which need a paid plan there.')
-    ->when(static fn(array $answers): bool => $creating($answers) && $answers['github_create'] === TRUE)
+    ->when(static fn(array $answers): bool => $status($answers) === 'missing' && $answers['github_create'] === TRUE)
     ->end()
     ->multiselect(
       'github_settings',
@@ -2270,7 +2271,7 @@ function github_default_repository(string $name): string {
 }
 
 /**
- * Check whether a GitHub repository exists.
+ * Read whether a GitHub repository is missing, empty or ready.
  *
  * The question that offers to create the repository asks this on every
  * redraw, so the answer is kept per repository.
@@ -2278,23 +2279,31 @@ function github_default_repository(string $name): string {
  * @param string $repository
  *   The repository, as 'owner/name'.
  *
- * @return bool
- *   Whether the token can read the repository. A failed request counts as an
- *   existing repository, so the setup step reports the error.
+ * @return string
+ *   'missing' when the token can't read the repository, 'empty' when it holds
+ *   no commits, or 'ready'. A failed request counts as 'ready', so the setup
+ *   step reports the error.
  */
-function github_repository_exists(string $repository): bool {
-  static $exists = [];
+function github_repository_status(string $repository): string {
+  static $status = [];
 
-  if (!isset($exists[$repository])) {
+  if (!isset($status[$repository])) {
     try {
-      $exists[$repository] = github_repository_state(github_request(...), $repository) !== NULL;
+      $request = github_request(...);
+
+      if (github_repository_state($request, $repository) === NULL) {
+        $status[$repository] = 'missing';
+      }
+      else {
+        $status[$repository] = github_repository_empty($request, $repository) ? 'empty' : 'ready';
+      }
     }
     catch (\RuntimeException) {
-      $exists[$repository] = TRUE;
+      $status[$repository] = 'ready';
     }
   }
 
-  return $exists[$repository];
+  return $status[$repository];
 }
 
 /**
@@ -2653,7 +2662,8 @@ function github_lines_failed(array $lines): bool {
  * Check that the 'origin' remote names the repository to configure.
  *
  * A created repository is pushed to 'origin', so a remote that names another
- * repository stops the setup before anything changes.
+ * repository stops the setup before anything changes. Both the fetch URL and
+ * every push URL are checked, because git pushes to the push URLs.
  *
  * @param string $repository
  *   The repository, as 'owner/name'.
@@ -2662,22 +2672,44 @@ function github_lines_failed(array $lines): bool {
  *   When 'origin' names another repository.
  */
 function github_check_origin(string $repository): void {
-  if (!is_dir('.git')) {
+  // A linked worktree has a '.git' file rather than a directory.
+  if (!file_exists('.git')) {
     return;
   }
 
-  [$exit_code, $output] = github_git(['remote', 'get-url', 'origin'], FALSE);
-  $url = trim($output);
+  $urls = [];
 
-  if ($exit_code !== 0 || $url === '') {
-    return;
+  foreach ([['remote', 'get-url', 'origin'], ['remote', 'get-url', '--push', '--all', 'origin']] as $arguments) {
+    [$exit_code, $output] = github_git($arguments, FALSE);
+
+    if ($exit_code === 0) {
+      $urls = [...$urls, ...array_filter(array_map(trim(...), explode("\n", $output)))];
+    }
   }
 
+  foreach (array_unique($urls) as $url) {
+    if (!github_url_names($url, $repository)) {
+      throw new \Exception(sprintf("GitHub repository %s does not match the 'origin' remote %s. Change the answer or the remote.", $repository, $url));
+    }
+  }
+}
+
+/**
+ * Check whether a git remote URL names a GitHub repository.
+ *
+ * @param string $url
+ *   The remote URL.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return bool
+ *   Whether the URL points to the repository on GitHub or on the server in
+ *   'INSTALL_GITHUB_URL'.
+ */
+function github_url_names(string $url, string $repository): bool {
   $named = github_repository_from_url($url) ?? (string) preg_replace('/\.git$/', '', rtrim($url, '/'));
 
-  if (strcasecmp($named, $repository) !== 0 && strcasecmp($named, github_git_url() . '/' . $repository) !== 0) {
-    throw new \Exception(sprintf("GitHub repository %s does not match the 'origin' remote %s. Change the answer or the remote.", $repository, $url));
-  }
+  return strcasecmp($named, $repository) === 0 || strcasecmp($named, github_git_url() . '/' . $repository) === 0;
 }
 
 /**
@@ -2696,6 +2728,24 @@ function github_repository_empty(\Closure $request, string $repository): bool {
   $response = $request('GET', 'repos/' . $repository . '/branches?per_page=1');
 
   return $response['status'] === 200 && $response['body'] === [];
+}
+
+/**
+ * Read the path of the running installer within the current directory.
+ *
+ * @return list<string>
+ *   The path relative to the current directory, or an empty list when the
+ *   installer runs from elsewhere.
+ */
+function github_installer_path(): array {
+  $file = realpath(__FILE__);
+  $cwd = realpath((string) getcwd());
+
+  if ($file === FALSE || $cwd === FALSE || !str_starts_with($file, $cwd . DIRECTORY_SEPARATOR)) {
+    return [];
+  }
+
+  return [str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen($cwd) + 1))];
 }
 
 /**
@@ -2729,7 +2779,7 @@ function github_committed(bool $committed = FALSE): bool {
  *   When the current branch can't be read.
  */
 function github_initial_branch(): string {
-  if (is_dir('.git')) {
+  if (file_exists('.git')) {
     return trim(github_git(['symbolic-ref', '--short', 'HEAD'])[1]);
   }
 
@@ -2868,7 +2918,7 @@ function github_create_repository(\Closure $request, string $repository, bool $p
  *   What was pushed.
  */
 function github_push(string $repository, string $branch): string {
-  if (!is_dir('.git')) {
+  if (!file_exists('.git')) {
     github_git(['init', '--initial-branch=' . $branch]);
   }
 
@@ -2879,10 +2929,16 @@ function github_push(string $repository, string $branch): string {
       throw new \Exception('Set your git email with \'git config --global user.email "you@example.com"\' to commit the project before it is pushed.');
     }
 
-    // The checksum files verified the download and match no project file.
-    $excludes = array_map(static fn(string $file): string => ':(exclude)' . $file, RELEASE_CHECKSUM_FILES);
+    // The checksum files verified the download, and the installer that runs
+    // the setup can sit in the project as a download of its own.
+    $excluded = [...RELEASE_CHECKSUM_FILES, ...github_installer_path()];
+    $excludes = array_map(static fn(string $file): string => ':(exclude)' . $file, $excluded);
     github_git(['add', '--all', '--', '.', ...$excludes]);
-    github_git(['commit', '--quiet', '--message', 'Initial commit.']);
+
+    // The update skill reads the release of the project from this message.
+    $version = template_version(TEMPLATE_VERSION);
+    $message = $version === NULL ? 'Initial commit.' : sprintf('Updated scaffold to %s.', $version);
+    github_git(['commit', '--quiet', '--message', $message]);
     github_committed(TRUE);
     $notes[] = 'committed the project';
   }
@@ -3321,12 +3377,16 @@ function github_release_environment_body(?array $environment, int $reviewer_id):
     }
   }
 
-  if ($environment !== NULL && $custom && $reviewers !== []) {
+  // GitHub lets administrators bypass the reviewers unless this is off.
+  $bypass = ($environment['can_admins_bypass'] ?? TRUE) !== FALSE;
+
+  if ($environment !== NULL && $custom && $reviewers !== [] && !$bypass) {
     return NULL;
   }
 
   $body['prevent_self_review'] ??= FALSE;
   $body['reviewers'] = $reviewers === [] ? [['type' => 'User', 'id' => $reviewer_id]] : $reviewers;
+  $body['can_admins_bypass'] = FALSE;
 
   return $body;
 }
@@ -3519,7 +3579,10 @@ function github_required_checks(bool $private, string $default_branch): array {
 
     // A required check that never runs on a pull request to the default
     // branch blocks every merge.
-    if (!workflow_branches_match(array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request')), $default_branch)) {
+    $included = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request'));
+    $ignored = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request', 'branches-ignore'));
+
+    if (!workflow_branches_match($included, $default_branch) || ($ignored !== [] && workflow_branches_match($ignored, $default_branch))) {
       continue;
     }
 
@@ -3532,28 +3595,36 @@ function github_required_checks(bool $private, string $default_branch): array {
 /**
  * Check whether a branch filter of a workflow trigger includes a branch.
  *
+ * GitHub applies the patterns in order: a pattern that starts with '!'
+ * excludes the branches it matches, and a later pattern can include them
+ * again.
+ *
  * @param array<int, string> $patterns
  *   The filter, as glob patterns, or an empty array for no filter.
  * @param string $branch
  *   The branch.
  *
  * @return bool
- *   Whether a pattern matches the branch, or TRUE for no filter.
+ *   Whether the filter includes the branch, or TRUE for no filter.
  */
 function workflow_branches_match(array $patterns, string $branch): bool {
   if ($patterns === []) {
     return TRUE;
   }
 
+  $included = FALSE;
+
   foreach ($patterns as $pattern) {
-    $regex = strtr(preg_quote($pattern, '#'), ['\*\*' => '.*', '\*' => '[^/]*', '\?' => '.']);
+    $negated = str_starts_with($pattern, '!');
+    $glob = preg_quote($negated ? substr($pattern, 1) : $pattern, '#');
+    $regex = strtr($glob, ['\*\*' => '.*', '\*' => '[^/]*', '\?' => '.']);
 
     if (preg_match('#^' . $regex . '$#', $branch) === 1) {
-      return TRUE;
+      $included = !$negated;
     }
   }
 
-  return FALSE;
+  return $included;
 }
 
 /**
