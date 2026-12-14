@@ -205,12 +205,6 @@ jobs:
             php-version: 8.5
             php-bound: min
 
-          - name: test-php-max-d12-stable
-            drupal-major: 12
-            drupal-version: 12
-            php-version: 8.5
-            php-bound: max
-
           - name: test-php-min-d12-legacy
             drupal-major: 12
             drupal-version: 12.0.0

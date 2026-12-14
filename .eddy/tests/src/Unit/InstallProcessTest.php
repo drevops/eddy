@@ -1310,7 +1310,7 @@ final class InstallProcessTest extends UnitTestCase {
   public static function dataProviderProcessRemovesDrupalVersions(): \Iterator {
     $d10 = ['lint-d10', 'test-php-min-d10-stable', 'test-php-max-d10-stable'];
     $d11 = ['lint-d11', 'test-php-min-d11-stable', 'test-php-max-d11-stable', 'test-php-min-d11-legacy', 'test-php-max-d11-canary'];
-    $d12 = ['lint-d12', 'test-php-min-d12-stable', 'test-php-max-d12-stable', 'test-php-min-d12-legacy', 'test-php-max-d12-canary'];
+    $d12 = ['lint-d12', 'test-php-min-d12-stable', 'test-php-min-d12-legacy', 'test-php-max-d12-canary'];
 
     $ci_file = '.github/workflows/test.yml';
 
