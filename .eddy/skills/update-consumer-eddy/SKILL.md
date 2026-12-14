@@ -113,7 +113,7 @@ git log -i --grep=scaffold --format='%h %s'
 
 Take the version from the newest subject that names one, such as `Updated scaffold to X.Y.Z.`, with or without a pull request number after it. When neither source names a version, the installed version is unknown.
 
-Also note whether the project has a `.devtools/` directory. Only a project from a release before the tooling package has one, and Steps 9, 12 and 14 depend on it.
+Also note whether the project comes from a release before the tooling package: it has a `.devtools/` directory, and git tracks no `scripts/eddy-tooling`. A project with `scripts/eddy-tooling` is on a release with the tooling package, so a `.devtools/` directory there is its own. Steps 9 and 12 depend on this.
 
 A version that ends in `-<count>-g<hash>`, such as `X.Y.Z-3-g1a2b3c4`, comes from a branch download rather than a release. `git describe` printed it for the commit the project was created from: the last tag before that commit (`X.Y.Z`), the number of commits after the tag (`3`) and, after the `g`, the abbreviated hash of the commit (`1a2b3c4`). Wherever a later step compares the installed version with a release, compare the tag: the project already has the release with that tag, and a later release is newer. No release carries such a version, so Steps 4 and 5 download the archive of the commit instead.
 
@@ -445,7 +445,7 @@ Note the old and the new constraint for the pull request description.
 
 ## Step 9: Remove what the tooling package replaced
 
-Run this step only when Step 1 found a `.devtools/` directory. Such a project comes from a release before the tooling package, and [the upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x) describes what changed since. Skip it otherwise: no later release ships the paths below, so in such a project they are the project's own files, and the merge leaves them alone.
+Run this step only when Step 1 found that the project comes from a release before the tooling package, and [the upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x) describes what changed since. Skip it otherwise: no later release ships the paths below, so in such a project they are the project's own files, and the merge leaves them alone.
 
 With a base, Step 7 already removed the paths below that the project kept unchanged. Without a base, nothing has removed them:
 
@@ -625,7 +625,7 @@ Drupal 10 runs PHPUnit 9.6, which reads only doc-comment annotations such as `@c
 
 ### Check what the pull request deploys
 
-Run this when `.github/workflows/deploy.yml` on the default branch, as `git show HEAD:.github/workflows/deploy.yml` prints it, reads the `DEPLOY_PROCEED` secret but not `vars.DEPLOY_PROCEED`. Some releases with such a workflow deploy after every successful test run, a pull request's included: they push the default branch to a branch of the deploy remote named after the pull request's branch, or to the branch a `DEPLOY_BRANCH` repository variable names. GitHub runs that workflow from the copy on the default branch, so this update's own pull request deploys the old way until it merges.
+Run this when `.github/workflows/deploy.yml` on the default branch, as `git show origin/<main_branch>:.github/workflows/deploy.yml` prints it with the default branch from Step 1, reads the `DEPLOY_PROCEED` secret but not `vars.DEPLOY_PROCEED`. Some releases with such a workflow deploy after every successful test run, a pull request's included: they push the default branch to a branch of the deploy remote named after the pull request's branch, or to the branch a `DEPLOY_BRANCH` repository variable names. GitHub runs that workflow from the copy on the default branch, so this update's own pull request deploys the old way until it merges.
 
 List the repository's Actions secrets, then the organization secrets the repository can read:
 
@@ -668,7 +668,7 @@ When the deployment check above found `DEPLOY_REMOTE`, also end the description 
 - Never run the installer in the project root, and never copy the release's files over the project's: the merge keeps what the project changed. The 1 exception is `scripts/eddy-tooling`, which projects use as-is from Eddy, so Step 8 restores the release's copy.
 - A Drupal major the user asks to add or drop changes the render of the new release only. The render of the installed version keeps the majors the project tests now.
 - Always keep the scaffold's example extension and example scripts out of the merge - a real project never ships them. Step 7 leaves them out of both commits with the exclude pathspecs from Step 6.
-- Never overwrite project-specific code (src/, tests/, config/, *.module, etc.). Edit it only for the FunctionalJavascript base class of a project with `.devtools/` and the code changes a new Drupal major needs (Step 12), and for the fixes Step 13 calls for.
+- Never overwrite project-specific code (src/, tests/, config/, *.module, etc.). Edit it only for the FunctionalJavascript base class of a project from a release before the tooling package and the code changes a new Drupal major needs (Step 12), and for the fixes Step 13 calls for.
 - After the merge, always verify branch references match the project.
 - A project from a release before the tooling package keeps its build scripts in `.devtools/`. The release ships them as the `drevops/eddy-tooling` package instead, so Step 9 removes the directory - never restore `.devtools/` or merge changes into it. Customisations a project made there become a lifecycle hook in `scripts/` or a patch for the package in `composer.dev.json`.
 - Such a project can also carry the Cloudflare tunnel hooks `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh` and `scripts/stop-cloudflared.sh`. The tooling package runs the tunnel now, so Step 9 removes the hooks, and a customisation made in them becomes a patch for the package in `composer.dev.json`.
