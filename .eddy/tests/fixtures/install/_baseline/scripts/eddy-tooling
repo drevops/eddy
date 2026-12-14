@@ -104,11 +104,7 @@ function main(): int {
   $exit_code = composer('update --no-dev --no-interaction --no-audit');
 
   if ($exit_code !== 0) {
-    // The manifest marks a completed install, so a failed one leaves none.
-    if (!remove_path(MANIFEST)) {
-      fail(sprintf('Unable to remove %s.', MANIFEST));
-    }
-
+    discard_manifest();
     fail(sprintf('Unable to install %s.', PACKAGE));
 
     return $exit_code;
@@ -117,7 +113,30 @@ function main(): int {
   $version = installed_version();
   pass($version === NULL ? sprintf('Installed %s.', PACKAGE) : sprintf('Installed %s %s.', PACKAGE, $version));
 
-  return $constraint === LATEST ? pin($manifest, $version) : 0;
+  if ($constraint !== LATEST) {
+    return 0;
+  }
+
+  $exit_code = pin($manifest, $version);
+
+  // A kept manifest would match the next run's, which would then skip the
+  // install and never record the release.
+  if ($exit_code !== 0) {
+    discard_manifest();
+  }
+
+  return $exit_code;
+}
+
+/**
+ * Remove the manifest, so the next run installs again.
+ *
+ * The manifest marks a completed install, so a failed run leaves none.
+ */
+function discard_manifest(): void {
+  if (!remove_path(MANIFEST)) {
+    fail(sprintf('Unable to remove %s.', MANIFEST));
+  }
 }
 
 /**
