@@ -97,7 +97,6 @@ final class DeployWorkflowConfigurationTest extends UnitTestCase {
     yield 'releasing guide' => ['RELEASING.dist.md'];
     yield 'deployment page' => ['.eddy/docs/content/deployment/README.mdx'];
     yield 'environment variables page' => ['.eddy/docs/content/development/environment-variables.mdx'];
-    yield 'update skill' => ['.eddy/skills/update-consumer-eddy/SKILL.md'];
   }
 
   /**

@@ -35,13 +35,15 @@ This skill requires several Bash commands to run without prompts. Before doing a
   "Bash(php:*)",
   "Bash(rm -rf .artifacts/tmp/eddy-update)",
   "Bash(rm -rf .artifacts/tmp/eddy-update/base)",
+  "Bash(rm -rf .claude/skills/convert-drupal-project-page)",
   "Bash(rm -rf .claude/skills/update-consumer-drupal-extension-scaffold)",
+  "Bash(rm -rf .claude/skills/update-consumer-eddy)",
   "Bash(rm -f scripts/.eddy-tooling-version)",
   "Bash(tar:*)"
 ]
 ```
 
-Each `rm` entry is 1 exact command the skill runs, with no wildcard, so none of them approves removing anything else: the scratch directory in Steps 4 and 12, the base render in Step 5, the tooling constraint in Step 8 and the 4.x skill directory in Step 9. When `permissions.allow` also holds `Bash(rm:*)`, tell the user that the skill doesn't need it, so they can remove it if nothing else does.
+Each `rm` entry is 1 exact command the skill runs, with no wildcard, so none of them approves removing anything else: the scratch directory in Steps 4 and 12, the base render in Step 5, the downloaded skill copies and the tooling constraint in Step 8 and the old update skill directory in Step 9. When `permissions.allow` also holds `Bash(rm:*)`, tell the user that the skill doesn't need it, so they can remove it if nothing else does.
 
 If any entries were added, tell the user what was added and ask them to restart the session. Permissions are loaded at startup, so changes made mid-session do not take effect. **STOP here and do not continue** - the user must restart Claude Code and re-invoke the skill for the new permissions to apply.
 
@@ -84,21 +86,22 @@ Then read the project to determine the answers for the installation script:
 1. **Name**: Read from `*.info.yml` - the `name` field.
 2. **Machine name**: The `*.info.yml` filename without extension.
 3. **Type**: `module` or `theme` - from the `type` field in `*.info.yml`.
-4. **CI provider** (4.x releases only): `gha` if `.github/workflows/` exists, `circleci` if `.circleci/` exists. Later releases support only GitHub Actions and do not ask.
+4. **CI provider**: `gha` if `.github/workflows/` exists, `circleci` if `.circleci/` exists. Only an installer whose `--help` lists a CI provider variable reads it.
 5. **Command wrapper**: `ahoy` if `.ahoy.yml` exists and `makefile` if `Makefile` exists - `ahoy,makefile` when both exist, and an empty string when neither does.
 6. **Drupal versions**: the Drupal majors in the CI matrix - the `drupal-version` values in `.github/workflows/test.yml`, or the `DRUPAL_VERSION` values in `.circleci/config.yml` for a project that still uses CircleCI - as a comma-separated list (e.g. `10,11`).
-7. **Tools**: every tool that one of its marks still shows. Releases that ship the tool configuration in the tooling leave no configuration file in the project, so a tool's CI step in `.github/workflows/test.yml` or its line in the tool list of `CONTRIBUTING.md` marks it there. Older releases keep the file. The tools and their marks are `phpcs` (`phpcs.xml`, or the `Lint code with PHPCS` step), `phpstan` (`phpstan.neon`, or the `Lint code with PHPStan` step), `rector` (`rector.php`, or the `Lint code with Rector` step), `twigcs` (`.twig-cs-fixer.php`, or the `Lint code with Twig CS Fixer` step), `sdc_devel` (`drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, or the `Validate Single Directory Components` step), `eslint` (`.eslintrc.json`, or the `- ESLint checks JavaScript code.` line of `CONTRIBUTING.md`), `stylelint` (`.stylelintrc.js`, or the `- Stylelint checks CSS code.` line of `CONTRIBUTING.md`), `cspell` (`.cspell.json`, or the `Lint code with CSpell` step), `jest` (`jest.config.js`, or the `Run JavaScript tests` step), `phpunit` (`phpunit.xml`, or the `Run tests` step), `functional_javascript` (a `tests/src/FunctionalJavascript/` directory), `renovate` (`renovate.json`), `audit` (`.github/workflows/audit.yml`), `release_drafter` (`.github/workflows/draft-release-notes.yml`), `assign_author` (`.github/workflows/assign-author.yml`) and `pr_template` (`.github/PULL_REQUEST_TEMPLATE.md`). The `functional-javascript` test suite in `phpunit.xml` doesn't tell whether the project has FunctionalJavascript tests: releases before 4.16.3 ship it with or without them, and a project can delete its tests and keep the suite.
+7. **Tools**: every tool that one of its marks still shows. Releases that ship the tool configuration in the tooling leave no configuration file in the project, so a tool's CI step in `.github/workflows/test.yml` or its line in the tool list of `CONTRIBUTING.md` marks it there. Older releases keep the file. The tools and their marks are `phpcs` (`phpcs.xml`, or the `Lint code with PHPCS` step), `phpstan` (`phpstan.neon`, or the `Lint code with PHPStan` step), `rector` (`rector.php`, or the `Lint code with Rector` step), `twigcs` (`.twig-cs-fixer.php`, or the `Lint code with Twig CS Fixer` step), `sdc_devel` (`drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, or the `Validate Single Directory Components` step), `eslint` (`.eslintrc.json`, or the `- ESLint checks JavaScript code.` line of `CONTRIBUTING.md`), `stylelint` (`.stylelintrc.js`, or the `- Stylelint checks CSS code.` line of `CONTRIBUTING.md`), `cspell` (`.cspell.json`, or the `Lint code with CSpell` step), `jest` (`jest.config.js`, or the `Run JavaScript tests` step), `phpunit` (`phpunit.xml`, or the `Run tests` step), `functional_javascript` (a `tests/src/FunctionalJavascript/` directory), `renovate` (`renovate.json`), `audit` (`.github/workflows/audit.yml`), `release_drafter` (`.github/workflows/draft-release-notes.yml`), `assign_author` (`.github/workflows/assign-author.yml`) and `pr_template` (`.github/PULL_REQUEST_TEMPLATE.md`). The `functional-javascript` test suite in `phpunit.xml` doesn't tell whether the project has FunctionalJavascript tests: some releases ship it with or without them, and a project can delete its tests and keep the suite.
 8. **Renovate automerge**: `false` if the top-level `automerge` of `renovate.json` is `false`, `true` otherwise, including a project without `renovate.json`. Read only the top-level key: the `automerge` inside `lockFileMaintenance` and the package rules is `false` in every project. Releases before the one that added the question don't ask, so the base render always turns automerge on.
 9. **Dev container**: `true` if `.devcontainer/devcontainer.json` exists, `false` otherwise. Releases before the one that added the question don't ask, so the base render never has the file.
 10. **Agent files**: `true` if `AGENTS.md` exists, `false` otherwise. Releases before the one that added the question don't ask, so their base render always has `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. Their deletion in the project then merges cleanly against the new render, which lacks them too.
-11. **Cloudflare** (4.18.0 and 4.19.0 only): `true` if `scripts/start-cloudflared.sh` exists, `false` otherwise. Later releases run the tunnel from the tooling package and do not ask.
-12. **GitHub repository**: the `owner/name` of the project's GitHub repository, such as `AlexSkrypnyk/drupal_helpers`, which the README badges point to:
+11. **Committed skills**: `true` if `.gitignore` holds the line `!.claude/skills/`, `false` otherwise. Releases before the one that added the question don't ask, so the base render never has the line.
+12. **Cloudflare**: `true` if `scripts/start-cloudflared.sh` exists, `false` otherwise. Only an installer whose `--help` lists a Cloudflare variable reads it. Later releases run the tunnel from the tooling package.
+13. **GitHub repository**: the `owner/name` of the project's GitHub repository, such as `AlexSkrypnyk/drupal_helpers`, which the README badges point to:
 
 ```bash
 gh repo view --json nameWithOwner --jq .nameWithOwner
 ```
 
-13. **Workflow branches**: the branches that the `push` trigger of `.github/workflows/test.yml` filters on, the entries under `on.push.branches`, as a comma-separated list (e.g. `1.x,2.x`). Take each entry as written, quotes included, the way `install.php` reads it: a pattern such as `'*.x'` is not valid YAML without its quotes. Use an empty string when there's no such filter, such as in a project that still uses CircleCI.
+14. **Workflow branches**: the branches that the `push` trigger of `.github/workflows/test.yml` filters on, the entries under `on.push.branches`, as a comma-separated list (e.g. `1.x,2.x`). Take each entry as written, quotes included, the way `install.php` reads it: a pattern such as `'*.x'` is not valid YAML without its quotes. Use an empty string when there's no such filter, such as in a project that still uses CircleCI.
 
 These answers describe the project as it is now, and Step 5 renders the installed version with them unchanged. When the user asks to add a Drupal major, such as "include Drupal 12", or to drop one, change the Drupal versions for Step 4 only. Step 7 applies the difference between the 2 renders, so the project gains or loses the major's CI jobs, badges and docs only when the 2 renders disagree on it. For Drupal 10 that includes `phpunit.d10.xml`, so dropping Drupal 10 removes the file.
 
@@ -108,9 +111,11 @@ Also detect the **installed version** - the Eddy release the project was created
 git log -i --grep=scaffold --format='%h %s'
 ```
 
-Take the version from the newest subject that names one, such as `Updated scaffold to 4.18.0.`, with or without a pull request number after it. When neither source names a version, the installed version is unknown.
+Take the version from the newest subject that names one, such as `Updated scaffold to X.Y.Z.`, with or without a pull request number after it. When neither source names a version, the installed version is unknown.
 
-A version that ends in `-<count>-g<hash>`, such as `5.0.0-3-g1a2b3c4`, comes from a branch download rather than a release. `git describe` printed it for the commit the project was created from: the last tag before that commit (`5.0.0`), the number of commits after the tag (`3`) and, after the `g`, the abbreviated hash of the commit (`1a2b3c4`). Wherever a later step compares the installed version with a release, compare the tag: the project already has the release with that tag, and a later release is newer. No release carries such a version, so Steps 4 and 5 download the archive of the commit instead.
+Also note whether the project has a `.devtools/` directory. Only a project from a release before the tooling package has one, and Steps 9, 12 and 14 depend on it.
+
+A version that ends in `-<count>-g<hash>`, such as `X.Y.Z-3-g1a2b3c4`, comes from a branch download rather than a release. `git describe` printed it for the commit the project was created from: the last tag before that commit (`X.Y.Z`), the number of commits after the tag (`3`) and, after the `g`, the abbreviated hash of the commit (`1a2b3c4`). Wherever a later step compares the installed version with a release, compare the tag: the project already has the release with that tag, and a later release is newer. No release carries such a version, so Steps 4 and 5 download the archive of the commit instead.
 
 ## Step 2: Get the latest published scaffold version
 
@@ -128,7 +133,7 @@ Compare the version with the installed version from Step 1, or with its tag when
 
 ## Step 3: Create the feature branch
 
-Create and switch to a new feature branch off the default branch that Step 1 checked out and pulled. Use the release tag verbatim, as printed in Step 2 (e.g., `5.0.0`):
+Create and switch to a new feature branch off the default branch that Step 1 checked out and pulled. Use the release tag verbatim, as printed in Step 2 (e.g., `X.Y.Z`):
 
 ```bash
 git checkout -b feature/update-eddy-<version>
@@ -187,6 +192,7 @@ INSTALL_RENOVATE_AUTOMERGE='<renovate_automerge>' \
 INSTALL_EXAMPLES=false \
 INSTALL_DEVCONTAINER='<devcontainer>' \
 INSTALL_AGENTS='<agents>' \
+INSTALL_COMMIT_SKILLS='<commit_skills>' \
 INSTALL_GITHUB=false \
 INSTALL_REMOVE_SELF=true \
 INSTALL_PROCEED=true \
@@ -205,7 +211,7 @@ Wrap every value in single quotes, never double quotes. The values come from the
 
 **Every one of these variables is mandatory.** A prompt with no matching variable is not silently defaulted - it falls through to the interactive input loop and reads `STDIN`, which never returns under automation. Derive each value from the project's detected settings, and run `php .eddy/installer/install.php --help` for the full list and accepted values if the prompts change in a future release.
 
-The script is `.eddy/installer/install.php` with the `INSTALL_` prefix in releases after 4.x. A release whose render holds no `.eddy/installer/install.php` ships the script as `install.php` in the render's root: run `php install.php` there. A 4.x release ships it as `init.php` instead: run `php init.php --help` first, then run `php init.php` with the prefix it lists (`DEX_` in 4.19.0, `PROMPTY_` before it). 4.x releases also ask for the CI provider, and 4.18.0 and 4.19.0 whether to keep the Cloudflare tunnel scripts, so pass those variables too, with the values from Step 1.
+When the render holds no `.eddy/installer/install.php`, the release ships its installer under another name. Take the first of these that the render's root holds: `install.php`, then `init.php`. Run it with `--help` first, and run it with the variable prefix its help lists in place of `INSTALL_`. When its help lists a variable that the command above doesn't set, such as the CI provider or the Cloudflare tunnel scripts, pass it too, with the value from Step 1. A variable that an installer doesn't list is one it ignores.
 
 `INSTALL_EXAMPLES=false` drops the scaffold's example lifecycle scripts. The project's own hooks in `scripts/` never take part in the merge, so they stay as they are.
 
@@ -216,6 +222,8 @@ The script is `.eddy/installer/install.php` with the `INSTALL_` prefix in releas
 `<devcontainer>` is the dev container answer from Step 1: `true` keeps `.devcontainer/devcontainer.json` and `false` leaves it out. When the user asks to add the dev container, pass `true` here only.
 
 `<agents>` is the agent files answer from Step 1: `true` keeps `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, and `false` leaves them out. When the user asks to add or drop the agent files, pass `true` or `false` here only. A release that doesn't ask renders the files whatever the answer, so the merge can miss the change. After Step 7, take any of the 3 files the project still lacks from `new` when the user asked to add them, and remove any it still has when the user asked to drop them.
+
+`<commit_skills>` is the committed skills answer from Step 1: `true` keeps the `!.claude/skills/` line in the render's `.gitignore`. The installer asks only when `<agents>` is `true`, and ignores the variable otherwise.
 
 `<command_wrapper>` accepts a comma-separated list (`ahoy`, `makefile`, or `ahoy,makefile`), or an empty string for neither.
 
@@ -229,7 +237,7 @@ The script is `.eddy/installer/install.php` with the `INSTALL_` prefix in releas
 
 Step 7 merges against a render of the version the project is on, which is how it tells the project's own changes to the template's files apart from the new release's.
 
-Skip this step and leave `base` empty when Step 1 found no installed version, or found one older than 4.14.0: earlier releases don't read their answers from environment variables. Step 7 then merges without a base.
+Skip this step and leave `base` empty when Step 1 found no installed version. Step 7 then merges without a base. Also leave `base` empty when the installer of that version lists no variables in its `--help`: it reads no answers from the environment, so it can't render without prompts.
 
 Otherwise render the installed version into `base` the way Step 4 renders the new release:
 
@@ -259,11 +267,9 @@ Run the installer of that version here with the answers from Step 1 as they are,
 cd ../../../..
 ```
 
-The Drupal versions stay the ones the project tests now, even when Step 4 adds or drops a major. With the change in both renders, the merge would apply none of it. A 4.x installer also mishandles `12`: 4.19.0 rejects it, which leaves Step 7 without a base, 4.17.0 and 4.18.0 write it into the assemble default, and earlier releases ignore it.
+The Drupal versions stay the ones the project tests now, even when Step 4 adds or drops a major. With the change in both renders, the merge would apply none of it. Pass only the majors and the tools that the `--help` of the installed version's installer lists (see Step 4 for the script name and prefix). An installer can reject a value it doesn't know, such as a newer Drupal major or a tool added later, and Step 7 then runs without a base.
 
-Pass only the tools that the installed version offers, which the `--help` of its installer lists under the tools variable (see Step 4 for the script name and prefix). An installer rejects a tool it doesn't know, such as `audit` or `release_drafter` in a release before the one that added it, and Step 7 then runs without a base.
-
-With the same branches in both renders, the merge leaves the project's branch filters alone. A release before 5.0.0-alpha2 doesn't read `INSTALL_BRANCHES` and filters on `1.x`, so with such a base, a branch filter that differs from the project's `push` branches, such as a `pull_request` filter, can conflict in Step 8.
+With the same branches in both renders, the merge leaves the project's branch filters alone. An installer that doesn't list `INSTALL_BRANCHES` filters on `1.x`, so with such a base, a branch filter that differs from the project's `push` branches, such as a `pull_request` filter, can conflict in Step 8.
 
 If the download or the installer fails, return to the project root, empty `base` and carry on without a base:
 
@@ -321,7 +327,7 @@ The identity, the flags that skip commit hooks and signing, and the empty `core.
 
 A cherry-pick with conflicts exits non-zero and lists them, and Step 8 resolves them. If the second commit finds nothing to commit, the 2 renders are identical, so the release changes nothing for this project: tell the user and stop.
 
-Without a base, the first commit is empty. Every file the project shares with the release then conflicts wherever the 2 differ, and files the older release had but the new one dropped stay in the project: Step 9 removes the 4.x ones, and Step 11 lists the rest.
+Without a base, the first commit is empty. Every file the project shares with the release then conflicts wherever the 2 differ, and files the older release had but the new one dropped stay in the project: Step 9 removes the ones the tooling package replaced, and Step 11 lists the rest.
 
 ## Step 8: Resolve the conflicts
 
@@ -341,15 +347,14 @@ In each conflict, the lines after `<<<<<<< HEAD` are the project's and the lines
 git log -S'<release_pin>' --oneline -- <file>
 ```
 
-- In a workflow's branch filter, keep the project's branches. The installer writes the branches from Step 1 into both renders, or `1.x` into a base from a release before 5.0.0-alpha2 (see Step 5), so the release never brings branches of its own.
+- In a workflow's branch filter, keep the project's branches. The installer writes the branches from Step 1 into both renders, or `1.x` into a base whose installer doesn't read `INSTALL_BRANCHES` (see Step 5), so the release never brings branches of its own.
 - Leave `package-lock.json` to the lock file step below.
-- A file the release removed and the project changed (`UD` in `git status --porcelain`) goes with the release: remove it with `git rm`, and note it for the pull request as a change that needs a new home (see Step 9).
-- A file that the tooling now supplies goes too, even when the project changed it: `.cspell.json`, `.eslintignore`, `.eslintrc.json`, `.npmrc`, `.prettierignore`, `.prettierrc.json`, `.stylelintrc.js`, `.twig-cs-fixer.php`, `jest.config.js`, `package-lock.json`, `package.json`, `phpcs.xml`, `phpstan.neon`, `phpunit.d10.xml`, `phpunit.xml` and `rector.php`. A project copy replaces the tooling's copy as a whole, so a kept copy stays on the old template's configuration and never picks up the tooling's fixes. When the tooling moves a tool forward, it can break the build outright, such as a `rector.php` that calls a method the tooling's Rector no longer has. Before you remove a changed file, compare `git show HEAD:<file>` with the base render's copy in `.artifacts/tmp/eddy-update/base/<file>`, and note each change the project made, such as a `testVersion`, an `ignoreErrors` entry or a skipped Rector rule. Then remove it with `git rm`, and `package-lock.json` with `package.json`. Step 13 builds against the tooling's copies, fixes what they report in the extension's code, and brings back only the changes that code can't absorb (see "Settle the tool configuration overrides" there). `composer.dev.json` follows the next bullet instead.
+- A file the release removed and the project changed (`UD` in `git status --porcelain`) goes with the release: remove it with `git rm`, and note it for the pull request as a change that needs a new home (see Step 9). The exception is a file that the tooling now supplies: `.cspell.json`, `.eslintignore`, `.eslintrc.json`, `.npmrc`, `.prettierignore`, `.prettierrc.json`, `.stylelintrc.js`, `.twig-cs-fixer.php`, `composer.dev.json`, `jest.config.js`, `package-lock.json`, `package.json`, `phpcs.xml`, `phpstan.neon`, `phpunit.d10.xml`, `phpunit.xml` and `rector.php`. A project copy of such a file replaces the tooling's copy as a whole, so keep the project's version with `git checkout HEAD -- <file>`, and keep `package-lock.json` whenever the project keeps `package.json`. List each kept file in the pull request description, because the project now maintains it in place of the tooling.
 - A release without `composer.dev.json` leaves the standard dev dependencies to the tooling. When the project's file differs from the base render, keep a `composer.dev.json` that holds only what the project added or changed against the base render: its own packages and constraints in `require-dev`, a package it sets to `false`, its `extra.patches` and its `config`. Leave out the `drevops/eddy-tooling` constraint and `extra.eddy`, which nothing reads. The refreshed `scripts/.eddy-tooling-version` replaces that constraint (see "Refresh the tooling constraint" below), so when the project set its own, note the dropped constraint for the pull request. Remove the file when nothing is left.
 - A template file the project removed and the release changed (`DU`) stays removed: remove it with `git rm`.
 - A file that both the project and the release added (`AA`), such as a `.devcontainer/devcontainer.json` the project wrote before turning on Eddy's dev container, has no base to compare with. Take the release's file, then carry over each setting the project's file adds, such as a feature, a mount or a step of its `postCreateCommand`.
 
-Resolve each conflict by editing it. Restoring a whole file, as the lock file step does or with `git checkout --ours` or `--theirs`, loses the changes that merged cleanly from the other side, so do it for nothing but the lock file and `scripts/eddy-tooling`. While `.gitattributes` holds conflicts, git warns that its conflict markers are not valid attribute names, so resolve it first.
+Resolve each conflict by editing it. Restoring a whole file, as the lock file step does or with `git checkout --ours` or `--theirs`, loses the changes that merged cleanly from the other side, so do it for nothing but the lock file, `scripts/eddy-tooling` and a file that the tooling now supplies. While `.gitattributes` holds conflicts, git warns that its conflict markers are not valid attribute names, so resolve it first.
 
 Then settle `package-lock.json`, whether or not it conflicted, when the project keeps `package.json`. A lock file never merges as text: even a merge that found no conflict in it can leave it out of step with `package.json`. When the project has one, restore the project's copy:
 
@@ -380,9 +385,31 @@ Then move the project's own CSpell words, when the project's `.cspell.json` hold
 1. List the project's own words: the `words` of `git show HEAD:.cspell.json` that the `words` of the base render's `.cspell.json` don't hold. Without a base, take every word.
 2. Add each of them to `.cspell-project-words.txt` in lowercase, 1 per line. When the release's render has no such file, the tooling supplies it: start the project's copy with `php vendor/bin/eddy-eject .cspell-project-words.txt` after the tooling of the release is installed. When the project already had its own `.cspell-project-words.txt`, an `AA` conflict, keep every word of both sides.
 3. Remove duplicates and sort the lines byte by byte, as `LC_ALL=C sort -u` does. The GitLab CI templates write their `_cspell_updated_project_words.txt` artifact in that order, so the artifact can later replace the file as it is.
-4. When the bullet on the files that the tooling supplies removed the project's `.cspell.json`, leave it removed: the tooling's copy loads the words file. Note the project's other changes to it, such as its own `ignorePaths`, with that bullet's notes, so Step 13 settles them. When the project still holds its own `.cspell.json`, such as one kept in an earlier update, remove the `words` list from it, so the project keeps 1 word list. Then make it load the words file: add the `project-words` entry of the template's `.cspell.json` to its `dictionaryDefinitions` and `project-words` to its `dictionaries`, unless it holds them already.
+4. Remove the `words` list from `.cspell.json`, so the project keeps 1 word list, and keep the project's other changes there, such as its own `ignorePaths`. When the project keeps its own `.cspell.json`, make it load the words file: add the `project-words` entry of the template's `.cspell.json` to its `dictionaryDefinitions` and `project-words` to its `dictionaries`, unless it holds them already.
 
 Stage each file once it is resolved (`git add <file>`), until the listing above prints nothing.
+
+### Remove the downloaded skill copies
+
+The tooling ships the project's agent skills and copies them into `.claude/skills/`, each with a `.gitignore` that records its checksum. It leaves alone a copy without that file, which an older `AGENTS.md` downloaded from GitHub, so the downloaded copies have to go before the tooling refresh below installs its own. List the files git tracks there:
+
+```bash
+git ls-files .claude/skills
+```
+
+Remove the converter skill, which the tooling replaced with `create-drupalorg-project-page`, unless the listing names a file in it:
+
+```bash
+rm -rf .claude/skills/convert-drupal-project-page
+```
+
+Remove the update skill when the listing names no file in it and `.claude/skills/update-consumer-eddy/.gitignore` doesn't exist. You already read these steps, so removing the file you read them from changes nothing:
+
+```bash
+rm -rf .claude/skills/update-consumer-eddy
+```
+
+A directory that git tracks is the project's own copy: leave it, and list it for the pull request.
 
 ### Refresh the tooling constraint
 
@@ -406,7 +433,7 @@ Stage each file once it is resolved (`git add <file>`), until the listing above 
    php scripts/eddy-tooling
    ```
 
-   Confirm that it prints `Recorded ~X.Y.Z in scripts/.eddy-tooling-version.` When the install fails, such as on a patch for the package in `composer.dev.json` that no longer applies, stop and tell the user.
+   Confirm that it prints `Recorded ~X.Y.Z in scripts/.eddy-tooling-version.` With a `.claude/` directory, it also copies the tooling's skills into `.claude/skills/`. When the install fails, such as on a patch for the package in `composer.dev.json` that no longer applies, stop and tell the user.
 
 4. Stage the file:
 
@@ -416,11 +443,11 @@ Stage each file once it is resolved (`git add <file>`), until the listing above 
 
 Note the old and the new constraint for the pull request description.
 
-## Step 9: Remove what 5.x dropped
+## Step 9: Remove what the tooling package replaced
 
-Run this step only for a project that comes from a 4.x release: the installed version from Step 1 is 4.x, or it is unknown and the project still has a `.devtools/` directory. Skip it for a project on 5.0.0 or later. No 5.x release ships these paths, so on such a project they are the project's own files, and the merge leaves them alone.
+Run this step only when Step 1 found a `.devtools/` directory. Such a project comes from a release before the tooling package, and [the upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x) describes what changed since. Skip it otherwise: no later release ships the paths below, so in such a project they are the project's own files, and the merge leaves them alone.
 
-These paths belong to 4.x releases. With a base, Step 7 already removed the ones the project kept unchanged. Without a base, nothing has removed them:
+With a base, Step 7 already removed the paths below that the project kept unchanged. Without a base, nothing has removed them:
 
 ```bash
 git rm -r -q --ignore-unmatch .devtools .circleci 'scripts/*-cloudflared.sh'
@@ -430,7 +457,7 @@ git rm -r -q --ignore-unmatch .devtools .circleci 'scripts/*-cloudflared.sh'
 rm -rf .claude/skills/update-consumer-drupal-extension-scaffold
 ```
 
-The last directory holds the 4.x update skill, or the 404 page the 4.x `AGENTS.md` saved in its place. 5.x no longer ignores it by name, so a project that commits its own skills would commit it too.
+The last directory holds the old update skill, or the 404 page the old `AGENTS.md` saved in its place. The release no longer ignores it by name, so a project that commits its own skills would commit it too.
 
 A change the project made in these files needs a new home: a `.devtools/` or Cloudflare hook change becomes a lifecycle script in `scripts/` or a patch for the `drevops/eddy-tooling` package in `composer.dev.json`, and CircleCI's deployment settings become GitHub Actions secrets and variables. [The upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x) explains each. Do not move them here - list the changed files in the pull request description. With a base, Step 8's modify/delete conflicts name them. Without one, this lists the commits that touched them, template updates included:
 
@@ -460,12 +487,12 @@ Use `git diff HEAD` and `git status` to review all changes. Pay attention to:
 git grep -n -e '^<<<<<<< ' -e '^>>>>>>> '
 ```
 
-- **PHP versions**: the `drevops/eddy-tooling` package requires PHP 8.3 or newer, so a job in `.github/workflows/test.yml` with a lower `php-version`, such as Drupal 10 on PHP 8.2, fails at "Install the tooling". The merge keeps the project's matrix, so list those jobs for the pull request and tell the user about them. Leave them as they are: raising them drops a PHP version the extension tests, and that's the user's call.
+- **PHP versions**: the `drevops/eddy-tooling` package requires the PHP version that the `require.php` of `vendor/drevops/eddy-tooling/composer.json` names, so a job in `.github/workflows/test.yml` with a lower `php-version` fails at "Install the tooling". The merge keeps the project's matrix, so list those jobs for the pull request and tell the user about them. Leave them as they are: raising them drops a PHP version the extension tests, and that's the user's call.
 - **Branch references**: both renders write the branches from Step 1 into the branch filters that `install.php` sets, so a filter that the release adds there names the project's branches too. Check every branch filter in `.github/workflows/`, a new workflow's included, and change any that lists other branches to the ones the project builds from. Where Step 1 found no branches, the release's filters read `1.x`.
 - **README.md and CONTRIBUTING.md**: check them as described below.
-- **PHPStan baseline**: the release's `phpstan.neon` includes `phpstan-baseline.neon` from the project root, the file that Drupal.org GitLab CI reads. When the project's `phpstan.neon` already included a baseline, keep 1 entry for it. Rename a baseline with another name to `phpstan-baseline.neon` with `git mv`, and list the rename for the pull request. After the build in Step 13, and after the fixes of "Settle the tool configuration overrides" there, regenerate it with the `phpstan-baseline` command, so its paths are relative to the extension. Regenerated any earlier, it takes in the findings that the tooling's `phpstan.neon` reports, which belong in the code.
+- **PHPStan baseline**: the release's `phpstan.neon` includes `phpstan-baseline.neon` from the project root, the file that Drupal.org GitLab CI reads. When the project's `phpstan.neon` already included a baseline, keep 1 entry for it. Rename a baseline with another name to `phpstan-baseline.neon` with `git mv`, and list the rename for the pull request. After the build in Step 13, regenerate it with the `phpstan-baseline` command, so its paths are relative to the extension.
 - **Added files**: review the files the release added (`A` in `git status --porcelain`). Without a base, they can include template files the project once removed on purpose - remove those again.
-- **Leftover template files**: without a base, files that older releases shipped and this one does not, such as `phpmd.xml`, stay in the project. Leave them, and list them in the pull request description so the maintainer can decide. The files that the tooling now supplies (see Step 8) are the exception: compare each with the tooling's copy in `vendor/drevops/eddy-tooling/assets/`, note what the project's copy changes, and remove it with `git rm`, as Step 8 does with a base. The tooling's copy holds `EXTENSION_MODULE` and `EXTENSION_THEME` blocks that `eddy-eject` renders for the extension, so read only the block of the extension's type. The template's own wording and formatting from an older release isn't a project change.
+- **Leftover template files**: without a base, files that older releases shipped and this one does not, such as `phpmd.xml`, stay in the project. Leave them, and list them in the pull request description so the maintainer can decide.
 
 ### README.md and CONTRIBUTING.md handling
 
@@ -497,12 +524,12 @@ Keep this message as it is: the next update reads the installed version from it 
 
 ### The FunctionalJavascript base class
 
-Skip this unless Step 9 ran and the project has FunctionalJavascript tests. Step 6 kept `tests/` out of the merge, so the base class those tests extend is still the one the project was created with. A class from 4.13.0 to 4.17.0 sends the local Chrome to an address that doesn't reach the webserver, so every FunctionalJavascript test fails in Step 13. A class from 4.18.0 or 4.19.0 is a fatal error on Drupal 12. The render holds the release's copy, named for the project, at `.artifacts/tmp/eddy-update/new/tests/src/FunctionalJavascript/<MachineName>FunctionalJavascriptTestBase.php`.
+Skip this unless Step 9 ran and the project has FunctionalJavascript tests. Step 6 kept `tests/` out of the merge, so the base class those tests extend is still the one the project was created with. An old class either sends the local Chrome to an address that doesn't reach the webserver, so every FunctionalJavascript test fails in Step 13, or is a fatal error on Drupal 12. The render holds the release's copy, named for the project, at `.artifacts/tmp/eddy-update/new/tests/src/FunctionalJavascript/<MachineName>FunctionalJavascriptTestBase.php`.
 
-Find the class the template generated: `<MachineName>JsTestBase` in a project created from 4.13.0 to 4.17.0, `<MachineName>FunctionalJavascriptTestBase` from 4.18.0, or, when the project renamed it, the class in `tests/src/FunctionalJavascript/` whose `setUp()` checks `CIRCLECI`. A project without one, such as a project created before 4.13.0, needs nothing here. Bring the class in line with the release's copy, as the "FunctionalJavascript tests" section of [the upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x#functionaljavascript-tests) describes:
+Find the class the template generated: `<MachineName>JsTestBase`, `<MachineName>FunctionalJavascriptTestBase` or, when the project renamed it, the class in `tests/src/FunctionalJavascript/` whose `setUp()` checks `CIRCLECI`. A project without one needs nothing here. Bring the class in line with the release's copy, as the "FunctionalJavascript tests" section of [the upgrade guide](https://eddy.drevops.com/updating/upgrading-from-4x#functionaljavascript-tests) describes:
 
-- A class without `getMinkDriverArgs()`, which 4.13.0 to 4.17.0 generated as `<MachineName>JsTestBase`: replace the `CIRCLECI` check in `setUp()`, the comment above it included, with the release's base URL setup, and add the release's `getMinkDriverArgs()`.
-- A class with `getMinkDriverArgs()`, which 4.18.0 and 4.19.0 generated as `<MachineName>FunctionalJavascriptTestBase`: declare `string|false` as its return type, drop the `CIRCLECI` check in `setUp()` but keep the base URL setup inside it, and change `.devtools/browser` to `eddy-browser-start` in a comment.
+- A class without `getMinkDriverArgs()`, usually named `<MachineName>JsTestBase`: replace the `CIRCLECI` check in `setUp()`, the comment above it included, with the release's base URL setup, and add the release's `getMinkDriverArgs()`.
+- A class with `getMinkDriverArgs()`, usually named `<MachineName>FunctionalJavascriptTestBase`: declare `string|false` as its return type, drop the `CIRCLECI` check in `setUp()` but keep the base URL setup inside it, and change `.devtools/browser` to `eddy-browser-start` in a comment.
 
 Keep the class's name, its `$modules` and `$defaultTheme`, and everything else the project added to it. Step 10 already pointed `CONTRIBUTING.md` at the class. Commit the change on its own.
 
@@ -578,26 +605,6 @@ A project with neither wrapper has no local lint or test command, so its lint an
 
 Both lint **warnings** and **errors** must be fixed - warnings are not accepted. Same applies to tests: all warnings and failures must be resolved before proceeding. Fix the issues and create additional commits.
 
-### Settle the tool configuration overrides
-
-When Steps 8 and 11 removed a changed file that the tooling supplies, the build above ran against the tooling's copies, and the lint and the tests report what the project's changes used to allow. Make the extension pass them before bringing any change back. When the build itself fails on a removed file, such as a `package.json` that held an npm package the build needs, bring that change back first as step 3 describes, then build again:
-
-1. Fix what they report in the extension's code, each kind of fix in a commit of its own. The usual ones are syntax newer than the PHP version that PHPCS checks with PHPCompatibility, such as `new Foo()->bar()` where `(new Foo())->bar()` works on every version; a function newer than that version, such as `array_any()`; Rector's changes, which `ahoy lint-fix` or `make lint-fix` applies; and PHPStan findings, such as an always-true `instanceof` that `treatPhpDocTypesAsCertain: false` was hiding.
-2. For a finding the code has on purpose, such as a test fixture trait that the tests read through reflection, put an inline ignore with the identifier and the reason next to it, in place of the project's config-level ignore: `@phpstan-ignore trait.unused (read through reflection)` for PHPStan, `// phpcs:ignore <Sniff.Name> -- <reason>` for PHPCS.
-3. Bring back a change only when the extension can't pass without it, or when it holds something the build needs that the tooling doesn't provide, such as a test suite, an environment variable or a bootstrap file of the project's own, or an npm package that the project's code uses. Start the file from the tooling's copy and reapply only that change, never the rest of the old copy:
-
-   ```bash
-   php vendor/bin/eddy-eject <file>
-   ```
-
-   `package.json` and `package-lock.json` come back as a pair: eject both, add the project's change to `package.json`, then bring the lock file in line with `npm install --package-lock-only`. Run the build, the lint and the tests again, and commit each file you brought back on its own.
-
-A change that only makes a check stricter than the tooling's, such as a higher PHPStan level, passes without its file, so drop it too. Note each dropped change for the pull request, with the code changes that replaced it or that it needed none.
-
-An override that the project kept in an earlier update isn't part of the merge, so it stays as it is. On every update, whether or not Steps 8 and 11 removed a file, when the lint or the tests fail inside it, such as a `rector.php` that calls `withSetProviders()`, which the tooling's Rector no longer has, settle it the same way: note what it changes against the tooling's copy in `vendor/drevops/eddy-tooling/assets/`, remove it with `git rm`, run the build, the lint and the tests again, and follow the steps above.
-
-Without a wrapper, the pull request's CI is the first to run the lint and the tests against the tooling's copies. Apply the same steps to what it reports.
-
 ### A new Drupal major
 
 The build above uses the project's default major, the newest major in the `core_version_requirement` of its `.info.yml` that has a stable release. When Step 4 added a major, build, lint and test that one as well, the same way, with `DRUPAL_VERSION` set to it:
@@ -618,7 +625,7 @@ Drupal 10 runs PHPUnit 9.6, which reads only doc-comment annotations such as `@c
 
 ### Check what the pull request deploys
 
-Run this when the installed version from Step 1 is 4.15.0 to 4.18.0, or when it's unknown and Step 9 ran. On those releases, `deploy.yml` deploys after every successful test run, a pull request's included: it pushes the default branch to a branch of the deploy remote named after the pull request's branch, or to the branch a 4.18.0 `DEPLOY_BRANCH` repository variable names. GitHub runs that workflow from the copy on the default branch, so this update's own pull request deploys the old way until it merges.
+Run this when `.github/workflows/deploy.yml` on the default branch, as `git show HEAD:.github/workflows/deploy.yml` prints it, reads the `DEPLOY_PROCEED` secret but not `vars.DEPLOY_PROCEED`. Some releases with such a workflow deploy after every successful test run, a pull request's included: they push the default branch to a branch of the deploy remote named after the pull request's branch, or to the branch a `DEPLOY_BRANCH` repository variable names. GitHub runs that workflow from the copy on the default branch, so this update's own pull request deploys the old way until it merges.
 
 List the repository's Actions secrets, then the organization secrets the repository can read:
 
@@ -641,11 +648,11 @@ The skill can't read a secret's value, so also push when the user confirms the s
 
 ### Check where DEPLOY_PROCEED is set
 
-Run this for every project whose merged `.github/workflows/deploy.yml` reads `vars.DEPLOY_PROCEED`. Run both lists from the check above, unless it just ran them. When either list still holds `DEPLOY_PROCEED`, the workflow reads the secret as a fallback until Eddy 5.7.0, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
+Run this for every project whose merged `.github/workflows/deploy.yml` reads `vars.DEPLOY_PROCEED`. Run both lists from the check above, unless it just ran them. When either list still holds `DEPLOY_PROCEED`, the workflow reads the secret as a fallback until the release its warning names, and warns on every `Deploy` run. GitHub masks the secret's value in the log, so a value of `1` hides every `1` there.
 
 ### Open the pull request
 
-Push the branch and open a pull request. Use the `/open-pr` skill or create the PR manually with a summary of all changes. Include the conflicts you resolved by judgment, the old and the new tooling constraint from Step 8, each tool configuration override that Step 13 brought back with the reason the code couldn't absorb it, each change it dropped with the code changes that replaced it, the changes from Step 9 that need a new home, the leftover template files and the jobs below PHP 8.3 from Step 11, the code changes Step 12 made to the FunctionalJavascript base class and for a new Drupal major, and a new major that Step 13 left to CI.
+Push the branch and open a pull request. Use the `/open-pr` skill or create the PR manually with a summary of all changes. Include the conflicts you resolved by judgment, the old and the new tooling constraint from Step 8, the changes from Step 9 that need a new home, the downloaded skill copies Step 8 left because git tracks them, the leftover template files and the jobs below the tooling's PHP version from Step 11, the code changes Step 12 made to the FunctionalJavascript base class and for a new Drupal major, and a new major that Step 13 left to CI.
 
 Branch protection matches required checks by job label. When the merge changes the label of a job in `.github/workflows/`, list each old label with its new label in the description. Tell the user to require the new labels and drop the old ones before merging, because an old required check never reports and blocks the pull request.
 
@@ -661,11 +668,12 @@ When the deployment check above found `DEPLOY_REMOTE`, also end the description 
 - Never run the installer in the project root, and never copy the release's files over the project's: the merge keeps what the project changed. The 1 exception is `scripts/eddy-tooling`, which projects use as-is from Eddy, so Step 8 restores the release's copy.
 - A Drupal major the user asks to add or drop changes the render of the new release only. The render of the installed version keeps the majors the project tests now.
 - Always keep the scaffold's example extension and example scripts out of the merge - a real project never ships them. Step 7 leaves them out of both commits with the exclude pathspecs from Step 6.
-- Never overwrite project-specific code (src/, tests/, config/, *.module, etc.). Edit it only for the FunctionalJavascript base class of a 4.x project and the code changes a new Drupal major needs (Step 12), and for the fixes Step 13 calls for.
+- Never overwrite project-specific code (src/, tests/, config/, *.module, etc.). Edit it only for the FunctionalJavascript base class of a project with `.devtools/` and the code changes a new Drupal major needs (Step 12), and for the fixes Step 13 calls for.
 - After the merge, always verify branch references match the project.
-- A project created from a 4.x release keeps its build scripts in `.devtools/`. The release ships them as the `drevops/eddy-tooling` package instead, so Step 9 removes the directory - never restore `.devtools/` or merge changes into it. Customisations a project made there become a lifecycle hook in `scripts/` or a patch for the package in `composer.dev.json`.
-- A project created from 4.18.0 or 4.19.0 can carry the Cloudflare tunnel hooks `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh` and `scripts/stop-cloudflared.sh`. Later releases run the tunnel from the tooling package, so Step 9 removes the hooks, and a customisation made in them becomes a patch for the package in `composer.dev.json`.
-- A project on 4.15.0 to 4.18.0 that deploys from GitHub Actions deploys this update's pull request until it merges. Never push its branch while the `DEPLOY_PROCEED` secret exists, unless the user confirms it's `0` or says to push anyway (Step 14).
+- A project from a release before the tooling package keeps its build scripts in `.devtools/`. The release ships them as the `drevops/eddy-tooling` package instead, so Step 9 removes the directory - never restore `.devtools/` or merge changes into it. Customisations a project made there become a lifecycle hook in `scripts/` or a patch for the package in `composer.dev.json`.
+- Such a project can also carry the Cloudflare tunnel hooks `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh` and `scripts/stop-cloudflared.sh`. The tooling package runs the tunnel now, so Step 9 removes the hooks, and a customisation made in them becomes a patch for the package in `composer.dev.json`.
+- A project whose `deploy.yml` reads only the `DEPLOY_PROCEED` secret can deploy this update's pull request until it merges. Never push its branch while the `DEPLOY_PROCEED` secret exists, unless the user confirms it's `0` or says to push anyway (Step 14).
+- Never write the downloaded steps over `.claude/skills/update-consumer-eddy/SKILL.md` when the tooling installed that copy: the tooling then treats the copy as the project's and stops updating it.
 - Run the full test suite before opening the PR to catch regressions.
 - Prefer `ahoy` or `Makefile` commands over running tools directly. For example, use `ahoy lint` instead of `composer lint`, `ahoy test` instead of `composer test`, `ahoy build` instead of running `vendor/bin/eddy-*` commands manually. Only fall back to direct commands when no `ahoy` or `Makefile` equivalent exists.
 
