@@ -174,6 +174,8 @@ Then extract the archive:
 tar -xzf .artifacts/tmp/eddy-update/new.tar.gz --strip-components=1 -C .artifacts/tmp/eddy-update/new
 ```
 
+When the extracted release holds no `scripts/eddy-tooling`, it comes from before the tooling package, and Steps 8 and 9 need that file. Stop and tell the user that this skill updates a project only to a release with the tooling package.
+
 4. Run the installer from the root of the render, with `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` to auto-accept the confirmations, then return to the project root. The commands below run `.eddy/installer/install.php`. When the render holds no such file, run the script that the paragraphs after them name instead. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside the render:
 
 ```bash
@@ -321,7 +323,7 @@ git -c merge.conflictStyle=zdiff3 cherry-pick --no-commit -X no-renames FETCH_HE
 
 The identity, the flags that skip commit hooks and signing, and the empty `core.excludesFile` keep the throwaway commits independent of the user's git setup. Without the last one, a pattern in the user's global excludes file that matches a template file, such as `CLAUDE.md`, keeps that file out of both commits, and the release's changes to it never reach the project. Each `add` runs inside its render, with the throwaway repository's `.git` 1 level up, so the pathspecs after `--` resolve against the render's root: `.` stages the whole render, and each `:!` entry leaves out a path from Step 6. Neither commit reaches the project's history: `--no-commit` stages the merged result instead. `-X no-renames` stops git from pairing a file the release removed with an unrelated file it added. The conflict style shows the base between the 2 sides of every conflict. It needs git 2.35 or newer - with an older git, set `merge.conflictStyle=diff3` instead, which shows the same base around larger regions. Without a base, run the cherry-pick without the `-c` option: there is no base to show, and the default style splits the differences in a file into separate conflicts instead of 1 conflict per file.
 
-A cherry-pick with conflicts exits non-zero and lists them, and Step 8 resolves them. If the second commit finds nothing to commit, the 2 renders are identical, so the release changes nothing for this project: tell the user and stop.
+A cherry-pick with conflicts exits non-zero and lists them, and Step 8 resolves them. If the second commit finds nothing to commit, the 2 renders are identical, so the release changes nothing for this project. When the user asked to add or drop the agent files, first make that change as Step 4 describes for `<agents>`. Then tell the user that the release changes nothing else and stop.
 
 Without a base, the first commit is empty. Every file the project shares with the release then conflicts wherever the 2 differ, and files the older release had but the new one dropped stay in the project: Step 9 removes the ones the tooling package replaced, and Step 11 lists the rest.
 

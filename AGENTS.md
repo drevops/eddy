@@ -393,10 +393,10 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
 
 <!-- #;< DEV_COMMAND_WRAPPER -->
-When `vendor/` has no such file, such as in a fresh clone, run `make info` or `ahoy info` first, which installs the tooling.
+When `vendor/` has no such file, such as in a fresh clone, run `make info` or `ahoy info` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
 <!-- #;> DEV_COMMAND_WRAPPER -->
 <!-- #;< DEV_NO_COMMAND_WRAPPER -->
-When `vendor/` has no such file, such as in a fresh clone, run `php scripts/eddy-tooling` first, which installs the tooling.
+When `vendor/` has no such file, such as in a fresh clone, run `php scripts/eddy-tooling` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
 <!-- #;> DEV_NO_COMMAND_WRAPPER -->
 
 ### Updating the scaffold

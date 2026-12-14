@@ -33,7 +33,7 @@ The page is for people who are new to Drupal and are deciding whether to install
 5. **Add the rest.** After the 7 sections, add what else a site builder needs to know as `<h3>` sections of their own, such as a limitation or a security note. Leave out what only a contributor needs: local development, coding standards, tests, release steps and badges.
 6. **Write the page** to `.logs/project-page.html`. Create `.logs/` if it doesn't exist. Git ignores it.
 7. **Check the page** against the checklist below, fix what fails, and check again.
-8. **Hand it over.** Tell the maintainer to edit the project on Drupal.org and replace the **Description** with the content of `.logs/project-page.html`. Show the first 200 characters of the intro too, so they can check the summary.
+8. **Hand it over.** Tell the maintainer to edit the project on Drupal.org and replace the **Description** with the content of `.logs/project-page.html`. Show the first 200 characters of the intro too. Drupal.org shows them as the summary only while the project's **Summary** field is empty, so tell the maintainer to clear that field, or to paste a summary of 200 characters or less written from the intro.
 
 ## Checklist
 
