@@ -18,9 +18,9 @@
  * patches are written to the 'vendor/eddy-tooling.json' manifest, together
  * with a checksum of each local patch file. Composer runs from the
  * project root, so local patch paths resolve against it. The install is
- * skipped while the manifest is unchanged and every command of the installed
- * package is in 'vendor/bin'. An install prints the version that Composer
- * installed.
+ * skipped while the manifest is unchanged, its constraint isn't '*', and every
+ * command of the installed package is in 'vendor/bin'. An install prints the
+ * version that Composer installed.
  *
  * The package helpers are not available before the package is installed, so
  * this script carries its own output functions.
@@ -72,12 +72,15 @@ function main(): int {
   }
 
   $encoded = encode($manifest);
+  $constraint = $manifest['require'][PACKAGE];
 
-  if (is_current($encoded)) {
+  // A completed install of the newest release replaces LATEST in the manifest
+  // with the recorded constraint, so a manifest that still holds LATEST marks
+  // an install whose release was never recorded.
+  if ($constraint !== LATEST && is_current($encoded)) {
     return 0;
   }
 
-  $constraint = $manifest['require'][PACKAGE];
   info($constraint === LATEST ? sprintf('Installing the newest release of %s.', PACKAGE) : sprintf('Installing %s %s.', PACKAGE, $constraint));
 
   // Composer keeps an installed package whose version is unchanged, even when
