@@ -78,9 +78,16 @@ final class CiRunnerVariablesTest extends UnitTestCase {
     $this->assertSame("\${{ matrix.php-bound == 'min' && matrix.php-version == matrix.php-version-max }}", $job['env']['CI_IS_DUPLICATE_LEG'] ?? NULL);
     $this->assertIsArray($job['steps'] ?? NULL);
 
+    $steps = $job['steps'];
+    $gate = array_shift($steps);
+
+    $this->assertIsArray($gate);
+    $this->assertSame('Skip a duplicate leg', $gate['name'] ?? NULL, 'The first step of the test job does not report a duplicate leg.');
+    $this->assertSame("\${{ env.CI_IS_DUPLICATE_LEG == 'true' }}", $gate['if'] ?? NULL);
+
     $unguarded = [];
 
-    foreach ($job['steps'] as $step) {
+    foreach ($steps as $step) {
       $this->assertIsArray($step);
       $this->assertIsString($step['name'] ?? NULL);
 
