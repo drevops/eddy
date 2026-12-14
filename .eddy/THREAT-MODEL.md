@@ -106,6 +106,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
   - I23 `deploy.yml` runs only for a successful `push` run of `Test` from the same repository, and checks out the commit that run tested. Enforced: `.github/workflows/deploy.yml` `jobs.deploy.if` and `ref: ${{ github.event.workflow_run.head_sha }}`.
   - I24 Each of these workflows sets `permissions: {}` at the top, and each job grants its own. Enforced: the top-level `permissions:` of each file.
   - I41 A version tag deploys only after a required reviewer of the `release` environment approves it, when the environment has reviewers. Only the default branch and `.x` branches without a `-` skip the environment. Enforced: `.github/workflows/deploy.yml` `jobs.deploy.environment`.
+  - I42 Only a `min` leg of the `test` job skips its steps, and only when its PHP version equals the `php-version-max` of its matrix entry, so the `max` leg still builds and tests that Drupal and PHP pair for the `Test` conclusion that I23 gates on. Enforced: `CI_IS_DUPLICATE_LEG` in `.github/workflows/test.yml`, checked by `CiRunnerVariablesTest`.
 - sinks: `DEPLOY_SSH_KEY` and the push to Drupal.org, `CODECOV_TOKEN`, the write token of Release Drafter.
 
 ### S6 Dev container image
