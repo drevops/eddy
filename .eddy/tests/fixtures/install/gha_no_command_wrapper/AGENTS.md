@@ -110,8 +110,8 @@
  
  The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
  
--When `vendor/` has no such file, such as in a fresh clone, run `ahoy info` first, which installs the tooling.
-+When `vendor/` has no such file, such as in a fresh clone, run `php scripts/eddy-tooling` first, which installs the tooling.
+-When `vendor/` has no such file, such as in a fresh clone, run `ahoy info` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
++When `vendor/` has no such file, such as in a fresh clone, run `php scripts/eddy-tooling` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
  
  ### Updating the scaffold
  
