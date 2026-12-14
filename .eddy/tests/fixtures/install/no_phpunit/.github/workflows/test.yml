@@ -1,4 +1,4 @@
-@@ -168,12 +168,6 @@
+@@ -166,12 +166,6 @@
              php-bound: max
              stability: canary
  
@@ -11,7 +11,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -188,7 +182,6 @@
+@@ -182,7 +176,6 @@
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
        CI_IS_JEST_RUNNER: true
@@ -19,13 +19,13 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -289,40 +282,3 @@
+@@ -266,40 +259,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
 -
 -      - name: Run tests
--        if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}
 -        working-directory: build
 -        run: php -d pcov.directory=.. vendor/bin/phpunit
 -        continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
@@ -36,7 +36,7 @@
 -
 -      - name: Upload browser output as an artifact
 -        uses: actions/upload-artifact@__HASH__ # __VERSION__
--        if: ${{ always() && env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+-        if: ${{ always() && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
 -        with:
 -          name: Artifacts (${{ matrix.name }})
 -          path: .logs/browser_output
@@ -44,7 +44,7 @@
 -
 -      - name: Upload coverage report as an artifact
 -        uses: actions/upload-artifact@__HASH__ # __VERSION__
--        if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}
 -        with:
 -          name: ${{ github.job }}-code-coverage-report-${{ matrix.name }}
 -          path: ./.logs/coverage
@@ -53,7 +53,7 @@
 -
 -      - name: Upload coverage report to Codecov
 -        uses: codecov/codecov-action@__HASH__ # __VERSION__
--        if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' }}
+-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' }}
 -        with:
 -          directory: ./.logs/coverage
 -          fail_ci_if_error: true

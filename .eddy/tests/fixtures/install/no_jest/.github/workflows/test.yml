@@ -1,4 +1,4 @@
-@@ -187,7 +187,6 @@
+@@ -181,7 +181,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -6,16 +6,16 @@
        CI_IS_PHPUNIT_RUNNER: true
        CI_IS_SDC_RUNNER: true
  
-@@ -283,12 +282,6 @@
-         if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_SDC_RUNNER == 'true' }}
+@@ -260,12 +259,6 @@
+         if: ${{ env.CI_IS_SDC_RUNNER == 'true' }}
          run: vendor/bin/eddy-lint-sdc
          continue-on-error: ${{ vars.CI_SDC_DEVEL_IGNORE_FAILURE == '1' }}
 -
 -      - name: Run JavaScript tests
--        if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_JEST_RUNNER == 'true' && hashFiles('build/node_modules/.package-lock.json') != '' }}
+-        if: ${{ env.CI_IS_JEST_RUNNER == 'true' && hashFiles('build/node_modules/.package-lock.json') != '' }}
 -        working-directory: build
 -        run: npm test
 -        continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
  
        - name: Run tests
-         if: ${{ env.CI_IS_DUPLICATE_LEG != 'true' && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+         if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}

@@ -13,7 +13,7 @@
              php-version: 8.5
  
      name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
-@@ -128,42 +124,29 @@
+@@ -128,40 +124,22 @@
  
        matrix:
          include:
@@ -21,9 +21,12 @@
 -            drupal-major: 10
 -            drupal-version: 10
 -            php-version: 8.3
--            php-version-max: 8.4
--            php-bound: min
--
++          - name: test-php-min-d12-stable
++            drupal-major: 12
++            drupal-version: 12
++            php-version: 8.5
+             php-bound: min
+ 
 -          - name: test-php-max-d10-stable
 -            drupal-major: 10
 -            drupal-version: 10
@@ -34,29 +37,21 @@
 -            drupal-major: 11
 -            drupal-version: 11
 -            php-version: 8.3
-+          - name: test-php-min-d12-stable
-+            drupal-major: 12
-+            drupal-version: 12
-+            php-version: 8.5
-             php-version-max: 8.5
-             php-bound: min
- 
+-            php-bound: min
+-
 -          - name: test-php-max-d11-stable
 -            drupal-major: 11
 -            drupal-version: 11
-+          - name: test-php-max-d12-stable
-+            drupal-major: 12
-+            drupal-version: 12
-             php-version: 8.5
-             php-bound: max
- 
--          - name: test-php-min-d11-legacy
--            drupal-major: 11
 +          - name: test-php-min-d12-legacy
 +            drupal-major: 12
-             drupal-version: __VERSION__
++            drupal-version: __VERSION__
+             php-version: 8.5
+-            php-bound: max
+-
+-          - name: test-php-min-d11-legacy
+-            drupal-major: 11
+-            drupal-version: __VERSION__
 -            php-version: 8.3
-+            php-version: 8.5
              php-bound: min
              stability: legacy
  
