@@ -2686,6 +2686,63 @@ function asset_files(string $assets_dir): array {
 }
 
 /**
+ * The file in a tooling copy of a skill that records the checksum of the copy.
+ *
+ * 'scripts/eddy-tooling' writes it, and a copy without it is the project's.
+ */
+const SKILL_RECORD = '.gitignore';
+
+/**
+ * The directory of the agent skills that the tooling supplies to a project.
+ *
+ * @return string
+ *   The path to the 'skills' directory of the tooling package.
+ */
+function skills_dir(): string {
+  return __DIR__ . '/../skills';
+}
+
+/**
+ * List the agent skills that the tooling ships, as paths in the project.
+ *
+ * @param string $skills_dir
+ *   The directory of the tooling's skills.
+ *
+ * @return list<string>
+ *   '.claude/skills/<name>' for each directory that holds a 'SKILL.md',
+ *   sorted.
+ */
+function skill_paths(string $skills_dir): array {
+  $paths = [];
+
+  foreach (scandir($skills_dir) ?: [] as $name) {
+    if ($name[0] !== '.' && is_file($skills_dir . '/' . $name . '/SKILL.md')) {
+      $paths[] = '.claude/skills/' . $name;
+    }
+  }
+
+  sort($paths);
+
+  return $paths;
+}
+
+/**
+ * Check whether a copy of a skill is one that 'scripts/eddy-tooling' wrote.
+ *
+ * @param string $dir
+ *   The directory of the copy.
+ *
+ * @return bool
+ *   TRUE when the copy records a checksum, whether its files still match it
+ *   or not.
+ */
+function is_tooling_skill_copy(string $dir): bool {
+  $record = is_file($dir . '/' . SKILL_RECORD) ? (string) file_get_contents($dir . '/' . SKILL_RECORD) : '';
+
+  return preg_match('/^# sha256:[0-9a-f]{64}$/m', $record) === 1;
+}
+
+/**
  * Split the files of the tooling by whether the project commits its own copy.
  *
  * A file in the project root replaces the tooling's copy in the build, and

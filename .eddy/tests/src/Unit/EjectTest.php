@@ -25,7 +25,98 @@ final class EjectTest extends UnitTestCase {
     $output = $this->runCommand('eddy-eject', 0, ['eddy-eject']);
 
     $this->assertStringContainsString('[INFO] Usage: vendor/bin/eddy-eject <file> [<file> ...]', $output);
-    $this->assertMatchesRegularExpression('/\[INFO\] Files of the tooling: .*composer\.dev\.json.*phpcs\.xml.*\./', $output);
+    $this->assertMatchesRegularExpression('/\[INFO\] Files of the tooling: .*composer\.dev\.json.*phpcs\.xml.*, \.claude\/skills\/create-drupalorg-project-page, \.claude\/skills\/update-consumer-eddy\./', $output);
+  }
+
+  /**
+   * @param array<string, string> $files
+   *   Files of the project's copy before the eject, keyed by path in the skill.
+   * @param array<string, string> $expected_files
+   *   The expected content of files of the copy, keyed by path in the skill.
+   */
+  #[DataProvider('dataProviderEjectSkill')]
+  public function testEjectSkill(string $argument, array $files, array $expected_files): void {
+    $this->createProject('module');
+    $skill = '.claude/skills/create-drupalorg-project-page';
+
+    foreach ($files as $path => $content) {
+      File::dump($this->dir . '/' . $skill . '/' . $path, $content);
+    }
+
+    $output = $this->runCommand('eddy-eject', NULL, ['eddy-eject', $argument]);
+
+    $this->assertSame(implode("\n", [
+      '[TASK] Ejecting ' . $skill . '.',
+      '[ OK ] Ejected ' . $skill . '. The tooling no longer replaces the copies.',
+    ]) . "\n", $output);
+
+    $this->assertFileDoesNotExist($this->dir . '/' . $skill . '/.gitignore', 'The copy holds no record of the tooling.');
+
+    foreach ($expected_files as $path => $content) {
+      $this->assertSame($content, File::read($this->dir . '/' . $skill . '/' . $path), $path);
+    }
+  }
+
+  public static function dataProviderEjectSkill(): \Iterator {
+    $tooling = self::toolingDir() . '/skills/create-drupalorg-project-page';
+    $record = "# drevops/eddy-tooling installed this skill and replaces it on every install.\n# sha256:" . str_repeat('a', 64) . "\n*\n";
+
+    yield 'no copy' => ['.claude/skills/create-drupalorg-project-page', [], [
+      'SKILL.md' => File::read($tooling . '/SKILL.md'),
+      'references/template-project.html' => File::read($tooling . '/references/template-project.html'),
+    ]];
+    yield 'trailing slash' => ['.claude/skills/create-drupalorg-project-page/', [], ['SKILL.md' => File::read($tooling . '/SKILL.md')]];
+    yield 'tooling copy' => ['.claude/skills/create-drupalorg-project-page', ['SKILL.md' => "copy\n", '.gitignore' => $record], ['SKILL.md' => "copy\n"]];
+  }
+
+  public function testEjectSkillWithFile(): void {
+    $this->createProject('module');
+
+    $output = $this->runCommand('eddy-eject', NULL, ['eddy-eject', 'phpcs.xml', '.claude/skills/update-consumer-eddy']);
+
+    $this->assertStringContainsString('[ OK ] Ejected phpcs.xml, .claude/skills/update-consumer-eddy. Commit the files, then run assemble to use them in the build.', $output);
+    $this->assertFileExists($this->dir . '/phpcs.xml');
+    $this->assertFileExists($this->dir . '/.claude/skills/update-consumer-eddy/SKILL.md');
+  }
+
+  /**
+   * @param array<string, string> $files
+   *   Files of the project's copy, keyed by path in the skill.
+   */
+  #[DataProvider('dataProviderEjectSkillFailsForProjectCopy')]
+  public function testEjectSkillFailsForProjectCopy(array $files): void {
+    $this->createProject('module');
+    $skill = '.claude/skills/update-consumer-eddy';
+
+    foreach ($files as $path => $content) {
+      File::dump($this->dir . '/' . $skill . '/' . $path, $content);
+    }
+
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-eject', 1, ['eddy-eject', $skill]);
+
+    $this->assertStringContainsString('[FAIL] The project already has ' . $skill . '. Remove it to eject the tooling copy.', $output);
+    $this->assertSame("mine\n", File::read($this->dir . '/' . $skill . '/SKILL.md'));
+  }
+
+  public static function dataProviderEjectSkillFailsForProjectCopy(): \Iterator {
+    yield 'no record' => [['SKILL.md' => "mine\n"]];
+    yield 'record without checksum' => [['SKILL.md' => "mine\n", '.gitignore' => "*\n"]];
+  }
+
+  public function testEjectSkillRecordRemovalFailure(): void {
+    $this->createProject('module');
+    $skill = '.claude/skills/update-consumer-eddy';
+    File::dump($this->dir . '/' . $skill . '/SKILL.md', "copy\n");
+    File::dump($this->dir . '/' . $skill . '/.gitignore', '# sha256:' . str_repeat('b', 64) . "\n*\n");
+
+    $this->mockFunction('unlink', static fn(string $path): bool => FALSE);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-eject', 1, ['eddy-eject', $skill]);
+
+    $this->assertStringContainsString('[FAIL] Unable to remove ' . $skill . '/.gitignore.', $output);
   }
 
   #[DataProvider('dataProviderEject')]
