@@ -1046,6 +1046,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'quoted branch' => ["on:\n  push:\n    branches:\n      - '2.x'\n", '2.x'];
     yield 'pattern before a branch' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n      - develop\n", 'develop'];
     yield 'patterns only' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n", 'main'];
+    yield 'repetition before a branch' => ["on:\n  push:\n    branches:\n      - 'release-1+.x'\n      - main\n", 'main'];
   }
 
   public function testInitialBranchInRepository(): void {
@@ -1079,6 +1080,11 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'character outside the set' => [['[12].x'], '3.x', FALSE];
     yield 'character range' => [['[0-9].x'], '7.x', TRUE];
     yield 'unclosed set' => [['[1.x'], '[1.x', TRUE];
+    yield 'escaped plus' => [['release\\+.x'], 'release+.x', TRUE];
+    yield 'escaped plus is not a quantifier' => [['release\\+.x'], 'releasee.x', FALSE];
+    yield 'escaped star' => [['a\\*'], 'a*', TRUE];
+    yield 'escaped star is literal' => [['a\\*'], 'ab', FALSE];
+    yield 'trailing backslash' => [['a\\'], 'a\\', TRUE];
     yield 'dot is literal' => [['1.x'], '1-x', FALSE];
     yield 'later exclusion' => [['releases/**', '!releases/preview'], 'releases/preview', FALSE];
     yield 'exclusion of another branch' => [['releases/**', '!releases/preview'], 'releases/1', TRUE];

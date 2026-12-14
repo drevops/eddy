@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
+use function DrevOps\Eddy\Assets\github_stub_start;
+use function DrevOps\Eddy\Assets\github_stub_stop;
 use function DrevOps\Eddy\Assets\main;
 use function DrevOps\Eddy\Assets\prepare_tooling;
 
@@ -98,7 +100,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
 
     $output = $this->capture(fn() => main($only, $this->assetsDir, $this->projectDir));
 
-    $this->assertSame($expected_steps, $this->steps);
+    $this->assertSame(self::resolveSteps($expected_steps), $this->steps);
 
     foreach (['install', 'build', 'lint', 'test'] as $name) {
       $this->assertSame(in_array($name, $expected_rendered, TRUE), File::exists($this->assetsDir . '/' . $name . '.svg'), sprintf('Rendered %s.svg.', $name));
@@ -143,7 +145,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $output = $this->capture(fn() => main(['build'], $this->assetsDir, $this->projectDir));
 
     [$start, $stop] = self::stubSteps();
-    $this->assertSame(['export', 'export: tooling', $start, 'record: install', 'record: build', 'render: build', 'run: ahoy stop', $stop, 'remove: workspace'], $this->steps);
+    $this->assertSame(self::resolveSteps(['export', 'export: tooling', $start, 'record: install', 'record: build', 'render: build', 'run: ahoy stop', $stop, 'remove: workspace']), $this->steps);
     $this->assertStringContainsString('Keeping recordings: ' . $this->recordingsDir, $output);
 
     foreach (['install.exp', 'install.cast', 'build.exp', 'build.cast', 'build.canonical.cast'] as $file) {
@@ -274,7 +276,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       $this->assertStringEndsWith("\n" . 'Recordings kept in ' . $this->recordingsDir, $exception->getMessage());
     }
 
-    $this->assertSame($expected_steps, $this->steps);
+    $this->assertSame(self::resolveSteps($expected_steps), $this->steps);
     $this->assertDirectoryDoesNotExist($this->workspaceDir);
     $this->assertDirectoryExists($this->recordingsDir);
   }
@@ -318,19 +320,31 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   }
 
   /**
-   * Build the steps that start and stop the GitHub API stub.
+   * Name the steps that start and stop the GitHub API stub.
+   *
+   * The commands are quoted only once the test mocks the quoting, so a data
+   * provider names them and 'resolveSteps()' fills them in.
    *
    * @return array{string, string}
    *   The start step and the stop step.
    */
   protected static function stubSteps(): array {
-    // The generator names the router by its __DIR__, with native separators.
-    $router = self::shellQuote(self::rootDir() . DIRECTORY_SEPARATOR . '.eddy' . DIRECTORY_SEPARATOR . 'assets/github-api-stub.php');
+    return ['{stub start}', '{stub stop}'];
+  }
 
-    return [
-      sprintf('run: (php -S 127.0.0.1:8971 %s > /dev/null 2>&1 &) && sleep 1', $router),
-      sprintf('run: pkill -f %s || true', self::shellQuote('127.0.0.1:8971')),
-    ];
+  /**
+   * Fill in the commands of the GitHub API stub steps.
+   *
+   * @param list<string> $steps
+   *   The steps, with the names that 'stubSteps()' returns.
+   *
+   * @return list<string>
+   *   The steps with the commands the generator runs.
+   */
+  protected static function resolveSteps(array $steps): array {
+    $commands = ['{stub start}' => 'run: ' . github_stub_start(), '{stub stop}' => 'run: ' . github_stub_stop()];
+
+    return array_map(static fn(string $step): string => $commands[$step] ?? $step, $steps);
   }
 
   /**

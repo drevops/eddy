@@ -2793,7 +2793,7 @@ function github_initial_branch(): string {
   $branches = is_file($file) ? array_map(workflow_scalar(...), workflow_push_branches((string) file_get_contents($file))) : [];
 
   foreach ($branches as $branch) {
-    if (strpbrk($branch, '*?[!') === FALSE && github_git(['check-ref-format', '--branch', $branch], FALSE)[0] === 0) {
+    if (strpbrk($branch, '*?+[!\\') === FALSE && github_git(['check-ref-format', '--branch', $branch], FALSE)[0] === 0) {
       return $branch;
     }
   }
@@ -3646,7 +3646,8 @@ function workflow_branches_match(array $patterns, string $branch): bool {
  *
  * GitHub reads '*' as any characters but '/', '**' as any characters, '?' as
  * 0 or 1 and '+' as 1 or more of the character before it, and '[...]' as 1
- * character of a set or range.
+ * character of a set or range. A backslash makes the character after it
+ * literal.
  *
  * @param string $pattern
  *   The pattern, without a leading '!'.
@@ -3660,6 +3661,12 @@ function workflow_glob_regex(string $pattern): string {
 
   for ($index = 0; $index < $length; $index++) {
     $char = $pattern[$index];
+
+    if ($char === '\\' && $index + 1 < $length) {
+      $index++;
+      $regex .= preg_quote($pattern[$index], '#');
+      continue;
+    }
 
     if ($char === '*') {
       $double = ($pattern[$index + 1] ?? '') === '*';
