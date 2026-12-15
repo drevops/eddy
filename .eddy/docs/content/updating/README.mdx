@@ -30,30 +30,19 @@ curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
   https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md
 ```
 
-The update leaves the agent files out of a project without them, because the skill reads your answer from whether `AGENTS.md` exists.
+The skill updates your project in these steps:
 
-The skill reads your project's answers to the installer's questions from your project's files, such as the Drupal majors from `.github/workflows/test.yml`. It runs the installer of the release with those answers in a scratch directory, then copies what the installer renders over your project. The copy leaves out your extension's own code, the paths that step 4 of [Update by hand](#update-by-hand) lists.
+1. It downloads `install.php` from the latest release, or from the release you name, such as `/update-consumer-eddy 5.6.0`. It checks the file against the release's `SHA256SUMS`, and the GPG signature of `SHA256SUMS` when `gpg` is installed. Without `gpg`, it asks you before it runs the installer.
+2. It answers the installer's questions from your project's files, such as the Drupal majors from `.github/workflows/test.yml`, and renders the release in a scratch directory.
+3. It copies the render over your project on a new branch.
+4. It goes through every changed file and keeps your line or takes the release's, from the diff, the release's copy and the file's git history. It always takes `scripts/eddy-tooling` from the release, so a change of yours there belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
+5. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It tells you what to change in your GitHub repository settings.
+6. It builds, lints and tests the result, and commits it as `Updated scaffold to <version>.`
+7. It opens a pull request with `/open-pr` when your Claude Code has that command. Otherwise, it asks you to push the branch and open one.
 
-The skill then works from `git diff`. For each file the release changed, it reads what you changed in it since your last scaffold update, and puts your change back into the release's copy. Then it runs the post-update tasks of each release since the one your project is on, builds, lints and tests the result, and opens a pull request that lists each change it put back by judgment. Without a [command wrapper](../development/README.mdx#commands-at-a-glance), the skill only builds. The pull request's CI runs the lint and the tests.
+The skill reads your answer to "Keep AI agent files" from whether `AGENTS.md` exists, so an update leaves the agent files out of a project without them.
 
-The skill also changes these files:
-
-- It takes `scripts/eddy-tooling` from the release, even when you changed it. The pull request lists your change as one that belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
-- It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, and the pull request names the old and the new constraint.
-- It removes the skill copies that an older `AGENTS.md` downloaded into `.claude/skills/` and git doesn't track, since `AGENTS.md` now points at the skills in the tooling.
-- It removes a template file that the release removed, even when you changed it, and lists it in the pull request.
-- It removes the template's copies of the [files that the tooling supplies](../development/tooling.mdx#tool-defaults), such as `phpcs.xml`, including the ones you changed. A file you took over in an earlier update stays, unless the lint or the tests fail inside it. Then it fixes what the tooling's lint and tests report in your code. It brings back a change only when no code change can replace it, such as a test suite of your own, in a fresh [copy of the tooling's file](../development/tooling.mdx#override-a-tools-configuration). The pull request lists each file it brought back with its reason, and the code changes that replaced the rest. Your `composer.dev.json` keeps only what you added or changed, and goes when nothing is left.
-- When you keep your `package.json`, it keeps your `package-lock.json` and regenerates it when the updated `package.json` changed.
-- It moves your own CSpell words from the `words` of `.cspell.json` to your own [`.cspell-project-words.txt`](../development/coding-standards.mdx#spelling), which starts from the tooling's copy.
-- In the docs and configuration files, it points each reference to an example file your project doesn't have at your own file, or removes the reference.
-- For a project from 4.x, it removes `.devtools/`, `.circleci/` and the Cloudflare tunnel hooks.
-
-Before you run the skill, know how it handles these:
-
-- **Which release.** Without a tag, the skill runs the installer of the latest release from `https://eddy.drevops.com/install`, as [Run the installer](../installation.mdx#run-the-installer) does. To update to a particular release, name its tag: `/update-consumer-eddy <tag>`. The skill then runs the `install.php` attached to that release. Either installer downloads and verifies its own template. When your project is already on that release or a newer one, the skill stops. It goes on when you add or drop a Drupal major or the AI agent files, or add the [dev container](../development/dev-container.mdx).
-- **Which release you're on.** The skill reads it from the message of your last scaffold update commit, such as `Updated scaffold to 5.3.0.` On a project from an older release, it reads `extra.eddy.version` in `composer.dev.json` first. It runs the post-update tasks of each release after that one. When it finds no release, it runs every task that applies to your project.
-- **Adding or dropping a Drupal major.** Ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill changes the major's CI jobs and badges. For a new major, it also makes the code changes the major needs, each in a commit of its own. It does this even when there's no newer release to update to.
-- **Permissions.** On its first run, the skill might add a few command permissions to `.claude/settings.local.json` and ask you to restart Claude Code. Run it again after the restart.
+To add or drop a Drupal major, the AI agent files or the [dev container](../development/dev-container.mdx), ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill changes that answer before it renders the release.
 
 ## Update by hand
 

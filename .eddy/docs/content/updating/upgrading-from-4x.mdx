@@ -28,9 +28,7 @@ Prepare the following before you upgrade:
 
 ## Upgrade with Claude Code
 
-The `update-consumer-eddy` skill does most of the work. It renders the latest release with your project's answers, copies it over your project and works from the diff: it puts back the changes you made to the template's files, such as the versions Renovate bumped, and opens a pull request. Your own files stay as they are.
-
-The skill reads your changes to the template's files from your git history since your last scaffold update commit, or since your first commit. On a project without a GitHub Actions workflow, the skill reads your Drupal versions from `.circleci/config.yml`.
+The `update-consumer-eddy` skill does most of the work. It renders the latest release with your project's answers and copies it over your project. Then it goes through every changed file and keeps your changes to the template's files, such as the versions Renovate bumped. Your own code stays as it is. On a project without a GitHub Actions workflow, the skill finds your Drupal versions in `.circleci/config.yml`.
 
 A 4.x project can't fetch the skill, so fetch it once yourself, from the project root:
 
@@ -54,14 +52,12 @@ A 4.x project can't fetch the skill, so fetch it once yourself, from the project
 3. If Claude Code was already running when you downloaded the skill, restart it. A session that started before the download might not list the skill, and reports "Unknown skill: update-consumer-eddy".
 4. Start Claude Code in the project and run `/update-consumer-eddy`, or ask Claude to run the `update-consumer-eddy` skill.
 
-   On its first run, the skill might add a few command permissions to `.claude/settings.local.json` and ask you to restart Claude Code. Run it again after the restart. When Claude Code blocks the write to that file, as in auto mode, the skill prints the permissions for you to add yourself. It carries on when the session runs commands without asking anyway.
-
-   To upgrade to a particular release, name its tag after the command: `/update-consumer-eddy <tag>`. Without a tag, the skill upgrades to the release that `https://eddy.drevops.com/install` serves, the latest one, which is never a draft or a pre-release.
+   To upgrade to a particular release, name its tag after the command: `/update-consumer-eddy <tag>`. Without a tag, the skill upgrades to the latest release, which is never a draft or a pre-release.
 
    To add Drupal 12 as well, ask for it in the same request, such as `/update-consumer-eddy add Drupal 12` (see [Drupal 12](#drupal-12)).
 
-5. Go through [What changed](#what-changed) while you review the pull request that the skill opens.
-6. Make the changes the skill leaves to you. It removes `.devtools/`, `.circleci/` and the Cloudflare hooks, and its pull request lists the files among them that you changed:
+5. Go through [What changed](#what-changed) while you review the update the skill commits.
+6. Make the changes the skill leaves to you. It removes `.devtools/`, `.circleci/` and the Cloudflare hooks, which 5.x doesn't have. For each of those files you changed:
    - Move your edits to `.devtools/` and the Cloudflare hooks (see [`.devtools/` is a package now](#devtools-is-a-package-now)).
    - On a CircleCI project, move the deployment settings, update your branch protection and stop the CircleCI builds (see [CircleCI is gone](#circleci-is-gone)).
 
