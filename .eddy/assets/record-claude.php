@@ -3,15 +3,16 @@
 
 /**
  * @file
- * Record Claude Code updating a project and render it as an animated SVG.
+ * Record Claude Code installing and updating Eddy, as animated SVGs.
  *
- * Generates a project from the release before the latest one, then records a
- * Claude Code session in it that runs the update skill. The project holds the
- * update skill of the working tree in '.claude/skills/'.
+ * - install: Claude Code installs Eddy into an empty directory.
+ * - update: Claude Code runs the update skill in a project generated from the
+ *   release before the latest one. The project holds the update skill of the
+ *   working tree in '.claude/skills/'.
  *
- * The session runs for many minutes and its output differs on every run, so
- * the recording is condensed to the frames where the screen changes, and
- * each frame plays for a time that grows with how long the screen held it.
+ * A session runs for minutes and its output differs on every run, so the
+ * recording is condensed to the frames where the screen changes, and each
+ * frame plays for a time that grows with how long the screen held it.
  *
  * Dependencies: asciinema 3, expect, node, npm, claude, git, curl, ahoy
  *
@@ -23,18 +24,19 @@
  *
  * Usage:
  * @code
- * php .eddy/assets/record-update.php
- * php .eddy/assets/record-update.php --from=5.4.1
- * php .eddy/assets/record-update.php --render
+ * php .eddy/assets/record-claude.php
+ * php .eddy/assets/record-claude.php update --from=5.4.1
+ * php .eddy/assets/record-claude.php install --render
  * @endcode
  *
- * '--from' names the release the project starts from. '--render' renders the
- * kept recording again without a new session.
+ * Job names select the sessions, all of them by default. '--from' names the
+ * release that the update starts from. '--render' renders the kept
+ * recordings again without new sessions.
  */
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Assets\Update;
+namespace DrevOps\Eddy\Assets\Claude;
 
 use function DrevOps\Eddy\Assets\convert_to_svg;
 use function DrevOps\Eddy\Assets\info;
@@ -50,12 +52,28 @@ require_once __DIR__ . '/update-assets.php';
 putenv($run_skip === FALSE ? 'SCRIPT_RUN_SKIP' : 'SCRIPT_RUN_SKIP=' . $run_skip);
 
 /**
- * The request typed into Claude Code.
+ * Get the job definitions, in the order they run.
  *
- * The skill runs by name, because the 'AGENTS.md' of an older release points
- * Claude at another copy of the skill.
+ * - prompt: The request typed into Claude Code.
+ * - check: What the session must leave behind, checked after it ends.
+ *
+ * @return array<string, array{prompt: string, check: string}>
+ *   Job definitions keyed by job name.
  */
-const PROMPT = '/update-consumer-eddy';
+function get_jobs(): array {
+  return [
+    'install' => [
+      'prompt' => 'Install Eddy (https://eddy.drevops.com) here: a Drupal module named Your Extension, with Ahoy.',
+      'check' => 'installed',
+    ],
+    'update' => [
+      // The skill runs by name, because the 'AGENTS.md' of an older release
+      // points Claude at another copy of the skill.
+      'prompt' => '/update-consumer-eddy',
+      'check' => 'updated',
+    ],
+  ];
+}
 
 /**
  * The model of the recorded session.
@@ -92,22 +110,19 @@ const RELEASES_URL = 'https://api.github.com/repos/drevops/eddy/releases';
  * Main functionality.
  *
  * @param array<string> $args
- *   The command line arguments: '--from=<release>' and '--render'.
+ *   The command line arguments: job names, '--from=<release>' and '--render'.
  * @param string $assets_dir
- *   Path to the directory that holds the renderers and receives the SVG.
+ *   Path to the directory that holds the renderers and receives the SVGs.
  * @param string|null $project_dir
  *   Path to the repository root, or NULL for the root that holds this script.
  */
 function main(array $args = [], string $assets_dir = __DIR__, ?string $project_dir = NULL): void {
   $project_dir ??= dirname(__DIR__, 2);
   $options = parse_args($args);
-  $workspace_dir = $project_dir . '/.artifacts/tmp/eddy-update-demo';
-  $casts_dir = $project_dir . '/.artifacts/tmp/eddy-update-demo-casts';
-  $cast_file = $casts_dir . '/update.cast';
-  $replacements_file = $casts_dir . '/replacements.json';
+  $casts_dir = $project_dir . '/.artifacts/tmp/eddy-claude-casts';
 
-  info('Eddy - Update Recorder');
-  info('======================');
+  info('Eddy - Claude Code Recorder');
+  info('===========================');
   info('');
 
   if (!is_dir($casts_dir)) {
@@ -123,64 +138,101 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
 
   if (!$options['render']) {
     check_dependencies(['asciinema', 'expect', 'node', 'npm', 'claude', 'git', 'curl', 'ahoy']);
+  }
 
-    $from = $options['from'] ?? release_versions(fetch_releases())['from'];
-    info('Starting release: ' . $from);
+  foreach ($options['jobs'] as $name) {
+    $workspace_dir = $project_dir . '/.artifacts/tmp/eddy-claude-' . $name;
+    $cast_file = $casts_dir . '/' . $name . '.cast';
+    $replacements_file = $casts_dir . '/' . $name . '.replacements.json';
 
-    remove_dir($workspace_dir);
-    mkdir($workspace_dir, 0755, TRUE);
+    if (!$options['render']) {
+      $from = $name === 'update' ? $options['from'] ?? release_versions(fetch_releases())['from'] : NULL;
+      record_job($name, $from, $workspace_dir, $cast_file, $assets_dir);
 
-    $project = $workspace_dir . '/' . MACHINE_NAME;
-    $home = (string) getenv('HOME');
-
-    // An answer left in the environment from a manual update would reach the
-    // installer.
-    clear_install_env();
-    run_commands($workspace_dir, project_commands($from, $assets_dir . '/../tooling/skills/update-consumer-eddy/SKILL.md'));
-
-    file_put_contents($workspace_dir . '/settings.json', json_encode(claude_settings($home, $workspace_dir), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
-    file_put_contents($workspace_dir . '/bashrc', bashrc($workspace_dir . '/settings.json'));
-    file_put_contents($workspace_dir . '/update.exp', expect_script($project, $workspace_dir . '/bashrc'));
-    chmod($workspace_dir . '/update.exp', 0700);
-
-    info('--- Recording: update ---');
-
-    try {
-      record_session($workspace_dir . '/update.exp', $cast_file);
-      check_update_commit($project);
+      // The replacements are kept with the recording, so a later render hides
+      // the account that the recording shows.
+      $home = (string) getenv('HOME');
+      $replacements = [
+        'text' => replacements($home, $workspace_dir, read_account($home)),
+        'patterns' => replacement_patterns($home, $workspace_dir),
+      ];
+      file_put_contents($replacements_file, json_encode($replacements, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
     }
-    finally {
-      // The session builds the site and may start a browser, which keep
-      // running after their workspace is removed.
+
+    foreach ([$cast_file, $replacements_file] as $file) {
+      if (!is_file($file)) {
+        throw new \RuntimeException('No recording to render: ' . $file);
+      }
+    }
+
+    install_node_dependencies($assets_dir);
+
+    $condensed_file = $casts_dir . '/' . $name . '.condensed.cast';
+    condense_cast($cast_file, $condensed_file, $replacements_file, $assets_dir);
+    convert_to_svg($condensed_file, $assets_dir . '/claude-' . $name . '.svg', $assets_dir);
+
+    info('  Rendered: claude-' . $name . '.svg');
+    info('');
+  }
+
+  info('Done. SVG assets updated in ' . $assets_dir);
+}
+
+/**
+ * Record 1 session in a new workspace.
+ *
+ * @param string $name
+ *   The job name.
+ * @param string|null $from
+ *   The release that the update starts from, or NULL for the install.
+ * @param string $workspace_dir
+ *   Path to the workspace directory, which the recording replaces.
+ * @param string $cast_file
+ *   Path to write the recording to.
+ * @param string $assets_dir
+ *   Path to the assets directory, next to the tooling of the working tree.
+ *
+ * @throws \RuntimeException
+ *   When a step fails or the session doesn't finish its job.
+ */
+function record_job(string $name, ?string $from, string $workspace_dir, string $cast_file, string $assets_dir): void {
+  $job = get_jobs()[$name];
+  $project = $workspace_dir . '/' . MACHINE_NAME;
+  $home = (string) getenv('HOME');
+
+  if ($from !== NULL) {
+    info('Starting release: ' . $from);
+  }
+
+  remove_dir($workspace_dir);
+  mkdir($workspace_dir, 0755, TRUE);
+
+  // An answer left in the environment from a manual update would reach the
+  // installer.
+  clear_install_env();
+  run_commands($workspace_dir, $from === NULL ? ['mkdir ' . escapeshellarg(MACHINE_NAME)] : project_commands($from, $assets_dir . '/../tooling/skills/update-consumer-eddy/SKILL.md'));
+
+  file_put_contents($workspace_dir . '/settings.json', json_encode(claude_settings($home, $workspace_dir), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+  file_put_contents($workspace_dir . '/bashrc', bashrc($workspace_dir . '/settings.json'));
+  file_put_contents($workspace_dir . '/' . $name . '.exp', expect_script($project, $workspace_dir . '/bashrc', $job['prompt']));
+  chmod($workspace_dir . '/' . $name . '.exp', 0700);
+
+  info('--- Recording: ' . $name . ' ---');
+
+  try {
+    record_session($workspace_dir . '/' . $name . '.exp', $cast_file);
+    check_session($job['check'], $project);
+  }
+  finally {
+    // The session may build the site and start a browser, which keep running
+    // after their workspace is removed.
+    if (is_file($project . '/.ahoy.yml')) {
       run_in_workspace($project, 'ahoy stop');
       run_in_workspace($project, 'ahoy browser-stop');
     }
-
-    remove_dir($workspace_dir);
-
-    // The replacements are kept with the recording, so a later render hides
-    // the account that the recording shows.
-    $replacements = [
-      'text' => replacements($home, $workspace_dir, read_account($home)),
-      'patterns' => replacement_patterns($home, $workspace_dir),
-    ];
-    file_put_contents($replacements_file, json_encode($replacements, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
   }
 
-  foreach ([$cast_file, $replacements_file] as $file) {
-    if (!is_file($file)) {
-      throw new \RuntimeException('No recording to render: ' . $file);
-    }
-  }
-
-  install_node_dependencies($assets_dir);
-
-  $condensed_file = $casts_dir . '/update.condensed.cast';
-  condense_cast($cast_file, $condensed_file, $replacements_file, $assets_dir);
-  convert_to_svg($condensed_file, $assets_dir . '/update.svg', $assets_dir);
-
-  info('');
-  info('Done. Rendered ' . $assets_dir . '/update.svg');
+  remove_dir($workspace_dir);
 }
 
 /**
@@ -189,18 +241,26 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
  * @param array<string> $args
  *   The arguments.
  *
- * @return array{from: string|null, render: bool}
- *   The starting release, and whether to only render the kept recording.
+ * @return array{jobs: list<string>, from: string|null, render: bool}
+ *   The jobs in the order they run, the release that the update starts from,
+ *   and whether to only render the kept recordings.
  *
  * @throws \RuntimeException
  *   When an argument is unknown or the release is not a version.
  */
 function parse_args(array $args): array {
-  $options = ['from' => NULL, 'render' => FALSE];
+  $options = ['jobs' => [], 'from' => NULL, 'render' => FALSE];
+  $names = array_keys(get_jobs());
 
   foreach ($args as $arg) {
     if ($arg === '--render') {
       $options['render'] = TRUE;
+
+      continue;
+    }
+
+    if (in_array($arg, $names, TRUE)) {
+      $options['jobs'][] = $arg;
 
       continue;
     }
@@ -219,6 +279,8 @@ function parse_args(array $args): array {
 
     throw new \RuntimeException(sprintf("Unknown argument '%s'.", $arg));
   }
+
+  $options['jobs'] = array_values(array_intersect($names, $options['jobs'] === [] ? $names : $options['jobs']));
 
   return $options;
 }
@@ -261,7 +323,7 @@ function clear_install_env(): void {
  *   When the request fails.
  */
 function fetch_releases(): string {
-  $headers = ['User-Agent: eddy-update-recorder', 'Accept: application/vnd.github+json'];
+  $headers = ['User-Agent: eddy-claude-recorder', 'Accept: application/vnd.github+json'];
   $token = getenv('GITHUB_TOKEN');
 
   if (is_string($token) && $token !== '') {
@@ -457,14 +519,15 @@ function bashrc(string $settings_file): string {
  *   Path to the project the session runs in.
  * @param string $rc_file
  *   Path to the shell startup file.
+ * @param string $prompt
+ *   The request typed into Claude Code.
  *
  * @return string
  *   The script.
  */
-function expect_script(string $project_dir, string $rc_file): string {
+function expect_script(string $project_dir, string $rc_file, string $prompt): string {
   $idle_time = IDLE_TIME;
   $max_time = MAX_TIME;
-  $prompt = PROMPT;
 
   return <<<EXPECT
 #!/usr/bin/env expect
@@ -575,15 +638,26 @@ EXPECT;
 }
 
 /**
- * Check that the recorded session committed the update.
+ * Check that the recorded session finished its job.
  *
+ * @param string $check
+ *   'installed' for an installed extension, or 'updated' for an update
+ *   commit.
  * @param string $project_dir
  *   Path to the recorded project.
  *
  * @throws \RuntimeException
- *   When the last commit is not the update.
+ *   When the session left no installed extension or no update commit.
  */
-function check_update_commit(string $project_dir): void {
+function check_session(string $check, string $project_dir): void {
+  if ($check === 'installed') {
+    if (!is_file($project_dir . '/' . MACHINE_NAME . '.info.yml')) {
+      throw new \RuntimeException(sprintf('The session did not install the extension: %s/%s.info.yml is missing.', $project_dir, MACHINE_NAME));
+    }
+
+    return;
+  }
+
   $result = run_in_workspace($project_dir, 'git log -1 --format=%s');
 
   if (preg_match('/^Updated scaffold to \d+\.\d+\.\d+\.$/m', $result['output']) !== 1) {
@@ -658,7 +732,7 @@ function replacements(string $home, string $workspace_dir, array $account): arra
  * Get the patterns that keep the workspace path out of the SVG.
  *
  * Claude Code shortens a long path in its welcome banner, such as
- * '~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension', and cuts a long
+ * '~/…/eddy/.artifacts/tmp/eddy-claude-update/your_extension', and cuts a long
  * command short with '…', so the literal replacements miss both. The patterns
  * apply after the literal replacements, which turn the home directory into
  * '/home/user'.

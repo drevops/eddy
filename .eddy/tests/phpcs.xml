@@ -13,7 +13,7 @@
     <arg name="colors"/>
 
     <file>src</file>
-    <file>../assets/record-update.php</file>
+    <file>../assets/record-claude.php</file>
     <file>../assets/update-assets.php</file>
     <file>../installer/install.php</file>
     <file>../installer/verify-release.php</file>

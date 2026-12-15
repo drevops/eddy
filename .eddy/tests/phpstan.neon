@@ -4,7 +4,7 @@ parameters:
 
   paths:
     - src
-    - ../assets/record-update.php
+    - ../assets/record-claude.php
     - ../assets/update-assets.php
     - ../installer/install.php
     - ../installer/verify-release.php

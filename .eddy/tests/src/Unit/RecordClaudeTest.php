@@ -8,30 +8,31 @@ use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
-use function DrevOps\Eddy\Assets\Update\bashrc;
-use function DrevOps\Eddy\Assets\Update\claude_settings;
-use function DrevOps\Eddy\Assets\Update\expect_script;
-use function DrevOps\Eddy\Assets\Update\memory_files;
-use function DrevOps\Eddy\Assets\Update\parse_args;
-use function DrevOps\Eddy\Assets\Update\project_commands;
-use function DrevOps\Eddy\Assets\Update\read_account;
-use function DrevOps\Eddy\Assets\Update\release_versions;
-use function DrevOps\Eddy\Assets\Update\replacement_patterns;
-use function DrevOps\Eddy\Assets\Update\replacements;
+use function DrevOps\Eddy\Assets\Claude\bashrc;
+use function DrevOps\Eddy\Assets\Claude\claude_settings;
+use function DrevOps\Eddy\Assets\Claude\expect_script;
+use function DrevOps\Eddy\Assets\Claude\get_jobs;
+use function DrevOps\Eddy\Assets\Claude\memory_files;
+use function DrevOps\Eddy\Assets\Claude\parse_args;
+use function DrevOps\Eddy\Assets\Claude\project_commands;
+use function DrevOps\Eddy\Assets\Claude\read_account;
+use function DrevOps\Eddy\Assets\Claude\release_versions;
+use function DrevOps\Eddy\Assets\Claude\replacement_patterns;
+use function DrevOps\Eddy\Assets\Claude\replacements;
 
 #[Group('p0')]
-final class RecordUpdateTest extends UnitTestCase {
+final class RecordClaudeTest extends UnitTestCase {
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/.eddy/assets/record-update.php';
+    require_once self::rootDir() . '/.eddy/assets/record-claude.php';
     parent::setUpBeforeClass();
   }
 
   /**
    * @param list<string> $args
    *   The arguments.
-   * @param array{from: string|null, render: bool} $expected
+   * @param array{jobs: list<string>, from: string|null, render: bool} $expected
    *   The options expected.
    */
   #[DataProvider('dataProviderParseArgs')]
@@ -40,10 +41,12 @@ final class RecordUpdateTest extends UnitTestCase {
   }
 
   public static function dataProviderParseArgs(): \Iterator {
-    yield 'no arguments' => [[], ['from' => NULL, 'render' => FALSE]];
-    yield 'render' => [['--render'], ['from' => NULL, 'render' => TRUE]];
-    yield 'starting release' => [['--from=5.4.1'], ['from' => '5.4.1', 'render' => FALSE]];
-    yield 'both' => [['--from=5.4.1', '--render'], ['from' => '5.4.1', 'render' => TRUE]];
+    yield 'no arguments' => [[], ['jobs' => ['install', 'update'], 'from' => NULL, 'render' => FALSE]];
+    yield 'render' => [['--render'], ['jobs' => ['install', 'update'], 'from' => NULL, 'render' => TRUE]];
+    yield 'starting release' => [['--from=5.4.1'], ['jobs' => ['install', 'update'], 'from' => '5.4.1', 'render' => FALSE]];
+    yield 'both' => [['--from=5.4.1', '--render'], ['jobs' => ['install', 'update'], 'from' => '5.4.1', 'render' => TRUE]];
+    yield 'a job' => [['update'], ['jobs' => ['update'], 'from' => NULL, 'render' => FALSE]];
+    yield 'jobs run in their order' => [['update', 'install', 'update'], ['jobs' => ['install', 'update'], 'from' => NULL, 'render' => FALSE]];
   }
 
   /**
@@ -150,14 +153,20 @@ final class RecordUpdateTest extends UnitTestCase {
     $this->assertSame("PS1='$ '\nclaude() { command claude --setting-sources project --settings '/w/settings.json' --model sonnet --permission-mode acceptEdits --allowedTools Bash \"\$@\"; }\n", bashrc('/w/settings.json'));
   }
 
-  public function testExpectScript(): void {
-    $script = expect_script('/w/your_extension', '/w/bashrc');
+  #[DataProvider('dataProviderExpectScript')]
+  public function testExpectScript(string $name): void {
+    $prompt = get_jobs()[$name]['prompt'];
+    $script = expect_script('/w/your_extension', '/w/bashrc', $prompt);
+
+    // Tcl reads a brace in the prompt as the end of the typed text.
+    $this->assertStringNotContainsString('{', $prompt);
+    $this->assertStringNotContainsString('}', $prompt);
 
     foreach ([
       'cd {/w/your_extension}',
       'spawn -noecho bash --noprofile --rcfile {/w/bashrc} -i',
       'type_text {claude}',
-      'type_text {/update-consumer-eddy}',
+      'type_text {' . $prompt . '}',
       '-re {Esc.{1,8}to.{1,8}cancel} { check_deadline $deadline; settle; send "\r"; exp_continue }',
       'set timeout 120',
       '[string match CLAUDE* $name]',
@@ -172,6 +181,20 @@ final class RecordUpdateTest extends UnitTestCase {
     ] as $line) {
       $this->assertStringContainsString($line, $script);
     }
+  }
+
+  public static function dataProviderExpectScript(): \Iterator {
+    yield 'install' => ['install'];
+    yield 'update' => ['update'];
+  }
+
+  public function testJobs(): void {
+    $jobs = get_jobs();
+
+    $this->assertSame(['install', 'update'], array_keys($jobs));
+    $this->assertSame('/update-consumer-eddy', $jobs['update']['prompt']);
+    $this->assertStringContainsString('https://eddy.drevops.com', $jobs['install']['prompt']);
+    $this->assertSame(['installed', 'updated'], array_column($jobs, 'check'));
   }
 
   /**
