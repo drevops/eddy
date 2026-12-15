@@ -35,6 +35,7 @@ git pull
 ```bash
 rm -rf <project_root>/.artifacts/tmp/eddy-update
 mkdir -p <project_root>/.artifacts/tmp/eddy-update/new
+rm -f <project_root>/.artifacts/eddy-release-notes.md                                 # notes of an earlier update
 printf '*\n' > <project_root>/.artifacts/tmp/eddy-update/.gitignore                   # keeps the scratch directory out of git
 curl -fsSL --output-dir <project_root>/.artifacts/tmp/eddy-update/new -O https://github.com/drevops/eddy/releases/latest/download/install.php   # named version: .../releases/download/<version>/install.php
 curl -fsSL --output-dir <project_root>/.artifacts/tmp/eddy-update/new -O https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS    # named version: .../releases/download/<version>/SHA256SUMS
@@ -110,8 +111,8 @@ The release's copy of each file stays in `.artifacts/tmp/eddy-update/new` while 
 - A new file that is example code the project doesn't use: delete it.
 - `scripts/eddy-tooling`: the release's copy, always.
 - Version pins (npm ranges, action and image digests): keep the newer one.
-- A tracked file that the render doesn't have: the release dropped it, or moved it into the tooling. `git rm` it. When `git log -p -- <file>` shows the project's own lines in it, and the tooling now supplies it, run `ahoy eject <file>` or `make eject <file>` after step 6 installs the tooling, and put those lines back.
-- New placeholder text in a file the project has filled in, such as a README section: keep it, and tell the user to fill it in or remove it.
+- A tracked file that the render doesn't have: keep it when the project added it itself, which `git log --diff-filter=A -- <file>` shows. Otherwise the release dropped it, or moved it into the tooling: `git rm` it. When `git log -p -- <file>` shows the project's own lines in it, and the tooling now supplies it, run `ahoy eject <file>` or `make eject <file>` after step 6 installs the tooling, and put those lines back.
+- A section that the release adds with placeholder text to a file the project has filled in, such as the README: keep the project's own sections as they are, add the new section, and ask the user to fill it in or remove it.
 
 ## 6. Tooling and post-update tasks
 
