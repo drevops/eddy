@@ -28,9 +28,9 @@ Prepare the following before you upgrade:
 
 ## Upgrade with Claude Code
 
-The `update-consumer-eddy` skill does most of the work. It renders 2 releases with your project's answers: the latest one and the one your project is on. Then it merges the difference into your project and opens a pull request. Your own files stay as they are, and so do the changes you made to the template's files, such as the versions Renovate bumped.
+The `update-consumer-eddy` skill does most of the work. It renders the latest release with your project's answers, copies it over your project and works from the diff: it puts back the changes you made to the template's files, such as the versions Renovate bumped, and opens a pull request. Your own files stay as they are.
 
-The skill renders the release your project is on with the installer attached to that release. No 4.x release attaches one, so you decide on every difference between your files and the new release. On a project without a GitHub Actions workflow, the skill reads your Drupal versions from `.circleci/config.yml`.
+The skill reads your changes to the template's files from your git history since your last scaffold update commit, or since your first commit. On a project without a GitHub Actions workflow, the skill reads your Drupal versions from `.circleci/config.yml`.
 
 A 4.x project can't fetch the skill, so fetch it once yourself, from the project root:
 
