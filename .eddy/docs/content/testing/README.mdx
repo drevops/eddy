@@ -137,11 +137,21 @@ Functional and FunctionalJavascript tests reach your code through page requests,
 
 PHPUnit reports deprecations without failing the run. A PHP deprecation that the webserver raises during a Functional test still fails that test, because Drupal sends it back to the test.
 
-To ignore some deprecations, list them in a file of your own. Each line holds a regular expression, and a deprecation whose message matches a line is ignored. A line that starts with `#` is a comment. While `SYMFONY_DEPRECATIONS_HELPER` is unset, core ignores the deprecations that its own `web/core/.deprecation-ignore.txt` lists. Your file replaces that list. See [the change record](https://www.drupal.org/node/3285162) for details.
+To ignore some deprecations, list them in a file of your own. Each line holds a regular expression, and a deprecation whose message matches a line is ignored. A line that starts with `#` is a comment. On Drupal 11, while `SYMFONY_DEPRECATIONS_HELPER` is unset, core ignores the deprecations that its own `web/core/.deprecation-ignore.txt` lists. Your file replaces that list. See [the change record](https://www.drupal.org/node/3285162) for details.
 
 1. Add a `.deprecation-ignore.txt` file to the root of your project.
 2. [Commit your own copy](../development/tooling.mdx#override-a-tools-configuration) of `phpunit.xml`. In it, uncomment the line that sets `SYMFONY_DEPRECATIONS_HELPER` to `ignoreFile=../.deprecation-ignore.txt`. PHPUnit runs from the `build` directory, so the path is relative to `build`.
-3. Run `assemble` to copy the changed file into `build`.
+3. If you test Drupal 12, copy your `phpunit.xml` to `phpunit.d12.xml`, which a Drupal 12 build uses in its place. Drupal 12 reads the ignore file from the parameters of its deprecation handler, not from `SYMFONY_DEPRECATIONS_HELPER`. Add the handler to the `<extensions>` element of `phpunit.d12.xml`:
+
+   ```xml
+   <bootstrap class="Drupal\TestTools\Extension\DeprecationBridge\DeprecationHandler">
+       <parameter name="enableProjectIgnores" value="true"/>
+       <parameter name="projectIgnoreFile" value="../../.deprecation-ignore.txt"/>
+   </bootstrap>
+   ```
+
+   Drupal 12 resolves `projectIgnoreFile` from the Drupal root, `build/web`.
+4. Run `assemble` to copy the changed files into `build`.
 
 PHPUnit then leaves an ignored deprecation out of the report.
 

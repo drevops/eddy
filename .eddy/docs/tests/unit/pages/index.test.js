@@ -115,9 +115,9 @@ describe('Home', () => {
   test('states the PHP and Drupal versions that CI tests', async () => {
     await renderHome();
 
-    expect(screen.getByText(/^GitHub Actions runs the same commands on PHP 8\.3, 8\.4 and 8\.5 and Drupal 11 and 12,/)).toBeInTheDocument();
+    expect(screen.getByText(/^GitHub Actions runs the same commands on PHP 8\.3 and 8\.5 and Drupal 11 and 12,/)).toBeInTheDocument();
     expect(DRUPAL_MAJORS).toEqual(['11', '12']);
-    expect(PHP_VERSIONS).toEqual(['8.3', '8.4', '8.5']);
+    expect(PHP_VERSIONS).toEqual(['8.3', '8.5']);
   });
 
   test('draws a stretch of the stream for each stop, with a gradient of its own', async () => {
