@@ -24,12 +24,6 @@ jobs:
 
       matrix:
         include:
-          #;< DRUPAL_10
-          - name: lint-d10
-            drupal-version: 10
-            php-version: 8.4
-
-          #;> DRUPAL_10
           #;< DRUPAL_11
           - name: lint-d11
             drupal-version: 11
@@ -156,20 +150,6 @@ jobs:
 
       matrix:
         include:
-          #;< DRUPAL_10
-          - name: test-php-min-d10-stable
-            drupal-major: 10
-            drupal-version: 10
-            php-version: 8.3
-            php-bound: min
-
-          - name: test-php-max-d10-stable
-            drupal-major: 10
-            drupal-version: 10
-            php-version: 8.4
-            php-bound: max
-
-          #;> DRUPAL_10
           #;< DRUPAL_11
           - name: test-php-min-d11-stable
             drupal-major: 11
@@ -185,7 +165,7 @@ jobs:
 
           - name: test-php-min-d11-legacy
             drupal-major: 11
-            drupal-version: 11.1.0
+            drupal-version: 11.4.0
             php-version: 8.3
             php-bound: min
             stability: legacy

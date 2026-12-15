@@ -136,12 +136,6 @@ final class InstallTest extends FunctionalTestCase {
       ],
     ];
 
-    yield 'd10_only' => [
-      [
-        'drupal_version' => '10',
-      ],
-    ];
-
     yield 'd12_only' => [
       [
         'drupal_version' => '12',
@@ -580,7 +574,7 @@ final class InstallTest extends FunctionalTestCase {
       'name' => 'Force Crystal',
       'machine_name' => 'force_crystal',
       'type' => 'module',
-      'drupal_version' => '10,11',
+      'drupal_version' => '11,12',
       'command_wrapper' => 'ahoy',
       'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       'renovate_automerge' => 'true',

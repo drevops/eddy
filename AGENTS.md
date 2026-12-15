@@ -352,9 +352,6 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 
 - **GitHub Actions**: `.github/workflows/test.yml` and deployment
 - **Matrix testing**:
-<!-- #;< DRUPAL_10 -->
-  - Drupal 10 on PHP 8.3-8.4
-<!-- #;> DRUPAL_10 -->
 <!-- #;< DRUPAL_11 -->
   - Drupal 11 on PHP 8.3-8.5
 <!-- #;> DRUPAL_11 -->

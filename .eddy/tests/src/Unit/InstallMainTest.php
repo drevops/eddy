@@ -178,7 +178,7 @@ final class InstallMainTest extends UnitTestCase {
     yield 'default answers' => [
       [],
       ['acme_widgets.info.yml', 'acme_widgets.module', '.ahoy.yml', 'scripts/eddy-tooling'],
-      ['your_extension.info.yml', 'Makefile', 'composer.dev.json', 'phpunit.d10.xml', 'phpstan.neon', 'package.json', '.cspell.json', 'scripts/assemble-example.sh', '.eddy'],
+      ['your_extension.info.yml', 'Makefile', 'composer.dev.json', 'phpstan.neon', 'package.json', '.cspell.json', 'scripts/assemble-example.sh', '.eddy'],
       ['Drupal 11', 'Kept Ahoy', 'Kept every tool', 'Left the dev dependencies and the tool configuration to the tooling', 'Named the module acme_widgets', 'Removed the example scripts', '2. Build: ahoy build', 'Acme Widgets (acme_widgets) is ready.'],
     ];
     yield 'machine name derived from an empty answer' => [
@@ -188,10 +188,10 @@ final class InstallMainTest extends UnitTestCase {
       ['Named the module acme_widgets', 'Acme Widgets (acme_widgets) is ready.'],
     ];
     yield 'theme with tools removed' => [
-      ['machine_name' => 'acme_theme', 'type' => 'theme', 'drupal_version' => '10,11', 'command_wrapper' => 'makefile', 'tools' => 'phpcs,phpunit'],
+      ['machine_name' => 'acme_theme', 'type' => 'theme', 'drupal_version' => '11,12', 'command_wrapper' => 'makefile', 'tools' => 'phpcs,phpunit'],
       ['acme_theme.info.yml', 'acme_theme.theme', 'Makefile'],
-      ['acme_theme.module', '.ahoy.yml', 'composer.dev.json', 'phpcs.xml', 'phpunit.xml', 'phpunit.d10.xml', 'phpstan.neon', 'rector.php'],
-      ['Drupal 10 and Drupal 11', 'Kept Makefile', 'Removed PHPStan, Rector, Twig CS Fixer', 'Named the theme acme_theme', '2. Build: make build'],
+      ['acme_theme.module', '.ahoy.yml', 'composer.dev.json', 'phpcs.xml', 'phpunit.xml', 'phpstan.neon', 'rector.php'],
+      ['Drupal 11 and Drupal 12', 'Kept Makefile', 'Removed PHPStan, Rector, Twig CS Fixer', 'Named the theme acme_theme', '2. Build: make build'],
     ];
     yield 'no command wrapper' => [
       ['command_wrapper' => ''],
@@ -328,7 +328,7 @@ final class InstallMainTest extends UnitTestCase {
     yield 'every prompt but remove_self' => [
       ['name', 'machine_name', 'type', 'drupal_version', 'command_wrapper', 'tools', 'renovate_automerge', 'examples', 'devcontainer', 'agents', 'proceed'],
       ['my_extension.info.yml', 'my_extension.module', 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json'],
-      ['your_extension.info.yml', '.ahoy.yml', 'Makefile', 'phpunit.d10.xml', '.devcontainer', 'scripts/assemble-example.sh'],
+      ['your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh'],
       ['Drupal 12', 'No command wrapper', 'Named the module my_extension', 'No dev container', 'Kept the agent files', 'My Extension (my_extension) is ready.'],
     ];
   }

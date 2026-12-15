@@ -18,10 +18,10 @@ use function convert_string;
 use function core_version_requirement;
 use function directory_entries;
 use function download_template;
+use function drupal_version_constraints;
 use function drupal_version_default;
 use function drupal_version_options;
 use function drupal_version_php_versions;
-use function drupal_version_specs;
 use function extension_type_specs;
 use function get_files;
 use function github_repository_from_url;
@@ -272,7 +272,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $checked[(string) $key] = in_array((string) $key, $default, TRUE);
     }
 
-    $this->assertSame(['10' => FALSE, '11' => FALSE, '12' => TRUE], $checked);
+    $this->assertSame(['11' => FALSE, '12' => TRUE], $checked);
   }
 
   /**
@@ -346,10 +346,10 @@ final class InstallHelpersTest extends UnitTestCase {
 
   public static function dataProviderSortDrupalMajors(): \Iterator {
     yield 'none' => [[], []];
-    yield 'sorted' => [['10', '11'], ['10', '11']];
+    yield 'sorted' => [['11', '12'], ['11', '12']];
     yield 'numeric order' => [['12', '9', '10'], ['9', '10', '12']];
-    yield 'duplicates' => [['11', '10', '11'], ['10', '11']];
-    yield 'integers' => [[11, 10], ['10', '11']];
+    yield 'duplicates' => [['12', '11', '12'], ['11', '12']];
+    yield 'integers' => [[12, 11], ['11', '12']];
   }
 
   /**
@@ -378,10 +378,27 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public static function dataProviderCoreVersionRequirement(): \Iterator {
-    yield '1 major' => [['11'], 'core_version_requirement: ^11'];
-    yield '2 majors' => [['10', '11'], 'core_version_requirement: ^10 || ^11'];
-    yield '3 majors' => [['10', '11', '12'], 'core_version_requirement: ^10 || ^11 || ^12'];
-    yield 'unordered' => [['12', '10'], 'core_version_requirement: ^10 || ^12'];
+    yield '1 major' => [['11'], 'core_version_requirement: ^11.4'];
+    yield '2 majors' => [['11', '12'], 'core_version_requirement: ^11.4 || ^12'];
+    yield 'unordered' => [['12', '11'], 'core_version_requirement: ^11.4 || ^12'];
+    yield 'integers' => [[12, 11], 'core_version_requirement: ^11.4 || ^12'];
+    yield 'a major without a constraint' => [['11', '13'], 'core_version_requirement: ^11.4 || ^13'];
+  }
+
+  /**
+   * Every supported major has a constraint that allows only that major, and
+   * the template's 'core_version_requirement' holds every constraint.
+   */
+  public function testDrupalVersionConstraints(): void {
+    $constraints = drupal_version_constraints();
+
+    $this->assertSame(array_keys(drupal_version_options()), array_keys($constraints), 'The constraints do not list every supported major.');
+
+    foreach ($constraints as $major => $constraint) {
+      $this->assertMatchesRegularExpression('/^\^' . $major . '(\.\d+)?$/', $constraint, sprintf('The constraint of Drupal %s does not start at a release of that major.', $major));
+    }
+
+    $this->assertStringContainsString("\n" . core_version_requirement(array_keys($constraints)) . "\n", File::read(self::rootDir() . '/your_extension.info.yml'), 'your_extension.info.yml does not hold the constraint of every supported major.');
   }
 
   /**
@@ -398,15 +415,13 @@ final class InstallHelpersTest extends UnitTestCase {
     $php85 = '![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777BB4.svg)';
 
     yield 'no major' => [[], ''];
-    yield 'Drupal 10' => [['10'], implode("\n", [$php83, $php84])];
     yield 'Drupal 11' => [['11'], implode("\n", [$php83, $php84, $php85])];
     yield 'Drupal 12' => [['12'], $php85];
-    yield 'majors sharing versions' => [['10', '11'], implode("\n", [$php83, $php84, $php85])];
-    yield 'majors sharing no version' => [['10', '12'], implode("\n", [$php83, $php84, $php85])];
-    yield 'every major' => [['10', '11', '12'], implode("\n", [$php83, $php84, $php85])];
-    yield 'unordered' => [['12', '10'], implode("\n", [$php83, $php84, $php85])];
+    yield 'every major' => [['11', '12'], implode("\n", [$php83, $php84, $php85])];
+    yield 'unordered' => [['12', '11'], implode("\n", [$php83, $php84, $php85])];
     yield 'integers' => [[12, 11], implode("\n", [$php83, $php84, $php85])];
-    yield 'unknown major' => [['9', '12'], $php85];
+    yield 'unknown major' => [['10', '12'], $php85];
+    yield 'only an unknown major' => [['10'], ''];
   }
 
   /**
@@ -447,16 +462,14 @@ final class InstallHelpersTest extends UnitTestCase {
     $info = static fn(string $constraint): string => "name: Test\ncore_version_requirement: " . $constraint . "\n";
     $readme = static fn(string ...$versions): string => "<div>\n" . implode('', array_map(static fn(string $version): string => '![PHP ' . $version . '](https://img.shields.io/badge/PHP-' . $version . "-777BB4.svg)\n", $versions)) . "</div>\n";
     $template = [
-      'test.info.yml' => $info('^10 || ^11 || ^12'),
+      'test.info.yml' => $info('^11.4 || ^12'),
       'README.md' => $readme('8.3', '8.4', '8.5'),
     ];
 
-    yield 'every major' => [['10', '11', '12'], $template, $template];
-    yield 'majors sharing PHP versions' => [['10', '11'], $template, ['test.info.yml' => $info('^10 || ^11'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
-    yield 'only the oldest major' => [['10'], $template, ['test.info.yml' => $info('^10'), 'README.md' => $readme('8.3', '8.4')]];
+    yield 'every major' => [['11', '12'], $template, $template];
+    yield 'only the oldest major' => [['11'], $template, ['test.info.yml' => $info('^11.4'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
     yield 'only a major without the older PHP versions' => [['12'], $template, ['test.info.yml' => $info('^12'), 'README.md' => $readme('8.5')]];
-    yield 'majors sharing no PHP version' => [['10', '12'], $template, ['test.info.yml' => $info('^10 || ^12'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
-    yield 'unordered selection' => [['12', '11'], $template, ['test.info.yml' => $info('^11 || ^12'), 'README.md' => $readme('8.3', '8.4', '8.5')]];
+    yield 'unordered selection' => [['12', '11'], $template, $template];
 
     yield 'text for other majors stays' => [
       ['11'],
@@ -495,21 +508,12 @@ final class InstallHelpersTest extends UnitTestCase {
 
   public static function dataProviderRemoveDrupalVersions(): \Iterator {
     $workflow = static fn(string ...$majors): string => "jobs:\n" . implode('', array_map(static fn(string $major): string => '#;< DRUPAL_' . $major . "\n  d" . $major . ": {}\n#;> DRUPAL_" . $major . "\n", $majors));
-    $contributing = static fn(string $sentence): string => 'The `phpunit.xml` file configures PHPUnit to run the tests' . $sentence . " Drupal core's bootstrap file.\n";
-    $template = [
-      'test.yml' => $workflow('10', '11'),
-      '.gitattributes' => "# phpunit.d10.xml    export-ignore\n# phpunit.xml        export-ignore\n",
-      'CONTRIBUTING.md' => $contributing(', and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use'),
-    ];
-    $without_d10 = [
-      '.gitattributes' => "# phpunit.xml        export-ignore\n",
-      'CONTRIBUTING.md' => $contributing('. It uses'),
-    ];
+    $template = ['test.yml' => $workflow('11', '12')];
 
     yield 'no major' => [[], $template, $template];
-    yield 'a major with a specification' => [['10'], $template, ['test.yml' => $workflow('11')] + $without_d10];
-    yield 'a major without a specification' => [['11'], $template, ['test.yml' => $workflow('10')] + $template];
-    yield 'every major' => [['10', '11'], $template, ['test.yml' => $workflow()] + $without_d10];
+    yield 'a major' => [['11'], $template, ['test.yml' => $workflow('12')]];
+    yield 'every major' => [['11', '12'], $template, ['test.yml' => $workflow()]];
+    yield 'a major without blocks' => [['10'], $template, $template];
   }
 
   /**
@@ -579,22 +583,6 @@ final class InstallHelpersTest extends UnitTestCase {
       ['src/Form' => FALSE, 'src' => TRUE],
     ];
     yield 'unknown type' => [['profile'], $template, $template, ['src/Form' => TRUE, 'tests/src/Unit' => TRUE]];
-  }
-
-  /**
-   * Every major in 'drupal_version_specs()' is supported, and every file it
-   * lists is in the template.
-   */
-  public function testDrupalVersionSpecsNameTemplateFiles(): void {
-    $supported = array_keys(drupal_version_options());
-
-    foreach (drupal_version_specs() as $major => $spec) {
-      $this->assertContains($major, $supported, sprintf('Drupal %s has a specification but is not a supported major.', $major));
-
-      foreach ($spec['files'] as $file) {
-        $this->assertFileExists(self::rootDir() . '/' . $file, sprintf('Drupal %s lists "%s", which the template does not have.', $major, $file));
-      }
-    }
   }
 
   /**
@@ -2738,14 +2726,14 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessValidation(): \Iterator {
-    yield 'empty name' => ['', 'machine', 'module', ['10', '11'], ['ahoy'], 'Name is required.'];
-    yield 'empty machine name' => ['Name', '', 'module', ['10', '11'], ['ahoy'], 'Machine name is required.'];
-    yield 'machine name with hyphen' => ['Name', 'my-name', 'module', ['10', '11'], ['ahoy'], 'Machine name must start with a lowercase letter'];
-    yield 'machine name with uppercase' => ['Name', 'MyName', 'module', ['10', '11'], ['ahoy'], 'Machine name must start with a lowercase letter'];
-    yield 'machine name starting with digit' => ['Name', '1name', 'module', ['10', '11'], ['ahoy'], 'Machine name must start with a lowercase letter'];
-    yield 'machine name with special char' => ['Name', 'name!', 'module', ['10', '11'], ['ahoy'], 'Machine name must start with a lowercase letter'];
-    yield 'empty type' => ['Name', 'machine', '', ['10', '11'], ['ahoy'], 'Type is required.'];
-    yield 'unsupported type' => ['Name', 'machine', 'profile', ['10', '11'], ['ahoy'], 'Unsupported extension type: profile.'];
+    yield 'empty name' => ['', 'machine', 'module', ['11', '12'], ['ahoy'], 'Name is required.'];
+    yield 'empty machine name' => ['Name', '', 'module', ['11', '12'], ['ahoy'], 'Machine name is required.'];
+    yield 'machine name with hyphen' => ['Name', 'my-name', 'module', ['11', '12'], ['ahoy'], 'Machine name must start with a lowercase letter'];
+    yield 'machine name with uppercase' => ['Name', 'MyName', 'module', ['11', '12'], ['ahoy'], 'Machine name must start with a lowercase letter'];
+    yield 'machine name starting with digit' => ['Name', '1name', 'module', ['11', '12'], ['ahoy'], 'Machine name must start with a lowercase letter'];
+    yield 'machine name with special char' => ['Name', 'name!', 'module', ['11', '12'], ['ahoy'], 'Machine name must start with a lowercase letter'];
+    yield 'empty type' => ['Name', 'machine', '', ['11', '12'], ['ahoy'], 'Type is required.'];
+    yield 'unsupported type' => ['Name', 'machine', 'profile', ['11', '12'], ['ahoy'], 'Unsupported extension type: profile.'];
     yield 'empty drupal versions' => ['Name', 'machine', 'module', [], ['ahoy'], 'At least one Drupal version is required.'];
     yield 'unsupported drupal version' => ['Name', 'machine', 'module', ['11', '9'], ['ahoy'], 'Unsupported Drupal version: 9.'];
     yield 'unsupported drupal versions' => ['Name', 'machine', 'module', ['9', '13'], ['ahoy'], 'Unsupported Drupal version: 9, 13.'];

@@ -577,7 +577,6 @@ function next_steps(array $command_wrapper, bool $committed = FALSE): string {
  */
 function drupal_version_options(): array {
   return [
-    '10' => 'Drupal 10',
     '11' => 'Drupal 11',
     '12' => 'Drupal 12',
   ];
@@ -599,31 +598,18 @@ function drupal_version_default(): array {
 }
 
 /**
- * Define the removal footprint of each Drupal major beyond its blocks.
+ * Define the 'core_version_requirement' constraint of each Drupal major.
  *
- * A file with a 'DRUPAL_<major>' block holds one for every major, so a file
- * or text that only 1 major has is listed here instead. 'files' lists the
- * files that go with the major, and 'replacements' maps the template text
- * that names them to the text without them.
+ * A major starts at its lowest release with security support.
  *
- * '.eddy/CLAUDE.md' lists the steps for adding a Drupal major.
- *
- * @return array<int, array{
- *   files: list<string>,
- *   replacements: array<string, string>,
- *   }>
- *   Map of Drupal major to its removal specification. PHP casts the
+ * @return non-empty-array<int, string>
+ *   Map of Drupal major to its Composer constraint. PHP casts the
  *   numeric-string keys to integers.
  */
-function drupal_version_specs(): array {
+function drupal_version_constraints(): array {
   return [
-    '10' => [
-      'files' => [],
-      'replacements' => [
-        '# phpunit.d10.xml    export-ignore' . "\n" => '',
-        'run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use' => 'run the tests. It uses',
-      ],
-    ],
+    '11' => '^11.4',
+    '12' => '^12',
   ];
 }
 
@@ -639,7 +625,6 @@ function drupal_version_specs(): array {
  */
 function drupal_version_php_versions(): array {
   return [
-    '10' => ['8.3', '8.4'],
     '11' => ['8.3', '8.4', '8.5'],
     '12' => ['8.5'],
   ];
@@ -722,7 +707,7 @@ Environment variables (to pre-fill prompts):
   INSTALL_TYPE            Extension type: module or theme. Defaults to module.
   INSTALL_DRUPAL_VERSION  Target Drupal majors: comma-separated (e.g. 12).
                           Drupal 12 is targeted by default; CI runs against
-                          every selected major. One or more of: 10, 11, 12.
+                          every selected major. One or more of: 11, 12.
   INSTALL_COMMAND_WRAPPER Command wrapper: ahoy, makefile, or both
                           (comma-separated). Defaults to neither.
   INSTALL_TOOLS           Tools to keep: comma-separated. All are kept by
@@ -1283,29 +1268,12 @@ function process_drupal_version_text(array $majors): void {
  * blocks from every project file. Markers for kept majors are stripped later
  * by 'remove_special_comments()'.
  *
- * It also removes the major's files listed in 'drupal_version_specs()' and
- * rewrites the text in its 'replacements'.
- *
  * @param array<string> $majors
  *   The Drupal majors to remove.
  */
 function remove_drupal_versions(array $majors): void {
-  $specs = drupal_version_specs();
-
   foreach ($majors as $major) {
     remove_tokens_with_content('DRUPAL_' . $major);
-
-    if (!isset($specs[$major])) {
-      continue;
-    }
-
-    foreach ($specs[$major]['files'] as $file) {
-      @unlink($file);
-    }
-
-    foreach ($specs[$major]['replacements'] as $search => $replacement) {
-      replace_string_content($search, $replacement);
-    }
   }
 }
 
@@ -1409,10 +1377,11 @@ function process_extension_type_text(string $extension_type): void {
  *   The Drupal majors, in any order.
  *
  * @return string
- *   The line, such as 'core_version_requirement: ^10 || ^11'.
+ *   The line, such as 'core_version_requirement: ^11.4 || ^12'.
  */
 function core_version_requirement(array $majors): string {
-  $constraints = array_map(static fn(string $major): string => '^' . $major, sort_drupal_majors($majors));
+  $known = drupal_version_constraints();
+  $constraints = array_map(static fn(string $major): string => $known[(int) $major] ?? '^' . $major, sort_drupal_majors($majors));
 
   return 'core_version_requirement: ' . implode(' || ', $constraints);
 }
@@ -1720,7 +1689,6 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', 'phpcs.xml');
   uncomment_line('.gitattributes', 'phpstan-baseline.neon');
   uncomment_line('.gitattributes', 'phpstan.neon');
-  uncomment_line('.gitattributes', 'phpunit.d10.xml');
   uncomment_line('.gitattributes', 'phpunit.xml');
   uncomment_line('.gitattributes', 'rector.php');
   uncomment_line('.gitattributes', 'renovate.json');

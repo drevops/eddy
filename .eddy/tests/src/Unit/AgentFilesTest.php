@@ -50,7 +50,7 @@ final class AgentFilesTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderOptOut')]
   public function testOptOut(bool $remove, array $command_wrapper): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], $command_wrapper, [], FALSE, FALSE, remove_agents: $remove);
+    process('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE, remove_agents: $remove);
 
     foreach (self::FILES as $file) {
       $this->assertSame(!$remove, File::exists(self::$sut . '/' . $file), $file . ' presence mismatch.');
