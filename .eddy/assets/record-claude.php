@@ -546,10 +546,23 @@ expect_after {
     eof { puts stderr "The session ended unexpectedly."; exit 1 }
 }
 
+# Output that keeps arriving never lets a wait end, so every wait checks the
+# deadline.
+set deadline [expr {[clock seconds] + {$max_time}}]
+
+proc check_deadline {} {
+    global deadline
+
+    if {[clock seconds] > \$deadline} {
+        puts stderr "The session ran longer than {$max_time} seconds."
+        exit 1
+    }
+}
+
 proc settle {} {
     set timeout 1
     expect {
-        -re {.+} { exp_continue }
+        -re {.+} { check_deadline; exp_continue }
         timeout {}
     }
 }
@@ -613,21 +626,28 @@ type_text {{$prompt}}
 settle
 send "\\r"
 
-proc check_deadline {deadline} {
-    if {[clock seconds] > \$deadline} {
-        puts stderr "The session ran longer than {$max_time} seconds."
-        exit 1
-    }
-}
-
-set deadline [expr {[clock seconds] + {$max_time}}]
 set timeout {$idle_time}
 
 # A write to '.claude/' asks for permission even in the accept edits mode.
 # Every dialog ends with "Esc to cancel" and selects its first option, "Yes".
+# The footer can arrive in 2 reads, so it is matched against the end of the
+# previous read too.
+set tail ""
 expect {
-    -re {Esc.{1,8}to.{1,8}cancel} { check_deadline \$deadline; settle; send "\\r"; exp_continue }
-    -re {.+} { check_deadline \$deadline; exp_continue }
+    -re {.+} {
+        check_deadline
+        set chunk "\$tail\$expect_out(0,string)"
+
+        if {[regexp {Esc.{1,8}to.{1,8}cancel} \$chunk]} {
+            set tail ""
+            settle
+            send "\\r"
+        } else {
+            set tail [string range \$chunk end-63 end]
+        }
+
+        exp_continue
+    }
     timeout {}
 }
 

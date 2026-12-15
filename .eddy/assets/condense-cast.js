@@ -255,74 +255,102 @@ const MIN_FRAGMENT = 4;
 function blankWrapped(lines, values) {
   const result = lines.map((line) => line.slice());
 
-  for (let row = 0; row + 1 < result.length; row++) {
-    // The text of the rows from this one on, without the indent and the
-    // trailing spaces of each row, and the cell of each character in it.
-    const chars = [];
-    const cells = [];
-
-    for (let next = row; next < Math.min(result.length, row + WRAP_ROWS); next++) {
-      const text = Array.from(textOf(result[next]));
-      let start = 0;
-      let end = text.length;
-
-      while (start < end && /\s/.test(text[start])) {
-        start++;
-      }
-
-      while (end > start && /\s/.test(text[end - 1])) {
-        end--;
-      }
-
-      for (let column = start; column < end; column++) {
-        chars.push(text[column]);
-        cells.push([next, column]);
-      }
-    }
-
-    const joined = chars.join('');
-    const blank = (first, last) => {
-      for (let position = first; position <= last; position++) {
-        const [cell_row, column] = cells[position];
-        result[cell_row][column] = [32, {}];
-      }
-    };
-
-    for (const value of values) {
-      const value_chars = Array.from(value);
-
-      // A value cut by the top or the bottom edge of the screen shows only
-      // its end or its start.
-      for (let length = value_chars.length - 1; length >= MIN_FRAGMENT; length--) {
-        if (row === 0 && joined.startsWith(value_chars.slice(-length).join(''))) {
-          blank(0, length - 1);
-          break;
-        }
-      }
-
-      for (let length = value_chars.length - 1; length >= MIN_FRAGMENT; length--) {
-        if (row + WRAP_ROWS >= result.length && cells.length >= length && joined.endsWith(value_chars.slice(0, length).join(''))) {
-          blank(cells.length - length, cells.length - 1);
-          break;
-        }
-      }
-
-      for (let index = joined.indexOf(value); index !== -1; index = joined.indexOf(value, index + 1)) {
-        const first = Array.from(joined.slice(0, index)).length;
-        const last = first + Array.from(value).length - 1;
-
-        // A value within 1 row is left to the replacements, and only a value
-        // that starts on this row is blanked from it.
-        if (cells[first][0] !== row || cells[last][0] === row) {
-          continue;
-        }
-
-        blank(first, last);
-      }
+  // A wrap within a word drops nothing between the rows, and a wrap at a
+  // space drops the space.
+  for (const separator of ['', ' ']) {
+    for (let row = 0; row + 1 < result.length; row++) {
+      blankWrappedFrom(result, row, separator, values);
     }
   }
 
   return result;
+}
+
+/**
+ * Blanks the known values that wrap from 1 screen row onto the next ones.
+ *
+ * @param {Array<Array>} result
+ *   The screen lines, which the values are blanked in.
+ * @param {number} row
+ *   The row that a wrapped value starts on.
+ * @param {string} separator
+ *   The text that the wrap dropped between 2 rows.
+ * @param {Array<string>} values
+ *   The literal values to hide.
+ */
+function blankWrappedFrom(result, row, separator, values) {
+  // The text of the rows from this one on, without the indent and the
+  // trailing spaces of each row, and the cell of each character in it. The
+  // separator has no cell.
+  const chars = [];
+  const cells = [];
+
+  for (let next = row; next < Math.min(result.length, row + WRAP_ROWS); next++) {
+    const text = Array.from(textOf(result[next]));
+    let start = 0;
+    let end = text.length;
+
+    while (start < end && /\s/.test(text[start])) {
+      start++;
+    }
+
+    while (end > start && /\s/.test(text[end - 1])) {
+      end--;
+    }
+
+    if (next > row && separator !== '') {
+      chars.push(separator);
+      cells.push(null);
+    }
+
+    for (let column = start; column < end; column++) {
+      chars.push(text[column]);
+      cells.push([next, column]);
+    }
+  }
+
+  const joined = chars.join('');
+  const blank = (first, last) => {
+    for (let position = first; position <= last; position++) {
+      if (cells[position] !== null) {
+        const [cell_row, column] = cells[position];
+        result[cell_row][column] = [32, {}];
+      }
+    }
+  };
+
+  for (const value of values) {
+    const value_chars = Array.from(value);
+
+    // A value cut by the top or the bottom edge of the screen shows only its
+    // end or its start.
+    for (let length = value_chars.length - 1; length >= MIN_FRAGMENT; length--) {
+      if (row === 0 && joined.startsWith(value_chars.slice(-length).join(''))) {
+        blank(0, length - 1);
+        break;
+      }
+    }
+
+    for (let length = value_chars.length - 1; length >= MIN_FRAGMENT; length--) {
+      if (row + WRAP_ROWS >= result.length && chars.length >= length && joined.endsWith(value_chars.slice(0, length).join(''))) {
+        blank(chars.length - length, chars.length - 1);
+        break;
+      }
+    }
+
+    for (let index = joined.indexOf(value); index !== -1; index = joined.indexOf(value, index + 1)) {
+      const first = Array.from(joined.slice(0, index)).length;
+      const last = first + value_chars.length - 1;
+
+      // A value within 1 row is left to the replacements, and only a value
+      // that starts on this row is blanked from it.
+      if (cells[first] === null || cells[last] === null || cells[first][0] !== row || cells[last][0] === row) {
+        continue;
+      }
+
+      blank(first, last);
+    }
+  }
 }
 
 /**
