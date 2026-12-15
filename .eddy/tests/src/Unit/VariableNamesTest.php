@@ -14,9 +14,10 @@ use Symfony\Component\Yaml\Yaml;
  *
  * A name says what the variable configures, not which project owns it, so no
  * name carries a project segment such as 'EDDY_' or 'DREVOPS_'. A
- * segment that spells a package or a GitHub App, such as 'EDDY_TOOLING' for
- * 'eddy-tooling' or 'EDDY_PUBLISHER' for 'DrevOps Eddy Publisher', names what
- * the variable configures and is allowed. 'EDDY_GITHUB_TOKEN', the token of
+ * segment that spells a package, a GitHub App or the installer, such as
+ * 'EDDY_TOOLING' for 'eddy-tooling', 'EDDY_PUBLISHER' for 'DrevOps Eddy
+ * Publisher' or 'EDDY_INSTALLER' for the secrets of the 'installer-signing'
+ * environment, names what the variable configures and is allowed. 'EDDY_GITHUB_TOKEN', the token of
  * the installer's GitHub repository setup, is the 1 named exception.
  *
  * Every toggle that lets a CI step fail without failing its job is named
@@ -28,11 +29,11 @@ final class VariableNamesTest extends UnitTestCase {
   /**
    * An uppercase identifier with a project segment at its start or after '_'.
    *
-   * 'EDDY_' followed by 'TOOLING' spells the 'eddy-tooling' package, and
-   * followed by 'PUBLISHER' the 'DrevOps Eddy Publisher' App, so neither is a
-   * project segment.
+   * 'EDDY_' followed by 'TOOLING' spells the 'eddy-tooling' package, followed
+   * by 'PUBLISHER' the 'DrevOps Eddy Publisher' App, and followed by
+   * 'INSTALLER' the Eddy installer, so none is a project segment.
    */
-  protected const string PROJECT_SEGMENT = '/\b(?:[A-Z0-9]+_)*(?:DREVOPS_|VORTEX_|EDDY_(?!(?:TOOLING|PUBLISHER)(?:_|\b)))\w*/';
+  protected const string PROJECT_SEGMENT = '/\b(?:[A-Z0-9]+_)*(?:DREVOPS_|VORTEX_|EDDY_(?!(?:TOOLING|PUBLISHER|INSTALLER)(?:_|\b)))\w*/';
 
   #[DataProvider('dataProviderNoProjectSegment')]
   public function testNoProjectSegment(string $path): void {
@@ -102,6 +103,10 @@ final class VariableNamesTest extends UnitTestCase {
     yield 'app name at the end' => ['EDDY_PUBLISHER=1', []];
     yield 'longer word after the app name' => ['EDDY_PUBLISHERS', ['EDDY_PUBLISHERS']];
     yield 'app word after another project name' => ['VORTEX_PUBLISHER_A', ['VORTEX_PUBLISHER_A']];
+    yield 'installer name' => ['EDDY_INSTALLER_GPG_PRIVATE_KEY, EDDY_INSTALLER_GPG_PASSPHRASE and EDDY_INSTALLER_GPG_KEY_EMAIL', []];
+    yield 'installer name at the end' => ['EDDY_INSTALLER=1', []];
+    yield 'longer word after the installer name' => ['EDDY_INSTALLERS', ['EDDY_INSTALLERS']];
+    yield 'installer word after another project name' => ['DREVOPS_INSTALLER_A', ['DREVOPS_INSTALLER_A']];
     yield 'installer token' => ['export EDDY_GITHUB_TOKEN=github_pat_a', []];
     yield 'longer name after the installer token' => ['EDDY_GITHUB_TOKEN_A', ['EDDY_GITHUB_TOKEN_A']];
     yield 'other GitHub name' => ['EDDY_GITHUB_A', ['EDDY_GITHUB_A']];

@@ -188,7 +188,7 @@ The installer is served from its release, so it has no run of its own. The fix d
 `Eddy - Release` runs 4 jobs. Only `Build and sign installer` reads the signing key, and only `Create GitHub release` writes to the repository:
 
 1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `scripts/.eddy-tooling-version` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check. Then it reads the image tag that `.devcontainer/devcontainer.json` names. For a minor or major version, the tag must be the version. For a patch version, the tag can also be an earlier published release of the same minor with no suffix. `Eddy - Publish devcontainer` refuses the version of a published release, so the images of that tag can't change. It checks that the devcontainer image of every PHP version exists under that tag, with an attestation from a `main` run of `Eddy - Publish devcontainer` whose `.eddy/devcontainer/` matches the tag's. `.devcontainer/devcontainer.json` must name the digest of its image when it pins one.
-2. `Build and sign installer` runs in the `installer-signing` environment. Its token reads the source and writes only the attestations. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps a copy of `.eddy/installer/install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `RELEASE_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
+2. `Build and sign installer` runs in the `installer-signing` environment. Its token reads the source and writes only the attestations. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It stamps a copy of `.eddy/installer/install.php` with the version and the archive's URL and SHA-256 checksum through `.eddy/docs/scripts/stamp-installer.mjs`, and runs the stamped installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `EDDY_INSTALLER_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
 3. `Create GitHub release` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
 4. `Verify GitHub release` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.
 
@@ -222,7 +222,7 @@ To check the files of a release by hand, run these commands in a clone of `drevo
 
 ## Manage the signing key
 
-The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FEC8 E532 2FD0 EC15 511E` and expires on 2028-11-09. Its public half is on [keys.openpgp.org](https://keys.openpgp.org/search?q=7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E), confirmed for `alex+eddy@drevops.com`. `Eddy - Release` signs with the private half, which it reads from the `GPG_PRIVATE_KEY` secret. `VerifyReleaseTest` fails until `SIGNING_KEY_FINGERPRINT` in `.eddy/installer/verify-release.php` and the fingerprint in `.eddy/CLAUDE.md`, `README.md` and `.eddy/docs/content/installation.mdx` agree.
+The `Eddy Release Signing` key has the fingerprint `7B8D 3C97 93E0 FF52 EAAB  FEC8 E532 2FD0 EC15 511E` and expires on 2028-11-09. Its public half is on [keys.openpgp.org](https://keys.openpgp.org/search?q=7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E), confirmed for `alex+eddy@drevops.com`. `Eddy - Release` signs with the private half, which it reads from the `EDDY_INSTALLER_GPG_PRIVATE_KEY` secret. `VerifyReleaseTest` fails until `SIGNING_KEY_FINGERPRINT` in `.eddy/installer/verify-release.php` and the fingerprint in `.eddy/CLAUDE.md`, `README.md` and `.eddy/docs/content/installation.mdx` agree.
 
 keys.openpgp.org returns 1 key for an address, so the signing address belongs to Eddy alone. A plus address such as `alex+eddy@drevops.com` reaches the same mailbox.
 
@@ -249,17 +249,17 @@ To publish the key and store its secrets in the `installer-signing` environment:
    gh api -X PUT repos/drevops/eddy/environments/installer-signing
    ```
 
-5. Store the private key as `GPG_PRIVATE_KEY`:
+5. Store the private key as `EDDY_INSTALLER_GPG_PRIVATE_KEY`:
 
    ```bash
-   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set GPG_PRIVATE_KEY --env installer-signing --repo drevops/eddy
+   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set EDDY_INSTALLER_GPG_PRIVATE_KEY --env installer-signing --repo drevops/eddy
    ```
 
-6. Store the confirmed address as `RELEASE_GPG_KEY_EMAIL`, and the passphrase as `GPG_PASSPHRASE`. Each command prompts for its value:
+6. Store the confirmed address as `EDDY_INSTALLER_GPG_KEY_EMAIL`, and the passphrase as `EDDY_INSTALLER_GPG_PASSPHRASE`. Each command prompts for its value:
 
    ```bash
-   gh secret set RELEASE_GPG_KEY_EMAIL --env installer-signing --repo drevops/eddy
-   gh secret set GPG_PASSPHRASE --env installer-signing --repo drevops/eddy
+   gh secret set EDDY_INSTALLER_GPG_KEY_EMAIL --env installer-signing --repo drevops/eddy
+   gh secret set EDDY_INSTALLER_GPG_PASSPHRASE --env installer-signing --repo drevops/eddy
    ```
 
 7. Set the protection rules of the `installer-signing` environment, as [Environments](#environments) lists.
@@ -282,10 +282,10 @@ To extend the key by 2 years:
    gpg --export 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | curl -T - https://keys.openpgp.org
    ```
 
-3. Store the extended private key again. `GPG_PRIVATE_KEY` still holds the copy with the old expiry date:
+3. Store the extended private key again. `EDDY_INSTALLER_GPG_PRIVATE_KEY` still holds the copy with the old expiry date:
 
    ```bash
-   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set GPG_PRIVATE_KEY --env installer-signing --repo drevops/eddy
+   gpg --armor --export-secret-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E | gh secret set EDDY_INSTALLER_GPG_PRIVATE_KEY --env installer-signing --repo drevops/eddy
    ```
 
 4. Update the expiry date in [Manage the signing key](#manage-the-signing-key) and in `.eddy/CLAUDE.md`.
@@ -306,7 +306,7 @@ Each job that holds a credential runs in an environment, in **Settings > Environ
 
 | Environment | Holds | Required reviewer | Deployment branches and tags |
 |---|---|---|---|
-| `installer-signing` | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `RELEASE_GPG_KEY_EMAIL` | You | Tags that match `[0-9]*` |
+| `installer-signing` | `EDDY_INSTALLER_GPG_PRIVATE_KEY`, `EDDY_INSTALLER_GPG_PASSPHRASE`, `EDDY_INSTALLER_GPG_KEY_EMAIL` | You | Tags that match `[0-9]*` |
 | `tooling-mirror-main` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | None | The `main` branch |
 | `tooling-mirror-branch` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns |
 | `tooling-release` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `main` branch |

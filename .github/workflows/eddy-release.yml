@@ -170,9 +170,9 @@ jobs:
       - name: Sign checksums
         working-directory: .release
         env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-          RELEASE_GPG_KEY_EMAIL: ${{ secrets.RELEASE_GPG_KEY_EMAIL }}
+          EDDY_INSTALLER_GPG_PRIVATE_KEY: ${{ secrets.EDDY_INSTALLER_GPG_PRIVATE_KEY }}
+          EDDY_INSTALLER_GPG_PASSPHRASE: ${{ secrets.EDDY_INSTALLER_GPG_PASSPHRASE }}
+          EDDY_INSTALLER_GPG_KEY_EMAIL: ${{ secrets.EDDY_INSTALLER_GPG_KEY_EMAIL }}
         run: ../.eddy/ci/sign-checksums.sh
 
       # The signature must also come from the fingerprint that verifiers pin,
