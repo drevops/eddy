@@ -2871,8 +2871,11 @@ function extension_items(string $root, string $build_dir): array {
  * @param list<string> $items
  *   The top-level items of the extension that the build links, such as 'js'.
  *   With items, the ESLint scripts name each linked item, because ESLint
- *   walks no symlinked directory and 'cmd.exe' expands no glob. Without
- *   items, they name the custom directory of the extension's type by glob.
+ *   walks no symlinked directory and 'cmd.exe' expands no glob. A shell runs
+ *   the scripts, so an item whose name holds a character outside letters,
+ *   digits, '.', '_' and '-' is left out. Without items, the scripts name the
+ *   custom directory of the extension's type by glob, and so do they when no
+ *   item is left.
  *
  * @return string
  *   The adapted content.
@@ -2883,7 +2886,8 @@ function render_tool_config(string $file, string $content, string $extension_typ
 
   // These lines list both directories, where no marker block fits.
   $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
-  $eslint_paths = $items === [] ? $dir . '/*/*' : implode(' ', array_map(static fn(string $item): string => '\"' . $dir . '/' . $extension_name . '/' . $item . '\"', $items));
+  $safe_items = array_filter($items, static fn(string $item): bool => preg_match('/^[A-Za-z0-9._-]+$/', $item) === 1);
+  $eslint_paths = $safe_items === [] ? $dir . '/*/*' : implode(' ', array_map(static fn(string $item): string => $dir . '/' . $extension_name . '/' . $item, $safe_items));
   $both_dirs = [
     'web/modules/custom/*/* web/themes/custom/*/*' => $eslint_paths,
     '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
