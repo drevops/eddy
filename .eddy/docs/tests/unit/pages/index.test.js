@@ -107,7 +107,7 @@ describe('Home', () => {
     const notes = stops(container).slice(4).map((stop) => within(stop).getAllByRole('listitem').map((item) => item.textContent));
 
     expect(notes).toEqual([
-      ['lint-d10 · d11 · d12 coding standards', 'test-php-min / max on each major', 'legacy · canary the earliest supported release and the next beta', 'Codecov coverage from every test job'],
+      ['lint-d11 · d12 coding standards', 'test-php-min / max on each major', 'legacy · canary the earliest supported release and the next beta', 'Codecov coverage from every test job'],
       ['Branches deploy the commit that CI tested', 'Tags deploy alone, and the branches stay put', 'Never overtaken by an older run'],
     ]);
   });
@@ -115,8 +115,8 @@ describe('Home', () => {
   test('states the PHP and Drupal versions that CI tests', async () => {
     await renderHome();
 
-    expect(screen.getByText(/^GitHub Actions runs the same commands on PHP 8\.3, 8\.4 and 8\.5 and Drupal 10, 11 and 12,/)).toBeInTheDocument();
-    expect(DRUPAL_MAJORS).toEqual(['10', '11', '12']);
+    expect(screen.getByText(/^GitHub Actions runs the same commands on PHP 8\.3, 8\.4 and 8\.5 and Drupal 11 and 12,/)).toBeInTheDocument();
+    expect(DRUPAL_MAJORS).toEqual(['11', '12']);
     expect(PHP_VERSIONS).toEqual(['8.3', '8.4', '8.5']);
   });
 

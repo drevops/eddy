@@ -96,7 +96,7 @@ The tool configurations name only the custom directory of your extension's type,
 - PHPUnit counts the `.php` files of a bundled extension toward coverage. It also counts the hook files of a bundled extension of your own type: `.module` and `.install` in a module, `.theme` in a theme. Other files, such as `.inc` files, don't count.
 - Jest runs the `*.test.js` files in the `js/` directory of each extension directly inside the `dirs` of `jest.config.js`.
 
-To run a bundled extension's PHPUnit tests and measure its coverage, [commit your own copy](tooling.mdx#override-a-tools-configuration) of `phpunit.xml`, and of `phpunit.d10.xml` when you target Drupal 10. Then change each copy:
+To run a bundled extension's PHPUnit tests and measure its coverage, [commit your own copy](tooling.mdx#override-a-tools-configuration) of `phpunit.xml`. Then change the copy:
 
 1. Add their directories to the testsuites, such as `web/themes/custom/*/modules/*/tests/src/Unit`.
 2. Add the matching `tests` directory to the `<exclude>` of the coverage source, so the test classes don't count as uncovered code.
