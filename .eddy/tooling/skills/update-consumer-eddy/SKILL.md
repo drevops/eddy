@@ -111,7 +111,7 @@ The release's copy of each file stays in `.artifacts/tmp/eddy-update/new` while 
 - A new file that is example code the project doesn't use: delete it.
 - `scripts/eddy-tooling`: the release's copy, always.
 - Version pins (npm ranges, action and image digests): keep the newer one.
-- A tracked file that the render doesn't have: keep it when the project added it itself, which `git log --diff-filter=A -- <file>` shows. Otherwise the release dropped it, or moved it into the tooling: `git rm` it. When `git log -p -- <file>` shows the project's own lines in it, and the tooling now supplies it, run `ahoy eject <file>` or `make eject <file>` after step 6 installs the tooling, and put those lines back.
+- A tracked file that the render doesn't have: `git rm` it only when it's clearly the scaffold's, such as a file an "Updated scaffold to ..." commit added, or one the release notes say the release dropped or moved into the tooling. `git log --diff-filter=A -- <file>` shows the commit that added it. When the origin is unclear, such as a file in the first commit, keep it and ask the user. When `git log -p -- <file>` shows the project's own lines in it, and the tooling now supplies it, run `ahoy eject <file>` or `make eject <file>` after step 6 installs the tooling, and put those lines back.
 - A section that the release adds with placeholder text to a file the project has filled in, such as the README: keep the project's own sections as they are, add the new section, and ask the user to fill it in or remove it.
 
 ## 6. Tooling and post-update tasks
