@@ -148,7 +148,11 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
 
   $replacements_file = $casts_dir . '/replacements.json';
   $condensed_file = $casts_dir . '/update.condensed.cast';
-  file_put_contents($replacements_file, json_encode(replacements((string) getenv('HOME'), $workspace_dir, read_account((string) getenv('HOME'))), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
+  $replacements = [
+    'text' => replacements((string) getenv('HOME'), $workspace_dir, read_account((string) getenv('HOME'))),
+    'patterns' => replacement_patterns($workspace_dir),
+  ];
+  file_put_contents($replacements_file, json_encode($replacements, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
 
   condense_cast($cast_file, $condensed_file, $replacements_file, $assets_dir);
   convert_to_svg($condensed_file, $assets_dir . '/update.svg', $assets_dir);
@@ -441,10 +445,16 @@ proc settle {} {
     }
 }
 
+# Expect copies the session's output only while it waits in 'expect', so each
+# key polls for its echo, which records the echo as it arrives.
 proc type_text {text} {
     foreach char [split \$text ""] {
         send -- \$char
-        sleep 0.1
+
+        for {set i 0} {\$i < 4} {incr i} {
+            sleep 0.025
+            expect -timeout 0 -re {.+} {}
+        }
     }
 }
 
@@ -566,6 +576,9 @@ function replacements(string $home, string $workspace_dir, array $account): arra
 
   if (strlen($home) > 1) {
     $replacements[$home] = '/home/user';
+    // Claude Code names its directories for a project after the project's
+    // path, with every other character than a letter or a digit as '-'.
+    $replacements[(string) preg_replace('/[^A-Za-z0-9]/', '-', $home)] = '-home-user';
 
     if (str_starts_with($workspace_dir, $home . '/')) {
       $replacements['~' . substr($workspace_dir, strlen($home))] = '~';
@@ -587,6 +600,23 @@ function replacements(string $home, string $workspace_dir, array $account): arra
   uksort($replacements, static fn(string $a, string $b): int => strlen($b) <=> strlen($a) ?: strcmp($a, $b));
 
   return $replacements;
+}
+
+/**
+ * Get the patterns that keep the workspace path out of the SVG.
+ *
+ * Claude Code shortens a long path in its welcome banner, such as
+ * '~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension', so the literal
+ * replacements miss it.
+ *
+ * @param string $workspace_dir
+ *   Path to the workspace directory.
+ *
+ * @return array<string, string>
+ *   JavaScript regular expressions, keyed by pattern, to their replacements.
+ */
+function replacement_patterns(string $workspace_dir): array {
+  return ['[~/]\S*/' . preg_quote(basename($workspace_dir), '/') => '~'];
 }
 
 /**

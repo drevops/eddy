@@ -16,6 +16,7 @@ use function DrevOps\Eddy\Assets\Update\parse_args;
 use function DrevOps\Eddy\Assets\Update\project_commands;
 use function DrevOps\Eddy\Assets\Update\read_account;
 use function DrevOps\Eddy\Assets\Update\release_versions;
+use function DrevOps\Eddy\Assets\Update\replacement_patterns;
 use function DrevOps\Eddy\Assets\Update\replacements;
 
 #[Group('p0')]
@@ -185,6 +186,7 @@ final class RecordUpdateTest extends UnitTestCase {
         '/Users/me/www/eddy/.artifacts/tmp/eddy-update-demo' => '/home/user',
         '~/www/eddy/.artifacts/tmp/eddy-update-demo' => '~',
         'me@example.org' => 'you@example.com',
+        '-Users-me' => '-home-user',
         '/Users/me' => '/home/user',
         'Me Inc' => "Your Name's Organization",
         'Me' => 'Your Name',
@@ -194,7 +196,7 @@ final class RecordUpdateTest extends UnitTestCase {
       '/Users/me',
       '/srv/eddy-update-demo',
       [],
-      ['/srv/eddy-update-demo' => '/home/user', '/Users/me' => '/home/user'],
+      ['/srv/eddy-update-demo' => '/home/user', '-Users-me' => '-home-user', '/Users/me' => '/home/user'],
     ];
     yield 'root home' => [
       '/',
@@ -202,6 +204,13 @@ final class RecordUpdateTest extends UnitTestCase {
       ['emailAddress' => 'root@example.org'],
       ['/srv/eddy-update-demo' => '/home/user', 'root@example.org' => 'you@example.com'],
     ];
+  }
+
+  public function testReplacementPatterns(): void {
+    $patterns = replacement_patterns('/Users/me/eddy/.artifacts/tmp/eddy-update-demo');
+
+    $this->assertSame(['[~/]\S*/eddy\-update\-demo' => '~'], $patterns);
+    $this->assertSame('cd ~/your_extension', preg_replace('#' . array_key_first($patterns) . '#', '~', 'cd ~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension'));
   }
 
   /**

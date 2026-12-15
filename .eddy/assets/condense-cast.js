@@ -14,8 +14,9 @@
  * Usage:
  *   node condense-cast.js <input.cast> <output.cast> [replacements.json]
  *
- * The replacements file holds a JSON object of literal text to replace on
- * the screen, keyed by the text to replace.
+ * The replacements file holds a JSON object with 2 keys: 'text' maps literal
+ * text on the screen to its replacement, and 'patterns' maps regular
+ * expressions to theirs.
  */
 
 const fs = require('fs');
@@ -38,6 +39,14 @@ const MIN_DELAY = 0.1;
 const MAX_DELAY = 2.0;
 
 /**
+ * Shortest time the session holds a screen for it to count (seconds).
+ *
+ * A redraw arrives in several writes within a few milliseconds, so a screen
+ * held for less is drawn halfway.
+ */
+const SETTLE_TIME = 0.05;
+
+/**
  * Rendered pause on the last screen before the animation loops (seconds).
  */
 const END_PAUSE = 5.0;
@@ -52,6 +61,25 @@ const PRIVATE_LINES = [
   /\bresets\b.*\bat\b/i,
   /claude\.ai\/code\/session/,
 ];
+
+/**
+ * Patterns of the status line text that describes the recording machine.
+ *
+ * The count of background sessions includes the sessions of other projects.
+ */
+const MACHINE_STATUS = [/ · ← \d+ agents?/g];
+
+/**
+ * Patterns of a line that starts a message from Claude.
+ *
+ * A tool call starts with the tool's name and an opening parenthesis.
+ */
+const MESSAGE_LINE = /^⏺ (?![A-Z]\w*\()/;
+
+/**
+ * Shortest rendered time of a screen that shows a new message (seconds).
+ */
+const MESSAGE_DELAY = 2.0;
 
 /**
  * Operating system commands, such as hyperlinks and window titles.
@@ -106,14 +134,46 @@ function stableText(text) {
 }
 
 /**
- * Replaces literal text on a screen line, keeping the line's width.
+ * Builds the replacements of a replacements file.
+ *
+ * @param {{text: Object<string, string>, patterns: Object<string, string>}} file
+ *   Literal replacements and regular expression replacements, each keyed by
+ *   what to replace.
+ *
+ * @return {Array<[RegExp, string]>}
+ *   The literal replacements, longest first, then the patterns.
+ */
+function buildReplacements(file) {
+  const literals = Object.entries(file.text || {})
+    .sort(([a], [b]) => b.length - a.length)
+    .map(([from, to]) => [new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), to]);
+  const patterns = Object.entries(file.patterns || {}).map(([from, to]) => [new RegExp(from, 'g'), to]);
+
+  return [...literals, ...patterns, ...MACHINE_STATUS.map((pattern) => [pattern, ''])];
+}
+
+/**
+ * Returns the text of a line of [codepoint, attributes] pairs.
+ *
+ * @param {Array} line
+ *   The line.
+ *
+ * @return {string}
+ *   The text.
+ */
+function textOf(line) {
+  return line.map(([point]) => String.fromCodePoint(point)).join('');
+}
+
+/**
+ * Replaces text on a screen line, keeping the line's width.
  *
  * The replacement takes the attributes of the first character it replaces.
  *
  * @param {Array} chars
  *   The line: 1 [codepoint, attributes] pair per column.
- * @param {Array<[string, string]>} replacements
- *   Pairs of the text to replace and its replacement, longest first.
+ * @param {Array<[RegExp, string]>} replacements
+ *   Pairs of a global pattern and its replacement, in the order to apply.
  *
  * @return {Array}
  *   The line.
@@ -121,24 +181,34 @@ function stableText(text) {
 function replaceInLine(chars, replacements) {
   let line = chars;
 
-  for (const [from, to] of replacements) {
-    let text = line.map(([point]) => String.fromCodePoint(point)).join('');
-    let index = text.indexOf(from);
+  for (const [pattern, to] of replacements) {
+    const text = textOf(line);
+    const matches = [...text.matchAll(pattern)].filter((match) => match[0] !== '').reverse();
 
-    while (index !== -1) {
-      const attr = line[index][1];
+    // Matches apply from the end, so the offsets of the earlier ones hold.
+    for (const match of matches) {
+      const start = Array.from(text.slice(0, match.index)).length;
+      const length = Array.from(match[0]).length;
+      const attr = line[start][1];
       const inserted = Array.from(to).map((char) => [char.codePointAt(0), attr]);
-      line = [...line.slice(0, index), ...inserted, ...line.slice(index + Array.from(from).length)];
-      text = line.map(([point]) => String.fromCodePoint(point)).join('');
-      index = text.indexOf(from, index + inserted.length);
+      line = [...line.slice(0, start), ...inserted, ...line.slice(start + length)];
     }
   }
 
   const width = chars.length;
-  const text = line.map(([point]) => String.fromCodePoint(point)).join('');
+  const text = textOf(line);
 
   if (PRIVATE_LINES.some((pattern) => pattern.test(text))) {
     return chars.map(() => [32, {}]);
+  }
+
+  // The status line shows '/rc' while Remote Control is on, which is a
+  // setting of the recording machine.
+  const found = text.search(/ \/rc\b/);
+  const marker = found === -1 ? -1 : Array.from(text.slice(0, found)).length;
+
+  if (marker !== -1) {
+    line = line.map((char, index) => (index > marker ? [32, {}] : char));
   }
 
   while (line.length < width) {
@@ -274,19 +344,25 @@ function drawScreen(lines) {
  *
  * @param {string} input
  *   The recording, in asciicast v2 or v3 format.
- * @param {Object<string, string>} replacements
- *   Literal replacements keyed by the text to replace.
+ * @param {{text: Object<string, string>, patterns: Object<string, string>}} replacements
+ *   The replacements, as the replacements file holds them.
  *
  * @return {string}
  *   The condensed recording, in asciicast v2 format.
  */
 function condense(input, replacements) {
-  const pairs = Object.entries(replacements).sort(([a], [b]) => b.length - a.length);
+  const pairs = buildReplacements(replacements);
   const cast = load(recolorFaintText(removeOsc(toV2(input))), {});
   const kept = [];
   let lastKey = null;
 
-  for (const [time, data] of cast.frames) {
+  for (const [index, [time, data]] of cast.frames.entries()) {
+    const next = cast.frames[index + 1];
+
+    if (next && next[0] - time < SETTLE_TIME) {
+      continue;
+    }
+
     const lines = data.screen.lines.map((chars) => replaceInLine(chars, pairs));
     const key = lines.map((chars) => stableText(lineText(chars))).join('\n');
 
@@ -302,12 +378,19 @@ function condense(input, replacements) {
   const events = [JSON.stringify(header)];
   let at = 0;
 
+  let shown = new Set();
+
   kept.forEach((frame, index) => {
     events.push(JSON.stringify([parseFloat(at.toFixed(3)), 'o', drawScreen(frame.lines)]));
 
+    const texts = frame.lines.map(lineText);
+    const hasNewMessage = texts.some((text) => MESSAGE_LINE.test(text) && !text.includes('(ctrl+o to expand)') && !shown.has(text));
+    shown = new Set(texts);
+
     const next = kept[index + 1];
     const held = next ? next.time - frame.time : 0;
-    at += Math.min(MAX_DELAY, Math.max(MIN_DELAY, held * SPEED));
+    const delay = Math.min(MAX_DELAY, Math.max(MIN_DELAY, held * SPEED));
+    at += hasNewMessage ? Math.max(delay, MESSAGE_DELAY) : delay;
   });
 
   const last = kept[kept.length - 1];

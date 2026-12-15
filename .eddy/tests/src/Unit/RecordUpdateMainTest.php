@@ -86,7 +86,11 @@ final class RecordUpdateMainTest extends UnitTestCase {
     $this->assertDirectoryDoesNotExist($this->workspaceDir);
     $this->assertFileExists($this->castsDir . '/update.cast');
     $this->assertFileExists($this->assetsDir . '/update.svg');
-    $this->assertSame([$this->workspaceDir => '/home/user', self::$sut . '/home' => '/home/user', 'me@example.org' => 'you@example.com'], $this->replacements());
+    $home = self::$sut . '/home';
+    $this->assertSame([
+      'text' => [$this->workspaceDir => '/home/user', (string) preg_replace('/[^A-Za-z0-9]/', '-', $home) => '-home-user', $home => '/home/user', 'me@example.org' => 'you@example.com'],
+      'patterns' => ['[~/]\S*/eddy\-update\-demo' => '~'],
+    ], $this->replacements());
     $this->assertStringNotContainsString($project, $output);
   }
 
@@ -259,14 +263,13 @@ final class RecordUpdateMainTest extends UnitTestCase {
   /**
    * Read the replacements that the recorder passed to the condenser.
    *
-   * @return array<string, string>
+   * @return array<mixed>
    *   The replacements.
    */
   protected function replacements(): array {
     $replacements = json_decode(File::read($this->castsDir . '/replacements.json'), TRUE);
     $this->assertIsArray($replacements);
 
-    /** @var array<string, string> $replacements */
     return $replacements;
   }
 
