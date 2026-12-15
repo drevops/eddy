@@ -65,6 +65,7 @@ final class RecordUpdateMainTest extends UnitTestCase {
   }
 
   public function testMainRecords(): void {
+    self::envSet('INSTALL_BRANCHES', 'trunk');
     $this->mockCommands();
 
     $output = $this->capture(fn() => main(['--from=5.4.1'], $this->assetsDir, $this->projectDir));
@@ -99,6 +100,7 @@ final class RecordUpdateMainTest extends UnitTestCase {
       'patterns' => ['[~/]\S*/eddy\-update\-demo' => '~', preg_quote($parent) . '/\S*…' => '/home/user/…'],
     ], $this->replacements());
     $this->assertStringNotContainsString($project, $output);
+    $this->assertFalse(getenv('INSTALL_BRANCHES'), 'An inherited installer answer never reaches the installer.');
   }
 
   public function testMainRecordsFromTheReleaseBeforeTheLatest(): void {
@@ -129,6 +131,7 @@ final class RecordUpdateMainTest extends UnitTestCase {
 
   public function testMainRenders(): void {
     File::dump($this->castsDir . '/update.cast', '{"version": 3}');
+    File::dump($this->castsDir . '/replacements.json', '{"text": {"recorded@example.org": "you@example.com"}}');
     $this->mockCommands();
 
     $output = $this->capture(fn() => main(['--render'], $this->assetsDir, $this->projectDir));
@@ -136,19 +139,59 @@ final class RecordUpdateMainTest extends UnitTestCase {
     $this->assertSame(['condense', 'render: update'], $this->steps);
     $this->assertStringNotContainsString('Starting release', $output);
     $this->assertFileExists($this->assetsDir . '/update.svg');
+    $this->assertSame(['text' => ['recorded@example.org' => 'you@example.com']], $this->replacements(), 'A render keeps the replacements of the recording.');
   }
 
-  public function testMainRendersNothingWithoutRecording(): void {
+  /**
+   * @param list<string> $files
+   *   The files the casts directory holds.
+   * @param non-empty-string $missing
+   *   The file the render reports as missing.
+   */
+  #[DataProvider('dataProviderMainRendersNothingWithoutRecording')]
+  public function testMainRendersNothingWithoutRecording(array $files, string $missing): void {
+    foreach ($files as $file) {
+      File::dump($this->castsDir . '/' . $file, '{}');
+    }
+
     $this->mockCommands();
 
     $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('No recording to render: ' . $this->castsDir . '/update.cast');
+    $this->expectExceptionMessage('No recording to render: ' . $this->castsDir . '/' . $missing);
 
     $this->capture(fn() => main(['--render'], $this->assetsDir, $this->projectDir));
   }
 
+  public static function dataProviderMainRendersNothingWithoutRecording(): \Iterator {
+    yield 'no recording' => [[], 'update.cast'];
+    yield 'no replacements' => [['update.cast'], 'replacements.json'];
+  }
+
+  public function testMainRefusesConcurrentRun(): void {
+    File::mkdir($this->castsDir);
+    $lock = fopen($this->castsDir . '/.lock', 'c');
+    $this->assertNotFalse($lock);
+    $this->assertTrue(flock($lock, LOCK_EX));
+    $this->mockCommands();
+
+    try {
+      $this->capture(fn() => main(['--from=5.4.1'], $this->assetsDir, $this->projectDir));
+      $this->fail('Expected the recorder to refuse a second run.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('Another run of the recorder holds ' . $this->castsDir . '/.lock', $exception->getMessage());
+    }
+    finally {
+      flock($lock, LOCK_UN);
+      fclose($lock);
+    }
+
+    $this->assertSame([], $this->steps);
+  }
+
   public function testMainFailsToCondense(): void {
     File::dump($this->castsDir . '/update.cast', '{"version": 3}');
+    File::dump($this->castsDir . '/replacements.json', '{}');
     $this->mockCommands(condense_output: ['SyntaxError: Unexpected token']);
 
     $this->expectException(\RuntimeException::class);
@@ -259,7 +302,7 @@ final class RecordUpdateMainTest extends UnitTestCase {
       "curl -fsSL -o 'your_extension/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
       "curl -fsSL -o 'your_extension/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
       "cd 'your_extension' && shasum -a 256 --ignore-missing -c SHA256SUMS",
-      "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
+      "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN -u GITHUB_TOKEN -u GH_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
       'git init -q --bare origin.git',
       "cd 'your_extension' && git init -q -b 1.x",
       "cd 'your_extension' && git config user.name 'Your Name' && git config user.email 'you@example.com' && git config commit.gpgsign false",

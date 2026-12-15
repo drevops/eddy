@@ -73,6 +73,13 @@ function toV2(input) {
       }
       try {
         const event = JSON.parse(line);
+
+        // A malformed event would turn the clock into NaN for every event
+        // after it.
+        if (!Array.isArray(event) || !Number.isFinite(event[0])) {
+          continue;
+        }
+
         absoluteTime += event[0];
         if (event[1] === 'o') {
           convertedLines.push(JSON.stringify([parseFloat(absoluteTime.toFixed(6)), 'o', event[2]]));

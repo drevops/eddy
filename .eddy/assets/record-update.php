@@ -71,6 +71,14 @@ const MODEL = 'sonnet';
 const IDLE_TIME = 120;
 
 /**
+ * Longest time the recorded session may run (seconds).
+ *
+ * A step that keeps printing never goes silent, so the session also ends at
+ * this limit.
+ */
+const MAX_TIME = 3600;
+
+/**
  * The machine name of the recorded project.
  */
 const MACHINE_NAME = 'your_extension';
@@ -96,10 +104,22 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
   $workspace_dir = $project_dir . '/.artifacts/tmp/eddy-update-demo';
   $casts_dir = $project_dir . '/.artifacts/tmp/eddy-update-demo-casts';
   $cast_file = $casts_dir . '/update.cast';
+  $replacements_file = $casts_dir . '/replacements.json';
 
   info('Eddy - Update Recorder');
   info('======================');
   info('');
+
+  if (!is_dir($casts_dir)) {
+    mkdir($casts_dir, 0755, TRUE);
+  }
+
+  // A second run would remove the workspace of the first.
+  $lock = fopen($casts_dir . '/.lock', 'c');
+
+  if ($lock === FALSE || !flock($lock, LOCK_EX | LOCK_NB)) {
+    throw new \RuntimeException('Another run of the recorder holds ' . $casts_dir . '/.lock');
+  }
 
   if (!$options['render']) {
     check_dependencies(['asciinema', 'expect', 'node', 'npm', 'claude', 'git', 'curl', 'ahoy']);
@@ -110,13 +130,12 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
     remove_dir($workspace_dir);
     mkdir($workspace_dir, 0755, TRUE);
 
-    if (!is_dir($casts_dir)) {
-      mkdir($casts_dir, 0755, TRUE);
-    }
-
     $project = $workspace_dir . '/' . MACHINE_NAME;
     $home = (string) getenv('HOME');
 
+    // An answer left in the environment from a manual update would reach the
+    // installer.
+    clear_install_env();
     run_commands($workspace_dir, project_commands($from, $assets_dir . '/../tooling/skills/update-consumer-eddy/SKILL.md'));
 
     file_put_contents($workspace_dir . '/settings.json', json_encode(claude_settings($home, $workspace_dir), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
@@ -138,22 +157,25 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
     }
 
     remove_dir($workspace_dir);
+
+    // The replacements are kept with the recording, so a later render hides
+    // the account that the recording shows.
+    $replacements = [
+      'text' => replacements($home, $workspace_dir, read_account($home)),
+      'patterns' => replacement_patterns($home, $workspace_dir),
+    ];
+    file_put_contents($replacements_file, json_encode($replacements, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
   }
 
-  if (!is_file($cast_file)) {
-    throw new \RuntimeException('No recording to render: ' . $cast_file);
+  foreach ([$cast_file, $replacements_file] as $file) {
+    if (!is_file($file)) {
+      throw new \RuntimeException('No recording to render: ' . $file);
+    }
   }
 
   install_node_dependencies($assets_dir);
 
-  $replacements_file = $casts_dir . '/replacements.json';
   $condensed_file = $casts_dir . '/update.condensed.cast';
-  $replacements = [
-    'text' => replacements((string) getenv('HOME'), $workspace_dir, read_account((string) getenv('HOME'))),
-    'patterns' => replacement_patterns((string) getenv('HOME'), $workspace_dir),
-  ];
-  file_put_contents($replacements_file, json_encode($replacements, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
-
   condense_cast($cast_file, $condensed_file, $replacements_file, $assets_dir);
   convert_to_svg($condensed_file, $assets_dir . '/update.svg', $assets_dir);
 
@@ -215,6 +237,17 @@ function check_dependencies(array $commands): void {
 
   if ($missing !== []) {
     throw new \RuntimeException('Missing required dependencies: ' . implode(', ', $missing));
+  }
+}
+
+/**
+ * Remove the installer's answers from the environment.
+ */
+function clear_install_env(): void {
+  foreach (array_keys(getenv()) as $name) {
+    if (str_starts_with($name, 'INSTALL_')) {
+      putenv($name);
+    }
   }
 }
 
@@ -301,7 +334,7 @@ function project_commands(string $from, string $skill_file): array {
     sprintf('curl -fsSL -o %s %s', escapeshellarg(MACHINE_NAME . '/SHA256SUMS'), escapeshellarg($release_url . 'SHA256SUMS')),
     // The installer removes the checksums when it succeeds.
     sprintf('cd %s && shasum -a 256 --ignore-missing -c SHA256SUMS', $project),
-    sprintf("cd %s && env -u EDDY_GITHUB_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/%s php install.php < /dev/null", $project, MACHINE_NAME),
+    sprintf("cd %s && env -u EDDY_GITHUB_TOKEN -u GITHUB_TOKEN -u GH_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/%s php install.php < /dev/null", $project, MACHINE_NAME),
     'git init -q --bare origin.git',
     sprintf('cd %s && git init -q -b 1.x', $project),
     sprintf("cd %s && git config user.name 'Your Name' && git config user.email 'you@example.com' && git config commit.gpgsign false", $project),
@@ -357,8 +390,9 @@ function claude_settings(string $home, string $workspace_dir): array {
 /**
  * List the memory files that Claude Code would load in a directory.
  *
- * These are the user's 'CLAUDE.md' in '~/.claude', the 'CLAUDE.md' and
- * 'CLAUDE.local.md' of every directory above, and the files they import.
+ * These are the user's 'CLAUDE.md' in '~/.claude', the 'CLAUDE.md',
+ * 'CLAUDE.local.md' and '.claude/CLAUDE.md' of every directory above, and the
+ * files they import.
  *
  * @param string $home
  *   The home directory.
@@ -374,6 +408,7 @@ function memory_files(string $home, string $dir): array {
   for ($parent = dirname($dir); $parent !== dirname($parent); $parent = dirname($parent)) {
     $candidates[] = $parent . '/CLAUDE.md';
     $candidates[] = $parent . '/CLAUDE.local.md';
+    $candidates[] = $parent . '/.claude/CLAUDE.md';
   }
 
   $files = [];
@@ -428,6 +463,7 @@ function bashrc(string $settings_file): string {
  */
 function expect_script(string $project_dir, string $rc_file): string {
   $idle_time = IDLE_TIME;
+  $max_time = MAX_TIME;
   $prompt = PROMPT;
 
   return <<<EXPECT
@@ -463,10 +499,11 @@ proc type_text {text} {
 
 cd {{$project_dir}}
 
-# A nested Claude Code session refuses to start, and the installer reads its
-# answers and the GitHub token from the environment.
+# A nested Claude Code session refuses to start, the installer reads its
+# answers from the environment, and the session runs Bash without asking, so
+# it gets no GitHub token.
 foreach name [array names env] {
-    if {[string match CLAUDE* \$name] || [string match INSTALL_* \$name] || \$name eq "EDDY_GITHUB_TOKEN"} {
+    if {[string match CLAUDE* \$name] || [string match INSTALL_* \$name] || \$name in {EDDY_GITHUB_TOKEN GITHUB_TOKEN GH_TOKEN}} {
         unset env(\$name)
     }
 }
@@ -506,12 +543,21 @@ type_text {{$prompt}}
 settle
 send "\\r"
 
+proc check_deadline {deadline} {
+    if {[clock seconds] > \$deadline} {
+        puts stderr "The session ran longer than {$max_time} seconds."
+        exit 1
+    }
+}
+
+set deadline [expr {[clock seconds] + {$max_time}}]
+set timeout {$idle_time}
+
 # A write to '.claude/' asks for permission even in the accept edits mode.
 # Every dialog ends with "Esc to cancel" and selects its first option, "Yes".
-set timeout {$idle_time}
 expect {
-    -re {Esc.{1,8}to.{1,8}cancel} { settle; send "\\r"; exp_continue }
-    -re {.+} { exp_continue }
+    -re {Esc.{1,8}to.{1,8}cancel} { check_deadline \$deadline; settle; send "\\r"; exp_continue }
+    -re {.+} { check_deadline \$deadline; exp_continue }
     timeout {}
 }
 

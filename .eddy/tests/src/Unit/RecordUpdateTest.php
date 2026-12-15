@@ -100,7 +100,7 @@ final class RecordUpdateTest extends UnitTestCase {
       "curl -fsSL -o 'your_extension/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
       "curl -fsSL -o 'your_extension/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
       "cd 'your_extension' && shasum -a 256 --ignore-missing -c SHA256SUMS",
-      "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
+      "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN -u GITHUB_TOKEN -u GH_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
       'git init -q --bare origin.git',
       "cd 'your_extension' && git init -q -b 1.x",
       "cd 'your_extension' && git config user.name 'Your Name' && git config user.email 'you@example.com' && git config commit.gpgsign false",
@@ -121,6 +121,7 @@ final class RecordUpdateTest extends UnitTestCase {
     File::dump($parent . '/CLAUDE.md', "@AGENTS.md\n@" . $home . "/.claude/voice.md\n");
     File::dump($parent . '/AGENTS.md', 'Agents');
     File::dump($parent . '/CLAUDE.local.md', 'Local');
+    File::dump($parent . '/.claude/CLAUDE.md', 'Project');
     File::dump($workspace . '/CLAUDE.md', 'The workspace itself is not above the session.');
 
     $this->assertSame([
@@ -130,6 +131,7 @@ final class RecordUpdateTest extends UnitTestCase {
       $parent . '/CLAUDE.md',
       $parent . '/AGENTS.md',
       $parent . '/CLAUDE.local.md',
+      $parent . '/.claude/CLAUDE.md',
     ], memory_files($home, $workspace));
   }
 
@@ -156,9 +158,13 @@ final class RecordUpdateTest extends UnitTestCase {
       'spawn -noecho bash --noprofile --rcfile {/w/bashrc} -i',
       'type_text {claude}',
       'type_text {/update-consumer-eddy}',
-      '-re {Esc.{1,8}to.{1,8}cancel} { settle; send "\r"; exp_continue }',
+      '-re {Esc.{1,8}to.{1,8}cancel} { check_deadline $deadline; settle; send "\r"; exp_continue }',
       'set timeout 120',
       '[string match CLAUDE* $name]',
+      '$name in {EDDY_GITHUB_TOKEN GITHUB_TOKEN GH_TOKEN}',
+      'set deadline [expr {[clock seconds] + 3600}]',
+      'puts stderr "The session ran longer than 3600 seconds."',
+      '-re {.+} { check_deadline $deadline; exp_continue }',
       '-re {I.{1,8}trust.{1,8}this.{1,8}folder} { settle; send "\x1b\[B"; settle; send "\r" }',
       '-re {accept.{1,8}edits.{1,8}on} {}',
       'send "\x03"',

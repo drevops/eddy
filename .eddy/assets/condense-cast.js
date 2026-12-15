@@ -131,7 +131,8 @@ function lineText(chars) {
 function stableText(text) {
   let stable = text.replace(VOLATILE_PATTERNS[0], '(…)').replace(VOLATILE_PATTERNS[1], '* ').replace(TIMER_SUFFIX, '');
 
-  if (/esc to interrupt|…/.test(stable)) {
+  // A spinner line and the status line count up while the screen holds.
+  if (/^\s*[·✢✳✶✻✽*]\s|esc to interrupt/.test(text)) {
     stable = stable.replace(VOLATILE_PATTERNS[2], '#');
   }
 
@@ -208,8 +209,9 @@ function replaceInLine(chars, replacements) {
   }
 
   // The status line shows '/rc' while Remote Control is on, which is a
-  // setting of the recording machine.
-  const found = text.search(/(?: ·)? \/rc\b/);
+  // setting of the recording machine. It follows a separator or a run of
+  // spaces, which command output such as 'ls /rc.d' doesn't have.
+  const found = text.search(/ · \/rc\b| {2,}\/rc\b/);
   const marker = found === -1 ? -1 : Array.from(text.slice(0, found)).length;
 
   if (marker !== -1) {
@@ -221,6 +223,53 @@ function replaceInLine(chars, replacements) {
   }
 
   return line.slice(0, width);
+}
+
+/**
+ * Blanks the known values that wrap from 1 screen row to the next.
+ *
+ * Claude Code wraps a long line itself and indents the rest on the next row,
+ * so each row holds only a part of the value.
+ *
+ * @param {Array<Array>} lines
+ *   The screen lines.
+ * @param {Array<string>} values
+ *   The literal values to hide.
+ *
+ * @return {Array<Array>}
+ *   The screen lines.
+ */
+function blankWrapped(lines, values) {
+  const result = lines.map((line) => line.slice());
+  const columns = (text, index) => Array.from(text.slice(0, index)).length;
+
+  for (let row = 0; row + 1 < result.length; row++) {
+    const head = textOf(result[row]).replace(/\s+$/, '');
+    const next = textOf(result[row + 1]);
+    const tail = next.replace(/^\s+/, '');
+    const indent = columns(next, next.length - tail.length);
+    const joined = head + tail;
+
+    for (const value of values) {
+      for (let index = joined.indexOf(value); index !== -1; index = joined.indexOf(value, index + 1)) {
+        const end = index + value.length;
+
+        if (index >= head.length || end <= head.length) {
+          continue;
+        }
+
+        for (let column = columns(head, index); column < columns(head, head.length); column++) {
+          result[row][column] = [32, {}];
+        }
+
+        for (let column = 0; column < columns(joined, end) - columns(joined, head.length); column++) {
+          result[row + 1][indent + column] = [32, {}];
+        }
+      }
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -357,6 +406,8 @@ function drawScreen(lines) {
  */
 function condense(input, replacements) {
   const pairs = buildReplacements(replacements);
+  // A value of 1-3 characters, such as a short name, matches too much text.
+  const values = Object.keys(replacements.text || {}).filter((value) => value.length > 3);
   const cast = load(recolorFaintText(removeOsc(toV2(input))), {});
   const kept = [];
   let lastKey = null;
@@ -368,7 +419,7 @@ function condense(input, replacements) {
       continue;
     }
 
-    const lines = data.screen.lines.map((chars) => replaceInLine(chars, pairs));
+    const lines = blankWrapped(data.screen.lines, values).map((chars) => replaceInLine(chars, pairs));
     const key = lines.map((chars) => stableText(lineText(chars))).join('\n');
 
     if (key === lastKey) {
