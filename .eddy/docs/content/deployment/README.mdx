@@ -122,8 +122,9 @@ The `release` and `canary` environments allow only the default branch, so a pull
 
 To move the secrets:
 
-1. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and its `Deploy secrets` line names the secrets left in the repository.
-2. Set each of `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` in both environments, then delete the repository copy:
+1. Confirm that the `environment` line of your `.github/workflows/deploy.yml` ends in `'release' || 'canary' }}`. An older `deploy.yml` runs branch deployments in no environment, so they can't read environment secrets. [Update the scaffold](../updating/README.mdx) first when it doesn't.
+2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and its `Deploy secrets` line names the secrets left in the repository.
+3. Set each of `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` in both environments, then delete the repository copy:
 
    ```bash
    gh secret set DEPLOY_REMOTE --env release --body "git@git.drupal.org:project/myextension.git"
@@ -133,7 +134,7 @@ To move the secrets:
 
    For `DEPLOY_SSH_KEY`, read the key file with `< ~/.ssh/id_rsa_myextension` in place of `--body`.
 
-3. Confirm that the next `Deploy` run of the default branch pushes, and that `gh secret list` lists no `DEPLOY_*` secret.
+4. Confirm that the next `Deploy` run of the default branch pushes, and that `gh secret list` lists no `DEPLOY_*` secret.
 
 `DEPLOY_PROCEED`, `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` stay repository variables. A private repository without a GitHub plan that offers environments keeps the secrets in the repository.
 
