@@ -1,7 +1,7 @@
 @@ -8,12 +8,14 @@
     - PHP with SQLite support
     - Composer
-    - Node.js with npm, for the JavaScript tools that the build installs
+    - Node.js __VERSION__ or later with npm, for the JavaScript tools that the build installs
 -   - [Ahoy](https://github.com/ahoy-cli/ahoy)
  2. Clone this repository.
  3. Build the site:
