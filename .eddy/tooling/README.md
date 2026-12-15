@@ -71,8 +71,8 @@ The package ships the configuration of every tool and the standard dev dependenc
 | PHPStan                                  | `phpstan.neon`                                                        |
 | Rector                                   | `rector.php`                                                          |
 | Twig CS Fixer                            | `.twig-cs-fixer.php`                                                  |
-| PHPUnit                                  | `phpunit.xml`, `phpunit.d10.xml`                                      |
-| ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| PHPUnit                                  | `phpunit.xml`                                                         |
+| ESLint                                   | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`            |
 | Stylelint                                | `.stylelintrc.js`                                                     |
 | Jest                                     | `jest.config.js`                                                      |
 | CSpell                                   | `.cspell.json`, `.cspell-project-words.txt`, read by `eddy-lint-spell` |
@@ -82,7 +82,7 @@ The build installs and configures every tool. The command wrappers and CI of a p
 
 Each configuration file comes from the first of these files that exists:
 
-1. The project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
+1. The project's `<name>.d<major>.<ext>`, such as `phpunit.d12.xml` in a Drupal 12 build
 2. The project's `<name>.<ext>`
 3. The package's `assets/<name>.d<major>.<ext>`
 4. The package's `assets/<name>.<ext>`

@@ -45,15 +45,13 @@ Each job caches Composer downloads under a key that changes every month. Builds 
 
 ## The version matrix
 
-CI tests a selection of PHP and Drupal pairs. 9 jobs cover the lowest and highest supported PHP on each Drupal major. On Drupal 11 and 12, they also cover the next minor pre-release and the oldest tested minor:
+CI tests a selection of PHP and Drupal pairs. 7 jobs cover each Drupal major on its lowest and highest supported PHP, its next minor pre-release and its oldest tested minor:
 
 | Job                                       | PHP   | Drupal    | Role                                              |
 |-------------------------------------------|-------|-----------|---------------------------------------------------|
-| `Test Drupal 10 stable, PHP 8.3 min`      | `8.3` | `10`      | Drupal 10 on the lowest supported PHP             |
-| `Test Drupal 10 stable, PHP 8.4 max`      | `8.4` | `10`      | Drupal 10 on the highest supported PHP            |
 | `Test Drupal 11 stable, PHP 8.3 min`      | `8.3` | `11`      | Drupal 11 on the lowest supported PHP             |
 | `Test Drupal 11 stable, PHP 8.5 max`      | `8.5` | `11`      | Drupal 11 on the highest supported PHP            |
-| `Test Drupal 11 legacy, PHP 8.3 min`      | `8.3` | `11.1.0`  | Newest patch of the oldest tested Drupal 11 minor |
+| `Test Drupal 11 legacy, PHP 8.3 min`      | `8.3` | `11.4.0`  | Newest patch of the oldest tested Drupal 11 minor |
 | `Test Drupal 11 canary, PHP 8.5 max`      | `8.5` | `11@beta` | Next Drupal 11 minor pre-release                  |
 | `Test Drupal 12 stable, PHP 8.5 min`      | `8.5` | `12`      | Drupal 12 on the lowest supported PHP             |
 | `Test Drupal 12 legacy, PHP 8.5 min`      | `8.5` | `12.0.0`  | Newest patch of the oldest tested Drupal 12 minor |
@@ -63,7 +61,6 @@ The supported PHP versions are the ones Eddy tests each major on, starting at PH
 
 | Job                       | PHP   | Drupal |
 |---------------------------|-------|--------|
-| `Lint Drupal 10, PHP 8.4` | `8.4` | `10`   |
 | `Lint Drupal 11, PHP 8.5` | `8.5` | `11`   |
 | `Lint Drupal 12, PHP 8.5` | `8.5` | `12`   |
 
@@ -73,7 +70,7 @@ Drupal versions float: each job builds the newest release that its constraint al
 
 - `stable` builds the newest stable release of the major.
 - `canary` builds the newest release at beta stability or higher: the next minor's beta or release candidate when there is one, and the current stable release otherwise.
-- `legacy` pins an older minor and floats its patch. `11.1.0` builds the newest 11.1.x release, and `12.0.0` the newest 12.0.x.
+- `legacy` pins an older minor and floats its patch. `11.4.0` builds the newest 11.4.x release, and `12.0.0` the newest 12.0.x.
 
 PHP versions are pinned bounds: each job sets an explicit PHP version. `max` changes when a newer PHP is added, and `min` only when support for an old PHP is dropped. A [scaffold update](../updating/README.mdx) refreshes the PHP versions and the `legacy` pins.
 

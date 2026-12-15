@@ -179,7 +179,7 @@ final class TemplateMarkersTest extends UnitTestCase {
   public static function dataProviderDrupalMajors(): \Iterator {
     yield 'no Drupal blocks' => ["#;< META\n#;> META", []];
     yield 'numeric order' => ["#;< DRUPAL_11\n#;> DRUPAL_11\n#;< DRUPAL_9\n#;> DRUPAL_9", ['9', '11']];
-    yield 'repeated blocks' => ["#;< DRUPAL_10\n#;> DRUPAL_10\n#;< DRUPAL_10\n#;> DRUPAL_10", ['10']];
+    yield 'repeated blocks' => ["#;< DRUPAL_11\n#;> DRUPAL_11\n#;< DRUPAL_11\n#;> DRUPAL_11", ['11']];
   }
 
   /**

@@ -12,8 +12,6 @@ use Drupal\Tests\BrowserTestBase;
  * Tests the functionality of ForceCrystalForm.
  *
  * @coversDefaultClass \Drupal\force_crystal\Form\ForceCrystalForm
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 #[RunTestsInSeparateProcesses]

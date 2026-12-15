@@ -532,7 +532,7 @@ final class InfoTest extends UnitTestCase {
   public static function dataProviderInfoManagedFiles(): \Iterator {
     yield 'no file committed' => [[]];
     yield '1 file committed' => [['phpcs.xml']];
-    yield 'files committed, in the order of the tooling' => [['.cspell-project-words.txt', 'composer.dev.json', 'phpunit.d10.xml']];
+    yield 'files committed, in the order of the tooling' => [['.cspell-project-words.txt', 'composer.dev.json', 'phpunit.xml']];
     yield 'every file committed' => [self::assetFiles()];
   }
 

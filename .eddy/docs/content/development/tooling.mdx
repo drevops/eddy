@@ -159,8 +159,8 @@ The package supplies the standard development dependencies and the configuration
 | PHPStan                           | `phpstan.neon`                                                           |
 | Rector                            | `rector.php`                                                             |
 | Twig CS Fixer                     | `.twig-cs-fixer.php`                                                     |
-| PHPUnit                           | `phpunit.xml`, and `phpunit.d10.xml` in a Drupal 10 build                |
-| ESLint                            | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| PHPUnit                           | `phpunit.xml`                                                            |
+| ESLint                            | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`               |
 | Stylelint                         | `.stylelintrc.js`                                                        |
 | Jest                              | `jest.config.js`                                                         |
 | ESLint, Stylelint, CSpell or Jest | `package.json`, `package-lock.json`, `.npmrc`                            |
@@ -169,7 +169,7 @@ The build installs and configures every tool. Your `make` and Ahoy commands and 
 
 Each file comes from the first of these files that exists:
 
-1. Your project's `<name>.d<major>.<ext>`, such as `phpunit.d10.xml` in a Drupal 10 build
+1. Your project's `<name>.d<major>.<ext>`, such as `phpunit.d12.xml` in a Drupal 12 build
 2. Your project's `<name>.<ext>`
 3. The package's `assets/<name>.d<major>.<ext>`
 4. The package's `assets/<name>.<ext>`
@@ -196,7 +196,7 @@ To change a tool's settings, take over its configuration file:
      none={`vendor/bin/eddy-eject phpcs.xml`}
    />
 
-   `eddy-eject` writes the file as `eddy-assemble` adapts it to your extension. It takes several files at once, lists the files of the package when you name none, and never overwrites a file your project has. For PHPUnit in a Drupal 10 build, eject `phpunit.d10.xml`.
+   `eddy-eject` writes the file as `eddy-assemble` adapts it to your extension. It takes several files at once, lists the files of the package when you name none, and never overwrites a file your project has.
 2. Change the settings in your copy and commit it.
 3. Run `assemble` again.
 

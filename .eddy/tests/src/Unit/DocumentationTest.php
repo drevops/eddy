@@ -499,9 +499,11 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testHomePageListsPhpVersions(): void {
-    $versions = sort_php_versions(array_merge(...array_values(drupal_version_php_versions())));
+    // The 'test' jobs run each major on its lowest and highest PHP version.
+    $tested = array_map(static fn(array $versions): array => [reset($versions), end($versions)], drupal_version_php_versions());
+    $versions = sort_php_versions(array_merge(...array_values($tested)));
 
-    $this->assertSame($versions, self::homePageList('PHP_VERSIONS'), 'The home page of the documentation site does not list the PHP versions that the Drupal majors support.');
+    $this->assertSame($versions, self::homePageList('PHP_VERSIONS'), 'The home page of the documentation site does not list the PHP versions that CI tests the Drupal majors on.');
   }
 
   #[DataProvider('dataProviderRepositoryLinkResolves')]

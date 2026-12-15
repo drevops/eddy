@@ -11,8 +11,6 @@ use Drupal\your_extension\YourExtensionService;
 
 /**
  * Tests the YourExtensionService class.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 class YourExtensionServiceUnitTest extends UnitTestCase {
@@ -21,8 +19,6 @@ class YourExtensionServiceUnitTest extends UnitTestCase {
    * Tests the getText method of YourExtensionService.
    *
    * @covers \Drupal\your_extension\YourExtensionService::getText
-   *
-   * @dataProvider dataProviderGetText
    */
   #[DataProvider('dataProviderGetText')]
   public function testGetText(array $settings, string $expected): void {
@@ -46,8 +42,6 @@ class YourExtensionServiceUnitTest extends UnitTestCase {
    * Tests the sanitize method of YourExtensionService.
    *
    * @covers \Drupal\your_extension\YourExtensionService::sanitize
-   *
-   * @dataProvider dataProviderSanitize
    */
   #[DataProvider('dataProviderSanitize')]
   public function testSanitize(string $input, string $expected): void {

@@ -12,8 +12,6 @@ use Drupal\your_extension\Form\YourExtensionForm;
 
 /**
  * Tests the YourExtensionForm class.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 #[RunTestsInSeparateProcesses]

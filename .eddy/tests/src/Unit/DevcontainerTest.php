@@ -120,11 +120,11 @@ final class DevcontainerTest extends UnitTestCase {
   public static function dataProviderReplaceImage(): \Iterator {
     $digest = '@sha256:' . str_repeat('a1', 32);
 
-    yield 'Drupal 10 and 11' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['10', '11'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'Drupal 11 and 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['11', '12'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
     yield 'Drupal 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
     yield 'pre-release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1', ['11', '12'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1'];
     yield 'pinned digest' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
-    yield 'pinned digest, Drupal 10' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['10'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'pinned digest, Drupal 11' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['11'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
   }
 
   /**
@@ -142,18 +142,15 @@ final class DevcontainerTest extends UnitTestCase {
   public function testReplaceImageWithoutDevcontainer(): void {
     File::remove(self::$sut . '/.devcontainer/devcontainer.json');
 
-    replace_devcontainer_image(['10']);
+    replace_devcontainer_image(['11']);
 
     $this->assertFileDoesNotExist(self::$sut . '/.devcontainer/devcontainer.json');
   }
 
   public static function dataProviderPhpVersion(): \Iterator {
-    yield 'd10' => [['10']];
     yield 'd11' => [['11']];
     yield 'd12' => [['12']];
-    yield 'd10, d11' => [['10', '11']];
     yield 'd11, d12' => [['11', '12']];
-    yield 'd10, d11, d12' => [['10', '11', '12']];
   }
 
   /**
@@ -165,9 +162,9 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public static function dataProviderImageName(): \Iterator {
-    yield 'Drupal 10 and 11' => [['10', '11'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'Drupal 11 and 12' => [['11', '12'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
     yield 'Drupal 12' => [['12'], '5.3.0-rc.1', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0-rc.1'];
-    yield 'majors in any order' => [['12', '10'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'majors in any order' => [['12', '11'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
   }
 
   public function testWorkflowBuildsEveryPhpVersion(): void {
@@ -421,7 +418,7 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public function testPortsCoverFreePortRange(): void {
-    $this->install(['10', '11'], ['ahoy']);
+    $this->install(['11', '12'], ['ahoy']);
 
     // 'start' passes its own scan start, and the scan runs for as many ports
     // as 'find_free_port()' tries by default.
@@ -443,7 +440,7 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public function testPostCreateCommandInstallsTooling(): void {
-    $this->install(['10', '11'], []);
+    $this->install(['11', '12'], []);
 
     $command = self::devcontainer()['postCreateCommand'] ?? NULL;
     $this->assertIsString($command);
@@ -457,7 +454,7 @@ final class DevcontainerTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderAhoy')]
   public function testAhoy(array $command_wrapper): void {
-    $this->install(['10', '11'], $command_wrapper);
+    $this->install(['11', '12'], $command_wrapper);
 
     // A feature installs its tool each time a container is created, which a
     // feature that calls the GitHub API can't do once the rate limit is hit.
@@ -476,7 +473,7 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public function testBuildOnVolume(): void {
-    $this->install(['10', '11'], ['ahoy']);
+    $this->install(['11', '12'], ['ahoy']);
 
     $this->assertContains('source=eddy-build-${devcontainerId},target=${containerWorkspaceFolder}/build,type=volume', (array) (self::devcontainer()['mounts'] ?? []), 'The build must sit on a volume, where file locks work.');
 
@@ -492,7 +489,7 @@ final class DevcontainerTest extends UnitTestCase {
    * locale has to exist, and an environment that the file sets can't stop it.
    */
   public function testLocale(): void {
-    $this->install(['10', '11'], ['ahoy']);
+    $this->install(['11', '12'], ['ahoy']);
 
     $this->assertArrayNotHasKey('remoteEnv', self::devcontainer(), 'The locale must come from the image, as remoteEnv does not reach a terminal.');
 
@@ -543,7 +540,7 @@ final class DevcontainerTest extends UnitTestCase {
   #[DataProvider('dataProviderSchema')]
   public function testSchema(string $file, array $command_wrapper): void {
     if ($file === '') {
-      $this->install(['10', '11'], $command_wrapper);
+      $this->install(['11', '12'], $command_wrapper);
       $file = self::$sut . '/.devcontainer/devcontainer.json';
     }
     else {
@@ -567,7 +564,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderOptIn')]
   public function testOptIn(bool $remove): void {
-    process('My Extension', 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: $remove);
+    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: $remove);
 
     $renovate = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
     $this->assertIsArray($renovate);
@@ -590,7 +587,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderName')]
   public function testName(string $name): void {
-    process($name, 'my_extension', 'module', ['10', '11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
+    process($name, 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
 
     $this->assertSame($name, self::devcontainer()['name'] ?? NULL, 'The dev container names the extension.');
   }

@@ -11,8 +11,8 @@ import styles from './index.module.css';
 
 export const INSTALL_COMMAND = 'curl -fsSL https://eddy.drevops.com/install > install.php && php install.php';
 
-export const DRUPAL_MAJORS = ['10', '11', '12'];
-export const PHP_VERSIONS = ['8.3', '8.4', '8.5'];
+export const DRUPAL_MAJORS = ['11', '12'];
+export const PHP_VERSIONS = ['8.3', '8.5'];
 
 export const PROJECTS_ID = 'projects-using-eddy';
 

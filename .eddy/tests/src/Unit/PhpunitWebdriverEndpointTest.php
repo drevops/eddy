@@ -78,7 +78,7 @@ final class PhpunitWebdriverEndpointTest extends UnitTestCase {
   protected static function phpunitConfigPaths(): \Iterator {
     $root = self::rootDir();
 
-    foreach (['phpunit.xml', 'phpunit.d10.xml'] as $file) {
+    foreach (['phpunit.xml'] as $file) {
       yield $file => ['path' => $root . '/.eddy/tooling/assets/' . $file];
     }
   }

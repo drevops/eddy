@@ -14,7 +14,7 @@ A [dev container](https://containers.dev) runs your extension's build with PHP, 
 
 To add `.devcontainer/devcontainer.json` to a new project, answer yes to "Add a dev container" in the installer, which defaults to no. To add the file to a project you've already installed, ask the update skill to turn the dev container on (see [Updating](../updating/README.mdx)). The update skill keeps the file in every later update.
 
-Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64. The file uses 1 of them, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0` in a Drupal 10 and 11 project installed from Eddy 5.3.0:
+Eddy publishes 1 image for each PHP version that CI tests, for amd64 and arm64. The file uses 1 of them, such as `ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0` in a Drupal 11 project installed from Eddy 5.3.0:
 
 - The PHP version in the name is the lowest that your Drupal majors support, the one the `test-php-min-*` jobs of `.github/workflows/test.yml` run.
 - The tag is the Eddy release that built the images of your project's release. A patch release can keep the images of an earlier release of its minor, so a project installed from Eddy 5.3.2 can name `5.3.0`.
@@ -56,7 +56,7 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 
 ## Build a Drupal major that needs a newer PHP
 
-Your container runs the image of your lowest PHP version, so a newer Drupal major can need another image. For example, a Drupal 10, 11 and 12 project runs the PHP 8.3 image. Drupal 12 needs PHP 8.5, so `assemble` stops with an error when you build Drupal 12 there.
+Your container runs the image of your lowest PHP version, so a newer Drupal major can need another image. For example, a Drupal 11 and 12 project runs the PHP 8.3 image. Drupal 12 needs PHP 8.5, so `assemble` stops with an error when you build Drupal 12 there.
 
 To build Drupal 12, start the PHP 8.5 image at the tag your current image has.
 

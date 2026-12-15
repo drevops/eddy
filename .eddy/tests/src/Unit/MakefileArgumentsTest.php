@@ -79,7 +79,7 @@ final class MakefileArgumentsTest extends UnitTestCase {
     yield 'drush make variable' => [['drush', 'status', 'DEBUG=1'], 'drush', [...self::DRUSH, 'status']];
     yield 'eject without arguments' => [['eject'], 'eddy-eject', []];
     yield 'eject a file' => [['eject', 'phpcs.xml'], 'eddy-eject', ['phpcs.xml']];
-    yield 'eject files' => [['eject', '.cspell-project-words.txt', 'phpunit.d10.xml', 'rector.php'], 'eddy-eject', ['.cspell-project-words.txt', 'phpunit.d10.xml', 'rector.php']];
+    yield 'eject files' => [['eject', '.cspell-project-words.txt', 'phpunit.xml', 'rector.php'], 'eddy-eject', ['.cspell-project-words.txt', 'phpunit.xml', 'rector.php']];
     yield 'unit tests' => [['test-unit', '--', '--group=wip'], 'phpunit', ['--testsuite', 'unit', '--group=wip']];
     yield 'unit tests filtered by a method' => [['test-unit', '--', '--filter', 'MyTest::testFoo'], 'phpunit', ['--testsuite', 'unit', '--filter', 'MyTest::testFoo']];
     yield 'unit tests filtered by a value with spaces and quotes' => [['test-unit', '--', '--filter=/^a$/ (b|c) "q" it\'s'], 'phpunit', ['--testsuite', 'unit', '--filter=/^a$/ (b|c) "q" it\'s']];

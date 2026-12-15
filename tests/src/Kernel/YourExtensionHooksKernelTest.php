@@ -11,8 +11,6 @@ use Drupal\KernelTests\KernelTestBase;
 
 /**
  * Tests the hooks of the your_extension module.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 #[RunTestsInSeparateProcesses]
@@ -69,8 +67,6 @@ class YourExtensionHooksKernelTest extends KernelTestBase {
 
   /**
    * Tests the elements that every page gets at its bottom.
-   *
-   * @dataProvider dataProviderPageBottom
    */
   #[DataProvider('dataProviderPageBottom')]
   public function testPageBottom(?string $text, ?string $expected_noscript): void {

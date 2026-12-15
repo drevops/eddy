@@ -66,9 +66,10 @@ cd <project_root>
 
 The questions are the variables in the "Environment variables (to pre-fill prompts)" section of `--help`. Skip the `INSTALL_GITHUB_*` questions of the GitHub repository setup, which `INSTALL_GITHUB=false` turns off, apart from `INSTALL_GITHUB_REPOSITORY` below. Leave the variables of the other sections unset, apart from `INSTALL_BRANCHES` below.
 
-For each question, find the project's answer in the project itself: the `.info.yml` file, `.github/workflows/`, `.gitattributes`, the config files in the root, `CONTRIBUTING.md`, `AGENTS.md`. Map it onto the values `--help` accepts, such as a CI matrix entry `11.1.0` or `11@beta` meaning Drupal `11`. Apply what the user asked to add or drop.
+For each question, find the project's answer in the project itself: the `.info.yml` file, `.github/workflows/`, `.gitattributes`, the config files in the root, `CONTRIBUTING.md`, `AGENTS.md`. Map it onto the values `--help` accepts, such as a CI matrix entry `11.4.0` or `11@beta` meaning Drupal `11`. Apply what the user asked to add or drop.
 
 - A choice the project shows no sign of, such as a tool added in a later release: take the default that `--help` names, and tell the user. For `INSTALL_TOOLS`, a tool kept by default goes in the list.
+- A Drupal major the project targets that `INSTALL_DRUPAL_VERSION` no longer accepts: leave it out, and tell the user that the update removes its CI jobs, badges and files. When none of the project's majors is left, stop and tell the user that the release doesn't support the project.
 
 Always set:
 
@@ -108,6 +109,7 @@ git log -p -- <file>                         # why the project changed a line
 The release's copy of each file stays in `.artifacts/tmp/eddy-update/new` while you work.
 
 - The extension's own code, such as `src/`, `tests/` and `<machine_name>.*`: keep the project's lines, and take only the release's fixes. With no fix to take, `git checkout HEAD -- <file>`.
+- `core_version_requirement` in `<machine_name>.info.yml`: keep the majors of the render, and for each one the higher lowest version of the project's and the release's, such as `^11.4` over `^11` and `^11.5` over `^11.4`. Tell the user when the project's lowest version rises.
 - A new file that is example code the project doesn't use: delete it.
 - `scripts/eddy-tooling`: the release's copy, always.
 - Version pins (npm ranges, action and image digests): keep the newer one.

@@ -261,7 +261,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 
 ## Environment Variables
 
-- `DRUPAL_VERSION` - Target Drupal version (e.g., `10`, `11`, `11@alpha`, `12@beta`). Defaults to the highest major in the `core_version_requirement` of the `.info.yml` file that has a stable release
+- `DRUPAL_VERSION` - Target Drupal version (e.g., `11`, `12`, `11.4.0`, `12@beta`). Defaults to the highest major in the `core_version_requirement` of the `.info.yml` file that has a stable release
 - `WEBSERVER_HOST` - Development server host (default: localhost)
 - `WEBSERVER_PORT` - Development server port. Auto-discovered from range 8000-8099 and written to `.env` if not already set
 <!-- #;< DEV_FUNCTIONAL_JAVASCRIPT -->
@@ -342,7 +342,7 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
 <!-- #;> DEV_SDC -->
 <!-- #;< DEV_ESLINT -->
-- **ESLint**: JavaScript linting with Prettier formatting
+- **ESLint**: JavaScript and YAML linting, with Prettier formatting of JavaScript
 <!-- #;> DEV_ESLINT -->
 <!-- #;< DEV_STYLELINT -->
 - **Stylelint**: CSS linting
@@ -352,9 +352,6 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 
 - **GitHub Actions**: `.github/workflows/test.yml` and deployment
 - **Matrix testing**:
-<!-- #;< DRUPAL_10 -->
-  - Drupal 10 on PHP 8.3-8.4
-<!-- #;> DRUPAL_10 -->
 <!-- #;< DRUPAL_11 -->
   - Drupal 11 on PHP 8.3-8.5
 <!-- #;> DRUPAL_11 -->

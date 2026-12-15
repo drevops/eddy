@@ -9,8 +9,6 @@ use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests the preprocess hooks of the force_crystal theme.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 class ForceCrystalPreprocessUnitTest extends UnitTestCase {

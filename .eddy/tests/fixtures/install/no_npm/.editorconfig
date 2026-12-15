@@ -1,11 +1,8 @@
-@@ -13,14 +13,5 @@
+@@ -13,11 +13,5 @@
  [*.{json,lock}]
  indent_size = 4
  
 -[package.json]
--indent_size = 2
--
--[.eslintrc.json]
 -indent_size = 2
 -
 -[.prettierrc.json]

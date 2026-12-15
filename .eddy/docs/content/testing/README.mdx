@@ -40,9 +40,9 @@ The PHPUnit tests live in `tests/src`, 1 directory per suite. The installer adds
 
 To run the tests of an extension you bundle with yours, see [Bundled extensions](../development/bundled-extensions.mdx#what-the-tooling-covers).
 
-`phpunit.xml` configures PHPUnit. A Drupal 10 build uses `phpunit.d10.xml` in its place. Both files bootstrap Drupal with core's `web/core/tests/bootstrap.php` and fail a run on a PHPUnit warning.
+`phpunit.xml` configures PHPUnit. It bootstraps Drupal with core's `web/core/tests/bootstrap.php` and fails a run on a PHPUnit warning.
 
-The [tooling package](../development/tooling.mdx#tool-defaults) supplies both files and `jest.config.js`, and the tests read the copies that `assemble` makes in `build`. In a Drupal 10 build, `assemble` copies `phpunit.d10.xml` to `build/phpunit.xml`. To change 1 of these files, [commit your own copy](../development/tooling.mdx#override-a-tools-configuration) and run `assemble` again. A Drupal 10 build uses your `phpunit.xml` while your project has no `phpunit.d10.xml`, so when you test Drupal 10, commit both.
+The [tooling package](../development/tooling.mdx#tool-defaults) supplies `phpunit.xml` and `jest.config.js`, and the tests read the copies that `assemble` makes in `build`. To change 1 of these files, [commit your own copy](../development/tooling.mdx#override-a-tools-configuration) and run `assemble` again.
 
 ## Run 1 suite
 
@@ -135,19 +135,25 @@ Functional and FunctionalJavascript tests reach your code through page requests,
 
 ## Deprecated code
 
-How a deprecation affects a run depends on the Drupal major:
+PHPUnit reports deprecations without failing the run. A PHP deprecation that the webserver raises during a Functional test still fails that test, because Drupal sends it back to the test.
 
-- In a Drupal 10 build, Symfony's PHPUnit Bridge handles deprecations, and `SYMFONY_DEPRECATIONS_HELPER` decides whether they fail the run.
-- In Drupal 11 and 12 builds, PHPUnit reports deprecations without failing the run. A PHP deprecation that the webserver raises during a Functional test still fails that test, because Drupal sends it back to the test.
-
-To ignore some deprecations, list them in a file of your own. Each line holds a regular expression, and a deprecation whose message matches a line is ignored. A line that starts with `#` is a comment. While `SYMFONY_DEPRECATIONS_HELPER` is unset, core ignores the deprecations that its own `web/core/.deprecation-ignore.txt` lists. Your file replaces that list. See [the change record](https://www.drupal.org/node/3285162) for details.
+To ignore some deprecations, list them in a file of your own. Each line holds a regular expression, and a deprecation whose message matches a line is ignored. A line that starts with `#` is a comment. On Drupal 11, while `SYMFONY_DEPRECATIONS_HELPER` is unset, core ignores the deprecations that its own `web/core/.deprecation-ignore.txt` lists. Your file replaces that list. See [the change record](https://www.drupal.org/node/3285162) for details.
 
 1. Add a `.deprecation-ignore.txt` file to the root of your project.
 2. [Commit your own copy](../development/tooling.mdx#override-a-tools-configuration) of `phpunit.xml`. In it, uncomment the line that sets `SYMFONY_DEPRECATIONS_HELPER` to `ignoreFile=../.deprecation-ignore.txt`. PHPUnit runs from the `build` directory, so the path is relative to `build`.
-3. If you test Drupal 10, do the same in your own copy of `phpunit.d10.xml`.
+3. If you test Drupal 12, copy your `phpunit.xml` to `phpunit.d12.xml`, which a Drupal 12 build uses in its place. Drupal 12 reads the ignore file from the parameters of its deprecation handler, not from `SYMFONY_DEPRECATIONS_HELPER`. Add the handler to the `<extensions>` element of `phpunit.d12.xml`:
+
+   ```xml
+   <bootstrap class="Drupal\TestTools\Extension\DeprecationBridge\DeprecationHandler">
+       <parameter name="enableProjectIgnores" value="true"/>
+       <parameter name="projectIgnoreFile" value="../../.deprecation-ignore.txt"/>
+   </bootstrap>
+   ```
+
+   Drupal 12 resolves `projectIgnoreFile` from the Drupal root, `build/web`.
 4. Run `assemble` to copy the changed files into `build`.
 
-A Drupal 10 build then doesn't count an ignored deprecation toward failing the run, and Drupal 11 and 12 builds leave it out of the report.
+PHPUnit then leaves an ignored deprecation out of the report.
 
 CI test jobs on PHP 8.4 or newer set `SYMFONY_DEPRECATIONS_HELPER` to `disabled`, so a PHP deprecation that the webserver raises doesn't fail a Functional test there. To match your project's deprecation policy, change that step of `.github/workflows/test.yml`.
 

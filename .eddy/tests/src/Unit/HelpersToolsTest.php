@@ -104,7 +104,7 @@ final class HelpersToolsTest extends UnitTestCase {
     $this->assertContains('composer.dev.json', $files);
     $this->assertContains('package-lock.json', $files);
 
-    foreach (array_merge(self::toolConfigFiles(), ['package.json', 'package-lock.json', '.cspell.json', 'phpunit.d10.xml']) as $file) {
+    foreach (array_merge(self::toolConfigFiles(), ['package.json', 'package-lock.json', '.cspell.json']) as $file) {
       $this->assertContains($file, $files, sprintf('The tooling ships %s.', $file));
     }
   }
@@ -224,21 +224,21 @@ final class HelpersToolsTest extends UnitTestCase {
   }
 
   public static function dataProviderToolConfigFiles(): \Iterator {
-    $shipped = [...self::toolConfigFiles(), 'phpunit.d10.xml', 'package.json', 'package-lock.json'];
+    $shipped = [...self::toolConfigFiles(), 'phpunit.d12.xml', 'package.json', 'package-lock.json'];
 
     yield 'without project files the tooling copies serve' => [[], $shipped, '11', []];
 
     yield 'a missing tooling copy is still listed' => [[], [], '11', []];
 
-    yield 'the versioned tooling copy serves its major' => [[], $shipped, '10', ['phpunit.xml' => ['ASSETS_DIR/phpunit.d10.xml', TRUE]]];
+    yield 'the versioned tooling copy serves its major' => [[], $shipped, '12', ['phpunit.xml' => ['ASSETS_DIR/phpunit.d12.xml', TRUE]]];
 
     yield 'a project file replaces the tooling copy' => [['phpstan.neon', '.npmrc'], $shipped, '11', ['phpstan.neon' => ['phpstan.neon', FALSE], '.npmrc' => ['.npmrc', FALSE]]];
 
-    yield 'a generic project file beats the versioned tooling copy' => [['phpunit.xml'], $shipped, '10', ['phpunit.xml' => ['phpunit.xml', FALSE]]];
+    yield 'a generic project file beats the versioned tooling copy' => [['phpunit.xml'], $shipped, '12', ['phpunit.xml' => ['phpunit.xml', FALSE]]];
 
-    yield 'a versioned project file beats the generic one' => [['phpunit.xml', 'phpunit.d10.xml'], $shipped, '10', ['phpunit.xml' => ['phpunit.d10.xml', FALSE]]];
+    yield 'a versioned project file beats the generic one' => [['phpunit.xml', 'phpunit.d12.xml'], $shipped, '12', ['phpunit.xml' => ['phpunit.d12.xml', FALSE]]];
 
-    yield 'a versioned project file of another major is ignored' => [['phpunit.d10.xml'], $shipped, '11', []];
+    yield 'a versioned project file of another major is ignored' => [['phpunit.d12.xml'], $shipped, '11', []];
 
     yield 'the project npm pair replaces the tooling pair' => [
       ['package.json', 'package-lock.json'],
@@ -282,15 +282,22 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'theme' => ['theme', "<config>\n  <file>web/themes/custom</file>\n  <exclude>web/modules/custom/force_crystal/rector.php</exclude>\n</config>\n"];
   }
 
+  /**
+   * @param list<string> $items
+   */
   #[DataProvider('dataProviderRenderToolConfigDirectories')]
-  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected): void {
-    $this->assertSame($expected, render_tool_config($file, $content, $type, 'force_crystal'));
+  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected, array $items = [], string $name = 'force_crystal'): void {
+    $this->assertSame($expected, render_tool_config($file, $content, $type, $name, $items));
   }
 
   public static function dataProviderRenderToolConfigDirectories(): \Iterator {
     yield 'jest directories of a module' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'module', "const dirs = ['web/modules/custom'];\n"];
     yield 'jest directories of a theme' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'theme', "const dirs = ['web/themes/custom'];\n"];
-    yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom web/themes/custom --ext .js"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom --ext .js"}}'];
+    yield 'eslint items of a module' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint web/modules/custom/force_crystal/js web/modules/custom/force_crystal/force_crystal.info.yml"}}', ['js', 'force_crystal.info.yml']];
+    yield 'eslint glob for an item with a shell character' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom/*/*"}}', ['$(id)', 'css', 'my file.txt']];
+    yield 'eslint glob for a machine name with a shell character' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint web/modules/custom/*/*"}}', ['js'], 'x$(id)'];
+    yield 'eslint glob for a single unsafe item' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint web/modules/custom/*/*"}}', ['`id`']];
+    yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom/*/*"}}'];
     yield 'stylelint directories of a module' => ['package.json', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\""}}', 'module', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\""}}'];
     yield 'npm manifest name' => ['package.json', '{"name": "@drupal/your_extension"}', 'module', '{"name": "@drupal/force_crystal"}'];
     yield 'npm manifest description' => ['package.json', '{"description": "Drupal module scaffold FE example used for template testing."}', 'module', '{"description": "Provides force_crystal functionality."}'];
@@ -306,7 +313,7 @@ final class HelpersToolsTest extends UnitTestCase {
    *   The file names.
    */
   protected static function toolConfigFiles(): array {
-    return ['.eslintignore', '.eslintrc.json', '.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'jest.config.js', 'phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'rector.php'];
+    return ['.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'eslint.config.mjs', 'jest.config.js', 'phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'rector.php'];
   }
 
   #[DataProvider('dataProviderCspellConfig')]

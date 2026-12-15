@@ -78,7 +78,7 @@ To add frontend dependencies of your own, such as for your tests, commit your ow
    vendor/bin/eddy-eject .npmrc package.json package-lock.json
    ```
 
-2. Keep the `build` script of `package.json`, which `assemble` runs: the tooling's `build` script prints `Would run build`. Keep the scripts of the tools you kept too: `lint`, `lint-fix`, `lint-js`, `lint-css`, `lint-fix-js`, `lint-fix-css` and `test`.
+2. Keep the `build` script of `package.json`, which `assemble` runs: the tooling's `build` script prints `Would run build`. Keep the scripts of the tools you kept too: `lint`, `lint-fix`, `lint-js`, `lint-css`, `lint-fix-js`, `lint-fix-css` and `test`. ESLint skips symlinked directories, so `lint-js` and `lint-fix-js` pass each item of your extension by the `web/modules/custom/*/*` glob, which only a POSIX shell expands. To lint on Windows, list the directories instead, such as `web/modules/custom/my_extension/js`.
 3. Add your dependencies with `npm install`, and commit the 3 files.
 4. With Renovate, copy the npm parts of Eddy's [`renovate.json`](https://github.com/drevops/eddy/blob/main/renovate.json) into yours: `"npm"` in `enabledManagers`, the 3 `packageRules` that match `npm` and the `lockFileMaintenance` block.
 5. Run `assemble` again.

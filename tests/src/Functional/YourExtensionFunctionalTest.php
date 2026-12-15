@@ -12,8 +12,6 @@ use Drupal\Tests\BrowserTestBase;
  * Tests the functionality of YourExtensionForm.
  *
  * @coversDefaultClass \Drupal\your_extension\Form\YourExtensionForm
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 #[RunTestsInSeparateProcesses]

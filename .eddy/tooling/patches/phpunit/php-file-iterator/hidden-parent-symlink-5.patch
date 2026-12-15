@@ -9,7 +9,7 @@ fails the run.
 Issue: none upstream yet. php-file-iterator #1 and #46 fixed the same symptom
 for files below the base path only.
 
-Applies to 4.x (PHPUnit 10), 5.x (PHPUnit 11) and 6.0.0 (PHPUnit 12).
+Applies to 5.x (PHPUnit 11) and 6.0.0 (PHPUnit 12).
 
 diff --git a/src/Iterator.php b/src/Iterator.php
 --- a/src/Iterator.php
