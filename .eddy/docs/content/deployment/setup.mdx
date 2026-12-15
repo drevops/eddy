@@ -1,18 +1,20 @@
 ---
 title: Set up deployment
 sidebar_position: 1
-description: Create the SSH key, the repository secrets and the variable that let CI push your extension to Drupal.org.
+description: Create the SSH key, the environment secrets and the variable that let CI push your extension to Drupal.org.
 ---
 
 # Set up deployment
 
-CI pushes to your extension's Drupal.org repository with an SSH key. Follow this page to create the key, the repository secrets and the variable that turn [deployment](README.mdx) on. Use a dedicated key for each project, so you can revoke 1 key and keep the others.
+CI pushes to your extension's Drupal.org repository with an SSH key. Follow this page to create the key, the secrets and the variable that turn [deployment](README.mdx) on. Use a dedicated key for each project, so you can revoke 1 key and keep the others.
 
 ## Before you start
 
 Make sure you have the following:
 
 - Administrator access to your extension's GitHub repository, to add secrets and variables.
+- The `release` and `canary` environments in the repository. The installer creates both when it [configures your GitHub repository](../installation.mdx#configure-the-github-repository). Without it, create them under **Settings > Environments**, each with the default branch as its only deployment branch, and give `release` **Required reviewers**. A private repository needs a GitHub plan that offers environments; without one, it keeps the secrets in the repository, as step 6 describes.
+- The [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`.
 - A Drupal.org account that can push to your extension's repository.
 - `ssh-keygen`, which comes with OpenSSH.
 
@@ -29,18 +31,33 @@ Make sure you have the following:
 2. When `ssh-keygen` asks where to save the key, enter a new filename in your `.ssh` directory, such as `id_rsa_myextension`. `ssh-keygen` suggests `id_rsa`, which would replace a key you already keep there. `ssh-keygen` writes the private key to that file and the public key to the same name with `.pub` added.
 3. Press <kbd>Enter</kbd> at both passphrase prompts to leave the passphrase empty. CI can't type a passphrase.
 4. Add the **public** key to the [SSH keys of your Drupal.org account](https://git.drupalcode.org/-/user_settings/ssh_keys), which live on git.drupalcode.org, Drupal.org's GitLab.
-5. Add the **private** key as the `DEPLOY_SSH_KEY` secret in your repository's **Settings > Secrets and variables > Actions**. Paste the whole file, from its `-----BEGIN` line to its `-----END` line.
-6. Add these secrets in the same place:
+5. From your extension's directory, add the **private** key as the `DEPLOY_SSH_KEY` secret of both environments:
+
+   ```bash
+   gh secret set DEPLOY_SSH_KEY --env release < ~/.ssh/id_rsa_myextension
+   gh secret set DEPLOY_SSH_KEY --env canary < ~/.ssh/id_rsa_myextension
+   ```
+
+6. Add these secrets to both environments the same way, with `--body "<value>"` in place of the file:
 
    - `DEPLOY_REMOTE` - your extension's Drupal.org repository, such as `git@git.drupal.org:project/myextension.git`. Until it's set, the `Deploy` job reports a notice and skips deployment.
    - `DEPLOY_USER_NAME` - the git user name on the CI runner, such as your name on Drupal.org. The deployment fails without it. The deployment makes no commits of its own, so this name appears in no commit on Drupal.org.
    - `DEPLOY_USER_EMAIL` - the git email address on the runner, such as your email address on Drupal.org. The deployment fails without it too.
 
+   For example:
+
+   ```bash
+   gh secret set DEPLOY_REMOTE --env release --body "git@git.drupal.org:project/myextension.git"
+   gh secret set DEPLOY_REMOTE --env canary --body "git@git.drupal.org:project/myextension.git"
+   ```
+
+   Both environments allow only the default branch, so a pull request job can't read the secrets. On a private repository without a GitHub plan that offers environments, add the secrets under **Settings > Secrets and variables > Actions** instead.
+
 7. Optional: To deploy your branch to a branch of another name in the `DEPLOY_REMOTE` repository, add a `DEPLOY_BRANCH` repository variable that holds that name, such as `1.x`. Add it under **Settings > Secrets and variables > Actions > Variables**. Set it only when 1 branch deploys, because several branches would replace each other's code in that 1 destination branch.
 
    Without `DEPLOY_BRANCH`, each branch deploys to the branch of the same name. Tags deploy as tags either way.
 
-Confirm that the **Actions** secrets of your repository list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`. You add `DEPLOY_PROCEED`, the variable that turns the push on, after the test in the next section.
+Confirm that `gh secret list --env release` and `gh secret list --env canary` both list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`, or that `gh secret list` lists them for a repository without environments. You add `DEPLOY_PROCEED`, the variable that turns the push on, after the test in the next section.
 
 ## Confirm that it works
 

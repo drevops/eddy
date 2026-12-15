@@ -23,16 +23,17 @@ jobs:
     runs-on: ubuntu-26.04
 
     # A version tag deploys through the 'release' environment, so it waits for
-    # its required reviewers. A 'workflow_run' job always has the default
-    # branch as its ref, so the environment can't tell a tag from a branch by
-    # its deployment rules: the name is empty for the default branch and the
-    # '.x' branches, which deploy without a review. A version tag with a
-    # suffix holds a '-', so a tag such as '1.2.3-rc.x' still takes the
-    # environment.
+    # its required reviewers. The default branch and the '.x' branches deploy
+    # through 'canary', which has none. Both environments hold the deploy
+    # secrets and allow only the default branch, so a pull request job can't
+    # read them. A 'workflow_run' job always has the default branch as its
+    # ref, so the expression picks the environment from the tested ref. A
+    # version tag with a suffix holds a '-', so a tag such as '1.2.3-rc.x'
+    # still takes 'release'.
     environment: >-
       ${{ github.event.workflow_run.head_branch != github.event.repository.default_branch
       && !(endsWith(github.event.workflow_run.head_branch, '.x') && !contains(github.event.workflow_run.head_branch, '-'))
-      && 'release' || '' }}
+      && 'release' || 'canary' }}
 
     # Runs of a branch deploy 1 at a time, so no other run can push between
     # the tip check of a run and its push.

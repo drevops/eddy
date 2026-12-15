@@ -13,7 +13,9 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 use function github_api_url;
+use function github_apply_canary_environment;
 use function github_apply_dependabot_alerts;
+use function github_apply_deploy_secrets;
 use function github_apply_general;
 use function github_apply_immutable_releases;
 use function github_apply_labels;
@@ -23,9 +25,11 @@ use function github_apply_secret_scanning;
 use function github_apply_vulnerability_reporting;
 use function github_apply_workflow_token;
 use function github_branch_ruleset;
+use function github_canary_environment_body;
 use function github_committed;
 use function github_configure;
 use function github_default_repository;
+use function github_environment_rules;
 use function github_expect;
 use function github_git_url;
 use function github_initial_branch;
@@ -659,6 +663,7 @@ final class InstallGithubTest extends UnitTestCase {
       'PUT ' . $path => [200, []],
       'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
       'POST ' . $path . '/deployment-branch-policies' => [200, []],
+      'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
     ]);
 
     $this->assertSame($expected, github_apply_release_environment($request, 'acme/widgets', '1.x'));
@@ -675,9 +680,9 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'missing' => [[], 'created release for 1.x with a required review', [$put, $post]];
     yield 'configured' => [['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
     yield 'tag policy only' => [
-      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'tag']]]]],
-      'updated release for 1.x with a required review',
-      [$post],
+      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
+      'updated release for 1.x with a required review, removing 1.x',
+      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], $post],
     ];
     yield 'no restriction' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated release for 1.x with a required review', [$put, $post]];
   }
@@ -689,6 +694,194 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectExceptionMessage('token lacks Actions: read');
 
     github_apply_release_environment($request, 'acme/widgets', '1.x');
+  }
+
+  public function testApplyReleaseEnvironmentWithoutPlan(): void {
+    $path = 'repos/acme/widgets/environments/release';
+    $request = $this->fakeRequest([
+      'GET user' => [200, ['login' => 'jane', 'id' => 42]],
+      'PUT ' . $path => [422, ['message' => 'Failed to create the environment protection rule. Please upgrade to GitHub Pro or make this repository public.']],
+    ]);
+
+    try {
+      github_apply_release_environment($request, 'acme/widgets', '1.x');
+      $this->fail('A plan without environments must skip the setting.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('needs a public repository or a paid plan', $exception->getMessage());
+      $this->assertSame(GITHUB_SKIPPED, $exception->getCode());
+    }
+  }
+
+  /**
+   * @param array<string, mixed>|null $environment
+   * @param array<string, mixed> $expected
+   */
+  #[DataProvider('dataProviderEnvironmentRules')]
+  public function testEnvironmentRules(?array $environment, array $expected): void {
+    $this->assertSame($expected, github_environment_rules($environment));
+  }
+
+  public static function dataProviderEnvironmentRules(): \Iterator {
+    yield 'missing' => [NULL, []];
+    yield 'no rules' => [['protection_rules' => []], []];
+    yield 'wait timer' => [['protection_rules' => [['type' => 'wait_timer', 'wait_timer' => 5]]], ['wait_timer' => 5]];
+    yield 'reviewers' => [
+      ['protection_rules' => [['type' => 'required_reviewers', 'prevent_self_review' => TRUE, 'reviewers' => [['type' => 'Team', 'reviewer' => ['id' => 7]], ['type' => 'User', 'reviewer' => ['id' => 42]]]]]],
+      ['prevent_self_review' => TRUE, 'reviewers' => [['type' => 'Team', 'id' => 7], ['type' => 'User', 'id' => 42]]],
+    ];
+    yield 'reviewers without self review flag' => [['protection_rules' => [['type' => 'required_reviewers', 'reviewers' => []]]], ['prevent_self_review' => FALSE, 'reviewers' => []]];
+    yield 'branch policy rule ignored' => [['protection_rules' => [['type' => 'branch_policy']]], []];
+  }
+
+  /**
+   * @param array<string, mixed>|null $environment
+   * @param array<string, mixed>|null $expected
+   */
+  #[DataProvider('dataProviderCanaryEnvironmentBody')]
+  public function testCanaryEnvironmentBody(?array $environment, ?array $expected): void {
+    $this->assertSame($expected, github_canary_environment_body($environment));
+  }
+
+  public static function dataProviderCanaryEnvironmentBody(): \Iterator {
+    $custom = ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE];
+    $reviewers = ['type' => 'required_reviewers', 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]];
+
+    yield 'missing' => [NULL, ['deployment_branch_policy' => $custom]];
+    yield 'custom branches' => [['deployment_branch_policy' => $custom, 'protection_rules' => []], NULL];
+    yield 'protected branches' => [['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []], ['deployment_branch_policy' => $custom]];
+    yield 'no restriction' => [['deployment_branch_policy' => NULL, 'protection_rules' => []], ['deployment_branch_policy' => $custom]];
+    yield 'no restriction with rules' => [
+      ['deployment_branch_policy' => NULL, 'protection_rules' => [['type' => 'wait_timer', 'wait_timer' => 5], $reviewers], 'can_admins_bypass' => FALSE],
+      ['deployment_branch_policy' => $custom, 'wait_timer' => 5, 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'id' => 42]], 'can_admins_bypass' => FALSE],
+    ];
+    yield 'no restriction with administrator bypass' => [['deployment_branch_policy' => NULL, 'protection_rules' => [], 'can_admins_bypass' => TRUE], ['deployment_branch_policy' => $custom, 'can_admins_bypass' => TRUE]];
+  }
+
+  /**
+   * @param array<string, array{int, mixed}> $responses
+   * @param array<int, array{string, array|null}> $expected_writes
+   */
+  #[DataProvider('dataProviderApplyCanaryEnvironment')]
+  public function testApplyCanaryEnvironment(array $responses, string $expected, array $expected_writes): void {
+    $path = 'repos/acme/widgets/environments/canary';
+    $request = $this->fakeRequest($responses + [
+      'PUT ' . $path => [200, []],
+      'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
+      'POST ' . $path . '/deployment-branch-policies' => [200, []],
+      'DELETE ' . $path . '/deployment-branch-policies/3' => [204, NULL],
+      'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
+    ]);
+
+    $this->assertSame($expected, github_apply_canary_environment($request, 'acme/widgets', '1.x'));
+    $this->assertSame($expected_writes, $this->writes());
+  }
+
+  public static function dataProviderApplyCanaryEnvironment(): \Iterator {
+    $path = 'repos/acme/widgets/environments/canary';
+    $custom = ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE];
+    $put = ['PUT ' . $path, ['deployment_branch_policy' => $custom]];
+    $post = ['POST ' . $path . '/deployment-branch-policies', ['name' => '1.x', 'type' => 'branch']];
+    $policies = 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1';
+    $reviewers = ['type' => 'required_reviewers', 'prevent_self_review' => TRUE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]];
+
+    yield 'missing' => [[], 'created canary for 1.x', [$put, $post]];
+    yield 'configured' => [['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
+    yield 'other branch only' => [
+      ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['id' => 3, 'name' => 'develop', 'type' => 'branch']]]]],
+      'updated canary for 1.x, removing develop',
+      [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], $post],
+    ];
+    yield 'other policies beside the default branch' => [
+      ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['id' => 1, 'name' => '1.x', 'type' => 'branch'], ['id' => 3, 'name' => 'refs/pull/*/merge', 'type' => 'branch'], ['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
+      'updated canary for 1.x, removing refs/pull/*/merge and 1.x',
+      [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], ['DELETE ' . $path . '/deployment-branch-policies/4', NULL]],
+    ];
+    yield 'protected branches replaced' => [['GET ' . $path => [200, ['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []]]], 'updated canary for 1.x', [$put, $post]];
+    yield 'created on first deployment' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated canary for 1.x', [$put, $post]];
+    yield 'reviewers kept' => [
+      ['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => [$reviewers], 'can_admins_bypass' => FALSE]]],
+      'updated canary for 1.x',
+      [['PUT ' . $path, ['deployment_branch_policy' => $custom, 'prevent_self_review' => TRUE, 'reviewers' => [['type' => 'User', 'id' => 42]], 'can_admins_bypass' => FALSE]], $post],
+    ];
+  }
+
+  public function testApplyCanaryEnvironmentForbidden(): void {
+    $request = $this->fakeRequest(['GET repos/acme/widgets/environments/canary' => [403, ['message' => 'Forbidden']]]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('token lacks Actions: read');
+
+    github_apply_canary_environment($request, 'acme/widgets', '1.x');
+  }
+
+  /**
+   * @param list<string> $environments
+   * @param list<string> $repository
+   * @param list<string> $release
+   * @param list<string> $canary
+   */
+  #[DataProvider('dataProviderApplyDeploySecrets')]
+  public function testApplyDeploySecrets(array $environments, array $repository, array $release, array $canary, string $expected): void {
+    $path = 'repos/acme/widgets';
+    $secrets = static fn(array $names): array => [200, ['total_count' => count($names), 'secrets' => array_map(static fn(string $name): array => ['name' => $name], $names)]];
+    $request = $this->fakeRequest([
+      'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => count($environments), 'environments' => array_map(static fn(string $name): array => ['name' => $name], $environments)]],
+      'GET ' . $path . '/actions/secrets?per_page=100&page=1' => $secrets($repository),
+      'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => $secrets($release),
+      'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => $secrets($canary),
+    ]);
+
+    $this->assertSame($expected, github_apply_deploy_secrets($request, 'acme/widgets'));
+    $this->assertSame([], $this->writes());
+  }
+
+  public static function dataProviderApplyDeploySecrets(): \Iterator {
+    $both = ['release', 'canary'];
+    $all = ['DEPLOY_SSH_KEY', 'DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'];
+
+    yield 'no environments' => [[], $all, [], [], 'stay in the repository, which has no release and canary environments'];
+    yield 'release only' => [['release', 'github-pages'], [], [], [], 'stay in the repository, which has no release and canary environments'];
+    yield 'moved' => [$both, ['CODECOV_TOKEN'], $all, $all, 'unchanged'];
+    yield 'in the repository' => [$both, ['CODECOV_TOKEN', ...$all], [], [], 'move DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL into release and canary, then delete them from the repository'];
+    yield 'some in the repository' => [$both, ['DEPLOY_REMOTE', 'DEPLOY_SSH_KEY'], $all, $all, 'move DEPLOY_SSH_KEY and DEPLOY_REMOTE into release and canary, then delete them from the repository'];
+    yield 'in the repository and missing from an environment' => [
+      $both,
+      ['DEPLOY_SSH_KEY'],
+      ['DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'],
+      [],
+      'move DEPLOY_SSH_KEY into release and canary, then delete them from the repository; add DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to canary',
+    ];
+    yield 'in the repository and missing from both' => [$both, ['DEPLOY_SSH_KEY'], [], [], 'move DEPLOY_SSH_KEY into release and canary, then delete them from the repository; add DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to release and canary'];
+    yield 'names in another case' => [['Release', 'CANARY'], [], $all, $all, 'unchanged'];
+    yield 'none set' => [$both, [], [], [], 'add DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to release and canary'];
+    yield 'canary missing some' => [$both, [], $all, ['DEPLOY_SSH_KEY', 'DEPLOY_USER_NAME'], 'add DEPLOY_REMOTE and DEPLOY_USER_EMAIL to canary'];
+    yield 'each missing others' => [$both, [], ['DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'], ['DEPLOY_SSH_KEY', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'], 'add DEPLOY_SSH_KEY to release; add DEPLOY_REMOTE to canary'];
+  }
+
+  /**
+   * @param array<string, array{int, mixed}> $responses
+   */
+  #[DataProvider('dataProviderApplyDeploySecretsForbidden')]
+  public function testApplyDeploySecretsForbidden(array $responses, string $expected): void {
+    $path = 'repos/acme/widgets';
+    $request = $this->fakeRequest($responses + [
+      'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => 2, 'environments' => [['name' => 'release'], ['name' => 'canary']]]],
+      'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
+    ]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected);
+
+    github_apply_deploy_secrets($request, 'acme/widgets');
+  }
+
+  public static function dataProviderApplyDeploySecretsForbidden(): \Iterator {
+    $forbidden = [403, ['message' => 'Resource not accessible by personal access token']];
+
+    yield 'environments' => [['GET repos/acme/widgets/environments?per_page=100&page=1' => $forbidden], 'token lacks Actions: read'];
+    yield 'repository secrets' => [['GET repos/acme/widgets/actions/secrets?per_page=100&page=1' => $forbidden], 'token lacks Secrets: read'];
+    yield 'environment secrets' => [['GET repos/acme/widgets/environments/release/secrets?per_page=100&page=1' => $forbidden], 'token lacks Environments: read'];
   }
 
   /**
@@ -802,6 +995,12 @@ final class InstallGithubTest extends UnitTestCase {
       'GET ' . $path . '/immutable-releases' => [200, ['enabled' => TRUE, 'enforced_by_owner' => FALSE]],
       'GET ' . $path . '/environments/release' => [200, ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], 'protection_rules' => [['type' => 'required_reviewers', 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]]], 'can_admins_bypass' => FALSE]],
       'GET ' . $path . '/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]],
+      'GET ' . $path . '/environments/canary' => [200, ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], 'protection_rules' => []]],
+      'GET ' . $path . '/environments/canary/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]],
+      'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => 2, 'environments' => [['name' => 'release'], ['name' => 'canary']]]],
+      'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
+      'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], GITHUB_DEPLOY_SECRETS)]],
+      'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], GITHUB_DEPLOY_SECRETS)]],
       'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch']]],
       'GET ' . $path . '/rulesets/1' => [200, github_tag_ruleset()['body']],
       'GET ' . $path . '/rulesets/2' => [200, github_branch_ruleset([])['body']],
@@ -845,12 +1044,30 @@ final class InstallGithubTest extends UnitTestCase {
         'Workflow token: unchanged',
         'Immutable releases: unchanged',
         'Release environment: unchanged',
+        'Canary environment: unchanged',
+        'Deploy secrets: unchanged',
         'Tag ruleset: unchanged',
         'Default branch ruleset: unchanged',
       ],
       NULL,
     ];
     yield 'selected settings only' => [[], ['tag_ruleset', 'general'], ['General settings: unchanged', 'Tag ruleset: unchanged'], NULL];
+    yield 'plan without environments' => [
+      [
+        'GET repos/acme/widgets/environments/release' => [404, ['message' => 'Not Found']],
+        'PUT repos/acme/widgets/environments/release' => [422, ['message' => 'Please upgrade to GitHub Pro or make this repository public.']],
+        'GET repos/acme/widgets/environments/canary' => [404, ['message' => 'Not Found']],
+        'PUT repos/acme/widgets/environments/canary' => [422, ['message' => 'Please upgrade to GitHub Pro or make this repository public.']],
+        'GET repos/acme/widgets/environments?per_page=100&page=1' => [200, ['total_count' => 0, 'environments' => []]],
+      ],
+      ['release_environment'],
+      [
+        'Release environment: skipped (needs a public repository or a paid plan)',
+        'Canary environment: skipped (needs a public repository or a paid plan)',
+        'Deploy secrets: stay in the repository, which has no release and canary environments',
+      ],
+      NULL,
+    ];
     yield 'nothing selected' => [[], [], [], NULL];
     yield 'skipped setting' => [
       ['GET repos/acme/widgets/immutable-releases' => [403, ['message' => 'Resource not accessible by personal access token']]],

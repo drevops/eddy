@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests that a version tag deploys through the 'release' environment.
+ * Tests that a version tag deploys through 'release' and a branch 'canary'.
  *
  * A 'workflow_run' job always has the default branch as its ref, so the
  * environment's deployment rules can't tell a tag from a branch. The job
@@ -23,7 +23,7 @@ final class DeployWorkflowEnvironmentTest extends UnitTestCase {
 
   use DeployWorkflowTrait;
 
-  protected const string EXPRESSION = "\${{ github.event.workflow_run.head_branch != github.event.repository.default_branch && !(endsWith(github.event.workflow_run.head_branch, '.x') && !contains(github.event.workflow_run.head_branch, '-')) && 'release' || '' }}";
+  protected const string EXPRESSION = "\${{ github.event.workflow_run.head_branch != github.event.repository.default_branch && !(endsWith(github.event.workflow_run.head_branch, '.x') && !contains(github.event.workflow_run.head_branch, '-')) && 'release' || 'canary' }}";
 
   public function testExpression(): void {
     $environment = self::deployChild(self::deployJob(), 'environment');
@@ -38,8 +38,8 @@ final class DeployWorkflowEnvironmentTest extends UnitTestCase {
   }
 
   public static function dataProviderEnvironment(): \Iterator {
-    yield 'default branch' => ['1.x', ''];
-    yield 'other .x branch' => ['2.x', ''];
+    yield 'default branch' => ['1.x', 'canary'];
+    yield 'other .x branch' => ['2.x', 'canary'];
     yield 'other default branch name' => ['main', 'release'];
     yield 'version tag' => ['1.2.3', 'release'];
     yield 'pre-release tag' => ['1.2.3-rc.1', 'release'];
@@ -57,12 +57,12 @@ final class DeployWorkflowEnvironmentTest extends UnitTestCase {
    *   The default branch of the repository.
    *
    * @return string
-   *   The environment name, or an empty string for none.
+   *   The environment name.
    */
   protected static function environment(string $head_branch, string $default_branch): string {
     $branch_like = str_ends_with($head_branch, '.x') && !str_contains($head_branch, '-');
 
-    return $head_branch !== $default_branch && !$branch_like ? 'release' : '';
+    return $head_branch !== $default_branch && !$branch_like ? 'release' : 'canary';
   }
 
 }
