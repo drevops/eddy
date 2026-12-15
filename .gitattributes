@@ -17,10 +17,6 @@
 # .devcontainer      export-ignore
 #;> DEV_DEVCONTAINER
 # .editorconfig      export-ignore
-#;< DEV_ESLINT
-# .eslintignore      export-ignore
-# .eslintrc.json     export-ignore
-#;> DEV_ESLINT
 # .gitattributes     export-ignore
 # .github            export-ignore
 # .gitignore         export-ignore
@@ -43,6 +39,9 @@
 #;> DEV_MAKEFILE
 # THREAT-MODEL.md    export-ignore
 # composer.dev.json  export-ignore
+#;< DEV_ESLINT
+# eslint.config.mjs  export-ignore
+#;> DEV_ESLINT
 #;< DEV_JEST
 # jest.config.js     export-ignore
 #;> DEV_JEST

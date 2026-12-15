@@ -342,7 +342,7 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
 <!-- #;> DEV_SDC -->
 <!-- #;< DEV_ESLINT -->
-- **ESLint**: JavaScript linting with Prettier formatting
+- **ESLint**: JavaScript and YAML linting, with Prettier formatting of JavaScript
 <!-- #;> DEV_ESLINT -->
 <!-- #;< DEV_STYLELINT -->
 - **Stylelint**: CSS linting

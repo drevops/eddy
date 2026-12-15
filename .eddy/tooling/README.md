@@ -72,7 +72,7 @@ The package ships the configuration of every tool and the standard dev dependenc
 | Rector                                   | `rector.php`                                                          |
 | Twig CS Fixer                            | `.twig-cs-fixer.php`                                                  |
 | PHPUnit                                  | `phpunit.xml`                                                         |
-| ESLint                                   | `.eslintrc.json`, `.eslintignore`, `.prettierrc.json`, `.prettierignore` |
+| ESLint                                   | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`            |
 | Stylelint                                | `.stylelintrc.js`                                                     |
 | Jest                                     | `jest.config.js`                                                      |
 | CSpell                                   | `.cspell.json`, `.cspell-project-words.txt`, read by `eddy-lint-spell` |

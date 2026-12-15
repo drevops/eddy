@@ -2645,13 +2645,12 @@ function patch_package(string $package_dir, string $patch_file): string {
  * tool_config_files(), so they are not listed.
  */
 const TOOL_CONFIG_FILES = [
-  '.eslintignore',
-  '.eslintrc.json',
   '.npmrc',
   '.prettierignore',
   '.prettierrc.json',
   '.stylelintrc.js',
   '.twig-cs-fixer.php',
+  'eslint.config.mjs',
   'jest.config.js',
   'phpcs.xml',
   'phpstan.neon',
@@ -2851,7 +2850,7 @@ function render_tool_config(string $file, string $content, string $extension_typ
   // These lines list both directories, where no marker block fits.
   $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
   $both_dirs = [
-    'web/modules/custom web/themes/custom' => $dir,
+    'web/modules/custom/*/* web/themes/custom/*/*' => $dir . '/*/*',
     '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
     "['web/modules/custom', 'web/themes/custom']" => "['" . $dir . "']",
   ];

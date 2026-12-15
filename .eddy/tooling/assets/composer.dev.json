@@ -31,11 +31,6 @@
         }
     },
     "extra": {
-        "phpcodesniffer-search-depth": 10,
-        "drupal-scaffold": {
-            "file-mapping": {
-                "[web-root]/.eslintrc.json": false
-            }
-        }
+        "phpcodesniffer-search-depth": 10
     }
 }

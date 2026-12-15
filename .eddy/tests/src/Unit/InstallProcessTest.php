@@ -122,8 +122,7 @@ final class InstallProcessTest extends UnitTestCase {
     // The tooling supplies these files, so no project keeps them.
     $tooling_files = [
       '.cspell.json',
-      '.eslintignore',
-      '.eslintrc.json',
+      'eslint.config.mjs',
       '.npmrc',
       '.prettierignore',
       '.prettierrc.json',
@@ -470,7 +469,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     yield 'eslint' => [
       ['eslint'],
-      ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore'],
+      ['eslint.config.mjs', '.prettierrc.json', '.prettierignore'],
       [],
     ];
 
@@ -494,13 +493,13 @@ final class InstallProcessTest extends UnitTestCase {
 
     yield 'eslint and stylelint' => [
       ['eslint', 'stylelint'],
-      ['.eslintrc.json', '.stylelintrc.js'],
+      ['eslint.config.mjs', '.stylelintrc.js'],
       ['Running ESLint', 'NodeJS linters'],
     ];
 
     yield 'all npm tools' => [
       ['eslint', 'stylelint', 'cspell', 'jest'],
-      ['.eslintrc.json', '.stylelintrc.js', '.cspell.json', '.cspell-project-words.txt', 'jest.config.js', 'js/my_extension.test.js', 'package.json', 'package-lock.json'],
+      ['eslint.config.mjs', '.stylelintrc.js', '.cspell.json', '.cspell-project-words.txt', 'jest.config.js', 'js/my_extension.test.js', 'package.json', 'package-lock.json'],
       ['Running ESLint', 'NodeJS linters', 'npm run lint-spell', 'npm test', 'Setup Node.js', 'npm ci'],
     ];
 
@@ -1081,7 +1080,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'phpstan' => [['phpstan'], ['phpstan.neon']];
     yield 'rector' => [['rector'], ['rector.php']];
     yield 'twigcs' => [['twigcs'], ['.twig-cs-fixer.php']];
-    yield 'eslint' => [['eslint'], ['.eslintrc.json', '.eslintignore', '.prettierrc.json', '.prettierignore']];
+    yield 'eslint' => [['eslint'], ['eslint.config.mjs', '.prettierrc.json', '.prettierignore']];
     yield 'stylelint' => [['stylelint'], ['.stylelintrc.js']];
     yield 'cspell' => [['cspell'], ['.cspell.json', '.cspell-project-words.txt']];
     yield 'jest' => [['jest'], ['jest.config.js']];

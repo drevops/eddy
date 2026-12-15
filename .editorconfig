@@ -19,9 +19,6 @@ indent_size = 2
 #;> DEV_NPM
 #;< DEV_ESLINT
 
-[.eslintrc.json]
-indent_size = 2
-
 [.prettierrc.json]
 indent_size = 2
 #;> DEV_ESLINT

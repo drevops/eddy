@@ -1668,8 +1668,6 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', '.cspell.json');
   uncomment_line('.gitattributes', '.devcontainer');
   uncomment_line('.gitattributes', '.editorconfig');
-  uncomment_line('.gitattributes', '.eslintignore');
-  uncomment_line('.gitattributes', '.eslintrc.json');
   uncomment_line('.gitattributes', '.gitattributes');
   uncomment_line('.gitattributes', '.github');
   uncomment_line('.gitattributes', '.gitignore');
@@ -1682,6 +1680,7 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', 'Makefile');
   uncomment_line('.gitattributes', 'THREAT-MODEL.md');
   uncomment_line('.gitattributes', 'composer.dev.json');
+  uncomment_line('.gitattributes', 'eslint.config.mjs');
   uncomment_line('.gitattributes', 'jest.config.js');
   uncomment_line('.gitattributes', 'patches');
   uncomment_line('.gitattributes', 'package-lock.json');

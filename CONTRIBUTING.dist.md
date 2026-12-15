@@ -8,7 +8,7 @@ This guide is for developers working on this extension. Follow it to build a loc
    - PHP with SQLite support
    - Composer
 <!-- #;< DEV_NPM -->
-   - Node.js with npm, for the JavaScript tools that the build installs
+   - Node.js 22.22.2 or later with npm, for the JavaScript tools that the build installs
 <!-- #;> DEV_NPM -->
 <!-- #;< DEV_MAKEFILE -->
    - Make

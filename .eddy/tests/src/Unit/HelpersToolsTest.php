@@ -290,7 +290,7 @@ final class HelpersToolsTest extends UnitTestCase {
   public static function dataProviderRenderToolConfigDirectories(): \Iterator {
     yield 'jest directories of a module' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'module', "const dirs = ['web/modules/custom'];\n"];
     yield 'jest directories of a theme' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'theme', "const dirs = ['web/themes/custom'];\n"];
-    yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom web/themes/custom --ext .js"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom --ext .js"}}'];
+    yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom/*/*"}}'];
     yield 'stylelint directories of a module' => ['package.json', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\""}}', 'module', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\""}}'];
     yield 'npm manifest name' => ['package.json', '{"name": "@drupal/your_extension"}', 'module', '{"name": "@drupal/force_crystal"}'];
     yield 'npm manifest description' => ['package.json', '{"description": "Drupal module scaffold FE example used for template testing."}', 'module', '{"description": "Provides force_crystal functionality."}'];
@@ -306,7 +306,7 @@ final class HelpersToolsTest extends UnitTestCase {
    *   The file names.
    */
   protected static function toolConfigFiles(): array {
-    return ['.eslintignore', '.eslintrc.json', '.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'jest.config.js', 'phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'rector.php'];
+    return ['.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'eslint.config.mjs', 'jest.config.js', 'phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'rector.php'];
   }
 
   #[DataProvider('dataProviderCspellConfig')]
