@@ -253,7 +253,7 @@ The "Check tooling release" step of `eddy-release.yml` enforces the order on a t
 
 ## Dependency patches
 
-`eddy-assemble` patches a dependency of the site build when a release breaks the build, such as Robo 5.2.1-5.2.3 breaking Drush 13 on older Drupal 11 minors. Each patch lives at `.eddy/tooling/patches/<vendor>/<package>/<name>.patch`, with paths relative to the package root. `package_patches()` finds every patch by that layout, so `eddy-assemble` names none of them. `HelpersPackagePatchesTest` fails for a file elsewhere in `patches/`.
+`eddy-assemble` patches a dependency of the site build when a release breaks the build, such as `phpunit/php-file-iterator` filtering out every test file of a project below a hidden directory, such as `~/.local`. Each patch lives at `.eddy/tooling/patches/<vendor>/<package>/<name>.patch`, with paths relative to the package root. `package_patches()` finds every patch by that layout, so `eddy-assemble` names none of them. `HelpersPackagePatchesTest` fails for a file elsewhere in `patches/`.
 
 After the last Composer step, `patch_package()` dry-runs each patch against the installed package and applies it only when the dry run succeeds. `installed_package_dirs()` reads where Composer installed each package from `vendor/composer/installed.json`, so a patch reaches a Drupal module in `web/modules/contrib` as well as a package in `vendor/`. A release that already holds the fix, or lacks the patched code, stays as installed. So a patch can stay in the tooling after upstream releases the fix. Delete it in any later release.
 
