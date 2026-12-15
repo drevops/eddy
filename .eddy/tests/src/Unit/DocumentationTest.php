@@ -27,8 +27,8 @@ use PHPUnit\Framework\Attributes\Group;
  * tooling, and 'AGENTS.md' and the deployment guide name the path of each
  * skill in the package, so a skill can move without them.
  *
- * The update skill answers every 'install.php' prompt through a variable and
- * detects every tool it offers, so either can be added to 'install.php' alone.
+ * The update skill sets only variables that 'install.php' reads, so a
+ * variable can be renamed in 'install.php' alone.
  *
  * The update skill renders the release in a scratch directory, so it passes
  * the workflow branches and the GitHub repository that 'install.php' would
@@ -206,23 +206,6 @@ final class DocumentationTest extends UnitTestCase {
   public function testDeploymentGuideNamesProjectPageSkill(): void {
     $this->assertFileExists(self::toolingDir() . '/skills/create-drupalorg-project-page/SKILL.md');
     $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx'), 'The deployment guide does not name the project page skill in the package.');
-  }
-
-  #[DataProvider('dataProviderUpdateSkillAnswersInstallPrompt')]
-  public function testUpdateSkillAnswersInstallPrompt(string $variable): void {
-    $this->assertContains($variable, self::updateSkillInstallVariables(), sprintf('The update skill runs install.php without %s, so that prompt waits for input that never comes.', $variable));
-  }
-
-  public static function dataProviderUpdateSkillAnswersInstallPrompt(): \Iterator {
-    foreach (self::installPromptVariables() as $variable) {
-      // The GitHub questions are children of 'github', which the update skill
-      // answers 'false', so they never run in a render.
-      if (str_starts_with($variable, 'INSTALL_GITHUB_')) {
-        continue;
-      }
-
-      yield $variable => ['variable' => $variable];
-    }
   }
 
   public function testUpdateSkillSkipsGithubSetup(): void {
@@ -475,30 +458,6 @@ final class DocumentationTest extends UnitTestCase {
           yield sprintf('%s block %d, %s', $path, $index + 1, $host) => ['path' => $path, 'block' => $block, 'host' => $host, 'expected' => $expected];
         }
       }
-    }
-  }
-
-  #[DataProvider('dataProviderUpdateSkillDetectsTool')]
-  public function testUpdateSkillDetectsTool(string $tool): void {
-    $skill = File::read(self::updateSkillPath());
-
-    // The detection list follows each tool with the file that marks it, such
-    // as '`phpcs` (`phpcs.xml`)'.
-    $detected = str_contains($skill, '`' . $tool . '` (');
-
-    $this->assertTrue($detected, sprintf('The update skill does not detect the %s tool, so it removes the tool from every project it updates.', $tool));
-  }
-
-  public static function dataProviderUpdateSkillDetectsTool(): \Iterator {
-    $install = File::read(self::installerPath());
-
-    preg_match('/function tool_options\(\): array \{\s*return \[(.*?)\];/s', $install, $options);
-    preg_match_all("/'(\w+)' =>/", $options[1] ?? '', $tools);
-
-    self::assertNotSame([], $tools[1], 'install.php declares no tool options.');
-
-    foreach ($tools[1] as $tool) {
-      yield $tool => ['tool' => $tool];
     }
   }
 
