@@ -133,6 +133,16 @@ const GITHUB_REQUIRED_CHECK_WORKFLOWS = ['.github/workflows/test.yml', '.github/
 const GITHUB_RELEASE_ENVIRONMENT = 'release';
 
 /**
+ * The environment of the default branch and '.x' branch deployments.
+ */
+const GITHUB_CANARY_ENVIRONMENT = 'canary';
+
+/**
+ * The secrets that 'deploy.yml' reads from the deployment environments.
+ */
+const GITHUB_DEPLOY_SECRETS = ['DEPLOY_SSH_KEY', 'DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'];
+
+/**
  * The line that ends the report of a failed GitHub setup.
  */
 const GITHUB_RETRY = 'To retry, run the github command of the installer: https://eddy.drevops.com/installation#configure-an-existing-project';
@@ -2139,7 +2149,7 @@ function github_settings_options(): array {
     'labels' => 'Labels',
     'security' => 'Security settings',
     'immutable_releases' => 'Immutable releases',
-    'release_environment' => 'Release environment',
+    'release_environment' => 'Deployment environments',
     'tag_ruleset' => 'Tag ruleset',
     'branch_ruleset' => 'Default branch ruleset with required checks',
   ];
@@ -2157,7 +2167,7 @@ function github_settings_hints(): array {
     'labels' => '12 labels for pull request triage, such as AUTOMERGE and Needs review.',
     'security' => 'Secret scanning with push protection, Dependabot alerts, private vulnerability reporting and a read-only workflow token.',
     'immutable_releases' => 'Locks the tag and the assets of every published release.',
-    'release_environment' => 'Makes each version tag wait for your approval before it deploys.',
+    'release_environment' => "Creates release, which makes each version tag wait for your approval before it deploys, and canary for branch deployments. Pull requests can't read the deploy secrets in them.",
     'tag_ruleset' => 'Lets only the maintain and admin roles create, move or delete a tag.',
     'branch_ruleset' => 'Blocks deleting and force-pushing the default branch, and requires the CI checks of your workflows.',
   ];
@@ -2857,6 +2867,8 @@ function github_sections(\Closure $request, string $repository, array $state, ar
 
   if (isset($selected['release_environment'])) {
     $sections['Release environment'] = static fn(): string => github_apply_release_environment($request, $repository, $default_branch);
+    $sections['Canary environment'] = static fn(): string => github_apply_canary_environment($request, $repository, $default_branch);
+    $sections['Deploy secrets'] = static fn(): string => github_apply_deploy_secrets($request, $repository);
   }
 
   if (isset($selected['tag_ruleset'])) {
@@ -3328,10 +3340,8 @@ function github_apply_immutable_releases(\Closure $request, string $repository):
 /**
  * Create or update the environment that gates the deployment of a tag.
  *
- * The deployment runs on 'workflow_run', whose ref is always the default
- * branch, so the environment allows only that branch. It requires a review
- * from the token's user, unless it already names reviewers, and allows that
- * user to approve their own deployment.
+ * It requires a review from the token's user, unless it already names
+ * reviewers, and allows that user to approve their own deployment.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3344,38 +3354,124 @@ function github_apply_immutable_releases(\Closure $request, string $repository):
  *   What changed.
  */
 function github_apply_release_environment(\Closure $request, string $repository, string $default_branch): string {
-  $path = 'repos/' . $repository . '/environments/' . GITHUB_RELEASE_ENVIRONMENT;
+  $body = static function (?array $environment) use ($request): ?array {
+    $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
+
+    return github_release_environment_body($environment, (int) github_field($user, 'id'));
+  };
+
+  return github_apply_environment($request, $repository, GITHUB_RELEASE_ENVIRONMENT, $default_branch, $body, ' with a required review');
+}
+
+/**
+ * Create or update the environment of the branch deployments.
+ *
+ * It has no reviewers, and an existing one keeps its rules.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param string $default_branch
+ *   The default branch of the repository.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_canary_environment(\Closure $request, string $repository, string $default_branch): string {
+  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...));
+}
+
+/**
+ * Create or update a deployment environment that allows the default branch.
+ *
+ * The deployment runs on 'workflow_run', whose ref is always the default
+ * branch, so the environment allows only that branch. A pull request job runs
+ * on its merge ref, so it can't enter the environment or read its secrets.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param string $name
+ *   The environment.
+ * @param string $default_branch
+ *   The default branch of the repository.
+ * @param \Closure $body
+ *   Takes the environment, or NULL when it does not exist, and returns the
+ *   body of the PUT that brings it up to date, or NULL when it needs none.
+ * @param string $suffix
+ *   The text that ends the report of a change.
+ *
+ * @return string
+ *   What changed.
+ */
+function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = ''): string {
+  $path = 'repos/' . $repository . '/environments/' . $name;
   $response = $request('GET', $path);
   $environment = $response['status'] === 404 ? NULL : (array) github_expect($response, 'Actions: read');
+  $update = $body($environment);
 
-  $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
-  $body = github_release_environment_body($environment, (int) github_field($user, 'id'));
-
-  if ($body !== NULL) {
-    github_expect($request('PUT', $path, $body), 'Administration: write');
+  if ($update !== NULL) {
+    github_expect($request('PUT', $path, $update), 'Administration: write');
   }
 
-  $policies = github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies');
-  $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), $policies);
-  $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
+  // GitHub refuses a branch policy unless the environment uses custom ones.
+  $policy = ($update ?? $environment)['deployment_branch_policy'] ?? NULL;
+  $policy_added = FALSE;
+
+  if (($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
+    $policies = github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies');
+    $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), $policies);
+    $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
+  }
 
   if ($policy_added) {
-    $policy = ['name' => $default_branch, 'type' => 'branch'];
-    github_expect($request('POST', $path . '/deployment-branch-policies', $policy), 'Administration: write');
+    github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $default_branch, 'type' => 'branch']), 'Administration: write');
   }
 
   if ($environment === NULL) {
-    return sprintf('created %s for %s with a required review', GITHUB_RELEASE_ENVIRONMENT, $default_branch);
+    return sprintf('created %s for %s%s', $name, $default_branch, $suffix);
   }
 
-  return $body === NULL && !$policy_added ? 'unchanged' : sprintf('updated %s for %s with a required review', GITHUB_RELEASE_ENVIRONMENT, $default_branch);
+  return $update === NULL && !$policy_added ? 'unchanged' : sprintf('updated %s for %s%s', $name, $default_branch, $suffix);
+}
+
+/**
+ * Read the protection rules of an environment as the body of a PUT.
+ *
+ * A PUT replaces the protection rules, so a body that changes the branch
+ * policy carries the rules the environment already has.
+ *
+ * @param array|null $environment
+ *   The environment, as GitHub returns it, or NULL when it does not exist.
+ *
+ * @return array{wait_timer?: int, prevent_self_review?: bool, reviewers?: list<array{type: string, id: int}>}
+ *   The wait timer and the reviewers of the environment.
+ */
+function github_environment_rules(?array $environment): array {
+  $rules = [];
+
+  foreach ((array) ($environment['protection_rules'] ?? []) as $rule) {
+    if (($rule['type'] ?? '') === 'wait_timer') {
+      $rules['wait_timer'] = (int) $rule['wait_timer'];
+    }
+
+    if (($rule['type'] ?? '') === 'required_reviewers') {
+      $rules['prevent_self_review'] = ($rule['prevent_self_review'] ?? FALSE) === TRUE;
+      $rules['reviewers'] = [];
+
+      foreach ((array) ($rule['reviewers'] ?? []) as $reviewer) {
+        $rules['reviewers'][] = ['type' => (string) $reviewer['type'], 'id' => (int) $reviewer['reviewer']['id']];
+      }
+    }
+  }
+
+  return $rules;
 }
 
 /**
  * Build the body that brings the release environment up to date.
- *
- * A PUT replaces the protection rules, so the body carries the wait timer and
- * the reviewers the environment already has.
  *
  * @param array|null $environment
  *   The environment, as GitHub returns it, or NULL when it does not exist.
@@ -3387,22 +3483,8 @@ function github_apply_release_environment(\Closure $request, string $repository,
  */
 function github_release_environment_body(?array $environment, int $reviewer_id): ?array {
   $custom = ($environment['deployment_branch_policy']['custom_branch_policies'] ?? FALSE) === TRUE;
-  $body = ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE]];
-  $reviewers = [];
-
-  foreach ((array) ($environment['protection_rules'] ?? []) as $rule) {
-    if (($rule['type'] ?? '') === 'wait_timer') {
-      $body['wait_timer'] = (int) $rule['wait_timer'];
-    }
-
-    if (($rule['type'] ?? '') === 'required_reviewers') {
-      $body['prevent_self_review'] = ($rule['prevent_self_review'] ?? FALSE) === TRUE;
-
-      foreach ((array) ($rule['reviewers'] ?? []) as $reviewer) {
-        $reviewers[] = ['type' => (string) $reviewer['type'], 'id' => (int) $reviewer['reviewer']['id']];
-      }
-    }
-  }
+  $body = ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], ...github_environment_rules($environment)];
+  $reviewers = $body['reviewers'] ?? [];
 
   // GitHub lets administrators bypass the reviewers unless this is off.
   $bypass = ($environment['can_admins_bypass'] ?? TRUE) !== FALSE;
@@ -3416,6 +3498,104 @@ function github_release_environment_body(?array $environment, int $reviewer_id):
   $body['can_admins_bypass'] = FALSE;
 
   return $body;
+}
+
+/**
+ * Build the body that brings the canary environment up to date.
+ *
+ * GitHub creates a missing environment with no branch restriction on its
+ * first deployment, and any branch can then use it. Only that environment
+ * changes: one that restricts its branches stays as it is.
+ *
+ * @param array|null $environment
+ *   The environment, as GitHub returns it, or NULL when it does not exist.
+ *
+ * @return array|null
+ *   The body, or NULL when the environment needs no change.
+ */
+function github_canary_environment_body(?array $environment): ?array {
+  if (is_array($environment['deployment_branch_policy'] ?? NULL)) {
+    return NULL;
+  }
+
+  $body = ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], ...github_environment_rules($environment)];
+
+  if (is_bool($environment['can_admins_bypass'] ?? NULL)) {
+    $body['can_admins_bypass'] = $environment['can_admins_bypass'];
+  }
+
+  return $body;
+}
+
+/**
+ * Report where the deploy secrets live, and where they should.
+ *
+ * The installer can't write a secret value, so this reads only the names. A
+ * job reads a repository secret when its environment has none, so a pull
+ * request can read the repository copies.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ *
+ * @return string
+ *   What to change, or 'unchanged'.
+ */
+function github_apply_deploy_secrets(\Closure $request, string $repository): string {
+  $path = 'repos/' . $repository;
+  $environments = array_map(static fn(array $environment): string => github_field($environment, 'name'), github_list($request, $path . '/environments', 'Actions: read', 'environments'));
+  $names = [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT];
+
+  // A private repository has no environments without a paid plan.
+  if (array_diff($names, $environments) !== []) {
+    return sprintf('stay in the repository, which has no %s and %s environments', ...$names);
+  }
+
+  $in_repository = github_deploy_secret_names($request, $path . '/actions/secrets', 'Secrets: read');
+
+  if ($in_repository !== []) {
+    return sprintf('move %s into %s and %s, then delete them from the repository', join_list($in_repository), ...$names);
+  }
+
+  $missing = [];
+
+  foreach ($names as $name) {
+    $present = github_deploy_secret_names($request, $path . '/environments/' . $name . '/secrets', 'Environments: read');
+    $missing[$name] = array_values(array_diff(GITHUB_DEPLOY_SECRETS, $present));
+  }
+
+  if ($missing[GITHUB_RELEASE_ENVIRONMENT] === $missing[GITHUB_CANARY_ENVIRONMENT]) {
+    return $missing[GITHUB_RELEASE_ENVIRONMENT] === [] ? 'unchanged' : sprintf('add %s to %s and %s', join_list($missing[GITHUB_RELEASE_ENVIRONMENT]), ...$names);
+  }
+
+  $parts = [];
+
+  foreach (array_filter($missing) as $name => $secrets) {
+    $parts[] = sprintf('add %s to %s', join_list($secrets), $name);
+  }
+
+  return implode('; ', $parts);
+}
+
+/**
+ * List the deploy secrets in a list of secrets.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ * @param string $path
+ *   The path of the list of secrets.
+ * @param string $permission
+ *   The token permission the request needs.
+ *
+ * @return list<string>
+ *   The names of the deploy secrets in the list, in the order of
+ *   'GITHUB_DEPLOY_SECRETS'.
+ */
+function github_deploy_secret_names(\Closure $request, string $path, string $permission): array {
+  $names = array_map(static fn(array $secret): string => github_field($secret, 'name'), github_list($request, $path, $permission, 'secrets'));
+
+  return array_values(array_intersect(GITHUB_DEPLOY_SECRETS, $names));
 }
 
 /**

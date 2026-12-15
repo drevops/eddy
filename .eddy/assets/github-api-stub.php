@@ -53,6 +53,15 @@ $responses = [
   'PUT ' . $repository . '/environments/release' => [200, []],
   'GET ' . $repository . '/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
   'POST ' . $repository . '/environments/release/deployment-branch-policies' => [200, []],
+  'GET ' . $repository . '/environments/canary' => [404, ['message' => 'Not Found']],
+  'PUT ' . $repository . '/environments/canary' => [200, []],
+  'GET ' . $repository . '/environments/canary/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
+  'POST ' . $repository . '/environments/canary/deployment-branch-policies' => [200, []],
+  // The list after the writes would need state, so it holds both environments.
+  'GET ' . $repository . '/environments?per_page=100&page=1' => [200, ['total_count' => 2, 'environments' => [['name' => 'release'], ['name' => 'canary']]]],
+  'GET ' . $repository . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
+  'GET ' . $repository . '/environments/release/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
+  'GET ' . $repository . '/environments/canary/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
   'GET ' . $repository . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, []],
   'POST ' . $repository . '/rulesets' => [201, []],
 ];
