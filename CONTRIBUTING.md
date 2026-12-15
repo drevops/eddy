@@ -8,7 +8,7 @@ Thank you for your interest in improving Eddy. To report a bug or suggest a chan
 - [Tooling releases](https://eddy.drevops.com/contributing/tooling-releases) - publishing and releasing the `drevops/eddy-tooling` package.
 - [Documentation](https://eddy.drevops.com/contributing/documentation) - working on the docs and publishing them.
 
-The [development site](https://drevops-eddy-docs.netlify.app) serves the docs from `main`, so it shows changes ahead of the next release. [The development site and previews](https://eddy.drevops.com/contributing/documentation#the-development-site-and-previews) covers how the site and the pull request previews get deployed.
+The [development site](https://main--drevops-eddy-docs.netlify.app) serves the docs from `main`, so it shows changes ahead of the next release. [The development site and previews](https://eddy.drevops.com/contributing/documentation#the-development-site-and-previews) covers how the site and the pull request previews get deployed.
 
 Their source lives in [`.eddy/docs/content/contributing/`](.eddy/docs/content/contributing), and [`.eddy/CLAUDE.md`](.eddy/CLAUDE.md) is the full maintenance reference. To cut a release, follow [`RELEASING.md`](RELEASING.md).
 

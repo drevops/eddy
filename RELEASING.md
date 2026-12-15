@@ -24,7 +24,7 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
 
  eddy-deploy-site.yml
  "Eddy - Deploy site"              eddy-deploy-site-dev ..................... Deploy dev site
-                                     ──> drevops-eddy-docs.netlify.app: site + /install of this commit
+                                     ──> main--drevops-eddy-docs.netlify.app: site + /install of this commit
                                      (a pull request gets a preview from the same job)
 
  eddy-publish-devcontainer.yml
