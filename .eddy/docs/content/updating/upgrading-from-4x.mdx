@@ -228,7 +228,7 @@ A project created before 4.13.0 never had the class. If yours has FunctionalJava
 
 ### Drupal 12
 
-5.x can test your extension on Drupal 12 next to Drupal 11. It's opt-in: the upgrade keeps the Drupal majors your CI tests today. To add Drupal 12, select `12` when `install.php` asks for the Drupal versions, or ask for it when you run the update skill, such as `/update-consumer-eddy add Drupal 12`. After you're on 5.x, the skill can add it later the same way, even when there's no newer release to update to.
+5.x can test your extension on Drupal 12 next to Drupal 11. It's opt-in: the upgrade keeps the Drupal 11 jobs your CI runs today, and removes any Drupal 10 jobs (see [Before you start](#before-you-start)). To add Drupal 12, select `12` when `install.php` asks for the Drupal versions, or ask for it when you run the update skill, such as `/update-consumer-eddy add Drupal 12`. After you're on 5.x, the skill can add it later the same way, even when there's no newer release to update to.
 
 Drupal 12 brings 5 CI jobs and a README badge, plus a PHP 8.5 badge if you don't test Drupal 11. [Branch protection](../continuous-integration/branch-protection.mdx) lists the jobs. Drupal 12 also needs 3 changes in your own code, which no template merge makes. When you add Drupal 12 with the update skill, the skill makes them after its template merge. Review them in the pull request, where each is a commit of its own. Otherwise, make them yourself:
 
