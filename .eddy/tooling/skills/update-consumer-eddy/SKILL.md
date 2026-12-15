@@ -1,12 +1,12 @@
 ---
 name: update-consumer-eddy
-description: Update a Drupal extension project to the latest version of Eddy
+description: Use when the user asks to update the scaffold or update Eddy in a Drupal extension project, or to add or drop a Drupal major, the dev container or the agent files of such a project
 user-invocable: true
 ---
 
 # Update Eddy
 
-Render the new release with the installer, copy it over the project, then resolve each change. Run every command from the project root, 1 command per call.
+Render the new release with the installer, copy it over the project, then resolve each change. Run every command from the project root, apart from the ones that steps 2 and 4 run in the scratch directory. Run 1 command per call.
 
 What this skill does:
 
@@ -15,8 +15,8 @@ What this skill does:
 3. **Answer every question** - find each answer in the project itself.
 4. **Render and copy** - run the installer in a scratch directory, copy the result over the project, put the extension's own code back.
 5. **Resolve each change** - go through `git diff`, put back what the project changed, remove what the release dropped.
-6. **Post-update tasks** - do what the release notes ask of a project that updates.
-7. **Tooling, build, lint, test** - refresh the tooling version, then build and check everything passes.
+6. **Tooling and post-update tasks** - refresh the tooling version, then do what the release notes ask of a project that updates.
+7. **Build, lint, test** - build and check everything passes.
 8. **Commit** - commit the update, then open a pull request or leave it to the user.
 
 ## 1. Prepare
@@ -38,6 +38,7 @@ Scaffold commit = the newest "Updated scaffold to <installed version>." commit, 
 ```bash
 rm -rf .artifacts/tmp/eddy-update
 mkdir -p .artifacts/tmp/eddy-update/new
+printf '*\n' > .artifacts/tmp/eddy-update/.gitignore                                  # keeps the scratch directory out of git
 cd .artifacts/tmp/eddy-update/new
 curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/install.php      # named version: .../releases/download/<version>/install.php
 curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS       # named version: .../releases/download/<version>/SHA256SUMS
@@ -86,14 +87,14 @@ In `.artifacts/tmp/eddy-update/new`, run the installer with every variable from 
 INSTALL_<VARIABLE>='<answer>' INSTALL_<VARIABLE>='<answer>' ... php install.php
 ```
 
-Then:
+Then, listing in `<own_paths>` only the paths the project has: `src`, `tests`, `config`, `templates`, `components`, `css`, `js`, `composer.json`, `logo.png` and `<machine_name>.*`:
 
 ```bash
 cd ../../../..
 git checkout -b feature/update-eddy-<version>
-cp -R .artifacts/tmp/eddy-update/new/. .                     # the release's files replace the project's
-git checkout HEAD -- src tests config css js composer.json logo.png <machine_name>.*   # put the extension's own code back (list only paths it has)
-git clean -fd -- src tests config css js                     # drop example files the project doesn't have
+cp -R .artifacts/tmp/eddy-update/new/. .     # the release's files replace the project's
+git checkout HEAD -- <own_paths>             # put the extension's own code back
+git clean -fd -- <own_paths>                 # drop example files the project doesn't have
 ```
 
 ## 5. Resolve each change
@@ -102,30 +103,37 @@ git clean -fd -- src tests config css js                     # drop example file
 git status --porcelain
 git diff --stat
 git diff <scaffold_commit> HEAD -- <file>    # what the project itself changed in <file>: put it back
+git ls-tree -r --name-only <scaffold_commit> # the files the scaffold gave the project
 ```
 
 - A line the project added or changed since the scaffold commit: put it back into the release's copy.
 - A line that came with the scaffold commit: the release's copy wins.
 - Version pins (npm ranges, action and image digests): keep the newer one.
 - `scripts/eddy-tooling`: the release's copy, always.
-- A template file the release no longer ships (tracked, not in the render): `git rm` it, unless the project added it.
+- A file the scaffold commit has, that isn't the extension's own code and isn't in `.artifacts/tmp/eddy-update/new`: the release dropped it, so `git rm` it.
 - `package-lock.json`, when the project keeps its own `package.json`: `git checkout HEAD -- package-lock.json`, then `npm install --package-lock-only`.
 - Docs that name example files the project doesn't have, such as `<MachineName>FunctionalJavascriptTestBase`: point them at the project's own, or remove them.
 
-## 6. Post-update tasks
+## 6. Tooling and post-update tasks
 
-The release notes list the tasks a project needs when it updates to that release. Read the notes of the new release, and of each release since the installed version when you know it, then do what they ask:
-
-```bash
-curl -fsSL https://api.github.com/repos/drevops/eddy/releases/tags/<version>    # the "body" field holds the notes
-```
-
-## 7. Tooling, build, lint, test
+The tasks can call the tooling's commands, so install it first:
 
 ```bash
 rm -f scripts/.eddy-tooling-version
 php scripts/eddy-tooling       # must print "Recorded ~X.Y.Z in scripts/.eddy-tooling-version."
-ahoy build                     # or make build
+```
+
+The release notes list the tasks a project needs when it updates to that release. Read the notes of the new release and of each release after the installed version, then do what they ask:
+
+```bash
+curl -fsSL https://api.github.com/repos/drevops/eddy/releases                   # every release, newest first: the "tag_name" fields
+curl -fsSL https://api.github.com/repos/drevops/eddy/releases/tags/<version>    # the "body" field holds the notes
+```
+
+## 7. Build, lint, test
+
+```bash
+ahoy build                     # or make build, or the commands CONTRIBUTING.md lists
 ahoy lint                      # or make lint
 ahoy test                      # or make test
 ```
