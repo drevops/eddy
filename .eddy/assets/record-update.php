@@ -150,7 +150,7 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
   $condensed_file = $casts_dir . '/update.condensed.cast';
   $replacements = [
     'text' => replacements((string) getenv('HOME'), $workspace_dir, read_account((string) getenv('HOME'))),
-    'patterns' => replacement_patterns($workspace_dir),
+    'patterns' => replacement_patterns((string) getenv('HOME'), $workspace_dir),
   ];
   file_put_contents($replacements_file, json_encode($replacements, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
 
@@ -572,12 +572,15 @@ function read_account(string $home): array {
  *   Replacements keyed by the text to replace, longest first.
  */
 function replacements(string $home, string $workspace_dir, array $account): array {
-  $replacements = [$workspace_dir => '/home/user'];
+  // Claude Code names its directories for a project after the project's
+  // path, with every other character than a letter or a digit as '-'.
+  $replacements = [
+    $workspace_dir => '/home/user',
+    preg_replace('/[^A-Za-z0-9]/', '-', dirname($workspace_dir)) . '-' => '-home-user-',
+  ];
 
   if (strlen($home) > 1) {
     $replacements[$home] = '/home/user';
-    // Claude Code names its directories for a project after the project's
-    // path, with every other character than a letter or a digit as '-'.
     $replacements[(string) preg_replace('/[^A-Za-z0-9]/', '-', $home)] = '-home-user';
 
     if (str_starts_with($workspace_dir, $home . '/')) {
@@ -606,17 +609,30 @@ function replacements(string $home, string $workspace_dir, array $account): arra
  * Get the patterns that keep the workspace path out of the SVG.
  *
  * Claude Code shortens a long path in its welcome banner, such as
- * '~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension', so the literal
- * replacements miss it.
+ * '~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension', and cuts a long
+ * command short with '…', so the literal replacements miss both. The patterns
+ * apply after the literal replacements, which turn the home directory into
+ * '/home/user'.
  *
+ * @param string $home
+ *   The home directory.
  * @param string $workspace_dir
  *   Path to the workspace directory.
  *
  * @return array<string, string>
  *   JavaScript regular expressions, keyed by pattern, to their replacements.
  */
-function replacement_patterns(string $workspace_dir): array {
-  return ['[~/]\S*/' . preg_quote(basename($workspace_dir), '/') => '~'];
+function replacement_patterns(string $home, string $workspace_dir): array {
+  $parent = dirname($workspace_dir);
+
+  if (strlen($home) > 1 && str_starts_with($parent, $home . '/')) {
+    $parent = '/home/user' . substr($parent, strlen($home));
+  }
+
+  return [
+    '[~/]\S*/' . preg_quote(basename($workspace_dir)) => '~',
+    preg_quote($parent) . '/\S*…' => '/home/user/…',
+  ];
 }
 
 /**

@@ -87,9 +87,16 @@ final class RecordUpdateMainTest extends UnitTestCase {
     $this->assertFileExists($this->castsDir . '/update.cast');
     $this->assertFileExists($this->assetsDir . '/update.svg');
     $home = self::$sut . '/home';
+    $parent = dirname($this->workspaceDir);
     $this->assertSame([
-      'text' => [$this->workspaceDir => '/home/user', (string) preg_replace('/[^A-Za-z0-9]/', '-', $home) => '-home-user', $home => '/home/user', 'me@example.org' => 'you@example.com'],
-      'patterns' => ['[~/]\S*/eddy\-update\-demo' => '~'],
+      'text' => [
+        $this->workspaceDir => '/home/user',
+        preg_replace('/[^A-Za-z0-9]/', '-', $parent) . '-' => '-home-user-',
+        (string) preg_replace('/[^A-Za-z0-9]/', '-', $home) => '-home-user',
+        $home => '/home/user',
+        'me@example.org' => 'you@example.com',
+      ],
+      'patterns' => ['[~/]\S*/eddy\-update\-demo' => '~', preg_quote($parent) . '/\S*…' => '/home/user/…'],
     ], $this->replacements());
     $this->assertStringNotContainsString($project, $output);
   }

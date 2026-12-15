@@ -74,7 +74,12 @@ const MACHINE_STATUS = [/ · ← \d+ agents?/g];
  *
  * A tool call starts with the tool's name and an opening parenthesis.
  */
-const MESSAGE_LINE = /^⏺ (?![A-Z]\w*\()/;
+const MESSAGE_LINE = /^⏺ (?![A-Z]\w*\(|Running\b)/;
+
+/**
+ * The elapsed time at the end of a line, such as ' · 1m 3s'.
+ */
+const TIMER_SUFFIX = / · (?:\d+h )?(?:\d+m )?\d+s$/;
 
 /**
  * Shortest rendered time of a screen that shows a new message (seconds).
@@ -124,7 +129,7 @@ function lineText(chars) {
  *   The text to compare screens by.
  */
 function stableText(text) {
-  let stable = text.replace(VOLATILE_PATTERNS[0], '(…)').replace(VOLATILE_PATTERNS[1], '* ');
+  let stable = text.replace(VOLATILE_PATTERNS[0], '(…)').replace(VOLATILE_PATTERNS[1], '* ').replace(TIMER_SUFFIX, '');
 
   if (/esc to interrupt|…/.test(stable)) {
     stable = stable.replace(VOLATILE_PATTERNS[2], '#');
@@ -204,7 +209,7 @@ function replaceInLine(chars, replacements) {
 
   // The status line shows '/rc' while Remote Control is on, which is a
   // setting of the recording machine.
-  const found = text.search(/ \/rc\b/);
+  const found = text.search(/(?: ·)? \/rc\b/);
   const marker = found === -1 ? -1 : Array.from(text.slice(0, found)).length;
 
   if (marker !== -1) {
@@ -383,9 +388,12 @@ function condense(input, replacements) {
   kept.forEach((frame, index) => {
     events.push(JSON.stringify([parseFloat(at.toFixed(3)), 'o', drawScreen(frame.lines)]));
 
+    // The bullet of a line blinks while its step runs, so lines compare
+    // without it.
     const texts = frame.lines.map(lineText);
-    const hasNewMessage = texts.some((text) => MESSAGE_LINE.test(text) && !text.includes('(ctrl+o to expand)') && !shown.has(text));
-    shown = new Set(texts);
+    const bare = (text) => text.replace(/^[⏺\s]+/, '').replace(TIMER_SUFFIX, '');
+    const hasNewMessage = texts.some((text) => MESSAGE_LINE.test(text) && !text.includes('(ctrl+o to expand)') && !shown.has(bare(text)));
+    shown = new Set(texts.map(bare));
 
     const next = kept[index + 1];
     const held = next ? next.time - frame.time : 0;

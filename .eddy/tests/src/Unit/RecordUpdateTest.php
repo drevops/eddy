@@ -185,6 +185,7 @@ final class RecordUpdateTest extends UnitTestCase {
       [
         '/Users/me/www/eddy/.artifacts/tmp/eddy-update-demo' => '/home/user',
         '~/www/eddy/.artifacts/tmp/eddy-update-demo' => '~',
+        '-Users-me-www-eddy--artifacts-tmp-' => '-home-user-',
         'me@example.org' => 'you@example.com',
         '-Users-me' => '-home-user',
         '/Users/me' => '/home/user',
@@ -196,21 +197,52 @@ final class RecordUpdateTest extends UnitTestCase {
       '/Users/me',
       '/srv/eddy-update-demo',
       [],
-      ['/srv/eddy-update-demo' => '/home/user', '-Users-me' => '-home-user', '/Users/me' => '/home/user'],
+      ['/srv/eddy-update-demo' => '/home/user', '-Users-me' => '-home-user', '/Users/me' => '/home/user', '-srv-' => '-home-user-'],
     ];
     yield 'root home' => [
       '/',
       '/srv/eddy-update-demo',
       ['emailAddress' => 'root@example.org'],
-      ['/srv/eddy-update-demo' => '/home/user', 'root@example.org' => 'you@example.com'],
+      ['/srv/eddy-update-demo' => '/home/user', 'root@example.org' => 'you@example.com', '-srv-' => '-home-user-'],
     ];
   }
 
-  public function testReplacementPatterns(): void {
-    $patterns = replacement_patterns('/Users/me/eddy/.artifacts/tmp/eddy-update-demo');
+  /**
+   * @param array<string, string> $expected
+   *   The patterns expected.
+   */
+  #[DataProvider('dataProviderReplacementPatterns')]
+  public function testReplacementPatterns(string $home, array $expected, string $shown, string $expected_shown): void {
+    $patterns = replacement_patterns($home, '/Users/me/eddy/.artifacts/tmp/eddy-update-demo');
 
-    $this->assertSame(['[~/]\S*/eddy\-update\-demo' => '~'], $patterns);
-    $this->assertSame('cd ~/your_extension', preg_replace('#' . array_key_first($patterns) . '#', '~', 'cd ~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension'));
+    $this->assertSame($expected, $patterns);
+
+    foreach ($patterns as $pattern => $replacement) {
+      $shown = (string) preg_replace('#' . $pattern . '#u', $replacement, $shown);
+    }
+
+    $this->assertSame($expected_shown, $shown);
+  }
+
+  public static function dataProviderReplacementPatterns(): \Iterator {
+    yield 'banner path' => [
+      '/Users/me',
+      ['[~/]\S*/eddy\-update\-demo' => '~', '/home/user/eddy/\.artifacts/tmp/\S*…' => '/home/user/…'],
+      'cd ~/…/eddy/.artifacts/tmp/eddy-update-demo/your_extension',
+      'cd ~/your_extension',
+    ];
+    yield 'command cut short' => [
+      '/Users/me',
+      ['[~/]\S*/eddy\-update\-demo' => '~', '/home/user/eddy/\.artifacts/tmp/\S*…' => '/home/user/…'],
+      'cd /home/user/eddy/.artifacts/tmp/ed… && git status',
+      'cd /home/user/… && git status',
+    ];
+    yield 'workspace outside the home' => [
+      '/home/other',
+      ['[~/]\S*/eddy\-update\-demo' => '~', '/Users/me/eddy/\.artifacts/tmp/\S*…' => '/home/user/…'],
+      'cd /Users/me/eddy/.artifacts/tmp/eddy-up…',
+      'cd /home/user/…',
+    ];
   }
 
   /**
