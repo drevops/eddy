@@ -6,7 +6,7 @@ user-invocable: true
 
 # Update Eddy
 
-Render the new release with the installer in a scratch directory, copy it over the project, then go through every changed file and decide, line by line, what to keep. Run 1 command per call. Every `cd` takes an absolute path, so a shell that starts each call in another directory still runs each command where it belongs.
+Render the new release with the installer in a scratch directory, copy it over the project, then go through every changed file and decide, line by line, what to keep. Commands run from the project root. A command that needs the scratch directory changes into it on the same line, because a shell can start each call in the project root again.
 
 What this skill does:
 
@@ -36,10 +36,9 @@ git pull
 rm -rf <project_root>/.artifacts/tmp/eddy-update
 mkdir -p <project_root>/.artifacts/tmp/eddy-update/new
 printf '*\n' > <project_root>/.artifacts/tmp/eddy-update/.gitignore                   # keeps the scratch directory out of git
-cd <project_root>/.artifacts/tmp/eddy-update/new
-curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/install.php      # named version: .../releases/download/<version>/install.php
-curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS       # named version: .../releases/download/<version>/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS    # must print "install.php: OK" (macOS: shasum -a 256 --ignore-missing -c SHA256SUMS)
+curl -fsSL --output-dir <project_root>/.artifacts/tmp/eddy-update/new -O https://github.com/drevops/eddy/releases/latest/download/install.php   # named version: .../releases/download/<version>/install.php
+curl -fsSL --output-dir <project_root>/.artifacts/tmp/eddy-update/new -O https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS    # named version: .../releases/download/<version>/SHA256SUMS
+cd <project_root>/.artifacts/tmp/eddy-update/new && sha256sum --ignore-missing -c SHA256SUMS   # must print "install.php: OK" (macOS: shasum -a 256 --ignore-missing -c SHA256SUMS)
 ```
 
 Verify `install.php` before anything runs it. Any failed check: stop.
@@ -47,9 +46,9 @@ Verify `install.php` before anything runs it. Any failed check: stop.
 **With `gpg`** - the release signs `SHA256SUMS` with the Eddy key, fetched from keys.openpgp.org by its fingerprint:
 
 ```bash
-curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS.asc   # named version: .../releases/download/<version>/SHA256SUMS.asc
+curl -fsSL --output-dir <project_root>/.artifacts/tmp/eddy-update/new -O https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS.asc   # named version: .../releases/download/<version>/SHA256SUMS.asc
 gpg --keyserver hkps://keys.openpgp.org --recv-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E
-gpg --verify SHA256SUMS.asc SHA256SUMS      # must be a good signature from 7B8D 3C97 93E0 FF52 EAAB FEC8 E532 2FD0 EC15 511E
+cd <project_root>/.artifacts/tmp/eddy-update/new && gpg --verify SHA256SUMS.asc SHA256SUMS   # must be a good signature from 7B8D 3C97 93E0 FF52 EAAB FEC8 E532 2FD0 EC15 511E
 ```
 
 **Without `gpg`** - the checksum alone proves only that the download is complete and matches the release: `install.php` and `SHA256SUMS` come from the same place, so it can't catch a tampered release. Tell the user so, and run the installer only when they agree.
@@ -57,17 +56,18 @@ gpg --verify SHA256SUMS.asc SHA256SUMS      # must be a good signature from 7B8D
 Then read the release and the questions:
 
 ```bash
-php install.php --version    # the release to update to
-php install.php --help       # the questions: 1 INSTALL_* variable each
+php <project_root>/.artifacts/tmp/eddy-update/new/install.php --version   # the release to update to
+php <project_root>/.artifacts/tmp/eddy-update/new/install.php --help      # the questions: 1 INSTALL_* variable each
+cd <project_root>
 ```
 
 ## 3. Answer every question
 
-The questions are the variables in the "Environment variables (to pre-fill prompts)" section of `--help`. Skip the questions of the GitHub repository setup, which `INSTALL_GITHUB=false` turns off. Leave the variables of the other sections unset, apart from `INSTALL_BRANCHES` below.
+The questions are the variables in the "Environment variables (to pre-fill prompts)" section of `--help`. Skip the `INSTALL_GITHUB_*` questions of the GitHub repository setup, which `INSTALL_GITHUB=false` turns off, apart from `INSTALL_GITHUB_REPOSITORY` below. Leave the variables of the other sections unset, apart from `INSTALL_BRANCHES` below.
 
 For each question, find the project's answer in the project itself: the `.info.yml` file, `.github/workflows/`, `.gitattributes`, the config files in the root, `CONTRIBUTING.md`, `AGENTS.md`. Map it onto the values `--help` accepts, such as a CI matrix entry `11.1.0` or `11@beta` meaning Drupal `11`. Apply what the user asked to add or drop.
 
-- A choice the project shows no sign of, such as a tool added in a later release: take the default that `--help` names, and tell the user.
+- A choice the project shows no sign of, such as a tool added in a later release: take the default that `--help` names, and tell the user. For `INSTALL_TOOLS`, a tool kept by default goes in the list.
 
 Always set:
 
@@ -80,10 +80,10 @@ Always set:
 
 ## 4. Render and copy over the project
 
-In `<project_root>/.artifacts/tmp/eddy-update/new`, run the installer with every variable from step 3. Build the command from the answers - this is its shape, not a command to copy:
+Run the installer in the scratch directory with every variable from step 3. Build the command from the answers - this is its shape, not a command to copy:
 
 ```text
-INSTALL_<VARIABLE>='<answer>' INSTALL_<VARIABLE>='<answer>' ... php install.php
+cd <project_root>/.artifacts/tmp/eddy-update/new && INSTALL_<VARIABLE>='<answer>' INSTALL_<VARIABLE>='<answer>' ... php install.php
 ```
 
 Then:
@@ -106,11 +106,12 @@ git log -p -- <file>                         # why the project changed a line
 
 The release's copy of each file stays in `.artifacts/tmp/eddy-update/new` while you work.
 
-- The extension's own code, such as `src/`, `tests/` and `<machine_name>.*`: keep the project's copy with `git checkout HEAD -- <file>`, unless the release fixes something the project's copy still has.
+- The extension's own code, such as `src/`, `tests/` and `<machine_name>.*`: keep the project's lines, and take only the release's fixes. With no fix to take, `git checkout HEAD -- <file>`.
 - A new file that is example code the project doesn't use: delete it.
 - `scripts/eddy-tooling`: the release's copy, always.
 - Version pins (npm ranges, action and image digests): keep the newer one.
-- A tracked file that the render doesn't have: the release may have dropped it. Check `git log -- <file>`, then `git rm` it or keep it.
+- A tracked file that the render doesn't have: the release dropped it, or moved it into the tooling. `git rm` it. When `git log -p -- <file>` shows the project's own lines in it, and the tooling now supplies it, run `ahoy eject <file>` or `make eject <file>` after step 6 installs the tooling, and put those lines back.
+- New placeholder text in a file the project has filled in, such as a README section: keep it, and tell the user to fill it in or remove it.
 
 ## 6. Tooling and post-update tasks
 
@@ -121,7 +122,7 @@ rm -f scripts/.eddy-tooling-version
 php scripts/eddy-tooling       # must print "Recorded ~X.Y.Z in scripts/.eddy-tooling-version."
 ```
 
-The release notes list the tasks a project needs when it updates to that release. The installer writes the notes of its release to `.artifacts/eddy-release-notes.md`, which the copy in step 4 brought into the project. A project that skipped releases also needs their notes:
+The release notes list the tasks a project needs when it updates to that release. The installer writes the notes of its release to `.artifacts/eddy-release-notes.md`, which the copy in step 4 brought into the project. A project that skipped releases also needs their notes. `git log -i --grep=scaffold --oneline` shows the last update:
 
 ```bash
 cat .artifacts/eddy-release-notes.md                                            # missing for an installer that doesn't write it: use the next commands
@@ -141,7 +142,6 @@ ahoy test                      # or make test
 ```
 
 - Fix what lint and tests report in the extension's code.
-- Bring a removed config back only when the code can't absorb the change: `ahoy eject <file>` or `make eject <file>`, then reapply only that change.
 
 ## 8. Commit and open the PR
 
