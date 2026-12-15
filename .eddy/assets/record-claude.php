@@ -147,6 +147,13 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
 
     if (!$options['render']) {
       $from = $name === 'update' ? $options['from'] ?? release_versions(fetch_releases())['from'] : NULL;
+
+      // The replacements of an earlier recording miss the account of a new
+      // one, so a failed recording leaves none to render with.
+      if (is_file($replacements_file)) {
+        unlink($replacements_file);
+      }
+
       record_job($name, $from, $workspace_dir, $cast_file, $assets_dir);
 
       // The replacements are kept with the recording, so a later render hides

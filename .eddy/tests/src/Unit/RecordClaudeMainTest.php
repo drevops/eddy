@@ -138,6 +138,7 @@ final class RecordClaudeMainTest extends UnitTestCase {
   public function testMainFailsWhenTheSessionFallsShort(string $job, bool $is_installed, string $last_commit, string $expected_message, array $expected_last_steps): void {
     $this->isInstalled = $is_installed;
     $this->lastCommit = $last_commit;
+    File::dump($this->castsDir . '/' . $job . '.replacements.json', '{"text": {"earlier@example.org": "you@example.com"}}');
     $this->mockCommands();
 
     try {
@@ -150,6 +151,7 @@ final class RecordClaudeMainTest extends UnitTestCase {
 
     $this->assertSame($expected_last_steps, array_slice($this->steps, -count($expected_last_steps)));
     $this->assertDirectoryExists($this->workspaceDir($job), 'A failed recording keeps its workspace.');
+    $this->assertFileDoesNotExist($this->castsDir . '/' . $job . '.replacements.json', 'A failed recording leaves no replacements to render it with.');
   }
 
   public static function dataProviderMainFailsWhenTheSessionFallsShort(): \Iterator {
