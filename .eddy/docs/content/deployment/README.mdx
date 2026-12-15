@@ -56,7 +56,7 @@ To confirm that a tag reached the destination, run `git ls-remote --tags <remote
 
 ## Approve a release
 
-A version tag deploys through the `release` environment, so its `Deploy` job waits until a required reviewer of that environment approves it. A push to the default branch or to a branch whose name ends in `.x` and holds no `-`, such as `1.x`, deploys without an approval. Any other branch in the `push` filter, such as `develop`, waits for an approval too.
+A version tag deploys through the `release` environment, so its `Deploy` job waits until a required reviewer of that environment approves it. A push to the default branch or to a branch whose name ends in `.x` and holds no `-`, such as `1.x`, deploys through the `canary` environment, which has no reviewers. Any other branch in the `push` filter, such as `develop`, waits for an approval too.
 
 A tag's `Deploy` job waits for the approval even while deployment is off. After the approval, a job without the `DEPLOY_REMOTE` secret reports that deployment isn't configured and passes. With `DEPLOY_REMOTE` set, the job installs the SSH key and stops before the push until `DEPLOY_PROCEED` is `1`. The job reads the `DEPLOY_PROCEED` variable, and the secret of the same name while no variable is set, as [Move `DEPLOY_PROCEED` to a variable](#move-deploy_proceed-to-a-variable) describes.
 
@@ -106,7 +106,7 @@ When a host replaces its key, pushes to it fail until the trusted keys change:
 
 ## Turn on deployment
 
-CI pushes with an SSH key and needs 4 repository secrets and the `DEPLOY_PROCEED` repository variable. Follow [Set up deployment](setup.mdx) to create the key, the secrets and the variable. CI also reads the optional `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` variables.
+CI pushes with an SSH key and needs 4 secrets in the `release` and `canary` environments and the `DEPLOY_PROCEED` repository variable. Follow [Set up deployment](setup.mdx) to create the key, the secrets and the variable. CI also reads the optional `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` variables.
 
 The `Deploy` workflow checks its settings in this order:
 
@@ -115,6 +115,27 @@ The `Deploy` workflow checks its settings in this order:
 3. Without the `DEPLOY_PROCEED` variable set to `1`, it stops before the push and passes, so you can test the earlier steps first. It prints "Skip deployment because DEPLOY_PROCEED is not set to 1."
 
 With the 4 secrets and the variable set, the workflow pushes.
+
+### Move the deploy secrets into environments
+
+The `release` and `canary` environments allow only the default branch, so a pull request job can't enter them or read their secrets. Any job can read a repository secret, so a pull request that changes a workflow can read a repository copy of `DEPLOY_SSH_KEY`. A job reads the repository secret when its environment has none, so a project that keeps the secrets in the repository still deploys, without that protection.
+
+To move the secrets:
+
+1. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and its `Deploy secrets` line names the secrets left in the repository.
+2. Set each of `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` in both environments, then delete the repository copy:
+
+   ```bash
+   gh secret set DEPLOY_REMOTE --env release --body "git@git.drupal.org:project/myextension.git"
+   gh secret set DEPLOY_REMOTE --env canary --body "git@git.drupal.org:project/myextension.git"
+   gh secret delete DEPLOY_REMOTE
+   ```
+
+   For `DEPLOY_SSH_KEY`, read the key file with `< ~/.ssh/id_rsa_myextension` in place of `--body`.
+
+3. Confirm that the next `Deploy` run of the default branch pushes, and that `gh secret list` lists no `DEPLOY_*` secret.
+
+`DEPLOY_PROCEED`, `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` stay repository variables. A private repository without a GitHub plan that offers environments keeps the secrets in the repository.
 
 ### Move `DEPLOY_PROCEED` to a variable
 

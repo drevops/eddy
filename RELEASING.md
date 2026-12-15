@@ -107,6 +107,7 @@ Make sure you have the following:
 - The signing key in the `installer-signing` environment, as [Store the signing key](#store-the-signing-key) describes.
 - The `DrevOps Eddy Publisher` App key in the `tooling-mirror-main`, `tooling-mirror-branch` and `tooling-release` environments, as [Set up the release](https://eddy.drevops.com/contributing/tooling-releases#set-up-the-release) describes.
 - The `devcontainer-release` environment, with the settings that [Environments](#environments) lists.
+- The deploy secrets in the `release` and `canary` environments, with the settings that [Environments](#environments) lists, and no `DEPLOY_*` repository secret.
 
 ## Release Eddy
 
@@ -310,6 +311,8 @@ Each job that holds a credential runs in an environment, in **Settings > Environ
 | `tooling-mirror-branch` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `*eddy-tooling*`, `**/*eddy-tooling*` and `**/*eddy-tooling*/**` branch patterns |
 | `tooling-release` | `EDDY_PUBLISHER_APP_CLIENT_ID`, `EDDY_PUBLISHER_APP_PRIVATE_KEY` | You | The `main` branch |
 | `devcontainer-release` | None | You | The `main` branch |
+| `release` | `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME`, `DEPLOY_USER_EMAIL` | You, with administrator bypass off | The `main` branch |
+| `canary` | `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME`, `DEPLOY_USER_EMAIL` | None | The `main` branch |
 | `github-pages` | None | None | Tags of the **Tag** ref type, and the `main` branch |
 
 ## Repository settings
