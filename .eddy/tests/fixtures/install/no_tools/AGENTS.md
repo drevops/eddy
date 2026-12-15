@@ -147,12 +147,19 @@
  - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
  - **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
  
-@@ -140,8 +121,6 @@
+@@ -140,14 +121,12 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `build/site_force_crystal.sqlite`, so `assemble` and `reset` remove it with the build
 -- The PHP and JavaScript quality tools run from within the `build/` directory
 -- CSpell runs from the project root
  
- ## Updating the scaffold
+ ## Agent skills
+ 
+ The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
+ 
+-When `vendor/` has no such file, such as in a fresh clone, run `ahoy info` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
++When `vendor/` has no such file, such as in a fresh clone, run `make info` or `ahoy info` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
+ 
+ ### Updating the scaffold
  

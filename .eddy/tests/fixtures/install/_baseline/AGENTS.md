@@ -143,46 +143,16 @@ To change a file, run `ahoy eject <file>` to copy the tooling's version into the
 - The PHP and JavaScript quality tools run from within the `build/` directory
 - CSpell runs from the project root
 
-## Updating the scaffold
+## Agent skills
 
-When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), fetch the update skill from GitHub into the local `.claude/skills/` directory, then invoke it:
+The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
 
-1. Create the target directory if it does not exist:
+When `vendor/` has no such file, such as in a fresh clone, run `ahoy info` first, which installs the tooling. When the file is still missing, the tooling release that `scripts/.eddy-tooling-version` allows predates the skill: tell the user.
 
-   ```bash
-   mkdir -p .claude/skills/update-consumer-eddy
-   ```
+### Updating the scaffold
 
-2. Download the skill:
+When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), follow `vendor/drevops/eddy-tooling/skills/update-consumer-eddy/SKILL.md`.
 
-   ```bash
-   curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md
-   ```
+### Drupal.org project page
 
-3. Invoke the `update-consumer-eddy` skill and follow its steps.
-
-The skill directory is git-ignored - it is fetched on demand and not committed to the project.
-
-## Drupal.org project page
-
-When the user asks to update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), fetch the skill and its converter script from GitHub into the local `.claude/skills/` directory, then invoke it:
-
-1. Create the target directory if it does not exist:
-
-   ```bash
-   mkdir -p .claude/skills/convert-drupal-project-page/scripts
-   ```
-
-2. Download the skill and its converter script:
-
-   ```bash
-   curl -fsSL -o .claude/skills/convert-drupal-project-page/SKILL.md \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/SKILL.md
-   curl -fsSL -o .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
-   ```
-
-3. Invoke the `convert-drupal-project-page` skill and follow its steps. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.
-
-The skill directory is git-ignored - it is fetched on demand and not committed to the project.
+When the user asks to write or update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), follow `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.

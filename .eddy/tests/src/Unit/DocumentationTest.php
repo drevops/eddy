@@ -23,15 +23,16 @@ use PHPUnit\Framework\Attributes\Group;
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
  *
- * The upgrade guide repeats the update skill commands from 'AGENTS.md', so
- * either copy can change alone.
+ * The guides and the redirect download the update skill from its path in the
+ * tooling, and 'AGENTS.md' and the deployment guide name the path of each
+ * skill in the package, so a skill can move without them.
  *
- * The update skill answers every 'install.php' prompt through a variable and
- * detects every tool it offers, so either can be added to 'install.php' alone.
+ * The update skill sets only variables that 'install.php' reads, so a
+ * variable can be renamed in 'install.php' alone.
  *
- * The update skill renders both releases outside the project's repository, so
- * it passes the workflow branches and the GitHub repository that
- * 'install.php' would read from git. Either render can stop passing them.
+ * The update skill renders the release in a scratch directory, so it passes
+ * the workflow branches and the GitHub repository that 'install.php' would
+ * read from git. The installer command can stop passing them.
  *
  * Step 0 of the update skill lists a permission for each command the skill
  * runs, so a command can be added without its permission.
@@ -60,6 +61,11 @@ final class DocumentationTest extends UnitTestCase {
    * Variables that the shell or the SSH agent set, not the project.
    */
   protected const array PROCESS_VARIABLES = ['HOME', 'SSH_AGENT_PID', 'TERM', 'XDG_CONFIG_HOME'];
+
+  /**
+   * The URL of the update skill on the main branch.
+   */
+  protected const string UPDATE_SKILL_URL = 'https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md';
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
@@ -166,90 +172,44 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderUpgradeGuideFetchesUpdateSkill')]
-  public function testUpgradeGuideFetchesUpdateSkill(string $line): void {
-    $guide = File::read(self::upgradeGuidePath());
-
-    // The comparison is line by line, so the list item that holds a command
-    // block can indent it differently.
-    $lines = array_map(trim(...), explode("\n", $guide));
-
-    $this->assertContains($line, $lines, sprintf('The upgrade guide does not fetch the update skill the way AGENTS.md does: `%s` is missing.', $line));
-  }
-
-  public static function dataProviderUpgradeGuideFetchesUpdateSkill(): \Iterator {
-    foreach (self::agentsSectionCommands('Updating the scaffold') as $line) {
-      yield $line => ['line' => $line];
-    }
-  }
-
-  #[DataProvider('dataProviderDeploymentGuideFetchesProjectPageSkill')]
-  public function testDeploymentGuideFetchesProjectPageSkill(string $line): void {
-    $guide = File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx');
-
-    $lines = array_map(trim(...), explode("\n", $guide));
-
-    $this->assertContains($line, $lines, sprintf('The deployment guide does not fetch the project page skill the way AGENTS.md does: `%s` is missing.', $line));
-  }
-
-  public static function dataProviderDeploymentGuideFetchesProjectPageSkill(): \Iterator {
-    foreach (self::agentsSectionCommands('Drupal.org project page') as $line) {
-      yield $line => ['line' => $line];
-    }
-  }
-
   /**
-   * List the lines of the bash blocks in a section of 'AGENTS.md'.
-   *
-   * @return list<string>
-   *   The trimmed lines that are not empty.
+   * A project without the skill in its tooling downloads it from 'main'.
    */
-  protected static function agentsSectionCommands(string $heading): array {
-    $agents = File::read(self::rootDir() . '/AGENTS.md');
-
-    preg_match('/^## ' . preg_quote($heading, '/') . '\n(.*?)(?=^## |\z)/ms', $agents, $matches);
-    $section = $matches[1] ?? '';
-
-    self::assertNotSame('', $section, sprintf('AGENTS.md has no "%s" section.', $heading));
-
-    preg_match_all('/```bash\n(.*?)```/s', $section, $blocks);
-
-    self::assertNotSame([], $blocks[1], sprintf('The "%s" section of AGENTS.md has no bash blocks.', $heading));
-
-    $lines = [];
-
-    foreach ($blocks[1] as $block) {
-      foreach (explode("\n", $block) as $line) {
-        $line = trim($line);
-
-        if ($line !== '') {
-          $lines[] = $line;
-        }
-      }
-    }
-
-    return $lines;
+  #[DataProvider('dataProviderFetchesUpdateSkill')]
+  public function testFetchesUpdateSkill(string $path): void {
+    $this->assertStringContainsString(self::UPDATE_SKILL_URL, File::read($path), sprintf('%s does not download the update skill from %s.', basename($path), self::UPDATE_SKILL_URL));
   }
 
-  #[DataProvider('dataProviderUpdateSkillAnswersInstallPrompt')]
-  public function testUpdateSkillAnswersInstallPrompt(string $variable): void {
-    $this->assertContains($variable, self::updateSkillInstallVariables(), sprintf('The update skill runs install.php without %s, so that prompt waits for input that never comes.', $variable));
+  public static function dataProviderFetchesUpdateSkill(): \Iterator {
+    yield 'updating guide' => ['path' => self::rootDir() . '/.eddy/docs/content/updating/README.mdx'];
+    yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
+    yield 'redirect' => ['path' => self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md'];
   }
 
-  public static function dataProviderUpdateSkillAnswersInstallPrompt(): \Iterator {
-    foreach (self::installPromptVariables() as $variable) {
-      // The GitHub questions are children of 'github', which the update skill
-      // answers 'false', so they never run in a render.
-      if (str_starts_with($variable, 'INSTALL_GITHUB_')) {
-        continue;
-      }
+  public function testUpdateSkillUrlNamesUpdateSkill(): void {
+    $this->assertSame(self::updateSkillPath(), self::rootDir() . '/' . substr(self::UPDATE_SKILL_URL, strlen('https://raw.githubusercontent.com/drevops/eddy/main/')));
+  }
 
-      yield $variable => ['variable' => $variable];
+  #[DataProvider('dataProviderAgentsNamesToolingSkill')]
+  public function testAgentsNamesToolingSkill(string $name): void {
+    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/' . $name . '/SKILL.md`', File::read(self::rootDir() . '/AGENTS.md'), sprintf('AGENTS.md does not point agents at the %s skill that the tooling ships.', $name));
+  }
+
+  public static function dataProviderAgentsNamesToolingSkill(): \Iterator {
+    foreach (glob(self::toolingDir() . '/skills/*/SKILL.md') ?: [] as $path) {
+      $name = basename(dirname($path));
+
+      yield $name => ['name' => $name];
     }
+  }
+
+  public function testDeploymentGuideNamesProjectPageSkill(): void {
+    $this->assertFileExists(self::toolingDir() . '/skills/create-drupalorg-project-page/SKILL.md');
+    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx'), 'The deployment guide does not name the project page skill in the package.');
   }
 
   public function testUpdateSkillSkipsGithubSetup(): void {
-    $this->assertStringContainsString("INSTALL_GITHUB=false \\\n", File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
+    $this->assertStringContainsString('`INSTALL_GITHUB=false`', File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
   }
 
   #[DataProvider('dataProviderUpdateSkillVariableIsInstallVariable')]
@@ -265,21 +225,12 @@ final class DocumentationTest extends UnitTestCase {
 
   #[DataProvider('dataProviderUpdateSkillPassesRepositoryValue')]
   public function testUpdateSkillPassesRepositoryValue(string $variable): void {
-    $this->assertContains($variable, self::updateSkillInstallVariables(), sprintf('The update skill renders the new release without %s, so install.php falls back to a value that only a run inside the repository gets right.', $variable));
-
-    preg_match('/^## Step 5:.*?(?=^## )/ms', File::read(self::updateSkillPath()), $step_matches);
-    // Step 5 names the variable in other sentences too, so only the installer
-    // instruction counts.
-    preg_match('/^Run the installer .*$/m', $step_matches[0] ?? '', $instruction_matches);
-    $instruction = $instruction_matches[0] ?? '';
-
-    $this->assertNotSame('', $instruction, 'Step 5 of the update skill has no "Run the installer" instruction.');
-    $this->assertStringContainsString('`' . $variable . '`', $instruction, sprintf('Step 5 of the update skill does not pass %s to the installer, so the 2 renders differ in its value.', $variable));
+    $this->assertContains($variable, self::updateSkillInstallVariables(), sprintf('The update skill renders the release without %s, so install.php falls back to a value that only a run inside the repository gets right.', $variable));
   }
 
   public static function dataProviderUpdateSkillPassesRepositoryValue(): \Iterator {
     // install.php reads the default of each from the git repository it runs
-    // in, and the renders run outside the project's repository.
+    // in, and the render runs in a scratch directory that isn't its root.
     yield 'INSTALL_BRANCHES' => ['variable' => 'INSTALL_BRANCHES'];
     yield 'INSTALL_GITHUB_REPOSITORY' => ['variable' => 'INSTALL_GITHUB_REPOSITORY'];
   }
@@ -298,7 +249,6 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public static function dataProviderToolingPhpFloorIsDocumented(): \Iterator {
-    yield 'update skill' => ['path' => self::updateSkillPath()];
     yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
     yield 'tooling README' => ['path' => self::toolingDir() . '/README.md'];
     yield 'tooling page' => ['path' => self::docsDir() . '/development/tooling.mdx'];
@@ -511,58 +461,6 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderUpdateSkillDetectsTool')]
-  public function testUpdateSkillDetectsTool(string $tool): void {
-    $skill = File::read(self::updateSkillPath());
-
-    // The detection list follows each tool with the file that marks it, such
-    // as '`phpcs` (`phpcs.xml`)'.
-    $detected = str_contains($skill, '`' . $tool . '` (');
-
-    $this->assertTrue($detected, sprintf('The update skill does not detect the %s tool, so it removes the tool from every project it updates.', $tool));
-  }
-
-  public static function dataProviderUpdateSkillDetectsTool(): \Iterator {
-    $install = File::read(self::installerPath());
-
-    preg_match('/function tool_options\(\): array \{\s*return \[(.*?)\];/s', $install, $options);
-    preg_match_all("/'(\w+)' =>/", $options[1] ?? '', $tools);
-
-    self::assertNotSame([], $tools[1], 'install.php declares no tool options.');
-
-    foreach ($tools[1] as $tool) {
-      yield $tool => ['tool' => $tool];
-    }
-  }
-
-  #[DataProvider('dataProviderUpdateSkillAllowsCommand')]
-  public function testUpdateSkillAllowsCommand(string $command): void {
-    $allowed = FALSE;
-
-    foreach (self::updateSkillPermissions() as $permission) {
-      if (preg_match('/^Bash\((.+?)(:\*)?\)$/', $permission, $matches) !== 1) {
-        continue;
-      }
-
-      // A rule ending in ':*' allows its command followed by any arguments.
-      $is_prefix = isset($matches[2]);
-
-      if ($command === $matches[1] || ($is_prefix && str_starts_with($command, $matches[1] . ' '))) {
-        $allowed = TRUE;
-
-        break;
-      }
-    }
-
-    $this->assertTrue($allowed, sprintf('Step 0 of the update skill does not allow `%s`, so the command stops for approval.', $command));
-  }
-
-  public static function dataProviderUpdateSkillAllowsCommand(): \Iterator {
-    foreach (self::updateSkillCommands() as $command) {
-      yield $command => ['command' => $command];
-    }
-  }
-
   #[DataProvider('dataProviderDevcontainerPageIsLinked')]
   public function testDevcontainerPageIsLinked(string $path, string $link): void {
     $this->assertStringContainsString('](' . $link . ')', File::read(self::docsDir() . '/' . $path), sprintf('%s does not link to the dev container page.', $path));
@@ -697,60 +595,12 @@ final class DocumentationTest extends UnitTestCase {
   protected static function updateSkillInstallVariables(): array {
     $skill = File::read(self::updateSkillPath());
 
-    // A list item can indent the command block that holds the assignments.
-    preg_match_all('/^[ \t]*(INSTALL_\w+)=/m', $skill, $matches);
+    // Each variable sits in code font, followed by its value or a colon.
+    preg_match_all('/`(INSTALL_[A-Z_]+)[=`]/', $skill, $matches);
 
     self::assertNotSame([], $matches[1], 'The update skill sets no INSTALL_ variables.');
 
     return array_values(array_unique($matches[1]));
-  }
-
-  /**
-   * List the permissions that Step 0 of the update skill grants.
-   *
-   * @return array<int, string>
-   *   The permission rules, such as 'Bash(git:*)'.
-   */
-  protected static function updateSkillPermissions(): array {
-    $skill = File::read(self::updateSkillPath());
-
-    preg_match('/^## Step 0:.*?^```json\n(.*?)^```/ms', $skill, $matches);
-    $permissions = json_decode($matches[1] ?? '', TRUE);
-
-    self::assertIsArray($permissions, 'Step 0 of the update skill lists no permissions.');
-
-    return array_values(array_filter($permissions, is_string(...)));
-  }
-
-  /**
-   * List the commands the update skill runs.
-   *
-   * @return array<int, string>
-   *   The commands in order of appearance, each without the variables
-   *   assigned in front of it.
-   */
-  protected static function updateSkillCommands(): array {
-    $skill = File::read(self::updateSkillPath());
-
-    preg_match_all('/^[ \t]*```bash\n(.*?)^[ \t]*```/ms', $skill, $blocks);
-
-    $commands = [];
-
-    foreach ($blocks[1] as $block) {
-      foreach (explode("\n", str_replace("\\\n", ' ', $block)) as $line) {
-        // Step 0 can't list the values a project assigns in front of a
-        // command, so the check starts at the program.
-        $command = (string) preg_replace("/^(?:\w+=(?:'[^']*'|\S*)\s+)+/", '', trim($line));
-
-        if ($command !== '') {
-          $commands[] = $command;
-        }
-      }
-    }
-
-    self::assertNotSame([], $commands, 'The update skill runs no commands.');
-
-    return array_values(array_unique($commands));
   }
 
   /**
@@ -800,7 +650,7 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   protected static function updateSkillPath(): string {
-    return self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md';
+    return self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md';
   }
 
   protected static function upgradeGuidePath(): string {

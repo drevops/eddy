@@ -105,6 +105,10 @@ vendor/bin/eddy-eject phpstan.neon
 
 `eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` and `.cspell-project-words.txt` as they are when the project has both. Otherwise it writes `build/.cspell.json` on every run, from the project's or the package's `.cspell.json`, with the words of the project's or the package's `.cspell-project-words.txt`. Drupal.org GitLab CI reads that words file from the project root, so a project that adds words ejects it.
 
+## Agent skills
+
+The package ships skills for AI coding agents in `skills/`. `create-drupalorg-project-page` writes the body of the extension's Drupal.org project page. `update-consumer-eddy` merges a new Eddy release into the project. The project's `AGENTS.md` points agents at each `vendor/drevops/eddy-tooling/skills/<name>/SKILL.md`, so a skill matches the installed release.
+
 ## Verbose output
 
 By default the commands print only their own `[TASK]`/`[ OK ]` progress and suppress the output of the tools they run (Composer, npm, Drush). When a tool fails, its captured output is shown so the failure is diagnosable. The output of the project's own commands - `npm run build` and the custom scripts below - is always shown. Set `DEBUG=1` to stream the full output of every tool live, for example `DEBUG=1 make build` or `DEBUG=1 ahoy build`.

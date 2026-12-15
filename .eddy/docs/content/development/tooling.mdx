@@ -201,6 +201,18 @@ To change a tool's settings, take over its configuration file:
 3. Run `assemble` again.
 
 A tooling release no longer changes a file that your project holds. The `info` command lists the files your project commits and the files `eddy-assemble` generates from the package.
+
+## Agent skills
+
+The package ships skills for AI coding agents, such as Claude Code, in its `skills/` directory. Your project's `AGENTS.md` points the agent at each one in `vendor/drevops/eddy-tooling/skills/`, so a skill matches the tooling release your project installs and nothing is copied into your project:
+
+| Skill                           | What it does                                                                                         |
+|---------------------------------|------------------------------------------------------------------------------------------------------|
+| `create-drupalorg-project-page` | Writes the body of your [Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page). |
+| `update-consumer-eddy`          | Merges a new Eddy release into your project, as [Update the scaffold](../updating/README.mdx) describes. |
+
+A fresh clone has no `vendor/` until a command wrapper or `scripts/eddy-tooling` installs the tooling, so `AGENTS.md` has the agent run `ahoy info` or `make info` first.
+
 ## Command output
 
 The commands print their own progress and hide the output of the tools they run, such as Composer, `npm ci` and Drush, unless one of them fails. The output of `npm run build` and of your lifecycle scripts always shows. [Debug your extension](debugging.mdx#command-output) explains how to see all of it, and where the processes that keep running write their logs.

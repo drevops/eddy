@@ -128,30 +128,14 @@ To move the value to a variable:
 
 ## Update the Drupal.org project page
 
-Deployment pushes your code and tags. The description on your Drupal.org project page stays as you last pasted it, because Drupal.org has no API for editing it. The `convert-drupal-project-page` skill writes that description from your `README.md` as a fragment of HTML that Drupal.org accepts.
+Deployment pushes your code and tags. The description on your Drupal.org project page stays as you last pasted it, because Drupal.org has no API for editing it. The `create-drupalorg-project-page` skill writes that description as HTML that Drupal.org accepts.
 
-The skill keeps the sections of `README.md` up to `## Contributing`, `## Security` or a `[//]: # (END)` line. It turns each `<details>` block into a heading and drops the logo, the badges and the CSS classes.
+Drupal.org starts every project page from a template: an intro, then 7 sections that each ask a question. The skill answers each question for people new to Drupal. It reads your `README.md` first, then the extension itself, such as its `.info.yml` file, routes and configuration forms. The first 200 characters of the intro are the summary that Drupal.org shows when people browse projects. When your project can't answer a section, such as "Similar projects", the skill asks you. It leaves a section out only when you agree.
 
-The page follows the template that Drupal.org starts every project page from. The README's title, or the prose before its first section, becomes the intro. Drupal.org shows its first 200 characters when people browse projects. Each README section fills the template section of the same topic, such as `## Requirements` for "Additional Requirements", and the template order applies. The README of a new project has a section for each topic, with placeholder text: fill each one or delete it before you convert.
+The skill ships with the [tooling package](../development/tooling.mdx#agent-skills) as `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`, so it matches the tooling release your project installs. In a fresh clone, run `ahoy info` or `make info` first, or `scripts/eddy-tooling` without a command wrapper, to install the tooling. When the file is still missing, your tooling release predates the skill: [update the scaffold](../updating/README.mdx) first, which raises the tooling constraint.
 
-1. In your project, ask Claude Code to "update the Drupal.org project page". Claude follows your project's `AGENTS.md`: it fetches the skill and its converter script with these commands, then runs the skill:
-
-   ```bash
-   mkdir -p .claude/skills/convert-drupal-project-page/scripts
-   ```
-
-   ```bash
-   curl -fsSL -o .claude/skills/convert-drupal-project-page/SKILL.md \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/SKILL.md
-   curl -fsSL -o .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php \
-     https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php
-   ```
-
-   A project installed without the AI agent files has no `AGENTS.md`. In that project, run the commands yourself, then run `/convert-drupal-project-page` in Claude Code. To convert without Claude Code, run the script after the commands:
-
-   ```bash
-   php .claude/skills/convert-drupal-project-page/scripts/convert-drupal-project-page.php README.md .logs/project-page.html
-   ```
-
-2. Confirm that the conversion printed `Wrote .logs/project-page.html` and no `Warning:` lines. The skill fixes each warning in `README.md`. When you run the script yourself, fix them and run it again.
+1. In your project, ask your AI agent to "update the Drupal.org project page". Your project's `AGENTS.md` points the agent at the skill. In a project installed without the AI agent files, tell the agent to follow the skill's `SKILL.md` yourself.
+2. Answer the questions the skill asks about the sections your project can't fill. The skill writes the page to `.logs/project-page.html`.
 3. On Drupal.org, edit your project and replace its description with the content of `.logs/project-page.html`.
+4. Clear the project's **Summary** field, or replace it with a summary of 200 characters or less. Drupal.org shows the first 200 characters of the description only while that field is empty.
+

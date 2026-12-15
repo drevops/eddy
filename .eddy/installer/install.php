@@ -1648,11 +1648,6 @@ function process_internal(string $extension_name, string $extension_machine_name
     replace_string_content('YourNamespace/your_extension', $repository_token);
   }
 
-  // Protect the update skill URL from bulk replacements.
-  $update_skill_url = 'https://raw.githubusercontent.com/drevops/eddy/main/.eddy/skills/update-consumer-eddy/SKILL.md';
-  $update_skill_url_token = '__UPDATE_SKILL_URL__';
-  replace_string_content($update_skill_url, $update_skill_url_token);
-
   replace_string_content('YourNamespace', $extension_machine_name);
   replace_string_content('yournamespace', $extension_machine_name);
   replace_string_content('alexskrypnyk', $extension_machine_name);
@@ -1679,9 +1674,6 @@ function process_internal(string $extension_name, string $extension_machine_name
   if ($repository !== NULL) {
     replace_string_content($repository_token, $repository);
   }
-
-  // Restore the update skill URL.
-  replace_string_content($update_skill_url_token, $update_skill_url);
 
   remove_string_content('# Uncomment the lines below in your project.');
   uncomment_line('.gitattributes', 'AGENTS.md');
@@ -2311,7 +2303,7 @@ function github_repository_status(string $repository): string {
 }
 
 /**
- * Send a request to the GitHub REST API with the setup token.
+ * Send a request to the GitHub REST API, with the setup token when one is set.
  *
  * @param string $method
  *   The HTTP method.
@@ -2327,10 +2319,14 @@ function github_repository_status(string $repository): string {
 function github_request(string $method, string $path, ?array $body = NULL): array {
   $headers = [
     'Accept: application/vnd.github+json',
-    'Authorization: Bearer ' . github_token(),
     'User-Agent: eddy-installer',
     'X-GitHub-Api-Version: 2022-11-28',
   ];
+
+  // GitHub rejects an empty token, and answers public reads without one.
+  if (github_token() !== '') {
+    $headers[] = 'Authorization: Bearer ' . github_token();
+  }
 
   $content = $body === NULL ? '' : json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
@@ -4487,7 +4483,47 @@ function install_from_archive(string $dir, string $installer, array $args): int 
     unlink($installer);
   }
 
+  write_release_notes($dir, $version);
+
   return 0;
+}
+
+/**
+ * Write the notes of a release into a project.
+ *
+ * The notes list the tasks of a project that updates to the release, and the
+ * update skill reads them from '.artifacts/eddy-release-notes.md'. A
+ * development version has no release, and a failed request writes nothing.
+ *
+ * @param string $dir
+ *   The directory of the project.
+ * @param string|null $version
+ *   The template version, or NULL for the default branch.
+ *
+ * @return bool
+ *   TRUE when the notes were written.
+ */
+function write_release_notes(string $dir, ?string $version): bool {
+  if ($version === NULL || preg_match('/-\d+-g[0-9a-f]+$/', $version) === 1) {
+    return FALSE;
+  }
+
+  $response = github_request('GET', 'repos/drevops/eddy/releases/tags/' . rawurlencode($version));
+  $notes = is_array($response['body']) ? ($response['body']['body'] ?? NULL) : NULL;
+
+  if ($response['status'] !== 200 || !is_string($notes)) {
+    return FALSE;
+  }
+
+  $artifacts = $dir . DIRECTORY_SEPARATOR . '.artifacts';
+
+  if (!is_dir($artifacts) && !mkdir($artifacts, 0755, TRUE)) {
+    return FALSE;
+  }
+
+  $content = sprintf("# Eddy %s\n\n%s\n", $version, rtrim(str_replace("\r\n", "\n", $notes)));
+
+  return file_put_contents($artifacts . DIRECTORY_SEPARATOR . 'eddy-release-notes.md', $content) !== FALSE;
 }
 
 /**
