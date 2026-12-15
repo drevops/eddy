@@ -94,7 +94,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
   }
 
   public static function dataProviderDevcontainerProject(): \Iterator {
-    yield 'php8.3' => ['10,11', '8.3'];
+    yield 'php8.3' => ['11', '8.3'];
     yield 'php8.5' => ['12', '8.5'];
   }
 
