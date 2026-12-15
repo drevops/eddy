@@ -65,9 +65,12 @@ const PRIVATE_LINES = [
 /**
  * Patterns of the status line text that describes the recording machine.
  *
- * The count of background sessions includes the sessions of other projects.
+ * The count of background sessions includes the sessions of other projects,
+ * and Claude Code cuts it short, such as '← 2 a…' or '← 2…', on a narrow
+ * screen. The GitHub CLI hint shows while the machine's GitHub CLI has no
+ * login.
  */
-const MACHINE_STATUS = [/ · ← \d+ agents?/g];
+const MACHINE_STATUS = [/ · ← \d+(?: a\S*|…)/g, / · gh auth login for PR status/g];
 
 /**
  * Patterns of a line that starts a message from Claude.

@@ -63,7 +63,7 @@ putenv($run_skip === FALSE ? 'SCRIPT_RUN_SKIP' : 'SCRIPT_RUN_SKIP=' . $run_skip)
 function get_jobs(): array {
   return [
     'install' => [
-      'prompt' => 'Install Eddy (https://eddy.drevops.com) here: a Drupal module named Your Extension, with Ahoy.',
+      'prompt' => 'Create a Drupal module named Your Extension here with Eddy (https://eddy.drevops.com), with Ahoy. Run the installer yourself.',
       'check' => 'installed',
     ],
     'update' => [
@@ -641,8 +641,8 @@ EXPECT;
  * Check that the recorded session finished its job.
  *
  * @param string $check
- *   'installed' for an installed extension, or 'updated' for an update
- *   commit.
+ *   The check: 'installed' for an installed extension, or 'updated' for an
+ *   update commit.
  * @param string $project_dir
  *   Path to the recorded project.
  *

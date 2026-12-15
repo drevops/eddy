@@ -101,6 +101,12 @@ To script the installer or hand it to an AI agent, set the answers as environmen
 
 :::
 
+### Install with Claude Code
+
+To have Claude Code install Eddy, ask it in an empty directory, such as "Create a Drupal module named My Extension here with Eddy (https://eddy.drevops.com), with Ahoy. Run the installer yourself." In the following demo, Claude Code reads the installation docs and the installer's options, runs the installer with its answers as environment variables and builds the site:
+
+![Claude Code installing a module with Eddy in a terminal: it reads the docs, runs the installer with its answers as environment variables, then builds the site](../../assets/claude-install.svg)
+
 ### Verify the installer
 
 `install.php` runs on your machine with your permissions, so check it before you run it. To verify the installer with the [GitHub CLI](https://cli.github.com), then run it:
