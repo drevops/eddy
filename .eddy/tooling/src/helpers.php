@@ -2823,6 +2823,35 @@ function tool_config_files(string $assets_dir, string $drupal_major): array {
 }
 
 /**
+ * List the top-level items of a project that the build links as the extension.
+ *
+ * The build directory and the 'vendor' directory, which holds the tooling, are
+ * not part of the extension, and 'glob()' leaves out names that start with a
+ * dot.
+ *
+ * @param string $root
+ *   The project root.
+ * @param string $build_dir
+ *   The name of the build directory, such as 'build'.
+ *
+ * @return list<string>
+ *   The names of the items, in the order of 'glob()'.
+ */
+function extension_items(string $root, string $build_dir): array {
+  $items = [];
+
+  foreach (glob($root . '/*') ?: [] as $path) {
+    $item = basename($path);
+
+    if (!in_array($item, [$build_dir, 'vendor'], TRUE)) {
+      $items[] = $item;
+    }
+  }
+
+  return $items;
+}
+
+/**
  * Adapt a file of the tooling to the project.
  *
  * The tooling's files hold the marker blocks of the Eddy template. Blocks of
@@ -2839,18 +2868,24 @@ function tool_config_files(string $assets_dir, string $drupal_major): array {
  *   The extension type: 'module' or 'theme'.
  * @param string $extension_name
  *   The extension's machine name.
+ * @param list<string> $items
+ *   The top-level items of the extension that the build links, such as 'js'.
+ *   With items, the ESLint scripts name each linked item, because ESLint
+ *   walks no symlinked directory and 'cmd.exe' expands no glob. Without
+ *   items, they name the custom directory of the extension's type by glob.
  *
  * @return string
  *   The adapted content.
  */
-function render_tool_config(string $file, string $content, string $extension_type, string $extension_name): string {
+function render_tool_config(string $file, string $content, string $extension_type, string $extension_name, array $items = []): string {
   $other_type = $extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME';
   $content = strip_marker_blocks($content, [$other_type]);
 
   // These lines list both directories, where no marker block fits.
   $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
+  $eslint_paths = $items === [] ? $dir . '/*/*' : implode(' ', array_map(static fn(string $item): string => '\"' . $dir . '/' . $extension_name . '/' . $item . '\"', $items));
   $both_dirs = [
-    'web/modules/custom/*/* web/themes/custom/*/*' => $dir . '/*/*',
+    'web/modules/custom/*/* web/themes/custom/*/*' => $eslint_paths,
     '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
     "['web/modules/custom', 'web/themes/custom']" => "['" . $dir . "']",
   ];

@@ -282,14 +282,18 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'theme' => ['theme', "<config>\n  <file>web/themes/custom</file>\n  <exclude>web/modules/custom/force_crystal/rector.php</exclude>\n</config>\n"];
   }
 
+  /**
+   * @param list<string> $items
+   */
   #[DataProvider('dataProviderRenderToolConfigDirectories')]
-  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected): void {
-    $this->assertSame($expected, render_tool_config($file, $content, $type, 'force_crystal'));
+  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected, array $items = []): void {
+    $this->assertSame($expected, render_tool_config($file, $content, $type, 'force_crystal', $items));
   }
 
   public static function dataProviderRenderToolConfigDirectories(): \Iterator {
     yield 'jest directories of a module' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'module', "const dirs = ['web/modules/custom'];\n"];
     yield 'jest directories of a theme' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'theme', "const dirs = ['web/themes/custom'];\n"];
+    yield 'eslint items of a module' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint \\"web/modules/custom/force_crystal/js\\" \\"web/modules/custom/force_crystal/force_crystal.info.yml\\""}}', ['js', 'force_crystal.info.yml']];
     yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom/*/*"}}'];
     yield 'stylelint directories of a module' => ['package.json', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\""}}', 'module', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\""}}'];
     yield 'npm manifest name' => ['package.json', '{"name": "@drupal/your_extension"}', 'module', '{"name": "@drupal/force_crystal"}'];

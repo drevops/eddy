@@ -375,10 +375,11 @@ TASK('Copying tools configuration files.');
 // PHPCS, PHPUnit, Rector and Twig CS Fixer resolve paths from the real
 // location of a symlinked configuration file, so the files are copied.
 $project_files = [];
+$extension_items = extension_items($root, $build_dir);
 
 foreach (tool_config_files(assets_dir(), $drupal_version_major) as $tool_file) {
   if ($tool_file['render']) {
-    file_write_or_fail($build_dir . '/' . $tool_file['destination'], render_tool_config($tool_file['destination'], file_read_or_fail($tool_file['source']), $extension_info['type'], $extension_name));
+    file_write_or_fail($build_dir . '/' . $tool_file['destination'], render_tool_config($tool_file['destination'], file_read_or_fail($tool_file['source']), $extension_info['type'], $extension_name, $extension_items));
 
     continue;
   }
@@ -405,14 +406,8 @@ if (is_dir($custom_dir)) {
 $extension_dir = $custom_dir . '/' . $extension_name;
 mkdir_or_fail($extension_dir);
 
-foreach (glob($root . '/*') ?: [] as $item) {
-  $basename = basename($item);
-
-  // The build directory and the project-root 'vendor' directory, which holds
-  // the tooling, are not part of the extension.
-  if (!in_array($basename, [$build_dir, 'vendor'], TRUE)) {
-    symlink_or_fail($item, $extension_dir . '/' . $basename);
-  }
+foreach ($extension_items as $item) {
+  symlink_or_fail($root . '/' . $item, $extension_dir . '/' . $item);
 }
 
 PASS("Extension's code symlinked.");
