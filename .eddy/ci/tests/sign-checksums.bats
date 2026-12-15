@@ -6,9 +6,9 @@ load _helper.bash
 
 setup() {
   _helper_setup
-  export GPG_PRIVATE_KEY='-----BEGIN PGP PRIVATE KEY BLOCK-----'
-  export GPG_PASSPHRASE=''
-  export RELEASE_GPG_KEY_EMAIL='alex+eddy@drevops.com'
+  export EDDY_INSTALLER_GPG_PRIVATE_KEY='-----BEGIN PGP PRIVATE KEY BLOCK-----'
+  export EDDY_INSTALLER_GPG_PASSPHRASE=''
+  export EDDY_INSTALLER_GPG_KEY_EMAIL='alex+eddy@drevops.com'
   export STDIN_DIR="${BATS_TEST_TMPDIR}/stdin"
   mkdir -p "${STDIN_DIR}"
   printf 'sums\n' >SHA256SUMS
@@ -79,22 +79,22 @@ mock_published_key() {
 }
 
 @test "Fails without the private key" {
-  export GPG_PRIVATE_KEY=''
+  export EDDY_INSTALLER_GPG_PRIVATE_KEY=''
 
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_failure
-  assert_output_contains "::error::The GPG_PRIVATE_KEY secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."
+  assert_output_contains "::error::The EDDY_INSTALLER_GPG_PRIVATE_KEY secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."
   mock_assert_no_calls
 }
 
 @test "Fails without the key email" {
-  unset RELEASE_GPG_KEY_EMAIL
+  unset EDDY_INSTALLER_GPG_KEY_EMAIL
 
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_failure
-  assert_output_contains "::error::The RELEASE_GPG_KEY_EMAIL secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."
+  assert_output_contains "::error::The EDDY_INSTALLER_GPG_KEY_EMAIL secret of the 'installer-signing' environment is not set. RELEASING.md shows how to set it."
   mock_assert_no_calls
 }
 
@@ -105,7 +105,7 @@ mock_published_key() {
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_failure
-  assert_output_contains '::error::GPG_PRIVATE_KEY must hold exactly 1 key.'
+  assert_output_contains '::error::EDDY_INSTALLER_GPG_PRIVATE_KEY must hold exactly 1 key.'
   mock_assert_not_called curl
 }
 
@@ -116,7 +116,7 @@ mock_published_key() {
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_failure
-  assert_output_contains '::error::GPG_PRIVATE_KEY must hold exactly 1 key.'
+  assert_output_contains '::error::EDDY_INSTALLER_GPG_PRIVATE_KEY must hold exactly 1 key.'
 }
 
 @test "Fails when keys.openpgp.org has no key for the email" {
@@ -127,7 +127,7 @@ mock_published_key() {
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_failure
-  assert_output_contains "::error::keys.openpgp.org has no key confirmed for the RELEASE_GPG_KEY_EMAIL address. Upload signing key ${FINGERPRINT} there and confirm the address, as RELEASING.md describes."
+  assert_output_contains "::error::keys.openpgp.org has no key confirmed for the EDDY_INSTALLER_GPG_KEY_EMAIL address. Upload signing key ${FINGERPRINT} there and confirm the address, as RELEASING.md describes."
 }
 
 @test "Fails when keys.openpgp.org confirms another key for the email" {
@@ -138,7 +138,7 @@ mock_published_key() {
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_failure
-  assert_output_contains "::error::The key confirmed for the RELEASE_GPG_KEY_EMAIL address on keys.openpgp.org is not signing key ${FINGERPRINT}."
+  assert_output_contains "::error::The key confirmed for the EDDY_INSTALLER_GPG_KEY_EMAIL address on keys.openpgp.org is not signing key ${FINGERPRINT}."
   mock_assert_not_called gpgv
 }
 
@@ -149,7 +149,7 @@ mock_published_key() {
   run "${CI_DIR}/sign-checksums.sh"
 
   assert_success
-  assert_equal "${GPG_PRIVATE_KEY}" "$(cat "${STDIN_DIR}/import")"
+  assert_equal "${EDDY_INSTALLER_GPG_PRIVATE_KEY}" "$(cat "${STDIN_DIR}/import")"
   assert_file_contains "${RUNNER_TEMP}/release-key.asc" 'published key'
   mock_assert_calls \
     "gpg '--batch' '--import'" \
@@ -162,7 +162,7 @@ mock_published_key() {
 }
 
 @test "Signs with a key that has a passphrase" {
-  export GPG_PASSPHRASE='secret phrase'
+  export EDDY_INSTALLER_GPG_PASSPHRASE='secret phrase'
   mock_published_key
   local spec="$(mock_gpg_call 3 '--pinentry-mode')"
   mock_spec_set_side_effect "${spec}" 'cat >"${STDIN_DIR}/passphrase"'
@@ -176,7 +176,7 @@ mock_published_key() {
 }
 
 @test "Signs when the passphrase is unset" {
-  unset GPG_PASSPHRASE
+  unset EDDY_INSTALLER_GPG_PASSPHRASE
   mock_published_key
   mock_gpg_call 3 '--detach-sign' >/dev/null
 
