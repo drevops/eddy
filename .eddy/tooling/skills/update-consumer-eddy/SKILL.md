@@ -6,7 +6,7 @@ user-invocable: true
 
 # Update Eddy
 
-Render the new release with the installer, copy it over the project, then resolve each change. Run every command from the project root, apart from the ones that steps 2 and 4 run in the scratch directory. Run 1 command per call.
+Render the new release with the installer, copy it over the project, then resolve each change. Run 1 command per call. Every `cd` takes an absolute path, so a shell that starts each call in another directory still runs each command where it belongs.
 
 What this skill does:
 
@@ -22,7 +22,9 @@ What this skill does:
 ## 1. Prepare
 
 ```bash
+pwd                                                # the project root: <project_root> below
 git symbolic-ref --short refs/remotes/origin/HEAD  # default branch, without "origin/"
+git remote show origin                             # when origin/HEAD isn't set: the "HEAD branch" line
 git status --porcelain                             # must be clean; untracked .claude/ and .idea/ are fine
 git checkout <default_branch>
 git pull
@@ -39,7 +41,7 @@ Scaffold commit = the newest "Updated scaffold to <installed version>." commit, 
 rm -rf .artifacts/tmp/eddy-update
 mkdir -p .artifacts/tmp/eddy-update/new
 printf '*\n' > .artifacts/tmp/eddy-update/.gitignore                                  # keeps the scratch directory out of git
-cd .artifacts/tmp/eddy-update/new
+cd <project_root>/.artifacts/tmp/eddy-update/new
 curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/install.php      # named version: .../releases/download/<version>/install.php
 curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS       # named version: .../releases/download/<version>/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS    # must print "install.php: OK" (macOS: shasum -a 256 --ignore-missing -c SHA256SUMS)
@@ -68,7 +70,11 @@ php install.php --help       # the questions: 1 INSTALL_* variable each
 
 ## 3. Answer every question
 
-For each `INSTALL_*` variable that `--help` lists, find the project's answer in the project itself: the `.info.yml` file, `.github/workflows/`, the config files in the root, `CONTRIBUTING.md`, `AGENTS.md`. Map it onto the values `--help` accepts, such as a CI matrix entry `11.1.0` or `11@beta` meaning Drupal `11`. Apply what the user asked to add or drop.
+The questions are the variables in the "Environment variables (to pre-fill prompts)" section of `--help`. Skip the questions of the GitHub repository setup, which `INSTALL_GITHUB=false` turns off. Leave the variables of the other sections unset, apart from `INSTALL_BRANCHES` below.
+
+For each question, find the project's answer in the project itself: the `.info.yml` file, `.github/workflows/`, the config files in the root, `CONTRIBUTING.md`, `AGENTS.md`. Map it onto the values `--help` accepts, such as a CI matrix entry `11.1.0` or `11@beta` meaning Drupal `11`. Apply what the user asked to add or drop.
+
+- A choice the installed release didn't offer, such as a tool added since: take the default that `--help` names.
 
 Always set:
 
@@ -76,25 +82,25 @@ Always set:
 - `INSTALL_GITHUB=false`
 - `INSTALL_REMOVE_SELF=true`
 - `INSTALL_PROCEED=true`
-- `INSTALL_GITHUB_REPOSITORY`: `owner/name` from `git remote get-url origin`, else from the github.com URLs of the README badges
+- `INSTALL_GITHUB_REPOSITORY`: `owner/name` from `git remote get-url origin` when it's a github.com URL, else from the github.com URLs of the README badges
 - `INSTALL_BRANCHES`: the entries under `on.push.branches` of `.github/workflows/test.yml`, comma-separated, as written
 
 ## 4. Render and copy over the project
 
-In `.artifacts/tmp/eddy-update/new`, run the installer with every variable from step 3. Build the command from the answers - this is its shape, not a command to copy:
+In `<project_root>/.artifacts/tmp/eddy-update/new`, run the installer with every variable from step 3. Build the command from the answers - this is its shape, not a command to copy:
 
 ```text
 INSTALL_<VARIABLE>='<answer>' INSTALL_<VARIABLE>='<answer>' ... php install.php
 ```
 
-Then, listing in `<own_paths>` only the paths the project has: `src`, `tests`, `config`, `templates`, `components`, `css`, `js`, `composer.json`, `logo.png` and `<machine_name>.*`:
+Then, listing in `<own_paths>` only the paths the project has: `src`, `tests`, `config`, `templates`, `components`, `css`, `js`, `composer.json`, `logo.png` and each file that `git ls-files '<machine_name>.*'` lists:
 
 ```bash
-cd ../../../..
-git checkout -b feature/update-eddy-<version>
-cp -R .artifacts/tmp/eddy-update/new/. .     # the release's files replace the project's
-git checkout HEAD -- <own_paths>             # put the extension's own code back
-git clean -fd -- <own_paths>                 # drop example files the project doesn't have
+cd <project_root>
+git checkout -b feature/update-eddy-<version>  # the branch exists from an earlier run: ask the user before reusing or deleting it
+cp -R .artifacts/tmp/eddy-update/new/. .       # the release's files replace the project's
+git checkout HEAD -- <own_paths>               # put the extension's own code back
+git clean -fd -- <own_paths>                   # drop example files the project doesn't have
 ```
 
 ## 5. Resolve each change
@@ -108,10 +114,10 @@ git ls-tree -r --name-only <scaffold_commit> # the files the scaffold gave the p
 
 - A line the project added or changed since the scaffold commit: put it back into the release's copy.
 - A line that came with the scaffold commit: the release's copy wins.
+- Branch filters: keep each one as the project's copy has it. The installer writes `INSTALL_BRANCHES` into every filter, `pull_request` included.
 - Version pins (npm ranges, action and image digests): keep the newer one.
 - `scripts/eddy-tooling`: the release's copy, always.
-- A file the scaffold commit has, that isn't the extension's own code and isn't in `.artifacts/tmp/eddy-update/new`: the release dropped it, so `git rm` it.
-- `package-lock.json`, when the project keeps its own `package.json`: `git checkout HEAD -- package-lock.json`, then `npm install --package-lock-only`.
+- A file the scaffold commit has, that isn't the extension's own code and isn't in `.artifacts/tmp/eddy-update/new`: the release dropped it. `git rm` it when the project never changed it since the scaffold commit. Keep a file the project changed: the post-update tasks decide what happens to it.
 - Docs that name example files the project doesn't have, such as `<MachineName>FunctionalJavascriptTestBase`: point them at the project's own, or remove them.
 
 ## 6. Tooling and post-update tasks
@@ -123,12 +129,16 @@ rm -f scripts/.eddy-tooling-version
 php scripts/eddy-tooling       # must print "Recorded ~X.Y.Z in scripts/.eddy-tooling-version."
 ```
 
-The release notes list the tasks a project needs when it updates to that release. Read the notes of the new release and of each release after the installed version, then do what they ask:
+The release notes list the tasks a project needs when it updates to that release. The installer writes the notes of its release to `.artifacts/eddy-release-notes.md`, which the copy in step 4 brought into the project. Read the notes of each release after the installed version too:
 
 ```bash
+cat .artifacts/eddy-release-notes.md                                            # missing for an installer that doesn't write it: use the next command
 curl -fsSL https://api.github.com/repos/drevops/eddy/releases                   # every release, newest first: the "tag_name" fields
 curl -fsSL https://api.github.com/repos/drevops/eddy/releases/tags/<version>    # the "body" field holds the notes
 ```
+
+- Do what the notes ask, oldest release first. When 2 releases ask for different things, the later release wins.
+- A task that changes the repository's settings, secrets or variables on GitHub: tell the user what to change.
 
 ## 7. Build, lint, test
 
@@ -139,12 +149,13 @@ ahoy test                      # or make test
 ```
 
 - Fix what lint and tests report in the extension's code.
-- Bring a removed config back only when the code can't absorb the change: `php vendor/bin/eddy-eject <file>`, reapply only that change.
+- Bring a removed config back only when the code can't absorb the change: `ahoy eject <file>` or `make eject <file>`, then reapply only that change.
 
 ## 8. Commit and open the PR
 
 ```bash
 git add -u
+git add scripts/.eddy-tooling-version
 git add <each new file the release added>    # not untracked files under .claude/ or .idea/
 git commit -m "Updated scaffold to <version>."
 rm -rf .artifacts/tmp/eddy-update

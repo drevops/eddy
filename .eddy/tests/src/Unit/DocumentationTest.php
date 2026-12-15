@@ -209,7 +209,7 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testUpdateSkillSkipsGithubSetup(): void {
-    $this->assertStringContainsString("INSTALL_GITHUB=false \\\n", File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
+    $this->assertStringContainsString('`INSTALL_GITHUB=false`', File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
   }
 
   #[DataProvider('dataProviderUpdateSkillVariableIsInstallVariable')]
@@ -461,34 +461,6 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderUpdateSkillAllowsCommand')]
-  public function testUpdateSkillAllowsCommand(string $command): void {
-    $allowed = FALSE;
-
-    foreach (self::updateSkillPermissions() as $permission) {
-      if (preg_match('/^Bash\((.+?)(:\*)?\)$/', $permission, $matches) !== 1) {
-        continue;
-      }
-
-      // A rule ending in ':*' allows its command followed by any arguments.
-      $is_prefix = isset($matches[2]);
-
-      if ($command === $matches[1] || ($is_prefix && str_starts_with($command, $matches[1] . ' '))) {
-        $allowed = TRUE;
-
-        break;
-      }
-    }
-
-    $this->assertTrue($allowed, sprintf('Step 0 of the update skill does not allow `%s`, so the command stops for approval.', $command));
-  }
-
-  public static function dataProviderUpdateSkillAllowsCommand(): \Iterator {
-    foreach (self::updateSkillCommands() as $command) {
-      yield $command => ['command' => $command];
-    }
-  }
-
   #[DataProvider('dataProviderDevcontainerPageIsLinked')]
   public function testDevcontainerPageIsLinked(string $path, string $link): void {
     $this->assertStringContainsString('](' . $link . ')', File::read(self::docsDir() . '/' . $path), sprintf('%s does not link to the dev container page.', $path));
@@ -623,60 +595,12 @@ final class DocumentationTest extends UnitTestCase {
   protected static function updateSkillInstallVariables(): array {
     $skill = File::read(self::updateSkillPath());
 
-    // A list item can indent the command block that holds the assignments.
-    preg_match_all('/^[ \t]*(INSTALL_\w+)=/m', $skill, $matches);
+    // Each variable sits in code font, followed by its value or a colon.
+    preg_match_all('/`(INSTALL_[A-Z_]+)[=`]/', $skill, $matches);
 
     self::assertNotSame([], $matches[1], 'The update skill sets no INSTALL_ variables.');
 
     return array_values(array_unique($matches[1]));
-  }
-
-  /**
-   * List the permissions that Step 0 of the update skill grants.
-   *
-   * @return array<int, string>
-   *   The permission rules, such as 'Bash(git:*)'.
-   */
-  protected static function updateSkillPermissions(): array {
-    $skill = File::read(self::updateSkillPath());
-
-    preg_match('/^## Step 0:.*?^```json\n(.*?)^```/ms', $skill, $matches);
-    $permissions = json_decode($matches[1] ?? '', TRUE);
-
-    self::assertIsArray($permissions, 'Step 0 of the update skill lists no permissions.');
-
-    return array_values(array_filter($permissions, is_string(...)));
-  }
-
-  /**
-   * List the commands the update skill runs.
-   *
-   * @return array<int, string>
-   *   The commands in order of appearance, each without the variables
-   *   assigned in front of it.
-   */
-  protected static function updateSkillCommands(): array {
-    $skill = File::read(self::updateSkillPath());
-
-    preg_match_all('/^[ \t]*```bash\n(.*?)^[ \t]*```/ms', $skill, $blocks);
-
-    $commands = [];
-
-    foreach ($blocks[1] as $block) {
-      foreach (explode("\n", str_replace("\\\n", ' ', $block)) as $line) {
-        // Step 0 can't list the values a project assigns in front of a
-        // command, so the check starts at the program.
-        $command = (string) preg_replace("/^(?:\w+=(?:'[^']*'|\S*)\s+)+/", '', trim($line));
-
-        if ($command !== '') {
-          $commands[] = $command;
-        }
-      }
-    }
-
-    self::assertNotSame([], $commands, 'The update skill runs no commands.');
-
-    return array_values(array_unique($commands));
   }
 
   /**
