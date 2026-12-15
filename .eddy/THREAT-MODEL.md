@@ -143,11 +143,11 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 ### S8 Scaffold CI and tests
 - paths: `.github/workflows/eddy-test.yml`, `.eddy/tests/**`, `.eddy/ci/tests/**`, `.eddy/ci/install-ahoy.sh`, `.eddy/assets/**`, `.eddy/skills/**`
 - reached by: P2, P6
-- input: pull request code, the Prompty release that `install.php` embeds, the `HEAD` copy of `.eddy/tooling` that `.eddy/assets/update-assets.php` serves to Composer ahead of Packagist.
+- input: pull request code, the Prompty release that `install.php` embeds, the `HEAD` copy of `.eddy/tooling` that `.eddy/assets/update-assets.php` serves to Composer ahead of Packagist, the release `install.php` that `.eddy/assets/record-update.php` checks against the release's `SHA256SUMS` and runs, and the update skill and release notes that steer the Claude Code session it records.
 - invariants:
   - I37 The embedded Prompty must match a release with a GitHub attestation and a `SHA256SUMS` signed by the pinned Prompty key. Enforced: `.github/workflows/eddy-test.yml` `eddy-test-embed`.
   - I38 The workflow token is `contents: read` at the top. Enforced: `.github/workflows/eddy-test.yml` top-level `permissions:`.
-- sinks: `CODECOV_TOKEN` on same-repository runs, runners that run pull request code, the maintainer's global Composer `auth.json`, which `update-assets.php` copies into a `0700` Composer home under the system temp directory.
+- sinks: `CODECOV_TOKEN` on same-repository runs, runners that run pull request code, the maintainer's global Composer `auth.json`, which `update-assets.php` copies into a `0700` Composer home under the system temp directory, the Claude Code session that `record-update.php` starts on the maintainer's machine with Bash allowed and every permission dialog answered "Yes", and `update.svg`, which the docs site (A6) serves from that session's screens after `condense-cast.js` scrubs the paths and the account.
 
 ## Global invariants
 - G1 Every action is pinned by commit SHA, and every checkout sets `persist-credentials: false`. Enforced: `.github/workflows/eddy-test.yml` `eddy-test-workflows` (zizmor with `.eddy/tests/zizmor.yml`, and actionlint).
