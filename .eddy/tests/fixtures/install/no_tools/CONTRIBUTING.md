@@ -2,7 +2,7 @@
  1. Install the following tools:
     - PHP with SQLite support
     - Composer
--   - Node.js with npm, for the JavaScript tools that the build installs
+-   - Node.js __VERSION__ or later with npm, for the JavaScript tools that the build installs
 -   - [Ahoy](https://github.com/ahoy-cli/ahoy)
 +   - Make
 +   - [Ahoy](https://github.com/ahoy-cli/ahoy), optional, as an alternative to `make`

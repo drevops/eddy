@@ -117,7 +117,7 @@ To change a file, run `ahoy eject <file>` to copy the tooling's version into the
 - **Rector**: Automated refactoring and deprecation fixes
 - **Twig CS Fixer**: Twig template formatting
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
-- **ESLint**: JavaScript linting with Prettier formatting
+- **ESLint**: JavaScript and YAML linting, with Prettier formatting of JavaScript
 - **Stylelint**: CSS linting
 
 ## CI/CD Support
