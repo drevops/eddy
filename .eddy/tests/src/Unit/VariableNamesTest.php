@@ -17,8 +17,9 @@ use Symfony\Component\Yaml\Yaml;
  * segment that spells a package, a GitHub App or the installer, such as
  * 'EDDY_TOOLING' for 'eddy-tooling', 'EDDY_PUBLISHER' for 'DrevOps Eddy
  * Publisher' or 'EDDY_INSTALLER' for the secrets of the 'installer-signing'
- * environment, names what the variable configures and is allowed. 'EDDY_GITHUB_TOKEN', the token of
- * the installer's GitHub repository setup, is the 1 named exception.
+ * environment, names what the variable configures and is allowed.
+ * 'EDDY_GITHUB_TOKEN', the token of the installer's GitHub repository setup,
+ * is the 1 named exception.
  *
  * Every toggle that lets a CI step fail without failing its job is named
  * 'CI_<TOOL>_IGNORE_FAILURE'.
