@@ -101,12 +101,24 @@ const GITHUB_STUB_PID = 'vendor/.eddy-assets/github-api-stub.pid';
 const GITHUB_STUB_LOG = 'vendor/.eddy-assets/github-api-stub.log';
 
 /**
+ * The installation command that the documentation gives.
+ */
+const INSTALL_COMMAND = 'curl -fsSL https://eddy.drevops.com/install > install.php && php install.php';
+
+/**
+ * The empty directory that the install recording runs in, in the workspace.
+ */
+const INSTALL_DIR = 'your_extension';
+
+/**
  * Get all job definitions, in the order they run.
  *
  * Each recording runs in the workspace the previous ones left: install sets
  * up the extension, and build assembles the codebase for lint and test.
  *
  * - command: The command typed at the shell prompt.
+ * - dir: Directory in the workspace that the command runs in, or the
+ *   workspace itself when unset.
  * - frames: 'redraws' to cut a frame where a widget redraws, or 'lines' to
  *   cut a frame after every line of output.
  * - env: Environment variables for the recorded shell.
@@ -115,26 +127,30 @@ const GITHUB_STUB_LOG = 'vendor/.eddy-assets/github-api-stub.log';
  * - prepare: Command run in the workspace before the recording.
  * - cleanup: Command run in the workspace after the last recording.
  *
- * @return array<string, array{command: string, frames: string, env?: array<string, string>, steps?: string, timeout?: int, prepare?: string, cleanup?: string}>
+ * @return array<string, array{command: string, dir?: string, frames: string, env?: array<string, string>, steps?: string, timeout?: int, prepare?: string, cleanup?: string}>
  *   Job definitions keyed by asset name.
  */
 function get_jobs(): array {
   return [
     'install' => [
-      'command' => 'php .eddy/installer/install.php',
+      // The installer of the latest release downloads its own template into
+      // an empty directory, as it does for a user.
+      'command' => INSTALL_COMMAND,
+      'dir' => INSTALL_DIR,
       'frames' => 'redraws',
       // The GitHub questions show only with a token, and the stub answers
       // their requests, so the recording changes nothing on GitHub.
       'env' => ['EDDY_GITHUB_TOKEN' => 'demo', 'INSTALL_GITHUB_API_URL' => 'http://127.0.0.1:' . GITHUB_STUB_PORT],
       'steps' => install_steps(),
-      'timeout' => 60,
-      'prepare' => github_stub_start(),
+      'timeout' => 120,
+      'prepare' => 'mkdir ' . INSTALL_DIR . ' && ' . github_stub_start(),
       'cleanup' => github_stub_stop(),
     ],
     'build' => [
       'command' => 'ahoy build',
       'frames' => 'lines',
       'env' => ['WEBSERVER_HOST' => '0.0.0.0'],
+      'prepare' => install_template(),
       'cleanup' => 'ahoy stop',
     ],
     'lint' => [
@@ -180,6 +196,21 @@ function github_stub_start(): string {
 }
 
 /**
+ * Build the command that installs the exported template in the workspace.
+ *
+ * The recordings after the install one show the template of the exported
+ * commit, so the workspace holds it installed with the answers that the
+ * install recording gives. The GitHub setup is left out, since it changes no
+ * file apart from the README badges, which name the same repository.
+ *
+ * @return string
+ *   The command, run in the workspace.
+ */
+function install_template(): string {
+  return sprintf("rm -rf %s && env -u EDDY_GITHUB_TOKEN -u INSTALL_GITHUB_API_URL INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB=false INSTALL_GITHUB_REPOSITORY=your-org/your_extension php .eddy/installer/install.php < /dev/null", escapeshellarg(INSTALL_DIR));
+}
+
+/**
  * Build the command that stops the GitHub API stub of the install recording.
  *
  * Only the process that the start recorded is stopped.
@@ -215,7 +246,7 @@ press "\r"
 expect "Extension type"
 press "\r"
 
-# Multi-select: Target Drupal versions - keep the pre-checked Drupal 11.
+# Multi-select: Target Drupal versions - keep the pre-checked majors.
 expect "Target Drupal versions"
 press "\r"
 
@@ -655,10 +686,11 @@ function tooling_composer_config(array $config, string $tooling_dir, string $ver
  *   Path to write the expect script to.
  * @param string $workspace_dir
  *   Path to the workspace the command runs in.
- * @param array{command: string, env?: array<string, string>, steps?: string, timeout?: int} $job
+ * @param array{command: string, dir?: string, env?: array<string, string>, steps?: string, timeout?: int} $job
  *   The job definition.
  */
 function create_expect_script(string $path, string $workspace_dir, array $job): void {
+  $run_dir = isset($job['dir']) ? $workspace_dir . '/' . $job['dir'] : $workspace_dir;
   $env = '';
 
   foreach ($job['env'] ?? [] as $name => $value) {
@@ -704,7 +736,7 @@ proc press {key} {
     send -- \$key
 }
 
-cd {{$workspace_dir}}
+cd {{$run_dir}}
 
 # A GitHub setup token of the host would reach GitHub. A job sets its own
 # below, with the API URL of the stub.

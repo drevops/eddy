@@ -6,7 +6,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 
 ## Layout
 
-- `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`) plus the `update-assets.php` generator and a small `svg-term` Node wrapper. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
+- `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`, `claude-install.svg`, `claude-update.svg`) plus the `update-assets.php` generator, the `record-claude.php` recorder of the Claude Code demos and the `svg-term` Node wrappers `svg-term-render.js` and `condense-cast.js`. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
 - `.eddy/ci/` - The shell scripts that the `eddy-*` workflows run, the `lib.sh` functions they share, and their bats tests in `.eddy/ci/tests/`. See [CI scripts](#ci-scripts).
 - `.eddy/devcontainer/` - The `Dockerfile` of the `ghcr.io/drevops/eddy-devcontainer-php<version>` images that the `.devcontainer/devcontainer.json` of a project names, and the `goss.yaml` that tests them. See [Dev container](#dev-container).
 - `.eddy/docs/` - The Docusaurus documentation site, with its pages in `.eddy/docs/content/`. It's the home of the user-facing docs: `README.md` and `CONTRIBUTING.md` only point into it. See [Documentation site](#documentation-site).
@@ -432,10 +432,10 @@ This invokes `php .eddy/assets/update-assets.php`, which:
 
 1. Exports the committed `HEAD` into a clean workspace in the system temp directory (so commit your changes first), and installs `svg-term` via `npm install --prefix .eddy/assets`.
 2. Exports `.eddy/tooling` of `HEAD` into `vendor/.eddy-assets/` of the workspace, next to a Composer home that copies the global `config.json` and `auth.json` and keeps the global cache. The home offers that copy as the release that `scripts/.eddy-tooling-version` names, ahead of Packagist, so `scripts/eddy-tooling` in the recordings installs the tooling the template ships with before that release is published. Every recording runs with `COMPOSER_HOME` and `COMPOSER_CACHE_DIR` set to the home and the global cache.
-3. Records `php .eddy/installer/install.php`, `ahoy build`, `ahoy lint` and `ahoy test` one after another with `asciinema` + `expect`, each typed at a shell prompt in the workspace the previous recordings left behind.
+3. Records `curl -fsSL https://eddy.drevops.com/install > install.php && php install.php`, `ahoy build`, `ahoy lint` and `ahoy test` one after another with `asciinema` + `expect`, each typed at a shell prompt. The install runs in the empty `your_extension/` directory of the workspace, as the docs show it, so it records the installer of the latest release downloading its own template. Before `ahoy build`, the workspace itself is installed from the exported template with the same answers and no recording, so the other recordings show the template of `HEAD`.
 4. Rewrites each recording onto a canonical timeline, converts it to an animated SVG via `node .eddy/assets/svg-term-render.js`, and writes `install.svg`, `build.svg`, `lint.svg` and `test.svg` into `.eddy/assets/`. svg-term drops faint text (SGR 2), so the renderer draws it in the theme's bright black.
 
-Regeneration is reproducible: recording the same session twice produces the same bytes, so `git status` after a run is the check. A clean tree means the rendering didn't change, and any diff is a real change worth reading. 3 things make that hold:
+Regeneration is reproducible: recording the same session twice produces the same bytes, so `git status` after a run is the check. The install recording changes only with a new release, so regenerate it after each release. A clean tree means the rendering didn't change, and any diff is a real change worth reading. 3 things make that hold:
 
 - Frames are cut where the session's own output defines them (1 per typed character, 1 per widget redraw in `install`, 1 per line of command output) rather than wherever the terminal happened to split a write.
 - Every gap becomes 1 of 2 fixed durations, a step or a frame within a step, so the recording machine's timing never reaches the SVG.
@@ -452,6 +452,25 @@ Required tools: `asciinema` 3, `expect`, `node`, `npm` and `ahoy`, plus what `ah
 Set `SCRIPT_QUIET=1` to suppress verbose progress messages. The recordings go to `.artifacts/tmp/asciinema`: they're removed after a successful run unless `SCRIPT_KEEP_CASTS=1` is set, and kept after a failed one.
 
 `UpdateAssetsTest` replays 2 real recordings of each session from `.eddy/tests/fixtures/assets/first/` and `.../second/` and expects them to render identically. They're plain copies of the raw `<asset>.cast` recordings in `.artifacts/tmp/asciinema/`, not the `.canonical.cast` files, from 2 back-to-back runs with `SCRIPT_KEEP_CASTS=1`, with the header reduced to `{"version":3,"term":{"cols":80,"rows":24}}`, the workspace path replaced with `/var/folders/aa/T/eddy-assets-111111111111` (first) or `/var/folders/aa/T/eddy-assets-222222222222` (second), and `$HOME` replaced with `/Users/maintainer`. Refresh them the same way when a change to the recordings makes the old ones unrepresentative.
+
+### Recording the Claude Code demos
+
+`claude-install.svg`, on the installation page of the documentation site, shows Claude Code installing Eddy, and `claude-update.svg`, on the updating page, shows it updating a project with the update skill. A model writes those sessions, so they differ on every run and `update-assets.php` doesn't record them. Record them again when the installer, the update skill or the release flow changes what a session shows:
+
+```bash
+composer --working-dir=.eddy/tests record-claude
+```
+
+This invokes `php .eddy/assets/record-claude.php`, which records the `install` and `update` sessions, or only the ones its arguments name, such as `php .eddy/assets/record-claude.php update`. For each session it:
+
+1. Prepares a project in `.artifacts/tmp/eddy-claude-<session>/your_extension`:
+   - `install`: an empty directory.
+   - `update`: `your_extension` generated with Ahoy from the release before the latest one, with `--from=X.Y.Z` naming another. It checks the release's `install.php` against the release's `SHA256SUMS` before it runs it. It commits the project and pushes it to a local bare `origin`, and copies the update skill of the working tree into its `.claude/skills/`.
+2. Records a shell in the project with `asciinema` + `expect`: it types `claude`, accepts the trust dialog and types the session's request. The install asks Claude to install Eddy from `https://eddy.drevops.com` as a module named Your Extension with Ahoy. The update types `/update-consumer-eddy`, because the `AGENTS.md` of an older release points Claude at another copy of the skill. Claude Code runs with `--setting-sources project`, so the user's settings, hooks, plugins and skills stay out, and with `claudeMdExcludes` naming the user's `CLAUDE.md`, the files it imports and every `CLAUDE.md` above the workspace. The script answers every permission dialog with its first option, "Yes", since a write to `.claude/` asks even in the accept edits mode. The session runs Bash without asking, so the recorder clears `GITHUB_TOKEN`, `GH_TOKEN`, `EDDY_GITHUB_TOKEN` and every `INSTALL_*` answer from its environment and the installer's. The session ends after 2 minutes without output, since Claude Code animates a spinner while it works, and fails after 1 hour. The recorder fails unless the install leaves `your_extension.info.yml` and the update's last commit is `Updated scaffold to X.Y.Z.`
+3. Condenses the recording with `node .eddy/assets/condense-cast.js`, which replays it in svg-term's terminal emulator. It keeps a screen that the session held for 50 milliseconds or more, so a redraw never shows half drawn, and only when its text changes, ignoring timers and spinners. Each kept screen plays for 5% of the time the session held it, between 0.1 and 2 seconds, and a screen with a new message from Claude plays for 2 seconds at least. It replaces the workspace path, `$HOME`, their dashed form in Claude Code's own paths and the account name, email and organization, and blanks a value that wraps onto the next row. The recorder saves these replacements next to the recording, so a later render hides the account that the recording shows. It blanks the lines that show the account's usage or a session link, and removes the Remote Control marker and the count of background sessions from the status line.
+4. Renders the condensed recording into `.eddy/assets/claude-<session>.svg` with `svg-term-render.js`.
+
+The update runs the build, lint and tests of the project, so it takes 10 minutes or more and needs what `ahoy build` and `ahoy test` need. Both sessions need a logged-in `claude`. The raw recordings stay in `.artifacts/tmp/eddy-claude-casts/<session>.cast` with their `<session>.replacements.json`, and `--render` renders them again without new sessions, for a change to the condenser. A run holds a lock in that directory, so a second run in the same checkout stops. Read every frame of a new recording before committing it: the replacements cover only what the recorder knows about, such as the paths and the account.
 
 ## Regenerating the social preview
 

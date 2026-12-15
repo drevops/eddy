@@ -339,7 +339,7 @@ trait MockTrait {
   /**
    * The namespaces whose code quotes shell arguments that tests assert on.
    */
-  protected const array QUOTING_NAMESPACES = [self::TOOLING_NAMESPACE, 'DrevOps\\Eddy\\Tests\\Unit', 'DrevOps\\Eddy\\Assets'];
+  protected const array QUOTING_NAMESPACES = [self::TOOLING_NAMESPACE, 'DrevOps\\Eddy\\Tests\\Unit', 'DrevOps\\Eddy\\Assets', 'DrevOps\\Eddy\\Assets\\Claude'];
 
   /**
    * Mock the operating system that is_windows() detects.
