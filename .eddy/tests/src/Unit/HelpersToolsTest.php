@@ -104,7 +104,7 @@ final class HelpersToolsTest extends UnitTestCase {
     $this->assertContains('composer.dev.json', $files);
     $this->assertContains('package-lock.json', $files);
 
-    foreach (array_merge(self::toolConfigFiles(), ['package.json', 'package-lock.json', '.cspell.json', 'phpunit.d10.xml']) as $file) {
+    foreach (array_merge(self::toolConfigFiles(), ['package.json', 'package-lock.json', '.cspell.json']) as $file) {
       $this->assertContains($file, $files, sprintf('The tooling ships %s.', $file));
     }
   }
@@ -224,21 +224,21 @@ final class HelpersToolsTest extends UnitTestCase {
   }
 
   public static function dataProviderToolConfigFiles(): \Iterator {
-    $shipped = [...self::toolConfigFiles(), 'phpunit.d10.xml', 'package.json', 'package-lock.json'];
+    $shipped = [...self::toolConfigFiles(), 'phpunit.d12.xml', 'package.json', 'package-lock.json'];
 
     yield 'without project files the tooling copies serve' => [[], $shipped, '11', []];
 
     yield 'a missing tooling copy is still listed' => [[], [], '11', []];
 
-    yield 'the versioned tooling copy serves its major' => [[], $shipped, '10', ['phpunit.xml' => ['ASSETS_DIR/phpunit.d10.xml', TRUE]]];
+    yield 'the versioned tooling copy serves its major' => [[], $shipped, '12', ['phpunit.xml' => ['ASSETS_DIR/phpunit.d12.xml', TRUE]]];
 
     yield 'a project file replaces the tooling copy' => [['phpstan.neon', '.npmrc'], $shipped, '11', ['phpstan.neon' => ['phpstan.neon', FALSE], '.npmrc' => ['.npmrc', FALSE]]];
 
-    yield 'a generic project file beats the versioned tooling copy' => [['phpunit.xml'], $shipped, '10', ['phpunit.xml' => ['phpunit.xml', FALSE]]];
+    yield 'a generic project file beats the versioned tooling copy' => [['phpunit.xml'], $shipped, '12', ['phpunit.xml' => ['phpunit.xml', FALSE]]];
 
-    yield 'a versioned project file beats the generic one' => [['phpunit.xml', 'phpunit.d10.xml'], $shipped, '10', ['phpunit.xml' => ['phpunit.d10.xml', FALSE]]];
+    yield 'a versioned project file beats the generic one' => [['phpunit.xml', 'phpunit.d12.xml'], $shipped, '12', ['phpunit.xml' => ['phpunit.d12.xml', FALSE]]];
 
-    yield 'a versioned project file of another major is ignored' => [['phpunit.d10.xml'], $shipped, '11', []];
+    yield 'a versioned project file of another major is ignored' => [['phpunit.d12.xml'], $shipped, '11', []];
 
     yield 'the project npm pair replaces the tooling pair' => [
       ['package.json', 'package-lock.json'],

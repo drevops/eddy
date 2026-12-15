@@ -30,7 +30,7 @@ final class HelpersDefaultDrupalVersionTest extends UnitTestCase {
     yield 'missing file' => [NULL, '12'];
     yield 'no requirement' => ['', '12'];
     yield 'requirement without a major' => ['core_version_requirement: "*"', '12'];
-    yield 'single major' => ['core_version_requirement: ^10', '10'];
+    yield 'single major' => ['core_version_requirement: ^11', '11'];
     yield 'highest major' => ['core_version_requirement: ^10 || ^11', '11'];
     yield 'minor' => ['core_version_requirement: ^10.3 || ^11.1', '11'];
     yield 'tilde' => ['core_version_requirement: ~11.2', '11'];
@@ -48,10 +48,10 @@ final class HelpersDefaultDrupalVersionTest extends UnitTestCase {
   }
 
   public function testDefaultDrupalVersionFindsInfoFile(): void {
-    File::dump(self::$sut . '/my_theme.info.yml', "name: My theme\ntype: theme\ncore_version_requirement: ^10\n");
+    File::dump(self::$sut . '/my_theme.info.yml', "name: My theme\ntype: theme\ncore_version_requirement: ^11.4\n");
     chdir(self::$sut);
 
-    $this->assertSame('10', default_drupal_version());
+    $this->assertSame('11', default_drupal_version());
   }
 
   public function testDefaultDrupalVersionWithoutInfoFile(): void {

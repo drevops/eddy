@@ -208,7 +208,7 @@ TASK('Configuring test dependencies.');
 $build_json = json_file($build_composer_json);
 unset($build_json['require-dev']['drupal/core-dev']);
 // Add symfony/phpunit-bridge with a version matching Drupal core's Symfony.
-$build_json['require-dev']['symfony/phpunit-bridge'] = (int) $drupal_version_major >= 11 ? '^7 || ^8' : '~6.4';
+$build_json['require-dev']['symfony/phpunit-bridge'] = '^7 || ^8';
 
 if ((int) $drupal_version_major >= 12) {
   // Drupal 12 core requires a 'sebastian/diff' that only PHPUnit 12 accepts.

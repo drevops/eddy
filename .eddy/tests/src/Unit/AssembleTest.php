@@ -126,7 +126,7 @@ final class AssembleTest extends UnitTestCase {
       'listeners' => [],
       'killed' => [],
       'robo_dry_run' => NULL,
-      'core_version_requirement' => '^10 || ^11',
+      'core_version_requirement' => '^11.4',
     ];
 
     $drupal_version_major = explode('.', explode('@', (string) $config['drupal_version'])[0])[0];
@@ -574,11 +574,11 @@ final class AssembleTest extends UnitTestCase {
         'tool_files' => ['phpcs.xml', 'phpunit.xml'],
       ],
     ];
-    yield 'Drupal 10 theme with existing build dir' => [
-      'env' => ['DRUPAL_VERSION' => '10'],
+    yield 'Drupal 11 theme with existing build dir' => [
+      'env' => ['DRUPAL_VERSION' => '11'],
       'config' => [
-        'drupal_version' => '10',
-        'drupal_release' => '10.6.18',
+        'drupal_version' => '11',
+        'drupal_release' => '11.4.8',
         'extension_type' => 'theme',
         'github_token' => '',
         'suggestions' => [],
@@ -801,10 +801,10 @@ final class AssembleTest extends UnitTestCase {
       ],
     ];
     yield 'with version-specific phpunit' => [
-      'env' => ['DRUPAL_VERSION' => '10'],
+      'env' => ['DRUPAL_VERSION' => '11'],
       'config' => [
-        'drupal_version' => '10',
-        'drupal_release' => '10.6.18',
+        'drupal_version' => '11',
+        'drupal_release' => '11.4.8',
         'extension_type' => 'module',
         'github_token' => '',
         'suggestions' => [],
@@ -817,10 +817,10 @@ final class AssembleTest extends UnitTestCase {
       ],
     ];
     yield 'full complexity: all features enabled' => [
-      'env' => ['DRUPAL_VERSION' => '10'],
+      'env' => ['DRUPAL_VERSION' => '11'],
       'config' => [
-        'drupal_version' => '10',
-        'drupal_release' => '10.6.18',
+        'drupal_version' => '11',
+        'drupal_release' => '11.4.8',
         'extension_type' => 'theme',
         'github_token' => 'ghp_fulltest',
         'suggestions' => ['drupal/token' => 'Token'],
@@ -876,11 +876,10 @@ final class AssembleTest extends UnitTestCase {
     $d12_later = ['12.1.0-beta1', '12.0.2', '12.0.0', '12.0.0-beta1'];
 
     // The tooling's base manifest supplies the PHPUnit constraint below 12.
-    $phpunit = '^9.6.39 || ^10.5.67 || ^11.5.58';
+    $phpunit = '^10.5.67 || ^11.5.58';
 
-    yield 'Drupal 10' => ['10', self::RELEASES, '10.6.18', $phpunit, NULL];
     yield 'Drupal 11' => ['11', self::RELEASES, '11.4.8', $phpunit, NULL];
-    yield 'Drupal 11 legacy minor' => ['11.1.0', self::RELEASES, '11.1.10', $phpunit, NULL];
+    yield 'Drupal 11 legacy minor' => ['11.4.0', self::RELEASES, '11.4.8', $phpunit, NULL];
     yield 'Drupal 11 canary' => ['11@beta', self::RELEASES, '11.5.0-beta1', $phpunit, NULL];
     yield 'Drupal 11 minor without a stable release' => ['11.5.0', self::RELEASES, '11.5.0-beta1', $phpunit, NULL];
     yield 'Drupal 12 without a stable release' => ['12', self::RELEASES, '12.0.0-beta1', '^12', $d12_source];
@@ -896,11 +895,11 @@ final class AssembleTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderAssemblePatchesDependencies')]
   public function testAssemblePatchesDependencies(?int $robo_dry_run, array $installed_packages, string $expected_note): void {
-    self::envSet('DRUPAL_VERSION', '10');
+    self::envSet('DRUPAL_VERSION', '11');
     self::envSet('GITHUB_TOKEN', '');
     self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
 
-    $this->setupAssembleMocks(['drupal_version' => '10', 'drupal_release' => '10.6.18', 'robo_dry_run' => $robo_dry_run, 'installed_packages' => $installed_packages]);
+    $this->setupAssembleMocks(['drupal_version' => '11', 'drupal_release' => '11.4.8', 'robo_dry_run' => $robo_dry_run, 'installed_packages' => $installed_packages]);
 
     $output = $this->runCommand('eddy-assemble');
 
@@ -1161,12 +1160,12 @@ final class AssembleTest extends UnitTestCase {
   }
 
   public static function dataProviderAssembleDrupalVersionDefault(): \Iterator {
-    yield 'highest major of the extension' => [NULL, NULL, '^10 || ^11', '11', '11.4.8'];
-    yield 'single major of the extension' => [NULL, NULL, '^10', '10', '10.6.18'];
-    yield 'newest stable major' => [NULL, NULL, '^11 || ^12', '12', '12.0.0-beta1'];
-    yield 'environment overrides the extension' => ['11', NULL, '^10', '11', '11.4.8'];
-    yield '.env overrides the extension' => [NULL, "DRUPAL_VERSION=10\n", '^10 || ^11', '10', '10.6.18'];
-    yield 'environment overrides .env' => ['11', "DRUPAL_VERSION=10\n", '^10', '11', '11.4.8'];
+    yield 'highest major of the extension' => [NULL, NULL, '^11.4 || ^12', '12', '12.0.0-beta1'];
+    yield 'single major of the extension' => [NULL, NULL, '^11.4', '11', '11.4.8'];
+    yield 'newest stable major' => [NULL, NULL, '^12 || ^13', '12', '12.0.0-beta1'];
+    yield 'environment overrides the extension' => ['12', NULL, '^11.4', '12', '12.0.0-beta1'];
+    yield '.env overrides the extension' => [NULL, "DRUPAL_VERSION=11\n", '^11.4 || ^12', '11', '11.4.8'];
+    yield 'environment overrides .env' => ['12', "DRUPAL_VERSION=11\n", '^11.4', '12', '12.0.0-beta1'];
   }
 
   /**

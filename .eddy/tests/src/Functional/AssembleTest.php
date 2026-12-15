@@ -41,7 +41,7 @@ final class AssembleTest extends ToolingTestCase {
     $this->assertAssemble('', 'Creating Drupal 11 project', FALSE, TRUE);
 
     // The previous assembly stopped the webserver.
-    $this->assertAssemble('10', 'Creating Drupal 10 project', TRUE, FALSE);
+    $this->assertAssemble('11.4.0', 'Creating Drupal 11.4.0 project', TRUE, FALSE);
   }
 
   /**

@@ -1,6 +1,6 @@
 Register commands with add() on Symfony Console below 7.4, which has no
 Application::addCommand(). Robo 5.2.1-5.2.3 call addCommand() on any
-application, so Drush 13 fails on Drupal 10 and older Drupal 11 minors.
+application, so Drush 13 fails on older Drupal 11 minors.
 
 Issue: https://github.com/consolidation/robo/issues/1197
 Source: https://github.com/consolidation/robo/commit/098a840bed465315ea98ad14693d118ff897ff5d
