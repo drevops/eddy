@@ -27,6 +27,7 @@
             restrictWarnings="true"
             ignoreIndirectDeprecations="true">
         <include>
+            <file>../assets/record-update.php</file>
             <file>../assets/update-assets.php</file>
             <file>../installer/install.php</file>
             <file>../installer/verify-release.php</file>

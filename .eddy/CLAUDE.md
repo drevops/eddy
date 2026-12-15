@@ -6,7 +6,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 
 ## Layout
 
-- `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`) plus the `update-assets.php` generator and a small `svg-term` Node wrapper. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
+- `.eddy/assets/` - Source files for animated SVG demos used in the root `README.md` and the documentation site (`install.svg`, `build.svg`, `lint.svg`, `test.svg`, `update.svg`) plus the `update-assets.php` generator, the `record-update.php` recorder of the update demo and the `svg-term` Node wrappers `svg-term-render.js` and `condense-cast.js`. It also holds the repository's social preview card, `social-preview.png`, and the `social-preview.html` page it's rendered from.
 - `.eddy/ci/` - The shell scripts that the `eddy-*` workflows run, the `lib.sh` functions they share, and their bats tests in `.eddy/ci/tests/`. See [CI scripts](#ci-scripts).
 - `.eddy/devcontainer/` - The `Dockerfile` of the `ghcr.io/drevops/eddy-devcontainer-php<version>` images that the `.devcontainer/devcontainer.json` of a project names, and the `goss.yaml` that tests them. See [Dev container](#dev-container).
 - `.eddy/docs/` - The Docusaurus documentation site, with its pages in `.eddy/docs/content/`. It's the home of the user-facing docs: `README.md` and `CONTRIBUTING.md` only point into it. See [Documentation site](#documentation-site).
@@ -452,6 +452,23 @@ Required tools: `asciinema` 3, `expect`, `node`, `npm` and `ahoy`, plus what `ah
 Set `SCRIPT_QUIET=1` to suppress verbose progress messages. The recordings go to `.artifacts/tmp/asciinema`: they're removed after a successful run unless `SCRIPT_KEEP_CASTS=1` is set, and kept after a failed one.
 
 `UpdateAssetsTest` replays 2 real recordings of each session from `.eddy/tests/fixtures/assets/first/` and `.../second/` and expects them to render identically. They're plain copies of the raw `<asset>.cast` recordings in `.artifacts/tmp/asciinema/`, not the `.canonical.cast` files, from 2 back-to-back runs with `SCRIPT_KEEP_CASTS=1`, with the header reduced to `{"version":3,"term":{"cols":80,"rows":24}}`, the workspace path replaced with `/var/folders/aa/T/eddy-assets-111111111111` (first) or `/var/folders/aa/T/eddy-assets-222222222222` (second), and `$HOME` replaced with `/Users/maintainer`. Refresh them the same way when a change to the recordings makes the old ones unrepresentative.
+
+### Recording the update demo
+
+`update.svg`, on the updating page of the documentation site, shows Claude Code updating a project with the update skill. A model writes that session, so it differs on every run and `update-assets.php` doesn't record it. Record it again when the update skill or the release flow changes what the session shows:
+
+```bash
+composer --working-dir=.eddy/tests record-update
+```
+
+This invokes `php .eddy/assets/record-update.php`, which:
+
+1. Generates `your_extension` with Ahoy from the release before the latest one, with `--from=X.Y.Z` naming another, in `.artifacts/tmp/eddy-update-demo/`. It commits the project and pushes it to a local bare `origin`, and copies the update skill of the working tree into its `.claude/skills/`.
+2. Records a shell in the project with `asciinema` + `expect`: it types `claude`, accepts the trust dialog and types `/update-consumer-eddy`. The `AGENTS.md` of an older release points Claude at another copy of the skill, so the recording names the skill rather than asking to "update scaffold". Claude Code runs with `--setting-sources project`, so the user's settings, hooks, plugins and skills stay out, and with `claudeMdExcludes` naming the user's `CLAUDE.md`, the files it imports and every `CLAUDE.md` above the workspace. The script answers every permission dialog with its first option, "Yes", since a write to `.claude/` asks even in the accept edits mode. The session ends after 2 minutes without output, since Claude Code animates a spinner while it works. The recorder fails unless the last commit is `Updated scaffold to X.Y.Z.`
+3. Condenses the recording with `node .eddy/assets/condense-cast.js`, which replays it in svg-term's terminal emulator and keeps a screen only when its text changes, ignoring timers and spinners. Each kept screen plays for 5% of the time the session held it, between 0.1 and 2 seconds. It replaces the workspace path, `$HOME` and the account name, email and organization that Claude Code shows on screen.
+4. Renders the condensed recording into `.eddy/assets/update.svg` with `svg-term-render.js`.
+
+The session runs the build, lint and tests of the project, so it takes 20 minutes or more and needs what `ahoy build` and `ahoy test` need, plus a logged-in `claude`. The raw recording stays in `.artifacts/tmp/eddy-update-demo-casts/update.cast`, and `--render` renders it again without a new session, for a change to the condenser. Read every frame of a new recording before committing it: the replacements cover only what the recorder knows about, such as the paths and the account.
 
 ## Regenerating the social preview
 

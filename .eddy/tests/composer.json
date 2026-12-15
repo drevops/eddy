@@ -67,6 +67,10 @@
             "rector --clear-cache",
             "phpcbf"
         ],
+        "record-update": [
+            "Composer\\Config::disableProcessTimeout",
+            "php ../assets/record-update.php"
+        ],
         "test": "phpunit --no-coverage",
         "test-coverage": "php -d pcov.directory=../.. vendor/bin/phpunit",
         "update-assets": [

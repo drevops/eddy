@@ -22,6 +22,7 @@ use Rector\PHPUnit\PHPUnit60\Rector\ClassMethod\AddDoesNotPerformAssertionToNonA
 return RectorConfig::configure()
   ->withPaths([
     __DIR__ . '/src/**',
+    __DIR__ . '/../assets/record-update.php',
     __DIR__ . '/../assets/update-assets.php',
     __DIR__ . '/../installer/install.php',
     __DIR__ . '/../installer/verify-release.php',

@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tests\Unit;
+
+use AlexSkrypnyk\File\File;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+
+use function DrevOps\Eddy\Assets\Update\bashrc;
+use function DrevOps\Eddy\Assets\Update\claude_settings;
+use function DrevOps\Eddy\Assets\Update\expect_script;
+use function DrevOps\Eddy\Assets\Update\memory_files;
+use function DrevOps\Eddy\Assets\Update\parse_args;
+use function DrevOps\Eddy\Assets\Update\project_commands;
+use function DrevOps\Eddy\Assets\Update\read_account;
+use function DrevOps\Eddy\Assets\Update\release_versions;
+use function DrevOps\Eddy\Assets\Update\replacements;
+
+#[Group('p0')]
+final class RecordUpdateTest extends UnitTestCase {
+
+  public static function setUpBeforeClass(): void {
+    self::envSet('SCRIPT_RUN_SKIP', '1');
+    require_once self::rootDir() . '/.eddy/assets/record-update.php';
+    parent::setUpBeforeClass();
+  }
+
+  /**
+   * @param list<string> $args
+   *   The arguments.
+   * @param array{from: string|null, render: bool} $expected
+   *   The options expected.
+   */
+  #[DataProvider('dataProviderParseArgs')]
+  public function testParseArgs(array $args, array $expected): void {
+    $this->assertSame($expected, parse_args($args));
+  }
+
+  public static function dataProviderParseArgs(): \Iterator {
+    yield 'no arguments' => [[], ['from' => NULL, 'render' => FALSE]];
+    yield 'render' => [['--render'], ['from' => NULL, 'render' => TRUE]];
+    yield 'starting release' => [['--from=5.4.1'], ['from' => '5.4.1', 'render' => FALSE]];
+    yield 'both' => [['--from=5.4.1', '--render'], ['from' => '5.4.1', 'render' => TRUE]];
+  }
+
+  /**
+   * @param list<string> $args
+   *   The arguments.
+   * @param non-empty-string $message
+   *   The exception message expected.
+   */
+  #[DataProvider('dataProviderParseArgsRejects')]
+  public function testParseArgsRejects(array $args, string $message): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($message);
+
+    parse_args($args);
+  }
+
+  public static function dataProviderParseArgsRejects(): \Iterator {
+    yield 'unknown argument' => [['--keep'], "Unknown argument '--keep'."];
+    yield 'not a version' => [['--from=5.4'], "The release '5.4' is not an X.Y.Z version."];
+    yield 'empty version' => [['--from='], "The release '' is not an X.Y.Z version."];
+  }
+
+  public function testReleaseVersions(): void {
+    $releases = [
+      ['tag_name' => '5.6.0', 'draft' => TRUE, 'prerelease' => FALSE],
+      ['tag_name' => '5.6.0-rc.1', 'draft' => FALSE, 'prerelease' => TRUE],
+      ['tag_name' => '5.5.0', 'draft' => FALSE, 'prerelease' => FALSE],
+      'not a release',
+      ['draft' => FALSE, 'prerelease' => FALSE],
+      ['tag_name' => '5.4.1', 'draft' => FALSE, 'prerelease' => FALSE],
+      ['tag_name' => '5.4.0', 'draft' => FALSE, 'prerelease' => FALSE],
+    ];
+
+    $this->assertSame(['from' => '5.4.1', 'to' => '5.5.0'], release_versions((string) json_encode($releases)));
+  }
+
+  #[DataProvider('dataProviderReleaseVersionsRejects')]
+  public function testReleaseVersionsRejects(string $json): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Fewer than 2 published releases to update between.');
+
+    release_versions($json);
+  }
+
+  public static function dataProviderReleaseVersionsRejects(): \Iterator {
+    yield 'not JSON' => ['Not Found'];
+    yield 'no releases' => ['[]'];
+    yield '1 release' => ['[{"tag_name": "5.5.0", "draft": false, "prerelease": false}]'];
+  }
+
+  public function testProjectCommands(): void {
+    $this->assertSame([
+      "mkdir 'your_extension'",
+      "curl -fsSL -o 'your_extension/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
+      "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
+      'git init -q --bare origin.git',
+      "cd 'your_extension' && git init -q -b 1.x",
+      "cd 'your_extension' && git config user.name 'Your Name' && git config user.email 'you@example.com' && git config commit.gpgsign false",
+      "cd 'your_extension' && git add -A && git commit -q -m 'Initial commit.'",
+      "cd 'your_extension' && git remote add origin ../origin.git && git push -q -u origin 1.x && git remote set-head origin 1.x",
+      "mkdir -p 'your_extension/.claude/skills/update-consumer-eddy' && cp '/skills/SKILL.md' 'your_extension/.claude/skills/update-consumer-eddy/SKILL.md'",
+    ], project_commands('5.4.1', '/skills/SKILL.md'));
+  }
+
+  public function testMemoryFiles(): void {
+    $home = self::$sut . '/home';
+    $parent = self::$sut . '/projects';
+    $workspace = $parent . '/workspace';
+
+    File::dump($home . '/.claude/CLAUDE.md', "# Rules\n\n@~/.claude/voice.md\n@missing.md\n@notes.md\n");
+    File::dump($home . '/.claude/voice.md', 'Voice');
+    File::dump($home . '/.claude/notes.md', 'Notes');
+    File::dump($parent . '/CLAUDE.md', "@AGENTS.md\n@" . $home . "/.claude/voice.md\n");
+    File::dump($parent . '/AGENTS.md', 'Agents');
+    File::dump($parent . '/CLAUDE.local.md', 'Local');
+    File::dump($workspace . '/CLAUDE.md', 'The workspace itself is not above the session.');
+
+    $this->assertSame([
+      $home . '/.claude/CLAUDE.md',
+      $home . '/.claude/voice.md',
+      $home . '/.claude/notes.md',
+      $parent . '/CLAUDE.md',
+      $parent . '/AGENTS.md',
+      $parent . '/CLAUDE.local.md',
+    ], memory_files($home, $workspace));
+  }
+
+  public function testClaudeSettings(): void {
+    $home = self::$sut . '/home';
+    File::dump($home . '/.claude/CLAUDE.md', 'Rules');
+
+    $this->assertSame([
+      'claudeMdExcludes' => [$home . '/.claude/CLAUDE.md'],
+      'autoMemoryEnabled' => FALSE,
+      'spinnerTipsEnabled' => FALSE,
+    ], claude_settings($home, self::$sut . '/workspace'));
+  }
+
+  public function testBashrc(): void {
+    $this->assertSame("PS1='$ '\nclaude() { command claude --setting-sources project --settings '/w/settings.json' --model sonnet --permission-mode acceptEdits --allowedTools Bash \"\$@\"; }\n", bashrc('/w/settings.json'));
+  }
+
+  public function testExpectScript(): void {
+    $script = expect_script('/w/your_extension', '/w/bashrc');
+
+    foreach ([
+      'cd {/w/your_extension}',
+      'spawn -noecho bash --noprofile --rcfile {/w/bashrc} -i',
+      'type_text {claude}',
+      'type_text {/update-consumer-eddy}',
+      '-re {Esc.{1,8}to.{1,8}cancel} { settle; send "\r"; exp_continue }',
+      'set timeout 120',
+      '[string match CLAUDE* $name]',
+      '-re {I.{1,8}trust.{1,8}this.{1,8}folder} { settle; send "\x1b\[B"; settle; send "\r" }',
+      '-re {accept.{1,8}edits.{1,8}on} {}',
+      'send "\x03"',
+      'exit 0',
+    ] as $line) {
+      $this->assertStringContainsString($line, $script);
+    }
+  }
+
+  /**
+   * @param array<string, string> $account
+   *   The account.
+   * @param array<string, string> $expected
+   *   The replacements expected, in order.
+   */
+  #[DataProvider('dataProviderReplacements')]
+  public function testReplacements(string $home, string $workspace, array $account, array $expected): void {
+    $this->assertSame($expected, replacements($home, $workspace, $account));
+  }
+
+  public static function dataProviderReplacements(): \Iterator {
+    yield 'workspace in the home' => [
+      '/Users/me',
+      '/Users/me/www/eddy/.artifacts/tmp/eddy-update-demo',
+      ['displayName' => 'Me', 'emailAddress' => 'me@example.org', 'organizationName' => 'Me Inc'],
+      [
+        '/Users/me/www/eddy/.artifacts/tmp/eddy-update-demo' => '/home/user',
+        '~/www/eddy/.artifacts/tmp/eddy-update-demo' => '~',
+        'me@example.org' => 'you@example.com',
+        '/Users/me' => '/home/user',
+        'Me Inc' => "Your Name's Organization",
+        'Me' => 'Your Name',
+      ],
+    ];
+    yield 'workspace outside the home, no account' => [
+      '/Users/me',
+      '/srv/eddy-update-demo',
+      [],
+      ['/srv/eddy-update-demo' => '/home/user', '/Users/me' => '/home/user'],
+    ];
+    yield 'root home' => [
+      '/',
+      '/srv/eddy-update-demo',
+      ['emailAddress' => 'root@example.org'],
+      ['/srv/eddy-update-demo' => '/home/user', 'root@example.org' => 'you@example.com'],
+    ];
+  }
+
+  /**
+   * @param array<string, string> $expected
+   *   The account expected.
+   */
+  #[DataProvider('dataProviderReadAccount')]
+  public function testReadAccount(?string $config, array $expected): void {
+    $home = self::$sut . '/home';
+
+    if ($config !== NULL) {
+      File::dump($home . '/.claude.json', $config);
+    }
+
+    $this->assertSame($expected, read_account($home));
+  }
+
+  public static function dataProviderReadAccount(): \Iterator {
+    yield 'account' => [
+      '{"oauthAccount": {"accountUuid": "1", "displayName": "Me", "emailAddress": "me@example.org", "organizationName": ""}}',
+      ['displayName' => 'Me', 'emailAddress' => 'me@example.org'],
+    ];
+    yield 'no account' => ['{"numStartups": 1}', []];
+    yield 'not JSON' => ['{', []];
+    yield 'no file' => [NULL, []];
+  }
+
+}
