@@ -12,8 +12,6 @@ use Drupal\force_crystal\Form\ForceCrystalForm;
 
 /**
  * Tests the ForceCrystalForm class.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 #[RunTestsInSeparateProcesses]

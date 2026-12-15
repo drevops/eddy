@@ -10,8 +10,6 @@ use Drupal\KernelTests\KernelTestBase;
 
 /**
  * Tests the ForceCrystalService class.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 #[RunTestsInSeparateProcesses]

@@ -9,8 +9,6 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
 
 /**
  * Base class for ForceCrystal JavaScript functional tests.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 abstract class ForceCrystalFunctionalJavascriptTestBase extends WebDriverTestBase {

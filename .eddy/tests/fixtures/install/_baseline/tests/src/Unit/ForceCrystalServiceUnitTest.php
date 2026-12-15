@@ -11,8 +11,6 @@ use Drupal\force_crystal\ForceCrystalService;
 
 /**
  * Tests the ForceCrystalService class.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 class ForceCrystalServiceUnitTest extends UnitTestCase {
@@ -21,8 +19,6 @@ class ForceCrystalServiceUnitTest extends UnitTestCase {
    * Tests the getText method of ForceCrystalService.
    *
    * @covers \Drupal\force_crystal\ForceCrystalService::getText
-   *
-   * @dataProvider dataProviderGetText
    */
   #[DataProvider('dataProviderGetText')]
   public function testGetText(array $settings, string $expected): void {
@@ -46,8 +42,6 @@ class ForceCrystalServiceUnitTest extends UnitTestCase {
    * Tests the sanitize method of ForceCrystalService.
    *
    * @covers \Drupal\force_crystal\ForceCrystalService::sanitize
-   *
-   * @dataProvider dataProviderSanitize
    */
   #[DataProvider('dataProviderSanitize')]
   public function testSanitize(string $input, string $expected): void {

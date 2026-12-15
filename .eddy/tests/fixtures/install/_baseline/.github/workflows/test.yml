@@ -24,12 +24,12 @@ jobs:
 
       matrix:
         include:
-          - name: lint-d10
-            drupal-version: 10
-            php-version: 8.4
-
           - name: lint-d11
             drupal-version: 11
+            php-version: 8.5
+
+          - name: lint-d12
+            drupal-version: 12
             php-version: 8.5
 
     name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
@@ -128,18 +128,6 @@ jobs:
 
       matrix:
         include:
-          - name: test-php-min-d10-stable
-            drupal-major: 10
-            drupal-version: 10
-            php-version: 8.3
-            php-bound: min
-
-          - name: test-php-max-d10-stable
-            drupal-major: 10
-            drupal-version: 10
-            php-version: 8.4
-            php-bound: max
-
           - name: test-php-min-d11-stable
             drupal-major: 11
             drupal-version: 11
@@ -162,6 +150,26 @@ jobs:
           - name: test-php-max-d11-canary
             drupal-major: 11
             drupal-version: 11@beta
+            php-version: 8.5
+            php-bound: max
+            stability: canary
+
+          - name: test-php-min-d12-stable
+            drupal-major: 12
+            drupal-version: 12
+            php-version: 8.5
+            php-bound: min
+
+          - name: test-php-min-d12-legacy
+            drupal-major: 12
+            drupal-version: __VERSION__
+            php-version: 8.5
+            php-bound: min
+            stability: legacy
+
+          - name: test-php-max-d12-canary
+            drupal-major: 12
+            drupal-version: 12@beta
             php-version: 8.5
             php-bound: max
             stability: canary

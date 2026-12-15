@@ -9,8 +9,6 @@ use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Smoke test validating the WebDriver and screenshot pipeline.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 #[RunTestsInSeparateProcesses]

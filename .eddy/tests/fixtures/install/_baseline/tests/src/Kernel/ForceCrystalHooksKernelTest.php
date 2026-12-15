@@ -11,8 +11,6 @@ use Drupal\KernelTests\KernelTestBase;
 
 /**
  * Tests the hooks of the force_crystal module.
- *
- * @group force_crystal
  */
 #[Group('force_crystal')]
 #[RunTestsInSeparateProcesses]
@@ -69,8 +67,6 @@ class ForceCrystalHooksKernelTest extends KernelTestBase {
 
   /**
    * Tests the elements that every page gets at its bottom.
-   *
-   * @dataProvider dataProviderPageBottom
    */
   #[DataProvider('dataProviderPageBottom')]
   public function testPageBottom(?string $text, ?string $expected_noscript): void {
