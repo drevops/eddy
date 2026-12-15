@@ -35,7 +35,7 @@
  # Newest stable Drupal 11 release.
 +DRUPAL_VERSION=11 make build
 +
-+# Newest Drupal 11.1.x patch release.
++# Newest Drupal 11.4.x patch release.
 +DRUPAL_VERSION=__VERSION__ make build
 +
 +# Newest Drupal 11 beta, release candidate or stable release.
@@ -49,7 +49,7 @@
 +# Newest stable Drupal 11 release.
  DRUPAL_VERSION=11 ahoy build
  
- # Newest Drupal 11.1.x patch release.
+ # Newest Drupal 11.4.x patch release.
 @@ -121,6 +146,11 @@
  The development server can run with [XDebug](https://xdebug.org/docs/install) step-debugging. Install the XDebug PHP extension on your host first, so that `php -v` prints `with Xdebug`. Then restart the server with XDebug turned on or off:
  
