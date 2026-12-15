@@ -32,16 +32,12 @@ trait VersionReplacerTrait {
    *   The replacer.
    */
   protected static function versionReplacer(): Replacer {
-    $constraint = '(?:\^|~|>=|<=|!=|>|<|=)?v?\d+(?:\.(?:\d+|x|\*))*(?:-[\w.]+)?(?:@\w+)?';
-
-    // Registered before the library patterns, so its catch-all 'semver'
-    // cannot replace part of a value and leave the rest.
     $replacer = Replacer::create()
-      ->addReplacement(Replacement::create('docker_sha256_digest', '/@sha256:[a-f0-9]{64}/', '@' . Replacement::HASH))
-      ->addReplacement(Replacement::create('runner_image', '/\b(ubuntu|macos|windows)-\d+(?:\.\d+)?\b/', '${1}-' . Replacement::VERSION))
-      ->addReplacement(Replacement::create('json_constraint_list', '/": "' . $constraint . '(?:(?:\s*\|\|?\s*|\s*,\s*|\s+)' . $constraint . ')+"/', '": "' . Replacement::VERSION . '"'))
       ->addReplacement(Replacement::create('sqlite_tarball', '/sqlite-autoconf-\d+/', 'sqlite-autoconf-' . Replacement::VERSION))
       ->addVersionReplacements()
+      // Overrides the library 'runner_image' in place, which also replaces
+      // 'latest'. A template edit sets a 'latest' label, not Renovate.
+      ->addReplacement(Replacement::create('runner_image', '/\b(ubuntu|macos|windows)-\d+(?:\.\d+)?\b/', '${1}-' . Replacement::VERSION))
       // Overrides the library 'semver' in place, so 3 parts of an IPv4
       // address, such as '172.17.0' in '172.17.0.1', are not a version.
       ->addReplacement(Replacement::create('semver', '/(?<![\d.])(?:\^|~)?v?\d+\.\d+\.\d+(?!\.?\d)(?:(?:-|@)[\w.-]+)?/'));
