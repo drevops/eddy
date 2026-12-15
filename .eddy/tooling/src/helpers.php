@@ -2872,10 +2872,10 @@ function extension_items(string $root, string $build_dir): array {
  *   The top-level items of the extension that the build links, such as 'js'.
  *   With items, the ESLint scripts name each linked item, because ESLint
  *   walks no symlinked directory and 'cmd.exe' expands no glob. A shell runs
- *   the scripts, so an item whose name holds a character outside letters,
- *   digits, '.', '_' and '-' is left out. Without items, the scripts name the
- *   custom directory of the extension's type by glob, and so do they when no
- *   item is left or the machine name holds such a character.
+ *   the scripts, so they name the items only while the machine name and every
+ *   item name hold just letters, digits, '.', '_' and '-'. Otherwise, and
+ *   without items, they name the custom directory of the extension's type by
+ *   glob.
  *
  * @return string
  *   The adapted content.
@@ -2887,8 +2887,8 @@ function render_tool_config(string $file, string $content, string $extension_typ
   // These lines list both directories, where no marker block fits.
   $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
   $is_safe = static fn(string $name): bool => preg_match('/^[A-Za-z0-9._-]+$/', $name) === 1;
-  $safe_items = $is_safe($extension_name) ? array_filter($items, $is_safe) : [];
-  $eslint_paths = $safe_items === [] ? $dir . '/*/*' : implode(' ', array_map(static fn(string $item): string => $dir . '/' . $extension_name . '/' . $item, $safe_items));
+  $named = $items !== [] && $is_safe($extension_name) && count(array_filter($items, $is_safe)) === count($items);
+  $eslint_paths = $named ? implode(' ', array_map(static fn(string $item): string => $dir . '/' . $extension_name . '/' . $item, $items)) : $dir . '/*/*';
   $both_dirs = [
     'web/modules/custom/*/* web/themes/custom/*/*' => $eslint_paths,
     '\"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\"' => '\"' . $dir . '/**/*.css\"',
