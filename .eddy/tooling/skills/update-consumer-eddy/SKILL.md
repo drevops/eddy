@@ -38,12 +38,11 @@ This skill requires several Bash commands to run without prompts. Before doing a
   "Bash(rm -rf .claude/skills/convert-drupal-project-page)",
   "Bash(rm -rf .claude/skills/update-consumer-drupal-extension-scaffold)",
   "Bash(rm -rf .claude/skills/update-consumer-eddy)",
-  "Bash(rm -f scripts/.eddy-tooling-version)",
-  "Bash(tar:*)"
+  "Bash(rm -f scripts/.eddy-tooling-version)"
 ]
 ```
 
-Each `rm` entry is 1 exact command the skill runs, with no wildcard, so none of them approves removing anything else: the scratch directory in Steps 4 and 12, the base render in Step 5, the downloaded skill copies and the tooling constraint in Step 8 and the old update skill directory in Step 9. When `permissions.allow` also holds `Bash(rm:*)`, tell the user that the skill doesn't need it, so they can remove it if nothing else does.
+Each `rm` entry is 1 exact command the skill runs, with no wildcard, so none of them approves removing anything else: the scratch directory in Steps 2 and 12, the base render in Step 5, the downloaded skill copies and the tooling constraint in Step 8 and the old update skill directory in Step 9. When `permissions.allow` also holds `Bash(rm:*)`, tell the user that the skill doesn't need it, so they can remove it if nothing else does.
 
 If any entries were added, tell the user what was added and ask them to restart the session. Permissions are loaded at startup, so changes made mid-session do not take effect. **STOP here and do not continue** - the user must restart Claude Code and re-invoke the skill for the new permissions to apply.
 
@@ -88,7 +87,7 @@ Then read the project to determine the answers for the installation script:
 3. **Type**: `module` or `theme` - from the `type` field in `*.info.yml`.
 4. **CI provider**: `gha` if `.github/workflows/` exists, `circleci` if `.circleci/` exists. Only an installer whose `--help` lists a CI provider variable reads it.
 5. **Command wrapper**: `ahoy` if `.ahoy.yml` exists and `makefile` if `Makefile` exists - `ahoy,makefile` when both exist, and an empty string when neither does.
-6. **Drupal versions**: the Drupal majors in the CI matrix - the `drupal-version` values in `.github/workflows/test.yml`, or the `DRUPAL_VERSION` values in `.circleci/config.yml` for a project that still uses CircleCI - as a comma-separated list (e.g. `10,11`).
+6. **Drupal versions**: the Drupal majors in the CI matrix - the `drupal-version` values in `.github/workflows/test.yml`, or the `DRUPAL_VERSION` values in `.circleci/config.yml` for a project that still uses CircleCI - as a comma-separated list of unique majors (e.g. `10,11`). A value such as `11.1.0` or `11@beta` counts as its major, `11`.
 7. **Tools**: every tool that one of its marks still shows. Releases that ship the tool configuration in the tooling leave no configuration file in the project, so a tool's CI step in `.github/workflows/test.yml` or its line in the tool list of `CONTRIBUTING.md` marks it there. Older releases keep the file. The tools and their marks are `phpcs` (`phpcs.xml`, or the `Lint code with PHPCS` step), `phpstan` (`phpstan.neon`, or the `Lint code with PHPStan` step), `rector` (`rector.php`, or the `Lint code with Rector` step), `twigcs` (`.twig-cs-fixer.php`, or the `Lint code with Twig CS Fixer` step), `sdc_devel` (`drupal/sdc_devel` in the `require-dev` of `composer.dev.json`, or the `Validate Single Directory Components` step), `eslint` (`.eslintrc.json`, or the `- ESLint checks JavaScript code.` line of `CONTRIBUTING.md`), `stylelint` (`.stylelintrc.js`, or the `- Stylelint checks CSS code.` line of `CONTRIBUTING.md`), `cspell` (`.cspell.json`, or the `Lint code with CSpell` step), `jest` (`jest.config.js`, or the `Run JavaScript tests` step), `phpunit` (`phpunit.xml`, or the `Run tests` step), `functional_javascript` (a `tests/src/FunctionalJavascript/` directory), `renovate` (`renovate.json`), `audit` (`.github/workflows/audit.yml`), `release_drafter` (`.github/workflows/draft-release-notes.yml`), `assign_author` (`.github/workflows/assign-author.yml`) and `pr_template` (`.github/PULL_REQUEST_TEMPLATE.md`). The `functional-javascript` test suite in `phpunit.xml` doesn't tell whether the project has FunctionalJavascript tests: some releases ship it with or without them, and a project can delete its tests and keep the suite.
 8. **Renovate automerge**: `false` if the top-level `automerge` of `renovate.json` is `false`, `true` otherwise, including a project without `renovate.json`. Read only the top-level key: the `automerge` inside `lockFileMaintenance` and the package rules is `false` in every project. Releases before the one that added the question don't ask, so the base render always turns automerge on.
 9. **Dev container**: `true` if `.devcontainer/devcontainer.json` exists, `false` otherwise. Releases before the one that added the question don't ask, so the base render never has the file.
@@ -114,37 +113,13 @@ Take the version from the newest subject that names one, such as `Updated scaffo
 
 Also note whether the project comes from a release before the tooling package: it has a `.devtools/` directory, and git tracks no `scripts/eddy-tooling`. A project with `scripts/eddy-tooling` is on a release with the tooling package, so a `.devtools/` directory there is its own. Steps 9 and 12 depend on this.
 
-A version that ends in `-<count>-g<hash>`, such as `X.Y.Z-3-g1a2b3c4`, comes from a branch download rather than a release. `git describe` printed it for the commit the project was created from: the last tag before that commit (`X.Y.Z`), the number of commits after the tag (`3`) and, after the `g`, the abbreviated hash of the commit (`1a2b3c4`). Wherever a later step compares the installed version with a release, compare the tag: the project already has the release with that tag, and a later release is newer. No release carries such a version, so Steps 4 and 5 download the archive of the commit instead.
+A version that ends in `-<count>-g<hash>`, such as `X.Y.Z-3-g1a2b3c4`, comes from a branch download rather than a release. `git describe` printed it for the commit the project was created from: the last tag before that commit (`X.Y.Z`), the number of commits after the tag (`3`) and, after the `g`, the abbreviated hash of the commit (`1a2b3c4`). Wherever a later step compares the installed version with a release, compare the tag: the project already has the release with that tag, and a later release is newer. No release carries such a version, so Step 5 renders the archive of the commit instead.
 
-## Step 2: Get the latest published scaffold version
+## Step 2: Download the installer of the release
 
-```bash
-gh release list --repo drevops/eddy --exclude-drafts --exclude-pre-releases --limit 10
-```
+The installer does the release work itself. Run in an empty directory, it downloads the template of its own release, checks the template against the checksum it holds and renders it with the answers from Step 1. So this skill only picks the installer, then runs it.
 
-`--exclude-drafts` is mandatory. Draft releases are unpublished work in progress and must never be selected, even when they carry the highest version number. `--exclude-pre-releases` skips the releases marked as pre-releases on GitHub, so a project moves to one only when its maintainer asks for it. It goes by that mark, not by the tag: the list still includes a release published without the mark, even when its tag carries a pre-release suffix such as `-alpha2` or `-rc1`.
-
-Take the release with the highest version from that list. It is usually the topmost, but the list is ordered by publication date, and a patch for an older line can be published after a newer release. Use its tag **verbatim** - exactly as printed, including any prefix - for the branch name, the download and the commit message. Never reformat, shorten or normalise it.
-
-Do not ask the user to confirm the version. If the user named a version when invoking the skill, use that version verbatim and skip the lookup, whether or not it is a pre-release.
-
-Compare the version with the installed version from Step 1, or with its tag when it comes from a branch download. When the project is already on that release or a newer one - such as a pre-release it moved to on purpose - tell the user there is nothing newer to update to and stop: a merge from a newer base would apply the difference backwards. The exception is a user who asked to add or drop a Drupal major, to add the dev container, or to add or drop the agent files: take the installed version as the release instead, so the update changes only what the user asked for.
-
-## Step 3: Create the feature branch
-
-Create and switch to a new feature branch off the default branch that Step 1 checked out and pulled. Use the release tag verbatim, as printed in Step 2 (e.g., `X.Y.Z`):
-
-```bash
-git checkout -b feature/update-eddy-<version>
-```
-
-This step is **mandatory** - never apply scaffold changes directly to the default branch.
-
-## Step 4: Render the release
-
-The installer rewrites every file under the directory it runs in, so it never runs in the project root. It runs on a copy of the release in a scratch directory instead, and Step 7 merges the result into the project.
-
-1. Remove any scratch directory an earlier run left behind, then create the scratch directories. Renders extracted over old ones would keep files that the releases never shipped:
+1. Remove any scratch directory an earlier run left behind, then create the scratch directories:
 
 ```bash
 rm -rf .artifacts/tmp/eddy-update
@@ -156,27 +131,43 @@ mkdir -p .artifacts/tmp/eddy-update/base .artifacts/tmp/eddy-update/new
 
 2. Write `.artifacts/tmp/eddy-update/.gitignore` with the single line `*`. Git then ignores the scratch directory, so `git status` never lists it and `git add -A` never stages it.
 
-3. Download the release archive and extract it into `new` (not a git clone - the archive expands the version in `install.php`):
+3. Download the installer of the latest release. `https://eddy.drevops.com/install` serves it, and it's never a draft or a pre-release:
 
 ```bash
-gh release download <version> --repo drevops/eddy --archive tar.gz --output .artifacts/tmp/eddy-update/new.tar.gz
+curl -fsSL -o .artifacts/tmp/eddy-update/new/install.php https://eddy.drevops.com/install
 ```
 
-Step 2 takes a version from a branch download as the release only when the user asks to add or drop a Drupal major, to add the dev container, or to add or drop the agent files. That version has no release, so download the archive of its commit instead, with `<commit>` the hash after the `g` (see Step 1):
+When the user named a version when invoking the skill, download that release's installer instead, with the version verbatim:
 
 ```bash
-curl -fsSL -o .artifacts/tmp/eddy-update/new.tar.gz https://github.com/drevops/eddy/archive/<commit>.tar.gz
+curl -fsSL -o .artifacts/tmp/eddy-update/new/install.php https://github.com/drevops/eddy/releases/download/<version>/install.php
 ```
 
-Then extract the archive:
+4. Read the release that the installer installs:
 
 ```bash
-tar -xzf .artifacts/tmp/eddy-update/new.tar.gz --strip-components=1 -C .artifacts/tmp/eddy-update/new
+php .artifacts/tmp/eddy-update/new/install.php --version
 ```
 
-When the extracted release holds no `scripts/eddy-tooling`, it comes from before the tooling package, and Steps 8 and 9 need that file. Stop and tell the user that this skill updates a project only to a release with the tooling package.
+Use the version it prints **verbatim** for the branch name and the commit message. Do not ask the user to confirm it.
 
-4. Run the installer from the root of the render, with `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` to auto-accept the confirmations, then return to the project root. The commands below run `.eddy/installer/install.php`. When the render holds no such file, run the script that the paragraphs after them name instead. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside the render:
+Compare it with the installed version from Step 1, or with its tag when it comes from a branch download. When the project is already on that release or a newer one, tell the user there is nothing newer to update to and stop: a merge from a newer base would apply the difference backwards. The exception is a user who asked to add or drop a Drupal major, to add the dev container, or to add or drop the agent files: the update then renders the installed version as the release too, so it changes only what the user asked for. Download the installed version's installer into `new` the way Step 5 downloads it into `base`.
+
+## Step 3: Create the feature branch
+
+Create and switch to a new feature branch off the default branch that Step 1 checked out and pulled. Use the version from Step 2 verbatim (e.g., `X.Y.Z`):
+
+```bash
+git checkout -b feature/update-eddy-<version>
+```
+
+This step is **mandatory** - never apply scaffold changes directly to the default branch.
+
+## Step 4: Render the release
+
+The installer renders into the directory it runs in, so it never runs in the project root. It runs in `new`, which holds nothing but the installer, and Step 7 merges the result into the project.
+
+Run the installer there with the answers from Step 1, then return to the project root. `INSTALL_REMOVE_SELF=true` and `INSTALL_PROCEED=true` accept the confirmations. Run these 3 commands one after another, never in parallel, so the installer starts only once the shell is inside `new`:
 
 ```bash
 cd .artifacts/tmp/eddy-update/new
@@ -198,24 +189,22 @@ INSTALL_REMOVE_SELF=true \
 INSTALL_PROCEED=true \
 INSTALL_GITHUB_REPOSITORY='<repository>' \
 INSTALL_BRANCHES='<branches>' \
-php .eddy/installer/install.php
+php install.php
 ```
 
 ```bash
 cd ../../../..
 ```
 
-If the installer fails, still `cd` back to the project root, then stop and report the error: there is nothing to merge without the render.
+If the installer fails, still `cd` back to the project root, then stop and report the error: there is nothing to merge without the render. When the render holds no `scripts/eddy-tooling`, the release comes from before the tooling package, and Steps 8 and 9 need that file: stop and tell the user that this skill updates a project only to a release with the tooling package.
 
 Wrap every value in single quotes, never double quotes. The values come from the project's own files, and double quotes still expand `$(...)`, backticks and `$VAR`. Write a single quote inside a value as `'\''`, so `O'Brien` becomes `'O'\''Brien'`.
 
-**Every one of these variables is mandatory.** A prompt with no matching variable is not silently defaulted - it falls through to the interactive input loop and reads `STDIN`, which never returns under automation. Derive each value from the project's detected settings, and run `php .eddy/installer/install.php --help` for the full list and accepted values if the prompts change in a future release.
-
-When the render holds no `.eddy/installer/install.php`, the release ships its installer under another name. Take the first of these that the render's root holds: `install.php`, then `init.php`. Run it with `--help` first, and run it with the variable prefix its help lists in place of `INSTALL_`. When its help lists a variable that the command above doesn't set, such as the CI provider or the Cloudflare tunnel scripts, pass it too, with the value from Step 1. A variable that an installer doesn't list is one it ignores.
+**Every one of these variables is mandatory.** Without a terminal, a prompt with no variable takes its default, which can drop a tool or a file the project has. Derive each value from Step 1, and run `php install.php --help` in `new` for the full list and accepted values when the prompts change in a future release.
 
 `INSTALL_EXAMPLES=false` drops the scaffold's example lifecycle scripts. The project's own hooks in `scripts/` never take part in the merge, so they stay as they are.
 
-`INSTALL_GITHUB=false` keeps the render off GitHub when `EDDY_GITHUB_TOKEN` is set in your shell. A release that doesn't read it ignores it.
+`INSTALL_GITHUB=false` keeps the render off GitHub when `EDDY_GITHUB_TOKEN` is set in your shell.
 
 `<renovate_automerge>` is the Renovate automerge answer from Step 1: `false` keeps `"automerge": false` in the render's `renovate.json`, so the update leaves the project's choice alone. The installer asks only when `<tools>` holds `renovate`, and ignores the variable otherwise.
 
@@ -227,49 +216,41 @@ When the render holds no `.eddy/installer/install.php`, the release ships its in
 
 `<drupal_version>` is a comma-separated list of Drupal majors to target (e.g. `11`, `10,11` or `11,12`): the list from Step 1, with any major the user asked to add or drop. `<tools>` is a comma-separated list of the tools to keep - list every tool the project still uses, since anything omitted is removed.
 
-`<repository>` is the GitHub repository from Step 1. Without it, the badges in the render name the machine name as both the owner and the repository, and every release that changes a badge conflicts with the project's real values. A release that doesn't read `INSTALL_GITHUB_REPOSITORY` ignores it and renders the machine name.
-
-`<branches>` is the list of workflow branches from Step 1. The render runs where `install.php` finds no committed `test.yml`, so without the list it writes `1.x` into the branch filters it sets, and a filter that the release adds there would bring `1.x` into the project. A release that doesn't read `INSTALL_BRANCHES` ignores it and filters on `1.x`.
+`<repository>` is the GitHub repository from Step 1, and `<branches>` the workflow branches from Step 1. The installer reads both from the git repository it runs in, and `new` sits inside the project's repository, where that lookup doesn't apply. Without them, the badges name the machine name as both the owner and the repository, and the branch filters name `1.x`.
 
 ## Step 5: Render the installed version
 
 Step 7 merges against a render of the version the project is on, which is how it tells the project's own changes to the template's files apart from the new release's.
 
-Skip this step and leave `base` empty when Step 1 found no installed version. Step 7 then merges without a base. Also leave `base` empty when the installer of that version lists no variables in its `--help`: it reads no answers from the environment, so it can't render without prompts.
+Skip this step and leave `base` empty when Step 1 found no installed version. Step 7 then merges without a base.
 
-Otherwise render the installed version into `base` the way Step 4 renders the new release:
-
-```bash
-gh release download <installed_version> --repo drevops/eddy --archive tar.gz --output .artifacts/tmp/eddy-update/base.tar.gz
-```
-
-For a version from a branch download, render its commit, not its tag: a render of the tag lacks the commits after it, so the merge would count their changes as the project's own. Download the archive of the commit instead, as Step 4 does:
+Otherwise download the installer of the installed version into `base`:
 
 ```bash
-curl -fsSL -o .artifacts/tmp/eddy-update/base.tar.gz https://github.com/drevops/eddy/archive/<commit>.tar.gz
+curl -fsSL -o .artifacts/tmp/eddy-update/base/install.php https://github.com/drevops/eddy/releases/download/<installed_version>/install.php
 ```
 
-Then extract the archive and enter the render:
+A version from a branch download names a commit, not a release, and a render of the tag would lack the commits after it. Use the installer from Step 2 instead, and point it at the archive of the commit, with `<commit>` the hash after the `g` (see Step 1). The installer warns that this archive isn't verified:
 
 ```bash
-tar -xzf .artifacts/tmp/eddy-update/base.tar.gz --strip-components=1 -C .artifacts/tmp/eddy-update/base
+cp .artifacts/tmp/eddy-update/new/install.php .artifacts/tmp/eddy-update/base/install.php
 ```
+
+Then enter `base`:
 
 ```bash
 cd .artifacts/tmp/eddy-update/base
 ```
 
-Run the installer of that version here with the answers from Step 1 as they are, `INSTALL_GITHUB_REPOSITORY` and `INSTALL_BRANCHES` included, under the script name and prefix that version uses (see Step 4), then return to the project root. As in Step 4, run each command only after the previous one finishes:
+Run the installer here with the answers from Step 1 as they are, `INSTALL_GITHUB_REPOSITORY` and `INSTALL_BRANCHES` included, as Step 4 runs it, then return to the project root. For a branch download, also set `INSTALL_TEMPLATE_ARCHIVE='https://github.com/drevops/eddy/archive/<commit>.tar.gz'`. As in Step 4, run each command only after the previous one finishes:
 
 ```bash
 cd ../../../..
 ```
 
-The Drupal versions stay the ones the project tests now, even when Step 4 adds or drops a major. With the change in both renders, the merge would apply none of it. Pass only the majors and the tools that the `--help` of the installed version's installer lists (see Step 4 for the script name and prefix). An installer can reject a value it doesn't know, such as a newer Drupal major or a tool added later, and Step 7 then runs without a base.
+The Drupal versions stay the ones the project tests now, even when Step 4 adds or drops a major. With the change in both renders, the merge would apply none of it. Pass only the majors and the tools that `php install.php --help` lists in `base`: an installer rejects a value it doesn't know, such as a newer Drupal major or a tool added later.
 
-With the same branches in both renders, the merge leaves the project's branch filters alone. An installer that doesn't list `INSTALL_BRANCHES` filters on `1.x`, so with such a base, a branch filter that differs from the project's `push` branches, such as a `pull_request` filter, can conflict in Step 8.
-
-If the download or the installer fails, return to the project root, empty `base` and carry on without a base:
+If the download or the installer fails, such as for a release that attaches no `install.php`, return to the project root, empty `base` and carry on without a base:
 
 ```bash
 rm -rf .artifacts/tmp/eddy-update/base
@@ -683,7 +664,7 @@ When the deployment check above found `DEPLOY_REMOTE`, also end the description 
 
 ## Important notes
 
-- When the user names a version, use that tag verbatim. Otherwise take the published release with the highest version that is neither a draft nor marked as a pre-release. Either way, use the tag verbatim and start without asking the user to confirm it, and stop when the project is already on that release or a newer one, unless the user asked to add or drop a Drupal major.
+- The installer picks and verifies the release: `https://eddy.drevops.com/install` for the latest one, or the installer attached to the release the user named. Use the version that `--version` prints verbatim, start without asking the user to confirm it, and stop when the project is already on that release or a newer one, unless the user asked to add or drop a Drupal major.
 - Never run the installer in the project root, and never copy the release's files over the project's: the merge keeps what the project changed. The 1 exception is `scripts/eddy-tooling`, which projects use as-is from Eddy, so Step 8 restores the release's copy.
 - A Drupal major the user asks to add or drop changes the render of the new release only. The render of the installed version keeps the majors the project tests now.
 - Always keep the scaffold's example extension and example scripts out of the merge - a real project never ships them. Step 7 leaves them out of both commits with the exclude pathspecs from Step 6.
