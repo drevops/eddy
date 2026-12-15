@@ -19,6 +19,8 @@ Upgrade an extension created from a 4.x release to 5.x first, as [Upgrade a 4.x 
 
 In your project, ask Claude Code to "update scaffold". Your project's `AGENTS.md` points Claude at the [`update-consumer-eddy`](https://github.com/drevops/eddy/blob/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md) skill in `vendor/drevops/eddy-tooling/skills/`, which the [tooling package](../development/tooling.mdx#agent-skills) ships.
 
+![Claude Code running /update-consumer-eddy in a terminal: it verifies and renders the new release, resolves each changed file, then builds, lints, tests and commits the update](../../../assets/update.svg)
+
 A project whose tooling release doesn't ship the skill has no such file, and a project installed without the AI agent files has no `AGENTS.md`. In such a project, download the skill yourself, then run `/update-consumer-eddy` in Claude Code:
 
 ```bash
