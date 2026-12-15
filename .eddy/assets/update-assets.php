@@ -246,7 +246,7 @@ press "\r"
 expect "Extension type"
 press "\r"
 
-# Multi-select: Target Drupal versions - keep the pre-checked Drupal 11.
+# Multi-select: Target Drupal versions - keep the pre-checked majors.
 expect "Target Drupal versions"
 press "\r"
 

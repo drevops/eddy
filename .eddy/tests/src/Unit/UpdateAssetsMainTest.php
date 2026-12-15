@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 use function DrevOps\Eddy\Assets\github_stub_start;
 use function DrevOps\Eddy\Assets\github_stub_stop;
+use function DrevOps\Eddy\Assets\install_template;
 use function DrevOps\Eddy\Assets\main;
 use function DrevOps\Eddy\Assets\prepare_tooling;
 
@@ -117,7 +118,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   public static function dataProviderMain(): \Iterator {
     [$start, $stop] = self::stubSteps();
     $install = [$start, 'record: install', 'render: install'];
-    $build = ['record: build', 'render: build'];
+    $build = ['{install template}', 'record: build', 'render: build'];
     $lint = ['record: lint', 'render: lint'];
     $test = ['run: ahoy browser-start', 'record: test', 'render: test'];
 
@@ -133,7 +134,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     ];
     yield 'a later asset records the ones before it' => [
       ['lint'],
-      ['export', 'export: tooling', $start, 'record: install', 'record: build', ...$lint, 'run: ahoy stop', $stop, 'remove: workspace', 'remove: recordings'],
+      ['export', 'export: tooling', $start, 'record: install', '{install template}', 'record: build', ...$lint, 'run: ahoy stop', $stop, 'remove: workspace', 'remove: recordings'],
       ['lint'],
     ];
   }
@@ -145,7 +146,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $output = $this->capture(fn() => main(['build'], $this->assetsDir, $this->projectDir));
 
     [$start, $stop] = self::stubSteps();
-    $this->assertSame(self::resolveSteps(['export', 'export: tooling', $start, 'record: install', 'record: build', 'render: build', 'run: ahoy stop', $stop, 'remove: workspace']), $this->steps);
+    $this->assertSame(self::resolveSteps(['export', 'export: tooling', $start, 'record: install', '{install template}', 'record: build', 'render: build', 'run: ahoy stop', $stop, 'remove: workspace']), $this->steps);
     $this->assertStringContainsString('Keeping recordings: ' . $this->recordingsDir, $output);
 
     foreach (['install.exp', 'install.cast', 'build.exp', 'build.cast', 'build.canonical.cast'] as $file) {
@@ -283,7 +284,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
 
   public static function dataProviderMainFails(): \Iterator {
     [$start, $stop] = self::stubSteps();
-    $before_test = ['export', 'export: tooling', $start, 'record: install', 'render: install', 'record: build', 'render: build', 'record: lint', 'render: lint'];
+    $before_test = ['export', 'export: tooling', $start, 'record: install', 'render: install', '{install template}', 'record: build', 'render: build', 'record: lint', 'render: lint'];
 
     yield 'exporting the tooling fails' => [
       [],
@@ -315,7 +316,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       FALSE,
       NULL,
       "Recording 'build' failed. The session exited with code 1. Its last output:\n\$ ahoy build",
-      ['export', 'export: tooling', $start, 'record: install', 'render: install', 'record: build', 'run: ahoy stop', $stop, 'remove: workspace'],
+      ['export', 'export: tooling', $start, 'record: install', 'render: install', '{install template}', 'record: build', 'run: ahoy stop', $stop, 'remove: workspace'],
     ];
   }
 
@@ -333,16 +334,21 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   }
 
   /**
-   * Fill in the commands of the GitHub API stub steps.
+   * Fill in the commands of the named steps.
    *
    * @param list<string> $steps
-   *   The steps, with the names that 'stubSteps()' returns.
+   *   The steps, with the names that 'stubSteps()' returns and
+   *   '{install template}' for the install before the build.
    *
    * @return list<string>
    *   The steps with the commands the generator runs.
    */
   protected static function resolveSteps(array $steps): array {
-    $commands = ['{stub start}' => 'run: ' . github_stub_start(), '{stub stop}' => 'run: ' . github_stub_stop()];
+    $commands = [
+      '{stub start}' => 'run: mkdir your_extension && ' . github_stub_start(),
+      '{stub stop}' => 'run: ' . github_stub_stop(),
+      '{install template}' => 'run: ' . install_template(),
+    ];
 
     return array_map(static fn(string $step): string => $commands[$step] ?? $step, $steps);
   }

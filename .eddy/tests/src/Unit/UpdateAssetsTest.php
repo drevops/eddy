@@ -596,8 +596,10 @@ final class UpdateAssetsTest extends UnitTestCase {
   public function testCreateExpectScript(string $name, array $present, array $absent): void {
     $path = self::$sut . '/' . $name . '.exp';
     $workspace_dir = self::$sut . '/work space';
+    $job = get_jobs()[$name];
+    $run_dir = isset($job['dir']) ? $workspace_dir . '/' . $job['dir'] : $workspace_dir;
 
-    create_expect_script($path, $workspace_dir, get_jobs()[$name]);
+    create_expect_script($path, $workspace_dir, $job);
 
     $this->assertFileExists($path);
     $this->assertTrue(is_executable($path));
@@ -607,7 +609,7 @@ final class UpdateAssetsTest extends UnitTestCase {
     $common = [
       '#!/usr/bin/env expect',
       'log_user 1',
-      'cd {' . $workspace_dir . '}',
+      'cd {' . $run_dir . '}',
       'set env(PS1) {$ }',
       'set env(TERM) xterm-256color',
       'set env(BASH_SILENCE_DEPRECATION_WARNING) 1',
@@ -633,7 +635,7 @@ final class UpdateAssetsTest extends UnitTestCase {
   public static function dataProviderCreateExpectScript(): \Iterator {
     yield 'install' => [
       'install',
-      ['set timeout 60', 'type_text {php .eddy/installer/install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
+      ['set timeout 120', 'type_text {curl -fsSL https://eddy.drevops.com/install > install.php && php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
       ['set env(CI)', 'set env(WEBSERVER_HOST)'],
     ];
     yield 'build' => [
