@@ -663,6 +663,7 @@ final class InstallGithubTest extends UnitTestCase {
       'PUT ' . $path => [200, []],
       'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
       'POST ' . $path . '/deployment-branch-policies' => [200, []],
+      'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
     ]);
 
     $this->assertSame($expected, github_apply_release_environment($request, 'acme/widgets', '1.x'));
@@ -679,9 +680,9 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'missing' => [[], 'created release for 1.x with a required review', [$put, $post]];
     yield 'configured' => [['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
     yield 'tag policy only' => [
-      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'tag']]]]],
-      'updated release for 1.x with a required review',
-      [$post],
+      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
+      'updated release for 1.x with a required review, removing 1.x',
+      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], $post],
     ];
     yield 'no restriction' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated release for 1.x with a required review', [$put, $post]];
   }

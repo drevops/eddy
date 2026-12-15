@@ -3371,8 +3371,7 @@ function github_apply_release_environment(\Closure $request, string $repository,
 /**
  * Create or update the environment of the branch deployments.
  *
- * It has no reviewers, so it allows only the default branch. An existing one
- * keeps its protection rules and loses every other branch and tag policy.
+ * It has no reviewers, and an existing one keeps its protection rules.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3385,15 +3384,16 @@ function github_apply_release_environment(\Closure $request, string $repository,
  *   What changed.
  */
 function github_apply_canary_environment(\Closure $request, string $repository, string $default_branch): string {
-  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...), exclusive: TRUE);
+  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...));
 }
 
 /**
  * Create or update a deployment environment that allows the default branch.
  *
  * The deployment runs on 'workflow_run', whose ref is always the default
- * branch, so the environment allows only that branch. A pull request job runs
- * on its merge ref, so it can't enter the environment or read its secrets.
+ * branch, so the environment allows only that branch, and every other branch
+ * and tag policy goes. A pull request job runs on its merge ref, so it can't
+ * enter the environment or read its secrets.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3408,14 +3408,11 @@ function github_apply_canary_environment(\Closure $request, string $repository, 
  *   body of the PUT that brings it up to date, or NULL when it needs none.
  * @param string $suffix
  *   The text that ends the report of a change.
- * @param bool $exclusive
- *   Whether to delete every branch and tag policy other than the default
- *   branch.
  *
  * @return string
  *   What changed.
  */
-function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = '', bool $exclusive = FALSE): string {
+function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = ''): string {
   $path = 'repos/' . $repository . '/environments/' . $name;
   $response = $request('GET', $path);
   $environment = $response['status'] === 404 ? NULL : (array) github_expect($response, 'Actions: read');
@@ -3435,7 +3432,7 @@ function github_apply_environment(\Closure $request, string $repository, string 
     $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), $policies);
     $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
 
-    foreach ($exclusive ? $policies : [] as $index => $policy) {
+    foreach ($policies as $index => $policy) {
       if ($names[$index] !== 'branch:' . $default_branch) {
         github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
         $removed[] = github_field($policy, 'name');
