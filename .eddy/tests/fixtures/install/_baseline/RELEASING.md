@@ -56,15 +56,7 @@ A version tag deploys through the `release` environment, and the default branch 
 | `DEPLOY_BRANCH` | Repository variable | No | The destination branch that every deployed branch pushes to. Tags deploy as tags |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Repository variable | No | The SSH host keys of a destination other than `git.drupal.org` and `github.com` |
 
-To move the secrets from the repository into both environments, set each one in `release` and `canary`, then delete the repository copy:
-
-```bash
-gh secret set DEPLOY_SSH_KEY --env release < ~/.ssh/id_rsa_force_crystal
-gh secret set DEPLOY_SSH_KEY --env canary < ~/.ssh/id_rsa_force_crystal
-gh secret delete DEPLOY_SSH_KEY
-```
-
-Repeat the 3 commands for `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`, with `--body "<value>"` in place of the file. A job reads the repository secret when its environment has none. So a project that keeps the secrets in the repository still deploys, but every pull request job can read them. A private repository without a GitHub plan that offers environments keeps them in the repository.
+To move the secrets from the repository into both environments, follow [Move the deploy secrets into environments](https://eddy.drevops.com/deployment#move-the-deploy-secrets-into-environments). It checks `deploy.yml` and the branch policy of both environments before the repository copies go. A job reads the repository secret when its environment has none. So a project that keeps the secrets in the repository still deploys, but every pull request job can read them. A private repository without a GitHub plan that offers environments keeps them in the repository.
 
 When the `DEPLOY_PROCEED` variable isn't set, `deploy.yml` reads a `DEPLOY_PROCEED` secret and the `Deploy` run shows a warning. Eddy __VERSION__ stops reading the secret. Create the variable with the secret's value, then delete the secret, as [Move `DEPLOY_PROCEED` to a variable](https://eddy.drevops.com/deployment#move-deploy_proceed-to-a-variable) shows. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`.
 
