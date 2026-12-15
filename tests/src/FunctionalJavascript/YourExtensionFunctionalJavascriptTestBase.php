@@ -9,8 +9,6 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
 
 /**
  * Base class for YourExtension JavaScript functional tests.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 abstract class YourExtensionFunctionalJavascriptTestBase extends WebDriverTestBase {

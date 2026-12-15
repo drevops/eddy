@@ -10,8 +10,6 @@ use Drupal\KernelTests\KernelTestBase;
 
 /**
  * Tests the YourExtensionService class.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 #[RunTestsInSeparateProcesses]

@@ -9,8 +9,6 @@ use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests the preprocess hooks of the your_extension theme.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 class YourExtensionPreprocessUnitTest extends UnitTestCase {

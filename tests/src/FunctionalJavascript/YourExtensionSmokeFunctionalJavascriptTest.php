@@ -9,8 +9,6 @@ use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Smoke test validating the WebDriver and screenshot pipeline.
- *
- * @group your_extension
  */
 #[Group('your_extension')]
 #[RunTestsInSeparateProcesses]
