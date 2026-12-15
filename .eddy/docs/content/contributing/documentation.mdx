@@ -178,7 +178,7 @@ The `p0` group of the [scaffold tests](scaffold-tests.mdx) also checks the pages
 
 The `eddy-deploy-site-dev` job of the `Eddy - Deploy site` workflow, `.github/workflows/eddy-deploy-site.yml`, deploys the site to [Netlify](https://www.netlify.com/):
 
-- Every push to `main` updates the [development site](https://drevops-eddy-docs.netlify.app).
+- Every push to `main` updates the [development site](https://main--drevops-eddy-docs.netlify.app).
 - Every pull request from the repository itself, against `main` or a `feature/**` branch, gets a preview of its own, linked in a comment on the pull request.
 
 The deployment runs only when the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set. GitHub doesn't pass repository secrets to a pull request from a fork, so such a pull request gets no preview. The `eddy-test-site` job still builds and tests it.
