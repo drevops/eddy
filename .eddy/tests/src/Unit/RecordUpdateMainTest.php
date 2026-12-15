@@ -257,6 +257,8 @@ final class RecordUpdateMainTest extends UnitTestCase {
     return [
       "mkdir 'your_extension'",
       "curl -fsSL -o 'your_extension/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
+      "curl -fsSL -o 'your_extension/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
+      "cd 'your_extension' && shasum -a 256 --ignore-missing -c SHA256SUMS",
       "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
       'git init -q --bare origin.git',
       "cd 'your_extension' && git init -q -b 1.x",

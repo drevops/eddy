@@ -292,12 +292,15 @@ function release_versions(string $json): array {
  */
 function project_commands(string $from, string $skill_file): array {
   $project = escapeshellarg(MACHINE_NAME);
-  $installer_url = sprintf('https://github.com/drevops/eddy/releases/download/%s/install.php', $from);
+  $release_url = sprintf('https://github.com/drevops/eddy/releases/download/%s/', $from);
   $skill_dir = MACHINE_NAME . '/.claude/skills/update-consumer-eddy';
 
   return [
     'mkdir ' . $project,
-    sprintf('curl -fsSL -o %s %s', escapeshellarg(MACHINE_NAME . '/install.php'), escapeshellarg($installer_url)),
+    sprintf('curl -fsSL -o %s %s', escapeshellarg(MACHINE_NAME . '/install.php'), escapeshellarg($release_url . 'install.php')),
+    sprintf('curl -fsSL -o %s %s', escapeshellarg(MACHINE_NAME . '/SHA256SUMS'), escapeshellarg($release_url . 'SHA256SUMS')),
+    // The installer removes the checksums when it succeeds.
+    sprintf('cd %s && shasum -a 256 --ignore-missing -c SHA256SUMS', $project),
     sprintf("cd %s && env -u EDDY_GITHUB_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/%s php install.php < /dev/null", $project, MACHINE_NAME),
     'git init -q --bare origin.git',
     sprintf('cd %s && git init -q -b 1.x', $project),
