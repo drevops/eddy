@@ -286,8 +286,8 @@ final class HelpersToolsTest extends UnitTestCase {
    * @param list<string> $items
    */
   #[DataProvider('dataProviderRenderToolConfigDirectories')]
-  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected, array $items = []): void {
-    $this->assertSame($expected, render_tool_config($file, $content, $type, 'force_crystal', $items));
+  public function testRenderToolConfigDirectories(string $file, string $content, string $type, string $expected, array $items = [], string $name = 'force_crystal'): void {
+    $this->assertSame($expected, render_tool_config($file, $content, $type, $name, $items));
   }
 
   public static function dataProviderRenderToolConfigDirectories(): \Iterator {
@@ -295,6 +295,7 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'jest directories of a theme' => ['jest.config.js', "const dirs = ['web/modules/custom', 'web/themes/custom'];\n", 'theme', "const dirs = ['web/themes/custom'];\n"];
     yield 'eslint items of a module' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint web/modules/custom/force_crystal/js web/modules/custom/force_crystal/force_crystal.info.yml"}}', ['js', 'force_crystal.info.yml']];
     yield 'eslint items with a shell character left out' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom/force_crystal/css"}}', ['$(id)', 'css', 'my file.txt']];
+    yield 'eslint glob for a machine name with a shell character' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint web/modules/custom/*/*"}}', ['js'], 'x$(id)'];
     yield 'eslint glob when no item is left' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'module', '{"scripts": {"lint-js": "eslint web/modules/custom/*/*"}}', ['`id`']];
     yield 'eslint directories of a theme' => ['package.json', '{"scripts": {"lint-js": "eslint web/modules/custom/*/* web/themes/custom/*/*"}}', 'theme', '{"scripts": {"lint-js": "eslint web/themes/custom/*/*"}}'];
     yield 'stylelint directories of a module' => ['package.json', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\" \"web/themes/custom/**/*.css\""}}', 'module', '{"scripts": {"lint-css": "stylelint \"web/modules/custom/**/*.css\""}}'];

@@ -2875,7 +2875,7 @@ function extension_items(string $root, string $build_dir): array {
  *   the scripts, so an item whose name holds a character outside letters,
  *   digits, '.', '_' and '-' is left out. Without items, the scripts name the
  *   custom directory of the extension's type by glob, and so do they when no
- *   item is left.
+ *   item is left or the machine name holds such a character.
  *
  * @return string
  *   The adapted content.
@@ -2886,7 +2886,8 @@ function render_tool_config(string $file, string $content, string $extension_typ
 
   // These lines list both directories, where no marker block fits.
   $dir = 'web/' . ($extension_type === 'theme' ? 'themes' : 'modules') . '/custom';
-  $safe_items = array_filter($items, static fn(string $item): bool => preg_match('/^[A-Za-z0-9._-]+$/', $item) === 1);
+  $is_safe = static fn(string $name): bool => preg_match('/^[A-Za-z0-9._-]+$/', $name) === 1;
+  $safe_items = $is_safe($extension_name) ? array_filter($items, $is_safe) : [];
   $eslint_paths = $safe_items === [] ? $dir . '/*/*' : implode(' ', array_map(static fn(string $item): string => $dir . '/' . $extension_name . '/' . $item, $safe_items));
   $both_dirs = [
     'web/modules/custom/*/* web/themes/custom/*/*' => $eslint_paths,

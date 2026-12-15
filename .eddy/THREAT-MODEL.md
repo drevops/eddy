@@ -98,7 +98,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
   - I22 With the tunnel on, Drupal trusts proxy headers only from `127.0.0.1` and `::1`. Enforced: `.eddy/tooling/src/helpers.php` `tunnel_write_settings`.
   - I39 `eddy-eject`, which `make eject` and `ahoy eject` call with the developer's arguments, writes only names that match a file of the tooling's assets directory, and refuses a path the project already has. Enforced: `.eddy/tooling/src/eddy-eject` (`asset_files` check before any write).
   - I40 `eddy-lint-spell` passes no developer input to the shell. Its `passthru()` command runs `build/node_modules/cspell/bin.mjs` with fixed arguments and quotes each path with `escapeshellarg()`. Enforced: `.eddy/tooling/src/eddy-lint-spell`.
-  - I44 The `lint-js` and `lint-fix-js` scripts of the build's `package.json`, which a shell runs, name only the linked items of the project root whose names hold letters, digits, `.`, `_` and `-`. Enforced: `.eddy/tooling/src/helpers.php` `render_tool_config`, called by `eddy-assemble` with `extension_items()`.
+  - I44 The `lint-js` and `lint-fix-js` scripts of the build's `package.json`, which a shell runs, name the linked items of the project root only while the machine name and each item name hold just letters, digits, `.`, `_` and `-`, and fall back to a fixed glob otherwise. Enforced: `.eddy/tooling/src/helpers.php` `render_tool_config`, called by `eddy-assemble` with `extension_items()`.
 - sinks: shell commands through `passthru`, `git push --force` to `DEPLOY_REMOTE`, `docker run`, Composer installs, the public Cloudflare quick tunnel.
 
 ### S5 Shipped workflows
