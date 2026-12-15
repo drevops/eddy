@@ -53,7 +53,7 @@ final class ToolingSkillsTest extends UnitTestCase {
 
   public function testEveryDirectoryIsSkill(): void {
     foreach (glob(self::toolingDir() . '/skills/*', GLOB_ONLYDIR) ?: [] as $dir) {
-      $this->assertFileExists($dir . '/SKILL.md', sprintf('%s holds no SKILL.md, so the tooling never copies it.', basename($dir)));
+      $this->assertFileExists($dir . '/SKILL.md', sprintf('%s holds no SKILL.md, so no agent can follow it.', basename($dir)));
     }
   }
 
