@@ -3371,7 +3371,8 @@ function github_apply_release_environment(\Closure $request, string $repository,
 /**
  * Create or update the environment of the branch deployments.
  *
- * It has no reviewers, and an existing one keeps its rules.
+ * It has no reviewers, so it allows only the default branch. An existing one
+ * keeps its protection rules and loses every other branch and tag policy.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3384,7 +3385,7 @@ function github_apply_release_environment(\Closure $request, string $repository,
  *   What changed.
  */
 function github_apply_canary_environment(\Closure $request, string $repository, string $default_branch): string {
-  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...));
+  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...), exclusive: TRUE);
 }
 
 /**
@@ -3407,11 +3408,14 @@ function github_apply_canary_environment(\Closure $request, string $repository, 
  *   body of the PUT that brings it up to date, or NULL when it needs none.
  * @param string $suffix
  *   The text that ends the report of a change.
+ * @param bool $exclusive
+ *   Whether to delete every branch and tag policy other than the default
+ *   branch.
  *
  * @return string
  *   What changed.
  */
-function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = ''): string {
+function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = '', bool $exclusive = FALSE): string {
   $path = 'repos/' . $repository . '/environments/' . $name;
   $response = $request('GET', $path);
   $environment = $response['status'] === 404 ? NULL : (array) github_expect($response, 'Actions: read');
@@ -3424,11 +3428,19 @@ function github_apply_environment(\Closure $request, string $repository, string 
   // GitHub refuses a branch policy unless the environment uses custom ones.
   $policy = ($update ?? $environment)['deployment_branch_policy'] ?? NULL;
   $policy_added = FALSE;
+  $removed = [];
 
   if (($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
     $policies = github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies');
     $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), $policies);
     $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
+
+    foreach ($exclusive ? $policies : [] as $index => $policy) {
+      if ($names[$index] !== 'branch:' . $default_branch) {
+        github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
+        $removed[] = github_field($policy, 'name');
+      }
+    }
   }
 
   if ($policy_added) {
@@ -3436,11 +3448,13 @@ function github_apply_environment(\Closure $request, string $repository, string 
     github_expect($request('POST', $path . '/deployment-branch-policies', $policy), 'Administration: write');
   }
 
+  $removed_note = $removed === [] ? '' : sprintf(', removing %s', join_list($removed));
+
   if ($environment === NULL) {
     return sprintf('created %s for %s%s', $name, $default_branch, $suffix);
   }
 
-  return $update === NULL && !$policy_added ? 'unchanged' : sprintf('updated %s for %s%s', $name, $default_branch, $suffix);
+  return $update === NULL && !$policy_added && $removed === [] ? 'unchanged' : sprintf('updated %s for %s%s%s', $name, $default_branch, $suffix, $removed_note);
 }
 
 /**
@@ -3510,8 +3524,8 @@ function github_release_environment_body(?array $environment, int $reviewer_id):
  * Build the body that brings the canary environment up to date.
  *
  * GitHub creates a missing environment with no branch restriction on its
- * first deployment, and any branch can then use it. Only that environment
- * changes: one that restricts its branches stays as it is.
+ * first deployment, and protected branches can include other branches, so
+ * both switch to custom policies. The protection rules stay as they are.
  *
  * @param array|null $environment
  *   The environment, as GitHub returns it, or NULL when it does not exist.
@@ -3520,7 +3534,7 @@ function github_release_environment_body(?array $environment, int $reviewer_id):
  *   The body, or NULL when the environment needs no change.
  */
 function github_canary_environment_body(?array $environment): ?array {
-  if (is_array($environment['deployment_branch_policy'] ?? NULL)) {
+  if (($environment['deployment_branch_policy']['custom_branch_policies'] ?? FALSE) === TRUE) {
     return NULL;
   }
 
@@ -3550,7 +3564,8 @@ function github_canary_environment_body(?array $environment): ?array {
  */
 function github_apply_deploy_secrets(\Closure $request, string $repository): string {
   $path = 'repos/' . $repository;
-  $environments = array_map(static fn(array $environment): string => github_field($environment, 'name'), github_list($request, $path . '/environments', 'Actions: read', 'environments'));
+  // GitHub matches environment names without regard to case.
+  $environments = array_map(static fn(array $environment): string => strtolower(github_field($environment, 'name')), github_list($request, $path . '/environments', 'Actions: read', 'environments'));
   $names = [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT];
 
   // A private repository has no environments without a paid plan.
@@ -3559,29 +3574,25 @@ function github_apply_deploy_secrets(\Closure $request, string $repository): str
   }
 
   $in_repository = github_deploy_secret_names($request, $path . '/actions/secrets', 'Secrets: read');
-
-  if ($in_repository !== []) {
-    return sprintf('move %s into %s and %s, then delete them from the repository', join_list($in_repository), ...$names);
-  }
-
+  $parts = $in_repository === [] ? [] : [sprintf('move %s into %s and %s, then delete them from the repository', join_list($in_repository), ...$names)];
   $missing = [];
 
+  // The move above covers the repository copies, so only the other secrets
+  // count as missing.
   foreach ($names as $name) {
     $present = github_deploy_secret_names($request, $path . '/environments/' . $name . '/secrets', 'Environments: read');
-    $missing[$name] = array_values(array_diff(GITHUB_DEPLOY_SECRETS, $present));
+    $missing[$name] = array_values(array_diff(GITHUB_DEPLOY_SECRETS, $present, $in_repository));
   }
 
   if ($missing[GITHUB_RELEASE_ENVIRONMENT] === $missing[GITHUB_CANARY_ENVIRONMENT]) {
-    return $missing[GITHUB_RELEASE_ENVIRONMENT] === [] ? 'unchanged' : sprintf('add %s to %s and %s', join_list($missing[GITHUB_RELEASE_ENVIRONMENT]), ...$names);
+    $missing = $missing[GITHUB_RELEASE_ENVIRONMENT] === [] ? [] : [implode(' and ', $names) => $missing[GITHUB_RELEASE_ENVIRONMENT]];
   }
-
-  $parts = [];
 
   foreach (array_filter($missing) as $name => $secrets) {
     $parts[] = sprintf('add %s to %s', join_list($secrets), $name);
   }
 
-  return implode('; ', $parts);
+  return $parts === [] ? 'unchanged' : implode('; ', $parts);
 }
 
 /**

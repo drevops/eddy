@@ -748,7 +748,7 @@ final class InstallGithubTest extends UnitTestCase {
 
     yield 'missing' => [NULL, ['deployment_branch_policy' => $custom]];
     yield 'custom branches' => [['deployment_branch_policy' => $custom, 'protection_rules' => []], NULL];
-    yield 'protected branches' => [['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []], NULL];
+    yield 'protected branches' => [['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []], ['deployment_branch_policy' => $custom]];
     yield 'no restriction' => [['deployment_branch_policy' => NULL, 'protection_rules' => []], ['deployment_branch_policy' => $custom]];
     yield 'no restriction with rules' => [
       ['deployment_branch_policy' => NULL, 'protection_rules' => [['type' => 'wait_timer', 'wait_timer' => 5], $reviewers], 'can_admins_bypass' => FALSE],
@@ -768,6 +768,8 @@ final class InstallGithubTest extends UnitTestCase {
       'PUT ' . $path => [200, []],
       'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => []]],
       'POST ' . $path . '/deployment-branch-policies' => [200, []],
+      'DELETE ' . $path . '/deployment-branch-policies/3' => [204, NULL],
+      'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
     ]);
 
     $this->assertSame($expected, github_apply_canary_environment($request, 'acme/widgets', '1.x'));
@@ -784,8 +786,17 @@ final class InstallGithubTest extends UnitTestCase {
 
     yield 'missing' => [[], 'created canary for 1.x', [$put, $post]];
     yield 'configured' => [['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
-    yield 'other branch only' => [['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['name' => 'develop', 'type' => 'branch']]]]], 'updated canary for 1.x', [$post]];
-    yield 'protected branches kept' => [['GET ' . $path => [200, ['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []]]], 'unchanged', []];
+    yield 'other branch only' => [
+      ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['id' => 3, 'name' => 'develop', 'type' => 'branch']]]]],
+      'updated canary for 1.x, removing develop',
+      [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], $post],
+    ];
+    yield 'other policies beside the default branch' => [
+      ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['id' => 1, 'name' => '1.x', 'type' => 'branch'], ['id' => 3, 'name' => 'refs/pull/*/merge', 'type' => 'branch'], ['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
+      'updated canary for 1.x, removing refs/pull/*/merge and 1.x',
+      [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], ['DELETE ' . $path . '/deployment-branch-policies/4', NULL]],
+    ];
+    yield 'protected branches replaced' => [['GET ' . $path => [200, ['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []]]], 'updated canary for 1.x', [$put, $post]];
     yield 'created on first deployment' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated canary for 1.x', [$put, $post]];
     yield 'reviewers kept' => [
       ['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => [$reviewers], 'can_admins_bypass' => FALSE]]],
@@ -833,6 +844,15 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'moved' => [$both, ['CODECOV_TOKEN'], $all, $all, 'unchanged'];
     yield 'in the repository' => [$both, ['CODECOV_TOKEN', ...$all], [], [], 'move DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL into release and canary, then delete them from the repository'];
     yield 'some in the repository' => [$both, ['DEPLOY_REMOTE', 'DEPLOY_SSH_KEY'], $all, $all, 'move DEPLOY_SSH_KEY and DEPLOY_REMOTE into release and canary, then delete them from the repository'];
+    yield 'in the repository and missing from an environment' => [
+      $both,
+      ['DEPLOY_SSH_KEY'],
+      ['DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'],
+      [],
+      'move DEPLOY_SSH_KEY into release and canary, then delete them from the repository; add DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to canary',
+    ];
+    yield 'in the repository and missing from both' => [$both, ['DEPLOY_SSH_KEY'], [], [], 'move DEPLOY_SSH_KEY into release and canary, then delete them from the repository; add DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to release and canary'];
+    yield 'names in another case' => [['Release', 'CANARY'], [], $all, $all, 'unchanged'];
     yield 'none set' => [$both, [], [], [], 'add DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to release and canary'];
     yield 'canary missing some' => [$both, [], $all, ['DEPLOY_SSH_KEY', 'DEPLOY_USER_NAME'], 'add DEPLOY_REMOTE and DEPLOY_USER_EMAIL to canary'];
     yield 'each missing others' => [$both, [], ['DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'], ['DEPLOY_SSH_KEY', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'], 'add DEPLOY_SSH_KEY to release; add DEPLOY_REMOTE to canary'];
