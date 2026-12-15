@@ -71,7 +71,7 @@ final class AssembleTest extends UnitTestCase {
    *   has_version_specific_phpunit, has_polyfill_bootstrap,
    *   create_project_result_code, installed_packages, php_requirement,
    *   expect_php_failure, dotenv, failing_call, build_dir_remains,
-   *   build_dir_emptied, webserver_port, listeners, killed, robo_dry_run.
+   *   build_dir_emptied, webserver_port, listeners, killed, patch_dry_run.
    *   build_dir_emptied lets an assembly with build_dir_remains go on past the
    *   removal of the build directory. A NULL drupal_release
    *   means the release resolution fails, and a NULL php_requirement makes the
@@ -81,8 +81,8 @@ final class AssembleTest extends UnitTestCase {
    *   custom directory, 'copy' or 'symlink'. listeners holds the command line
    *   of each process listening on webserver_port, keyed by process ID, and
    *   killed the process IDs that the stop of the environment kills.
-   *   robo_dry_run is the exit code of the dry run of the Robo patch, or NULL
-   *   when Robo is not installed.
+   *   patch_dry_run is the exit code of the dry run of each php-file-iterator
+   *   patch, or NULL when php-file-iterator is not installed.
    *
    * @return array
    *   The configuration with defaults applied, plus nvm_dir when has_nvmrc is
@@ -125,7 +125,7 @@ final class AssembleTest extends UnitTestCase {
       'webserver_port' => '8000',
       'listeners' => [],
       'killed' => [],
-      'robo_dry_run' => NULL,
+      'patch_dry_run' => NULL,
       'core_version_requirement' => '^11.4',
     ];
 
@@ -272,8 +272,8 @@ final class AssembleTest extends UnitTestCase {
       if ($path === 'build/node_modules') {
         return $config['has_node_modules'];
       }
-      if ($path === 'build/vendor/consolidation/robo') {
-        return $config['robo_dry_run'] !== NULL;
+      if ($path === 'build/vendor/phpunit/php-file-iterator') {
+        return $config['patch_dry_run'] !== NULL;
       }
       return FALSE;
     });
@@ -428,12 +428,14 @@ final class AssembleTest extends UnitTestCase {
       $passthru_responses[] = ['cmd' => sprintf('composer --working-dir=build require --no-interaction %s', escapeshellarg((string) $suggest))];
     }
 
-    if ($config['robo_dry_run'] !== NULL) {
-      $patch_command = sprintf('patch --forward --batch --silent -p1 -d %s -i %s', escapeshellarg('build/vendor/consolidation/robo'), escapeshellarg(realpath(self::toolingDir() . '/src') . '/../patches/consolidation/robo/add-command.patch'));
-      $passthru_responses[] = ['cmd' => $patch_command . ' --dry-run', 'result_code' => $config['robo_dry_run']];
+    if ($config['patch_dry_run'] !== NULL) {
+      foreach (['hidden-parent-symlink-5.patch', 'hidden-parent-symlink-6.patch'] as $patch) {
+        $patch_command = sprintf('patch --forward --batch --silent -p1 -d %s -i %s', escapeshellarg('build/vendor/phpunit/php-file-iterator'), escapeshellarg(realpath(self::toolingDir() . '/src') . '/../patches/phpunit/php-file-iterator/' . $patch));
+        $passthru_responses[] = ['cmd' => $patch_command . ' --dry-run', 'result_code' => $config['patch_dry_run']];
 
-      if ($config['robo_dry_run'] === 0) {
-        $passthru_responses[] = ['cmd' => $patch_command];
+        if ($config['patch_dry_run'] === 0) {
+          $passthru_responses[] = ['cmd' => $patch_command];
+        }
       }
     }
 
@@ -503,8 +505,7 @@ final class AssembleTest extends UnitTestCase {
 
     $this->assertStringContainsString('Test dependencies configured', $output);
     $this->assertNotSame([], $this->capturedBuildComposerJson, 'Expected at least one write to build/composer.json');
-    $all_writes = implode("\n", $this->capturedBuildComposerJson);
-    $this->assertStringContainsString('symfony/phpunit-bridge', $all_writes);
+    $this->assertStringNotContainsString('drupal/core-dev', (string) end($this->capturedBuildComposerJson), 'The build leaves out the core development packages.');
 
     $drupal_version = $env['DRUPAL_VERSION'] ?? '11';
     $this->assertStringContainsString('Resolved Drupal ' . $drupal_version . ' to ' . $config['drupal_release'] . '.', $output);
@@ -876,7 +877,7 @@ final class AssembleTest extends UnitTestCase {
     $d12_later = ['12.1.0-beta1', '12.0.2', '12.0.0', '12.0.0-beta1'];
 
     // The tooling's base manifest supplies the PHPUnit constraint below 12.
-    $phpunit = '^10.5.67 || ^11.5.58';
+    $phpunit = '^11.5.58';
 
     yield 'Drupal 11' => ['11', self::RELEASES, '11.4.8', $phpunit, NULL];
     yield 'Drupal 11 legacy minor' => ['11.4.0', self::RELEASES, '11.4.8', $phpunit, NULL];
@@ -894,12 +895,12 @@ final class AssembleTest extends UnitTestCase {
    * @param array<string, string> $installed_packages
    */
   #[DataProvider('dataProviderAssemblePatchesDependencies')]
-  public function testAssemblePatchesDependencies(?int $robo_dry_run, array $installed_packages, string $expected_note): void {
+  public function testAssemblePatchesDependencies(?int $patch_dry_run, array $installed_packages, string $expected_note): void {
     self::envSet('DRUPAL_VERSION', '11');
     self::envSet('GITHUB_TOKEN', '');
     self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
 
-    $this->setupAssembleMocks(['drupal_version' => '11', 'drupal_release' => '11.4.8', 'robo_dry_run' => $robo_dry_run, 'installed_packages' => $installed_packages]);
+    $this->setupAssembleMocks(['drupal_version' => '11', 'drupal_release' => '11.4.8', 'patch_dry_run' => $patch_dry_run, 'installed_packages' => $installed_packages]);
 
     $output = $this->runCommand('eddy-assemble');
 
@@ -908,9 +909,9 @@ final class AssembleTest extends UnitTestCase {
   }
 
   public static function dataProviderAssemblePatchesDependencies(): \Iterator {
-    yield 'release with the defect' => [0, ['consolidation/robo' => '5.2.3'], 'Applied add-command.patch to consolidation/robo 5.2.3.'];
-    yield 'release the patch does not apply to' => [1, ['consolidation/robo' => '5.1.1'], 'Skipped add-command.patch: it does not apply to consolidation/robo 5.1.1.'];
-    yield 'package not installed' => [NULL, [], 'Skipped add-command.patch: consolidation/robo is not installed.'];
+    yield 'release with the defect' => [0, ['phpunit/php-file-iterator' => '5.1.0'], 'Applied hidden-parent-symlink-5.patch to phpunit/php-file-iterator 5.1.0.'];
+    yield 'release the patch does not apply to' => [1, ['phpunit/php-file-iterator' => '5.1.1'], 'Skipped hidden-parent-symlink-5.patch: it does not apply to phpunit/php-file-iterator 5.1.1.'];
+    yield 'package not installed' => [NULL, [], 'Skipped hidden-parent-symlink-5.patch: phpunit/php-file-iterator is not installed.'];
   }
 
   public function testAssembleConfiguresDependencyPatches(): void {
@@ -1086,7 +1087,6 @@ final class AssembleTest extends UnitTestCase {
     $this->assertArrayHasKey('phpunit/phpunit', $build_json['require-dev'], 'The base supplies the packages of every tool.');
     $this->assertArrayHasKey('mglaman/phpstan-drupal', $build_json['require-dev'], 'The base supplies the packages of every tool.');
     $this->assertArrayNotHasKey('drush/drush', $build_json['require-dev'], 'A package set to false stays out.');
-    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The build constraints stay.');
     $this->assertStringContainsString('Removed drush/drush.', $output);
     $this->assertArrayNotHasKey('drevops/eddy-tooling', $build_json['require-dev']);
     $this->assertTrue($build_json['config']['allow-plugins']['phpstan/extension-installer']);
@@ -1122,10 +1122,10 @@ final class AssembleTest extends UnitTestCase {
     $this->assertIsString($last_write);
     $build_json = json_decode($last_write, TRUE);
     $this->assertIsArray($build_json);
-    /** @var array{'require-dev': array<string, string>} $build_json */
+    /** @var array{'require-dev': array<string, string>, config: array<string, mixed>} $build_json */
 
     $this->assertArrayNotHasKey('phpunit/phpunit', $build_json['require-dev'], 'The Drupal 12 constraint goes with the package that the project removes.');
-    $this->assertArrayHasKey('symfony/phpunit-bridge', $build_json['require-dev'], 'The other build constraints stay.');
+    $this->assertSame(['drupal/core' => 'source'], $build_json['config']['preferred-install'] ?? NULL, 'The other Drupal 12 build settings stay.');
     $this->assertStringContainsString('Removed phpunit/phpunit.', $output);
   }
 
