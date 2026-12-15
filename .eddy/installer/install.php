@@ -138,6 +138,11 @@ const GITHUB_RELEASE_ENVIRONMENT = 'release';
 const GITHUB_CANARY_ENVIRONMENT = 'canary';
 
 /**
+ * The branch policy of an environment that allows only the branches it names.
+ */
+const GITHUB_CUSTOM_BRANCH_POLICY = ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE];
+
+/**
  * The secrets that 'deploy.yml' reads from the deployment environments.
  */
 const GITHUB_DEPLOY_SECRETS = ['DEPLOY_SSH_KEY', 'DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'];
@@ -3427,7 +3432,8 @@ function github_apply_environment(\Closure $request, string $repository, string 
   }
 
   if ($policy_added) {
-    github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $default_branch, 'type' => 'branch']), 'Administration: write');
+    $policy = ['name' => $default_branch, 'type' => 'branch'];
+    github_expect($request('POST', $path . '/deployment-branch-policies', $policy), 'Administration: write');
   }
 
   if ($environment === NULL) {
@@ -3483,7 +3489,7 @@ function github_environment_rules(?array $environment): array {
  */
 function github_release_environment_body(?array $environment, int $reviewer_id): ?array {
   $custom = ($environment['deployment_branch_policy']['custom_branch_policies'] ?? FALSE) === TRUE;
-  $body = ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], ...github_environment_rules($environment)];
+  $body = ['deployment_branch_policy' => GITHUB_CUSTOM_BRANCH_POLICY, ...github_environment_rules($environment)];
   $reviewers = $body['reviewers'] ?? [];
 
   // GitHub lets administrators bypass the reviewers unless this is off.
@@ -3518,7 +3524,7 @@ function github_canary_environment_body(?array $environment): ?array {
     return NULL;
   }
 
-  $body = ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], ...github_environment_rules($environment)];
+  $body = ['deployment_branch_policy' => GITHUB_CUSTOM_BRANCH_POLICY, ...github_environment_rules($environment)];
 
   if (is_bool($environment['can_admins_bypass'] ?? NULL)) {
     $body['can_admins_bypass'] = $environment['can_admins_bypass'];
