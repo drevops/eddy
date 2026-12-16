@@ -11,7 +11,7 @@ An Eddy extension runs its CI on [GitHub Actions](https://docs.github.com/en/act
 
 ## The workflows
 
-Your extension gets `Test` and `Deploy`, plus a workflow for each of these installer tools you keep: Release Drafter, Assign author and Code scanning. In the table, your branches are the branches in the workflows' branch filters:
+Your extension gets `Test` and `Deploy`, plus a workflow for each of these installer tools you keep: Release Drafter, Assign author and Audit. In the table, your branches are the branches in the workflows' branch filters:
 
 | Workflow                                   | Runs on                                                    | What it does                                                                                                   |
 |--------------------------------------------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
@@ -19,7 +19,7 @@ Your extension gets `Test` and `Deploy`, plus a workflow for each of these insta
 | `Deploy` (`deploy.yml`)                    | A successful `Test` run of a push                          | Mirrors the code to Drupal.org or another git remote. See [Deployment](../deployment/README.mdx).              |
 | `Draft release notes` (`draft-release-notes.yml`) | Pushes to your branches                             | Keeps a draft GitHub release up to date with the pull requests merged since the last published release.        |
 | `Assign author` (`assign-author.yml`) | Opened, reopened and updated pull requests from a branch of your repository | Assigns each pull request without an assignee to its author. A pull request from a fork gets a read-only token, so assign it by hand. |
-| `Audit` (`audit.yml`)                      | Pushes to your branches, pull requests that target them, a weekly schedule and branch protection changes | Uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning. See [Code scanning](code-scanning.mdx). |
+| `Audit` (`audit.yml`)                      | Pushes to your branches, pull requests that target them, a weekly schedule and branch protection changes | Uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning. See [Audit](audit.mdx). |
 
 Every workflow grants its token no access at the top and gives each job only the access it needs. Every action is pinned to a full commit SHA, and every checkout keeps no credentials.
 

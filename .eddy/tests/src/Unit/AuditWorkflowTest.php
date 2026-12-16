@@ -8,7 +8,7 @@ use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests the code scanning workflow that the scaffold shares with projects.
+ * Tests the Audit workflow that the scaffold shares with projects.
  *
  * Generated projects get 'audit.yml' with its 'META' blocks removed, so the
  * rest of the file names nothing of the scaffold.

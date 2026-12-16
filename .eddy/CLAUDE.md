@@ -170,7 +170,7 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 
 The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to the installer. A branch filter that a release adds to those 3 files then names the project's branches.
 
-`draft-release-notes.yml` and `audit.yml` ship only with their tools, Release Drafter and Code scanning, and `set_workflow_branches()` skips a file that's gone.
+`draft-release-notes.yml` and `audit.yml` ship only with their tools, Release Drafter and Audit, and `set_workflow_branches()` skips a file that's gone.
 
 Keep `main` the only branch in those filters: a second branch there ships to every generated project. The `feature/**` pull request filter of `audit.yml` sits in a `META` block, so it stays in the scaffold. A new workflow that filters on branches needs a `set_workflow_branches()` call in `process_workflow_branches()`, or it ships `main` to every project: `InstallProcessTest` fails until the branch filters of every shipped workflow hold the branches the installer sets.
 

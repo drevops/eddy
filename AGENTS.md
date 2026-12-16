@@ -360,7 +360,7 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 <!-- #;> DRUPAL_12 -->
 - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch. Version tags deploy through the `release` environment, with required reviewers, and the default branch and the `.x` branches through `canary`. Both environments hold the `DEPLOY_*` secrets and allow only the default branch, so pull request jobs can't read them
 <!-- #;< DEV_AUDIT -->
-- **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
+- **Audit**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
 <!-- #;> DEV_AUDIT -->
 <!-- #;< DEV_RELEASE_DRAFTER -->
 - **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)

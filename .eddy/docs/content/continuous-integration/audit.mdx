@@ -1,12 +1,12 @@
 ---
-title: Code scanning
+title: Audit
 sidebar_position: 4
 description: The Audit workflow that uploads OpenSSF Scorecard, CodeQL and Semgrep results to GitHub code scanning.
 ---
 
-# Code scanning
+# Audit
 
-The `Audit` workflow, `.github/workflows/audit.yml`, scans your extension and your repository settings for security problems. Its findings show under **Security > Code scanning** in your repository and on the pull requests that add them. The installer adds the workflow when you keep **Code scanning** among the tools.
+The `Audit` workflow, `.github/workflows/audit.yml`, scans your extension and your repository settings for security problems. Its findings show under **Security > Code scanning** in your repository and on the pull requests that add them. The installer adds the workflow when you keep **Audit** among the tools.
 
 ## What it runs
 
@@ -29,4 +29,4 @@ The installer sets the branch filters of `audit.yml` with those of `test.yml` (s
 
 On a private repository, the `Audit` jobs fail unless the repository has [GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security), which their uploads need. A public repository has code scanning at no cost.
 
-To leave the scanners out, clear **Code scanning** in the Tools list of the installer. In a project you've already installed, delete `.github/workflows/audit.yml` and the Scorecard badge in `README.md`.
+To leave the scanners out, clear **Audit** in the Tools list of the installer. In a project you've already installed, delete `.github/workflows/audit.yml` and the Scorecard badge in `README.md`.
