@@ -1,5 +1,5 @@
-@@ -8,12 +8,14 @@
-    - PHP with SQLite support
+@@ -10,12 +10,14 @@
+      - PHP 8.5 or newer for Drupal 12
     - Composer
     - Node.js __VERSION__ or later with npm, for the JavaScript tools that the build installs
 -   - [Ahoy](https://github.com/ahoy-cli/ahoy)
@@ -15,7 +15,7 @@
     ```
  
     The build ends by printing the site URL and a one-time login link.
-@@ -34,20 +36,10 @@
+@@ -36,20 +38,10 @@
  
  The assembled codebase goes in the `build` directory, with the extension's files symlinked into the Drupal site. Before the assemble command replaces an earlier build, it stops the PHP server that serves that build.
  
@@ -37,8 +37,8 @@
 -
  ### Drupal versions
  
- The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to the newest Drupal major in the `core_version_requirement` of the `.info.yml` file that has a stable release.
-@@ -56,16 +48,20 @@
+ The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. The build takes the first of these sources that holds a value, and an empty value counts as unset:
+@@ -62,16 +54,20 @@
  
  ```bash
  # Newest stable Drupal 11 release.
@@ -62,8 +62,8 @@
 +vendor/bin/eddy-provision
  ```
  
- The build pins Drupal core to the newest release that matches `DRUPAL_VERSION` and prints that release. A version without a stable release resolves to its newest pre-release.
-@@ -121,14 +117,10 @@
+ To keep a version for every build, add a line such as `DRUPAL_VERSION=11` to `.env`. Use it to build an older major on a PHP version that the default major doesn't support.
+@@ -135,14 +131,10 @@
  The development server can run with [XDebug](https://xdebug.org/docs/install) step-debugging. Install the XDebug PHP extension on your host first, so that `php -v` prints `with Xdebug`. Then restart the server with XDebug turned on or off:
  
  ```bash
@@ -80,7 +80,7 @@
  The XDebug settings apply only to the development server, so the tests still collect code coverage with [pcov](https://github.com/krakjoe/pcov).
  
  With XDebug on, every request starts a debug session, so a browser extension that sets the XDebug trigger has no effect. To skip debugging, stop listening in your IDE.
-@@ -147,14 +139,22 @@
+@@ -161,14 +153,22 @@
  To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
  
  ```bash
@@ -106,7 +106,7 @@
  ```
  
  ### Fixing coding standards issues
-@@ -162,7 +162,13 @@
+@@ -176,7 +176,13 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -121,7 +121,7 @@
  ```
  
  ### PHPStan baseline
-@@ -172,7 +178,7 @@
+@@ -186,7 +192,7 @@
  To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
  
  ```bash
@@ -130,7 +130,7 @@
  ```
  
  Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
-@@ -184,7 +190,7 @@
+@@ -198,7 +204,7 @@
  To validate the components:
  
  ```bash
@@ -139,7 +139,7 @@
  ```
  
  The command prints every finding and fails on a Warning or a more severe finding. Notice, Info and Debug findings only print. To fail on Notice findings too, set `SDC_DEVEL_FAIL_LEVEL=notice`. The accepted levels are `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` and `debug`. An extension without a `components` directory passes without any check.
-@@ -196,7 +202,19 @@
+@@ -210,7 +216,19 @@
  To run every test:
  
  ```bash
@@ -160,7 +160,7 @@
  ```
  
  The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests. It uses Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
-@@ -204,10 +222,15 @@
+@@ -218,10 +236,15 @@
  To run 1 test suite:
  
  ```bash
@@ -180,7 +180,7 @@
  ```
  
  ### Running FunctionalJavascript tests
-@@ -217,24 +240,42 @@
+@@ -231,24 +254,42 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -236,7 +236,7 @@
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -243,17 +284,11 @@
+@@ -257,17 +298,11 @@
  
  The `ForceCrystalFunctionalJavascriptTestBase` base class points the WebDriver endpoint at that port, so extend it in every FunctionalJavascript test. A test that extends `WebDriverTestBase` directly uses the default endpoint from `phpunit.xml`, unless it exports its own `MINK_DRIVER_ARGS_WEBDRIVER`.
  

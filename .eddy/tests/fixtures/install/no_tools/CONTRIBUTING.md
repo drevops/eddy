@@ -1,6 +1,6 @@
-@@ -7,12 +7,16 @@
- 1. Install the following tools:
-    - PHP with SQLite support
+@@ -9,12 +9,16 @@
+      - PHP 8.3 or newer for Drupal 11
+      - PHP 8.5 or newer for Drupal 12
     - Composer
 -   - Node.js __VERSION__ or later with npm, for the JavaScript tools that the build installs
 -   - [Ahoy](https://github.com/ahoy-cli/ahoy)
@@ -17,7 +17,7 @@
     ahoy build
     ```
  
-@@ -37,6 +41,12 @@
+@@ -39,6 +43,12 @@
  The `build` command is a wrapper for 3 commands that each run 1 stage:
  
  ```bash
@@ -30,7 +30,7 @@
  ahoy assemble     # Assemble the codebase
  ahoy start        # Start the PHP server
  ahoy provision    # Provision the Drupal website
-@@ -46,7 +56,7 @@
+@@ -48,7 +58,7 @@
  
  The `info` command prints a read-only summary of the environment, such as the PHP, Drupal and Drush versions, the site URL and the database path. The `login` command prints a new one-time login link.
  
@@ -39,7 +39,7 @@
  
  ### Drupal versions
  
-@@ -56,6 +66,20 @@
+@@ -62,6 +72,20 @@
  
  ```bash
  # Newest stable Drupal 11 release.
@@ -60,7 +60,7 @@
  DRUPAL_VERSION=11 ahoy build
  
  # Newest Drupal 11.4.x patch release.
-@@ -100,8 +124,6 @@
+@@ -110,8 +134,6 @@
  
  The provision command installs a Drupal site from the `standard` profile. It enables the extension and every `drupal/*` module and theme in the `suggest` section of `composer.json`. To install from another profile, set the `DRUPAL_PROFILE` environment variable.
  
@@ -69,7 +69,7 @@
  The start command serves the site on `localhost` and prints its URL. To serve the site on another host name, set the `WEBSERVER_HOST` environment variable.
  
  The start command resolves the port, `WEBSERVER_PORT`, in this order:
-@@ -121,6 +143,11 @@
+@@ -135,6 +157,11 @@
  The development server can run with [XDebug](https://xdebug.org/docs/install) step-debugging. Install the XDebug PHP extension on your host first, so that `php -v` prints `with Xdebug`. Then restart the server with XDebug turned on or off:
  
  ```bash
@@ -81,7 +81,7 @@
  ahoy debug      # restart with XDebug enabled
  ahoy start      # restart without XDebug
  ```
-@@ -135,24 +162,12 @@
+@@ -149,24 +176,12 @@
  
  ## Coding standards
  
@@ -108,7 +108,7 @@
  ```bash
  ahoy lint
  ```
-@@ -162,112 +177,25 @@
+@@ -176,112 +191,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -225,7 +225,7 @@
  ## Repository settings
  
  Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
-@@ -293,5 +221,3 @@
+@@ -307,5 +235,3 @@
  ```
  
  [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.

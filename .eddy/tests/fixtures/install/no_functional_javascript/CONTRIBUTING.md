@@ -1,4 +1,4 @@
-@@ -46,7 +46,7 @@
+@@ -48,7 +48,7 @@
  
  The `info` command prints a read-only summary of the environment, such as the PHP, Drupal and Drush versions, the site URL and the database path. The `login` command prints a new one-time login link.
  
@@ -7,7 +7,7 @@
  
  ### Drupal versions
  
-@@ -207,41 +207,7 @@
+@@ -221,41 +221,7 @@
  ahoy test-unit                    # Run Unit tests
  ahoy test-kernel                  # Run Kernel tests
  ahoy test-functional              # Run Functional tests

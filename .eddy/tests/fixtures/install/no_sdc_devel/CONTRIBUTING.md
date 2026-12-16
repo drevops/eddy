@@ -1,4 +1,4 @@
-@@ -100,8 +100,6 @@
+@@ -110,8 +110,6 @@
  
  The provision command installs a Drupal site from the `standard` profile. It enables the extension and every `drupal/*` module and theme in the `suggest` section of `composer.json`. To install from another profile, set the `DRUPAL_PROFILE` environment variable.
  
@@ -7,7 +7,7 @@
  The start command serves the site on `localhost` and prints its URL. To serve the site on another host name, set the `WEBSERVER_HOST` environment variable.
  
  The start command resolves the port, `WEBSERVER_PORT`, in this order:
-@@ -176,20 +174,6 @@
+@@ -190,20 +188,6 @@
  ```
  
  Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
