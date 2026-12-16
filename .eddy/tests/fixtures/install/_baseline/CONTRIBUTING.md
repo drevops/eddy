@@ -104,7 +104,7 @@ A patch that no longer applies fails the build. `scripts/eddy-tooling` applies t
 
 To avoid GitHub API rate limits, set the `GITHUB_TOKEN` environment variable to a GitHub personal access token. The build passes the token to its own Composer commands through `COMPOSER_AUTH` and leaves your global Composer configuration as it is.
 
-When `COMPOSER_AUTH` is already set, in your shell or in `.env`, the build uses it as it is and leaves `GITHUB_TOKEN` out. If that `COMPOSER_AUTH` holds no GitHub credentials, add the token to it as `{"github-oauth": {"github.com": "<token>"}}`, or unset it.
+When `COMPOSER_AUTH` is already set, in your shell or in `.env`, the build uses it as it is and leaves `GITHUB_TOKEN` out. If that `COMPOSER_AUTH` holds no GitHub credentials, add the token to it as `{"github-oauth": {"github.com": "<token>"}}`, or remove it from both your shell and `.env`.
 
 ### Provisioning the website
 
@@ -120,7 +120,7 @@ The start command resolves the port, `WEBSERVER_PORT`, in this order:
 2. **A `WEBSERVER_PORT` line in the `.env` file of the project root** - used as is. The start command leaves the line unchanged, so the `start`, `stop`, `provision`, `drush` and `login` commands all use the same port.
 3. **Neither** - the start command finds the first free port from 8000 to 8099 and writes it to `.env` as `WEBSERVER_PORT=NNNN`.
 
-The stop command looks for the server on the port that this order resolves. To pick a new port:
+The stop command looks for the server on the port that this order resolves. To have the start command pick a new port in place of the one in `.env`:
 
 1. Run the stop command while `.env` still names the old port.
 2. Delete the `WEBSERVER_PORT` line from `.env`.
