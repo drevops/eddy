@@ -1,5 +1,5 @@
-@@ -8,11 +8,16 @@
-    - PHP with SQLite support
+@@ -10,11 +10,16 @@
+      - PHP 8.5 or newer for Drupal 12
     - Composer
     - Node.js __VERSION__ or later with npm, for the JavaScript tools that the build installs
 -   - [Ahoy](https://github.com/ahoy-cli/ahoy)
@@ -16,7 +16,7 @@
     ahoy build
     ```
  
-@@ -37,6 +42,12 @@
+@@ -39,6 +44,12 @@
  The `build` command is a wrapper for 3 commands that each run 1 stage:
  
  ```bash
@@ -29,7 +29,7 @@
  ahoy assemble     # Assemble the codebase
  ahoy start        # Start the PHP server
  ahoy provision    # Provision the Drupal website
-@@ -56,6 +67,20 @@
+@@ -62,6 +73,20 @@
  
  ```bash
  # Newest stable Drupal 11 release.
@@ -50,7 +50,7 @@
  DRUPAL_VERSION=11 ahoy build
  
  # Newest Drupal 11.4.x patch release.
-@@ -121,6 +146,11 @@
+@@ -135,6 +160,11 @@
  The development server can run with [XDebug](https://xdebug.org/docs/install) step-debugging. Install the XDebug PHP extension on your host first, so that `php -v` prints `with Xdebug`. Then restart the server with XDebug turned on or off:
  
  ```bash
@@ -62,7 +62,7 @@
  ahoy debug      # restart with XDebug enabled
  ahoy start      # restart without XDebug
  ```
-@@ -147,6 +177,11 @@
+@@ -161,6 +191,11 @@
  To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
  
  ```bash
@@ -74,7 +74,7 @@
  ahoy eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
  ahoy info               # List the committed files and the generated files
  ```
-@@ -154,6 +189,10 @@
+@@ -168,6 +203,10 @@
  To run every check:
  
  ```bash
@@ -85,7 +85,7 @@
  ahoy lint
  ```
  
-@@ -162,6 +201,10 @@
+@@ -176,6 +215,10 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -96,7 +96,7 @@
  ahoy lint-fix
  ```
  
-@@ -172,6 +215,10 @@
+@@ -186,6 +229,10 @@
  To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
  
  ```bash
@@ -107,7 +107,7 @@
  ahoy phpstan-baseline
  ```
  
-@@ -184,6 +231,10 @@
+@@ -198,6 +245,10 @@
  To validate the components:
  
  ```bash
@@ -118,7 +118,7 @@
  ahoy lint-sdc
  ```
  
-@@ -196,6 +247,10 @@
+@@ -210,6 +261,10 @@
  To run every test:
  
  ```bash
@@ -129,7 +129,7 @@
  ahoy test
  ```
  
-@@ -204,6 +259,13 @@
+@@ -218,6 +273,13 @@
  To run 1 test suite:
  
  ```bash
@@ -143,7 +143,7 @@
  ahoy test-unit                    # Run Unit tests
  ahoy test-kernel                  # Run Kernel tests
  ahoy test-functional              # Run Functional tests
-@@ -217,6 +279,13 @@
+@@ -231,6 +293,13 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -157,7 +157,7 @@
  ahoy start
  ahoy provision
  ahoy test-functional-javascript
-@@ -230,6 +299,14 @@
+@@ -244,6 +313,14 @@
  To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
  
  ```bash
@@ -172,7 +172,7 @@
  WEBSERVER_HOST=0.0.0.0 ahoy start
  ahoy provision
  WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
-@@ -246,6 +323,14 @@
+@@ -260,6 +337,14 @@
  ### Running specific tests
  
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:

@@ -1,4 +1,4 @@
-@@ -9,6 +9,8 @@
+@@ -11,6 +11,8 @@
     - Composer
     - Node.js __VERSION__ or later with npm, for the JavaScript tools that the build installs
     - [Ahoy](https://github.com/ahoy-cli/ahoy)

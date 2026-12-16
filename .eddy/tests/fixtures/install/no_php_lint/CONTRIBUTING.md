@@ -1,4 +1,4 @@
-@@ -136,10 +136,6 @@
+@@ -150,10 +150,6 @@
  ## Coding standards
  
  The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. A file in the project root replaces the tooling's copy as a whole:
@@ -9,7 +9,7 @@
  - ESLint checks JavaScript code.
  - Stylelint checks CSS code.
  - CSpell checks the spelling.
-@@ -164,18 +160,6 @@
+@@ -178,18 +174,6 @@
  ```bash
  ahoy lint-fix
  ```

@@ -1,4 +1,4 @@
-@@ -140,8 +140,6 @@
+@@ -154,8 +154,6 @@
  - PHPStan analyzes PHP code statically.
  - Drupal Rector finds deprecated PHP code and fixes it.
  - Twig CS Fixer checks Twig templates.
