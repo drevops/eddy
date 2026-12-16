@@ -153,15 +153,17 @@ ahoy test                      # or make test
 A release can rename or drop a CI job, deploy through environments the repository lacks, or read a value from a variable in place of a secret. Those settings live on GitHub, so compare them with the updated project. `<owner>/<name>` is the `INSTALL_GITHUB_REPOSITORY` of step 3. When `gh` isn't installed or logged in, tell the user to compare them under **Settings > Rules**, **Settings > Branches**, **Settings > Environments** and **Settings > Secrets and variables > Actions**.
 
 ```bash
-gh api repos/<owner>/<name>/rules/branches/<default_branch> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'   # checks the rulesets require
-gh api repos/<owner>/<name>/branches/<default_branch>/protection/required_status_checks --jq '.contexts[]'   # checks the branch protection requires: a 404 means it has none
-gh api repos/<owner>/<name>/environments --jq '.environments[].name'   # the deployment environments
-gh api repos/<owner>/<name>/actions/secrets --jq '.secrets[].name'     # the repository secrets
+gh api --paginate repos/<owner>/<name>/rules/branches/<default_branch> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'   # checks the rulesets require
+gh api repos/<owner>/<name>/branches/<default_branch>/protection/required_status_checks --jq '.contexts[]'   # checks the branch protection requires: a 404 means none, or a login that can't read it
+gh api --paginate repos/<owner>/<name>/environments --jq '.environments[].name'   # the deployment environments
+gh api --paginate repos/<owner>/<name>/actions/secrets --jq '.secrets[].name'     # the repository secrets
 ```
 
-The updated workflows report a check for each job of `.github/workflows/test.yml` and `.github/workflows/audit.yml` that runs on a pull request. Its name is the job's `name`, with the values of each `matrix.include` entry in place of its `${{ matrix.* }}` expressions.
+A 404 for the branch protection reads the same as no branch protection, so when the login isn't an admin of the repository, ask the user to check **Settings > Branches**.
 
-- A required check that no job reports blocks every pull request, the update's too. Tell the user to remove it now, and name the ruleset or the branch protection that requires it.
+The workflows report a check for each job of `.github/workflows/test.yml` and `.github/workflows/audit.yml` that runs on a pull request. Its name is the job's `name`, with the values of each `matrix.include` entry in place of its `${{ matrix.* }}` expressions. Work out the names twice: from the updated files, and from the default branch's copies, which `git show <default_branch>:.github/workflows/test.yml` prints.
+
+- A required check that a job of the default branch's copies reports, and no job of the updated files reports, blocks every pull request, the update's too. Tell the user to remove it now, and name the ruleset or the branch protection that requires it. A required check that neither reports comes from elsewhere, such as a GitHub App: leave it.
 - A check that nothing requires: tell the user to require it after the update merges, because a pull request opened before the merge never reports it. The installer manages the ruleset named `default-branch`: its [`github` command](https://eddy.drevops.com/installation#configure-an-existing-project) with `INSTALL_GITHUB_SETTINGS=branch_ruleset`, run on the default branch after the merge, sets that ruleset's checks.
 - An environment that `.github/workflows/deploy.yml` names and the repository lacks, or a `DEPLOY_` secret in the repository: the installer's `github` command creates `release` and `canary` and names the secrets to move. It changes the repository, so ask the user first. It needs a token in `EDDY_GITHUB_TOKEN` with the permissions that [the installation guide](https://eddy.drevops.com/installation#before-you-begin) lists. With the user's agreement, run the copy of step 2 from the project root:
 
@@ -169,8 +171,8 @@ The updated workflows report a check for each job of `.github/workflows/test.yml
   EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_SETTINGS=release_environment php .artifacts/tmp/eddy-update/install.php github
   ```
 
-  Pass its `Deploy secrets` line on to the user. GitHub never returns a secret's value, so the user sets each secret again from its original value. Without the user's agreement, tell them the environments to create and the secrets to move.
-- A `DEPLOY_PROCEED` secret while `deploy.yml` reads `vars.DEPLOY_PROCEED`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret.
+  Pass its `Deploy secrets` line on to the user. GitHub never returns a secret's value, so the user sets each secret again from its original value. Tell them to delete the repository copies only after the update merges, because the default branch deploys with them until then. Without the user's agreement, tell them the environments to create and the secrets to move.
+- A `DEPLOY_PROCEED` secret while `deploy.yml` reads `vars.DEPLOY_PROCEED`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret after the update merges.
 
 ## 9. Commit and open the PR
 
