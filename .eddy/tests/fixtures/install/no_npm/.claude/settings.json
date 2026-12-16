@@ -1,0 +1,8 @@
+@@ -19,7 +19,6 @@
+             "Bash(ahoy test-kernel)",
+             "Bash(ahoy test-functional)",
+             "Bash(ahoy test-functional-javascript)",
+-            "Bash(ahoy test-javascript)",
+             "Bash(ahoy browser-start)",
+             "Bash(ahoy browser-stop)"
+         ],

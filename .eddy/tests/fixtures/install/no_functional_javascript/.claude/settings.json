@@ -1,0 +1,12 @@
+@@ -18,10 +18,7 @@
+             "Bash(ahoy test-unit)",
+             "Bash(ahoy test-kernel)",
+             "Bash(ahoy test-functional)",
+-            "Bash(ahoy test-functional-javascript)",
+-            "Bash(ahoy test-javascript)",
+-            "Bash(ahoy browser-start)",
+-            "Bash(ahoy browser-stop)"
++            "Bash(ahoy test-javascript)"
+         ],
+         "deny": []
+     }

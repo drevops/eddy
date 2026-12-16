@@ -1,0 +1,8 @@
+@@ -12,7 +12,6 @@
+             "Bash(ahoy login)",
+             "Bash(ahoy lint)",
+             "Bash(ahoy lint-fix)",
+-            "Bash(ahoy lint-sdc)",
+             "Bash(ahoy phpstan-baseline)",
+             "Bash(ahoy test)",
+             "Bash(ahoy test-unit)",
