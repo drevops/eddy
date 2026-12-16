@@ -579,8 +579,10 @@ final class InstallProcessTest extends UnitTestCase {
 
     foreach ($allow as $permission) {
       $this->assertIsString($permission);
-      $this->assertMatchesRegularExpression('/^Bash\((ahoy|make) [a-z][\w-]*\)$/', $permission);
-      preg_match('/^Bash\((ahoy|make) ([a-z][\w-]*)\)$/', $permission, $matches);
+      if (preg_match('/^Bash\((ahoy|make) ([a-z][\w-]*)\)$/', $permission, $matches) !== 1) {
+        $this->fail(sprintf('%s is not a wrapper command permission.', $permission));
+      }
+
       $defined = $matches[1] === 'ahoy' ? $ahoy_commands : $make_commands;
       $this->assertContains($matches[2], $defined, sprintf('%s allows a command that the generated wrapper does not define.', $permission));
     }
