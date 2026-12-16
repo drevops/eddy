@@ -14,7 +14,7 @@ A project uses `scripts/eddy-tooling` as-is from Eddy: never modify it, by hand 
 The installer installs the releases that the constraint in `scripts/.eddy-tooling-version` allows. The file holds 1 line, the Composer constraint:
 
 ```text
-~1.4.0
+~1.5.0
 ```
 
 A new project has no such file. Its first run of the installer installs the newest stable release and writes that release's `~X.Y.Z` constraint to the file. Commit the file: until you do, every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold a project on other releases, change the line and commit the file.
