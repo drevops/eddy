@@ -23,9 +23,9 @@ use PHPUnit\Framework\Attributes\Group;
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
  *
- * The guides download the update skill from its path in the tooling, and
- * 'AGENTS.md' and the deployment guide name the path of each skill in the
- * package, so a skill can move without them.
+ * The guides and the redirect download the update skill from its path in the
+ * tooling, and 'AGENTS.md' and the deployment guide name the path of each
+ * skill in the package, so a skill can move without them.
  *
  * The update skill sets only variables that 'install.php' reads, so a
  * variable can be renamed in 'install.php' alone. It runs the 'github'
@@ -185,6 +185,7 @@ final class DocumentationTest extends UnitTestCase {
   public static function dataProviderFetchesUpdateSkill(): \Iterator {
     yield 'updating guide' => ['path' => self::rootDir() . '/.eddy/docs/content/updating/README.mdx'];
     yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
+    yield 'redirect' => ['path' => self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md'];
   }
 
   public function testUpdateSkillUrlNamesUpdateSkill(): void {
