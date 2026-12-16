@@ -194,7 +194,7 @@ A patch that no longer applies fails the build. `scripts/eddy-tooling` applies t
 
 To avoid GitHub API rate limits, set the `GITHUB_TOKEN` environment variable to a GitHub personal access token. The build passes the token to its own Composer commands through `COMPOSER_AUTH` and leaves your global Composer configuration as it is.
 
-When `COMPOSER_AUTH` is already set, in your shell or in `.env`, the build uses it as it is and leaves `GITHUB_TOKEN` out. If that `COMPOSER_AUTH` holds no GitHub credentials, add the token to it as `{"github-oauth": {"github.com": "<token>"}}`, or unset it.
+When `COMPOSER_AUTH` is already set, in your shell or in `.env`, the build uses it as it is and leaves `GITHUB_TOKEN` out. If that `COMPOSER_AUTH` holds no GitHub credentials, add the token to it as `{"github-oauth": {"github.com": "<token>"}}`, or remove it from both your shell and `.env`.
 
 ### Provisioning the website
 
