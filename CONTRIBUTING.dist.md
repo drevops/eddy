@@ -212,7 +212,7 @@ The start command resolves the port, `WEBSERVER_PORT`, in this order:
 2. **A `WEBSERVER_PORT` line in the `.env` file of the project root** - used as is. The start command leaves the line unchanged, so the `start`, `stop`, `provision`, `drush` and `login` commands all use the same port.
 3. **Neither** - the start command finds the first free port from 8000 to 8099 and writes it to `.env` as `WEBSERVER_PORT=NNNN`.
 
-The stop command looks for the server on the port that this order resolves. To pick a new port:
+The stop command looks for the server on the port that this order resolves. To have the start command pick a new port in place of the one in `.env`:
 
 1. Run the stop command while `.env` still names the old port.
 2. Delete the `WEBSERVER_PORT` line from `.env`.
