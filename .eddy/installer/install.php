@@ -148,6 +148,11 @@ const GITHUB_CUSTOM_BRANCH_POLICY = ['protected_branches' => FALSE, 'custom_bran
 const GITHUB_DEPLOY_SECRETS = ['DEPLOY_SSH_KEY', 'DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'];
 
 /**
+ * The deploy switch that 'deploy.yml' reads from a repository variable.
+ */
+const GITHUB_PROCEED_SECRET = 'DEPLOY_PROCEED';
+
+/**
  * The line that ends the report of a failed GitHub setup.
  */
 const GITHUB_RETRY = 'To retry, run the github command of the installer: https://eddy.drevops.com/installation#configure-an-existing-project';
@@ -3545,7 +3550,9 @@ function github_canary_environment_body(?array $environment): ?array {
  *
  * The installer can't write a secret value, so this reads only the names. A
  * job reads a repository secret when its environment has none, so a pull
- * request can read the repository copies.
+ * request can read the repository copies. 'deploy.yml' reads the deploy
+ * switch from a repository variable, so a repository secret of that name is
+ * reported with or without the environments.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3560,20 +3567,28 @@ function github_apply_deploy_secrets(\Closure $request, string $repository): str
   // GitHub matches environment names without regard to case.
   $environments = array_map(static fn(array $environment): string => strtolower(github_field($environment, 'name')), github_list($request, $path . '/environments', 'Actions: read', 'environments'));
   $names = [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT];
+  $repository_secrets = github_secret_names($request, $path . '/actions/secrets', 'Secrets: read');
+  $proceed = [];
+
+  if (in_array(GITHUB_PROCEED_SECRET, $repository_secrets, TRUE)) {
+    $proceed[] = sprintf('move %s into a repository variable, then delete the secret', GITHUB_PROCEED_SECRET);
+  }
 
   // A private repository has no environments without a paid plan.
   if (array_diff($names, $environments) !== []) {
-    return sprintf('stay in the repository, which has no %s and %s environments', ...$names);
+    $stay = sprintf('stay in the repository, which has no %s and %s environments', ...$names);
+
+    return implode('; ', [$stay, ...$proceed]);
   }
 
-  $in_repository = github_deploy_secret_names($request, $path . '/actions/secrets', 'Secrets: read');
+  $in_repository = array_values(array_intersect(GITHUB_DEPLOY_SECRETS, $repository_secrets));
   $parts = $in_repository === [] ? [] : [sprintf('move %s into %s and %s, then delete them from the repository', join_list($in_repository), ...$names)];
   $missing = [];
 
   // The move above covers the repository copies, so only the other secrets
   // count as missing.
   foreach ($names as $name) {
-    $present = github_deploy_secret_names($request, $path . '/environments/' . $name . '/secrets', 'Environments: read');
+    $present = github_secret_names($request, $path . '/environments/' . $name . '/secrets', 'Environments: read');
     $missing[$name] = array_values(array_diff(GITHUB_DEPLOY_SECRETS, $present, $in_repository));
   }
 
@@ -3585,11 +3600,13 @@ function github_apply_deploy_secrets(\Closure $request, string $repository): str
     $parts[] = sprintf('add %s to %s', join_list($secrets), $name);
   }
 
+  $parts = [...$parts, ...$proceed];
+
   return $parts === [] ? 'unchanged' : implode('; ', $parts);
 }
 
 /**
- * List the deploy secrets in a list of secrets.
+ * List the names in a list of secrets.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3599,13 +3616,10 @@ function github_apply_deploy_secrets(\Closure $request, string $repository): str
  *   The token permission the request needs.
  *
  * @return list<string>
- *   The names of the deploy secrets in the list, in the order of
- *   'GITHUB_DEPLOY_SECRETS'.
+ *   The names of the secrets.
  */
-function github_deploy_secret_names(\Closure $request, string $path, string $permission): array {
-  $names = array_map(static fn(array $secret): string => github_field($secret, 'name'), github_list($request, $path, $permission, 'secrets'));
-
-  return array_values(array_intersect(GITHUB_DEPLOY_SECRETS, $names));
+function github_secret_names(\Closure $request, string $path, string $permission): array {
+  return array_map(static fn(array $secret): string => github_field($secret, 'name'), github_list($request, $path, $permission, 'secrets'));
 }
 
 /**
