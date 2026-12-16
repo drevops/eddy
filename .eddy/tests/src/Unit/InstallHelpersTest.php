@@ -587,7 +587,8 @@ final class InstallHelpersTest extends UnitTestCase {
 
   /**
    * The PHP versions of every supported major span the PHP versions of its CI
-   * test jobs, and 'AGENTS.md' states the same range.
+   * test jobs, 'AGENTS.md' states the same range, and the prerequisites of
+   * 'CONTRIBUTING.dist.md' name its lowest version.
    */
   public function testDrupalVersionPhpVersions(): void {
     $php_versions = drupal_version_php_versions();
@@ -601,6 +602,7 @@ final class InstallHelpersTest extends UnitTestCase {
     }
 
     $agents = File::read(self::rootDir() . '/AGENTS.md');
+    $contributing = File::read(self::rootDir() . '/CONTRIBUTING.dist.md');
 
     foreach ($php_versions as $major => $versions) {
       $tested_versions = sort_php_versions($tested[$major] ?? []);
@@ -609,6 +611,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $this->assertSame([], array_diff($tested_versions, $versions), sprintf('test.yml tests Drupal %s on a PHP version it does not list.', $major));
       $this->assertSame(self::phpVersionRange($tested_versions), self::phpVersionRange($versions), sprintf('The PHP versions of Drupal %s do not span the PHP versions of its test jobs.', $major));
       $this->assertStringContainsString("\n  - Drupal " . $major . ' on PHP ' . self::phpVersionRange($versions) . "\n", $agents, sprintf('AGENTS.md does not state the PHP range of Drupal %s.', $major));
+      $this->assertStringContainsString('<!-- #;< DRUPAL_' . $major . " -->\n     - PHP " . $versions[0] . ' or newer for Drupal ' . $major . "\n<!-- #;> DRUPAL_" . $major . " -->\n", $contributing, sprintf('CONTRIBUTING.dist.md does not name the lowest PHP version of Drupal %s in its prerequisites.', $major));
     }
   }
 
