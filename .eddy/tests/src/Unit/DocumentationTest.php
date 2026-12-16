@@ -23,12 +23,14 @@ use PHPUnit\Framework\Attributes\Group;
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
  *
- * The guides and the redirect download the update skill from its path in the
- * tooling, and 'AGENTS.md' and the deployment guide name the path of each
- * skill in the package, so a skill can move without them.
+ * The guides download the update skill from its path in the tooling, and
+ * 'AGENTS.md' and the deployment guide name the path of each skill in the
+ * package, so a skill can move without them.
  *
  * The update skill sets only variables that 'install.php' reads, so a
- * variable can be renamed in 'install.php' alone.
+ * variable can be renamed in 'install.php' alone. It runs the 'github'
+ * command of a kept installer copy with settings that the command offers, so
+ * a setting can be renamed in 'install.php' alone.
  *
  * The update skill renders the release in a scratch directory, so it passes
  * the workflow branches and the GitHub repository that 'install.php' would
@@ -183,7 +185,6 @@ final class DocumentationTest extends UnitTestCase {
   public static function dataProviderFetchesUpdateSkill(): \Iterator {
     yield 'updating guide' => ['path' => self::rootDir() . '/.eddy/docs/content/updating/README.mdx'];
     yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
-    yield 'redirect' => ['path' => self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md'];
   }
 
   public function testUpdateSkillUrlNamesUpdateSkill(): void {
@@ -210,6 +211,26 @@ final class DocumentationTest extends UnitTestCase {
 
   public function testUpdateSkillSkipsGithubSetup(): void {
     $this->assertStringContainsString('`INSTALL_GITHUB=false`', File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
+  }
+
+  public function testUpdateSkillKeepsInstallerForGithubCommand(): void {
+    $skill = File::read(self::updateSkillPath());
+
+    $this->assertStringContainsString('.artifacts/tmp/eddy-update/new/install.php <project_root>/.artifacts/tmp/eddy-update/install.php', $skill, 'The update skill does not keep a copy of the installer, which the render removes.');
+    $this->assertStringContainsString('php .artifacts/tmp/eddy-update/install.php github', $skill, 'The update skill does not run the github command of the copy it keeps.');
+  }
+
+  public function testUpdateSkillGithubSettingIsInstallerSetting(): void {
+    self::envSet('SCRIPT_RUN_SKIP', '1');
+    require_once self::installerPath();
+
+    preg_match_all('/INSTALL_GITHUB_SETTINGS=(\w+)/', File::read(self::updateSkillPath()), $matches);
+
+    $this->assertNotSame([], $matches[1], 'The update skill runs the github command with no setting.');
+
+    foreach ($matches[1] as $setting) {
+      $this->assertArrayHasKey($setting, github_settings_options(), sprintf('The update skill selects the %s setting, which the github command does not offer.', $setting));
+    }
   }
 
   #[DataProvider('dataProviderUpdateSkillVariableIsInstallVariable')]

@@ -17,7 +17,8 @@ What this skill does:
 5. **Resolve each change** - go through every changed file and keep or discard each line.
 6. **Tooling and post-update tasks** - refresh the tooling version, then do what the release notes ask of a project that updates.
 7. **Build, lint, test** - build and check everything passes.
-8. **Commit** - commit the update, then open a pull request or leave it to the user.
+8. **Check the GitHub repository** - compare the required checks, the deployment environments and the secrets with the updated workflows.
+9. **Commit** - commit the update, then open a pull request or leave it to the user.
 
 ## 1. Prepare
 
@@ -54,9 +55,10 @@ cd <project_root>/.artifacts/tmp/eddy-update/new && gpg --verify SHA256SUMS.asc 
 
 **Without `gpg`** - the checksum alone proves only that the download is complete and matches the release: `install.php` and `SHA256SUMS` come from the same place, so it can't catch a tampered release. Tell the user so, and run the installer only when they agree.
 
-Then read the release and the questions:
+Then keep a copy of the verified installer, and read the release and the questions:
 
 ```bash
+cp <project_root>/.artifacts/tmp/eddy-update/new/install.php <project_root>/.artifacts/tmp/eddy-update/install.php   # the render removes new/install.php, and step 8 runs this copy
 php <project_root>/.artifacts/tmp/eddy-update/new/install.php --version   # the release to update to
 php <project_root>/.artifacts/tmp/eddy-update/new/install.php --help      # the questions: 1 INSTALL_* variable each
 cd <project_root>
@@ -134,7 +136,7 @@ curl -fsSL https://api.github.com/repos/drevops/eddy/releases/tags/<version>    
 ```
 
 - Do what the notes ask, oldest release first. When 2 releases ask for different things, the later release wins.
-- A task that changes the repository's settings, secrets or variables on GitHub: tell the user what to change.
+- A task that changes the repository's settings, secrets or variables on GitHub: step 8 covers the required checks, the deployment environments and the deploy secrets. Tell the user what else to change.
 
 ## 7. Build, lint, test
 
@@ -146,7 +148,31 @@ ahoy test                      # or make test
 
 - Fix what lint and tests report in the extension's code.
 
-## 8. Commit and open the PR
+## 8. Check the GitHub repository
+
+A release can rename or drop a CI job, deploy through environments the repository lacks, or read a value from a variable in place of a secret. Those settings live on GitHub, so compare them with the updated project. `<owner>/<name>` is the `INSTALL_GITHUB_REPOSITORY` of step 3. When `gh` isn't installed or logged in, tell the user to compare them under **Settings > Rules**, **Settings > Branches**, **Settings > Environments** and **Settings > Secrets and variables > Actions**.
+
+```bash
+gh api repos/<owner>/<name>/rules/branches/<default_branch> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'   # checks the rulesets require
+gh api repos/<owner>/<name>/branches/<default_branch>/protection/required_status_checks --jq '.contexts[]'   # checks the branch protection requires: a 404 means it has none
+gh api repos/<owner>/<name>/environments --jq '.environments[].name'   # the deployment environments
+gh api repos/<owner>/<name>/actions/secrets --jq '.secrets[].name'     # the repository secrets
+```
+
+The updated workflows report a check for each job of `.github/workflows/test.yml` and `.github/workflows/audit.yml` that runs on a pull request. Its name is the job's `name`, with the values of each `matrix.include` entry in place of its `${{ matrix.* }}` expressions.
+
+- A required check that no job reports blocks every pull request, the update's too. Tell the user to remove it now, and name the ruleset or the branch protection that requires it.
+- A check that nothing requires: tell the user to require it after the update merges, because a pull request opened before the merge never reports it. The installer manages the ruleset named `default-branch`: its [`github` command](https://eddy.drevops.com/installation#configure-an-existing-project) with `INSTALL_GITHUB_SETTINGS=branch_ruleset`, run on the default branch after the merge, sets that ruleset's checks.
+- An environment that `.github/workflows/deploy.yml` names and the repository lacks, or a `DEPLOY_` secret in the repository: the installer's `github` command creates `release` and `canary` and names the secrets to move. It changes the repository, so ask the user first. It needs a token in `EDDY_GITHUB_TOKEN` with the permissions that [the installation guide](https://eddy.drevops.com/installation#before-you-begin) lists. With the user's agreement, run the copy of step 2 from the project root:
+
+  ```bash
+  EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_SETTINGS=release_environment php .artifacts/tmp/eddy-update/install.php github
+  ```
+
+  Pass its `Deploy secrets` line on to the user. GitHub never returns a secret's value, so the user sets each secret again from its original value. Without the user's agreement, tell them the environments to create and the secrets to move.
+- A `DEPLOY_PROCEED` secret while `deploy.yml` reads `vars.DEPLOY_PROCEED`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret.
+
+## 9. Commit and open the PR
 
 ```bash
 git add -u
