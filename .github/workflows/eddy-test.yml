@@ -130,7 +130,7 @@ jobs:
         shell: bash
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
-          AHOY_VERSION: 3.0.2
+          AHOY_VERSION: 3.1.0
         run: .eddy/ci/install-ahoy.sh
 
       - name: Start Chromium (selenium backend, Linux only)
