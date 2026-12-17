@@ -13,7 +13,7 @@ CI pushes to your extension's Drupal.org repository with an SSH key. Follow this
 Make sure you have the following:
 
 - Administrator access to your extension's GitHub repository, to add secrets and variables.
-- The `release` and `canary` environments in the repository. The installer creates both when it [configures your GitHub repository](../installation.mdx#configure-the-github-repository). Without it, create them under **Settings > Environments**, each with the default branch as its only deployment branch, and give `release` **Required reviewers**. A private repository needs a GitHub plan that offers environments; without one, it keeps the secrets in the repository, as step 6 describes.
+- The `release` and `canary` environments in the repository. The installer creates both when it [configures your GitHub repository](../installation.mdx#configure-the-github-repository). Without it, create them under **Settings > Environments**. Give each the deployment branch `[0-9]*.x`, plus the default branch when it isn't a major branch, such as `main`, and give `release` **Required reviewers**. A private repository needs a GitHub plan that offers environments; without one, it keeps the secrets in the repository, as step 6 describes.
 - The [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`.
 - A Drupal.org account that can push to your extension's repository.
 - `ssh-keygen`, which comes with OpenSSH.
@@ -51,7 +51,7 @@ Make sure you have the following:
    gh secret set DEPLOY_REMOTE --env canary --body "git@git.drupal.org:project/myextension.git"
    ```
 
-   Both environments allow only the default branch, so a pull request job can't read the secrets. On a private repository without a GitHub plan that offers environments, add the secrets under **Settings > Secrets and variables > Actions** instead.
+   Both environments allow only the default branch and the major branches, such as `2.x`, so a pull request job can't read the secrets. On a private repository without a GitHub plan that offers environments, add the secrets under **Settings > Secrets and variables > Actions** instead.
 
 7. Optional: To deploy your branch to a branch of another name in the `DEPLOY_REMOTE` repository, add a `DEPLOY_BRANCH` repository variable that holds that name, such as `1.x`. Add it under **Settings > Secrets and variables > Actions > Variables**. Set it only when 1 branch deploys, because several branches would replace each other's code in that 1 destination branch.
 

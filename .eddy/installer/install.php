@@ -148,6 +148,14 @@ const GITHUB_RELEASE_ENVIRONMENT = 'release';
 const GITHUB_CANARY_ENVIRONMENT = 'canary';
 
 /**
+ * The deployment branch policy that allows every major branch, such as '2.x'.
+ *
+ * Environment policies use 'fnmatch' patterns, which have no '+', so the
+ * policy is the 'WORKFLOW_MAJOR_BRANCHES' filter with '*' in its place.
+ */
+const GITHUB_MAJOR_BRANCH_POLICY = '[0-9]*.x';
+
+/**
  * The branch policy of an environment that allows only the branches it names.
  */
 const GITHUB_CUSTOM_BRANCH_POLICY = ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE];
@@ -3510,12 +3518,12 @@ function github_apply_canary_environment(\Closure $request, string $repository, 
 }
 
 /**
- * Create or update a deployment environment that allows the default branch.
+ * Create or update a deployment environment that allows the major branches.
  *
- * The deployment runs on 'workflow_run', whose ref is always the default
- * branch, so the environment allows only that branch, and every other branch
- * and tag policy goes. A pull request job runs on its merge ref, so it can't
- * enter the environment or read its secrets.
+ * The environment allows the branches of 'github_environment_branches()',
+ * and every other branch and tag policy goes, such as a '1.x' that an earlier
+ * setup named. A pull request job runs on its merge ref, so it can't enter
+ * the environment or read its secrets.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3546,34 +3554,65 @@ function github_apply_environment(\Closure $request, string $repository, string 
 
   // GitHub refuses a branch policy unless the environment uses custom ones.
   $policy = ($update ?? $environment)['deployment_branch_policy'] ?? NULL;
-  $policy_added = FALSE;
+  $wanted = github_environment_branches($default_branch);
+  $missing = $wanted;
   $removed = [];
 
   if (($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
     $policies = github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies');
-    $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), $policies);
-    $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
 
-    foreach ($policies as $index => $policy) {
-      if ($names[$index] !== 'branch:' . $default_branch) {
-        github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
-        $removed[] = github_field($policy, 'name');
+    foreach ($policies as $policy) {
+      $policy_name = github_field($policy, 'name');
+
+      if (github_field($policy, 'type') === 'branch' && in_array($policy_name, $wanted, TRUE)) {
+        $missing = array_values(array_diff($missing, [$policy_name]));
+
+        continue;
       }
+
+      github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
+      $removed[] = $policy_name;
     }
   }
 
-  if ($policy_added) {
-    $policy = ['name' => $default_branch, 'type' => 'branch'];
-    github_expect($request('POST', $path . '/deployment-branch-policies', $policy), 'Administration: write');
+  foreach ($missing as $branch) {
+    github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $branch, 'type' => 'branch']), 'Administration: write');
   }
 
+  $branches = join_list($wanted);
   $removed_note = $removed === [] ? '' : sprintf(', removing %s', join_list($removed));
 
   if ($environment === NULL) {
-    return sprintf('created %s for %s%s', $name, $default_branch, $suffix);
+    return sprintf('created %s for %s%s', $name, $branches, $suffix);
   }
 
-  return $update === NULL && !$policy_added && $removed === [] ? 'unchanged' : sprintf('updated %s for %s%s%s', $name, $default_branch, $suffix, $removed_note);
+  return $update === NULL && $missing === [] && $removed === [] ? 'unchanged' : sprintf('updated %s for %s%s%s', $name, $branches, $suffix, $removed_note);
+}
+
+/**
+ * List the branch policies of a deployment environment.
+ *
+ * A deployment job runs on 'workflow_run', whose ref is always the default
+ * branch, so the default branch must match a policy. Every major branch, such
+ * as '2.x', can be the default branch, so 'GITHUB_MAJOR_BRANCH_POLICY' covers
+ * them, and a default branch it doesn't match, such as 'main', goes first by
+ * name.
+ *
+ * @param string $default_branch
+ *   The default branch of the repository.
+ *
+ * @return non-empty-list<string>
+ *   The branch policy names.
+ */
+function github_environment_branches(string $default_branch): array {
+  $policies = [GITHUB_MAJOR_BRANCH_POLICY];
+
+  // The workflow filter syntax reads '*' and '[0-9]' as 'fnmatch' does.
+  if (!workflow_branches_match([GITHUB_MAJOR_BRANCH_POLICY], $default_branch)) {
+    array_unshift($policies, $default_branch);
+  }
+
+  return $policies;
 }
 
 /**

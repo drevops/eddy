@@ -54,7 +54,7 @@ Push 1 version tag at a time, and push the tag before you publish the release. P
 
 ## Deployment secrets and variables
 
-A version tag deploys through the `release` environment, and the default branch and the `.x` branches deploy through `canary`. Keep the 4 secrets in both environments, under **Settings > Environments**. Both environments allow only the default branch, so a pull request job can't read the secrets in them.
+A version tag deploys through the `release` environment, and the default branch and the `.x` branches deploy through `canary`. Keep the 4 secrets in both environments, under **Settings > Environments**. Both environments allow only the default branch and the major branches, such as `2.x`, so a pull request job can't read the secrets in them.
 
 `deploy.yml` reads these secrets and variables:
 

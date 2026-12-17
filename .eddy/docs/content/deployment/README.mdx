@@ -118,12 +118,12 @@ With the 4 secrets and the variable set, the workflow pushes.
 
 ### Move the deploy secrets into environments
 
-The `release` and `canary` environments allow only the default branch, so a pull request job can't enter them or read their secrets. Any job can read a repository secret, so a pull request that changes a workflow can read a repository copy of `DEPLOY_SSH_KEY`. A job reads the repository secret when its environment has none, so a project that keeps the secrets in the repository still deploys, without that protection.
+The `release` and `canary` environments allow only the default branch and the major branches, such as `2.x`, so a pull request job can't enter them or read their secrets. Any job can read a repository secret, so a pull request that changes a workflow can read a repository copy of `DEPLOY_SSH_KEY`. A job reads the repository secret when its environment has none, so a project that keeps the secrets in the repository still deploys, without that protection.
 
 To move the secrets:
 
 1. Confirm that the `environment` line of your `.github/workflows/deploy.yml` ends in `'release' || 'canary' }}`. An older `deploy.yml` runs branch deployments in no environment, so they can't read environment secrets. [Update the scaffold](../updating/README.mdx) first when it doesn't.
-2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, leaves the default branch as the only deployment branch of both, and its `Deploy secrets` line names the secrets left in the repository. Without the installer, open each environment under **Settings > Environments** and confirm that **Deployment branches and tags** lists only the default branch. GitHub creates a missing `canary` on its first deployment with no branch rule, and any branch can then read its secrets.
+2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and sets the deployment branches of both to `[0-9]*.x`, plus the default branch when it isn't a major branch, such as `main`. It removes every other branch and tag rule, such as an earlier `1.x`, and its `Deploy secrets` line names the secrets left in the repository. Without the installer, open each environment under **Settings > Environments** and confirm that **Deployment branches and tags** lists only those branches. GitHub creates a missing `canary` on its first deployment with no branch rule, and any branch can then read its secrets.
 3. Set each of `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` in both environments, then delete the repository copy:
 
    ```bash

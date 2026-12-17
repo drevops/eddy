@@ -29,6 +29,7 @@ use function github_canary_environment_body;
 use function github_committed;
 use function github_configure;
 use function github_default_repository;
+use function github_environment_branches;
 use function github_environment_rules;
 use function github_expect;
 use function github_git_url;
@@ -675,16 +676,22 @@ final class InstallGithubTest extends UnitTestCase {
     $custom = ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE];
     $configured = [200, ['deployment_branch_policy' => $custom, 'protection_rules' => [['type' => 'required_reviewers', 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]]], 'can_admins_bypass' => FALSE]];
     $put = ['PUT ' . $path, ['deployment_branch_policy' => $custom, 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'id' => 42]], 'can_admins_bypass' => FALSE]];
-    $post = ['POST ' . $path . '/deployment-branch-policies', ['name' => '1.x', 'type' => 'branch']];
+    $post = ['POST ' . $path . '/deployment-branch-policies', ['name' => '[0-9]*.x', 'type' => 'branch']];
+    $policies = 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1';
 
-    yield 'missing' => [[], 'created release for 1.x with a required review', [$put, $post]];
-    yield 'configured' => [['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
-    yield 'tag policy only' => [
-      ['GET ' . $path => $configured, 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
-      'updated release for 1.x with a required review, removing 1.x',
+    yield 'missing' => [[], 'created release for [0-9]*.x with a required review', [$put, $post]];
+    yield 'configured' => [['GET ' . $path => $configured, $policies => [200, ['branch_policies' => [['name' => '[0-9]*.x', 'type' => 'branch']]]]], 'unchanged', []];
+    yield 'default branch policy replaced' => [
+      ['GET ' . $path => $configured, $policies => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'branch']]]]],
+      'updated release for [0-9]*.x with a required review, removing 1.x',
       [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], $post],
     ];
-    yield 'no restriction' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated release for 1.x with a required review', [$put, $post]];
+    yield 'tag policy only' => [
+      ['GET ' . $path => $configured, $policies => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
+      'updated release for [0-9]*.x with a required review, removing 1.x',
+      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], $post],
+    ];
+    yield 'no restriction' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated release for [0-9]*.x with a required review', [$put, $post]];
   }
 
   public function testApplyReleaseEnvironmentForbidden(): void {
@@ -763,7 +770,7 @@ final class InstallGithubTest extends UnitTestCase {
    * @param array<int, array{string, array|null}> $expected_writes
    */
   #[DataProvider('dataProviderApplyCanaryEnvironment')]
-  public function testApplyCanaryEnvironment(array $responses, string $expected, array $expected_writes): void {
+  public function testApplyCanaryEnvironment(array $responses, string $expected, array $expected_writes, string $default_branch = '1.x'): void {
     $path = 'repos/acme/widgets/environments/canary';
     $request = $this->fakeRequest($responses + [
       'PUT ' . $path => [200, []],
@@ -773,7 +780,7 @@ final class InstallGithubTest extends UnitTestCase {
       'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
     ]);
 
-    $this->assertSame($expected, github_apply_canary_environment($request, 'acme/widgets', '1.x'));
+    $this->assertSame($expected, github_apply_canary_environment($request, 'acme/widgets', $default_branch));
     $this->assertSame($expected_writes, $this->writes());
   }
 
@@ -781,29 +788,58 @@ final class InstallGithubTest extends UnitTestCase {
     $path = 'repos/acme/widgets/environments/canary';
     $custom = ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE];
     $put = ['PUT ' . $path, ['deployment_branch_policy' => $custom]];
-    $post = ['POST ' . $path . '/deployment-branch-policies', ['name' => '1.x', 'type' => 'branch']];
+    $post = ['POST ' . $path . '/deployment-branch-policies', ['name' => '[0-9]*.x', 'type' => 'branch']];
+    $post_main = ['POST ' . $path . '/deployment-branch-policies', ['name' => 'main', 'type' => 'branch']];
     $policies = 'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1';
+    $configured = ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]]];
     $reviewers = ['type' => 'required_reviewers', 'prevent_self_review' => TRUE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]];
 
-    yield 'missing' => [[], 'created canary for 1.x', [$put, $post]];
-    yield 'configured' => [['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]]], 'unchanged', []];
+    yield 'missing' => [[], 'created canary for [0-9]*.x', [$put, $post]];
+    yield 'configured' => [$configured + [$policies => [200, ['branch_policies' => [['name' => '[0-9]*.x', 'type' => 'branch']]]]], 'unchanged', []];
+    yield 'default branch policy replaced' => [
+      $configured + [$policies => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'branch']]]]],
+      'updated canary for [0-9]*.x, removing 1.x',
+      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], $post],
+    ];
     yield 'other branch only' => [
-      ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['id' => 3, 'name' => 'develop', 'type' => 'branch']]]]],
-      'updated canary for 1.x, removing develop',
+      $configured + [$policies => [200, ['branch_policies' => [['id' => 3, 'name' => 'develop', 'type' => 'branch']]]]],
+      'updated canary for [0-9]*.x, removing develop',
       [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], $post],
     ];
-    yield 'other policies beside the default branch' => [
-      ['GET ' . $path => [200, ['deployment_branch_policy' => $custom, 'protection_rules' => []]], $policies => [200, ['branch_policies' => [['id' => 1, 'name' => '1.x', 'type' => 'branch'], ['id' => 3, 'name' => 'refs/pull/*/merge', 'type' => 'branch'], ['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
-      'updated canary for 1.x, removing refs/pull/*/merge and 1.x',
+    yield 'other policies beside the major branches' => [
+      $configured + [$policies => [200, ['branch_policies' => [['id' => 1, 'name' => '[0-9]*.x', 'type' => 'branch'], ['id' => 3, 'name' => 'refs/pull/*/merge', 'type' => 'branch'], ['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
+      'updated canary for [0-9]*.x, removing refs/pull/*/merge and 1.x',
       [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], ['DELETE ' . $path . '/deployment-branch-policies/4', NULL]],
     ];
-    yield 'protected branches replaced' => [['GET ' . $path => [200, ['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []]]], 'updated canary for 1.x', [$put, $post]];
-    yield 'created on first deployment' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated canary for 1.x', [$put, $post]];
+    yield 'protected branches replaced' => [['GET ' . $path => [200, ['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => []]]], 'updated canary for [0-9]*.x', [$put, $post]];
+    yield 'created on first deployment' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated canary for [0-9]*.x', [$put, $post]];
     yield 'reviewers kept' => [
       ['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => [$reviewers], 'can_admins_bypass' => FALSE]]],
-      'updated canary for 1.x',
+      'updated canary for [0-9]*.x',
       [['PUT ' . $path, ['deployment_branch_policy' => $custom, 'prevent_self_review' => TRUE, 'reviewers' => [['type' => 'User', 'id' => 42]], 'can_admins_bypass' => FALSE]], $post],
     ];
+    yield 'default branch outside the pattern' => [[], 'created canary for main and [0-9]*.x', [$put, $post_main, $post], 'main'];
+    yield 'default branch outside the pattern kept' => [
+      $configured + [$policies => [200, ['branch_policies' => [['id' => 1, 'name' => 'main', 'type' => 'branch']]]]],
+      'updated canary for main and [0-9]*.x',
+      [$post],
+      'main',
+    ];
+  }
+
+  /**
+   * @param list<string> $expected
+   */
+  #[DataProvider('dataProviderEnvironmentBranches')]
+  public function testEnvironmentBranches(string $default_branch, array $expected): void {
+    $this->assertSame($expected, github_environment_branches($default_branch));
+  }
+
+  public static function dataProviderEnvironmentBranches(): \Iterator {
+    yield 'major branch' => ['1.x', ['[0-9]*.x']];
+    yield 'major branch with 2 digits' => ['10.x', ['[0-9]*.x']];
+    yield 'main' => ['main', ['main', '[0-9]*.x']];
+    yield 'major branch below a directory' => ['release/2.x', ['release/2.x', '[0-9]*.x']];
   }
 
   public function testApplyCanaryEnvironmentForbidden(): void {
@@ -1006,9 +1042,9 @@ final class InstallGithubTest extends UnitTestCase {
       'GET ' . $path . '/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'read']],
       'GET ' . $path . '/immutable-releases' => [200, ['enabled' => TRUE, 'enforced_by_owner' => FALSE]],
       'GET ' . $path . '/environments/release' => [200, ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], 'protection_rules' => [['type' => 'required_reviewers', 'prevent_self_review' => FALSE, 'reviewers' => [['type' => 'User', 'reviewer' => ['id' => 42]]]]], 'can_admins_bypass' => FALSE]],
-      'GET ' . $path . '/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]],
+      'GET ' . $path . '/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '[0-9]*.x', 'type' => 'branch']]]],
       'GET ' . $path . '/environments/canary' => [200, ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], 'protection_rules' => []]],
-      'GET ' . $path . '/environments/canary/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '1.x', 'type' => 'branch']]]],
+      'GET ' . $path . '/environments/canary/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '[0-9]*.x', 'type' => 'branch']]]],
       'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => 2, 'environments' => [['name' => 'release'], ['name' => 'canary']]]],
       'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
       'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], GITHUB_DEPLOY_SECRETS)]],
