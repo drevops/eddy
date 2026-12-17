@@ -326,6 +326,41 @@ The command asks the [GitHub questions](#the-github-questions) and leaves your p
 
 To configure a repository on GitHub Enterprise Server, set `INSTALL_GITHUB_API_URL` to its API URL, such as `https://github.example.com/api/v3`. Set `INSTALL_GITHUB_URL` to its address.
 
+## Fill in the README
+
+Your `README.md` is the source of your Drupal.org project page. It has the sections of the Drupal.org project template, in the template's order, plus the parts that only GitHub shows:
+
+| README section | On the Drupal.org page |
+|---|---|
+| Intro paragraph | The intro. Its first 200 characters are the summary that Drupal.org shows when people browse projects |
+| **Features** | **Features** |
+| **Installation** | No: Drupal.org shows the Composer command on every project page |
+| **Post-installation** | **Post-Installation** |
+| **Additional requirements** | **Additional Requirements** |
+| **Recommended modules** | **Recommended modules/libraries** |
+| **Similar projects** | **Similar projects** |
+| **Supporting this project** | **Supporting this Module** |
+| **Community documentation** | **Community Documentation** |
+| Your own sections | Sections of their own, after the template's |
+| **Contributing** | No |
+| **Security** | Yes, without the link to `SECURITY.md` |
+
+The `update-readme` skill fills in each section from your extension's code, such as its `.info.yml` file, routes and configuration forms. It writes each feature as a short name in bold and 1 sentence on what it gives the reader. For **Recommended modules**, **Similar projects**, **Supporting this project** and **Community documentation**, it finds candidates, such as similar projects on Drupal.org, and asks you which to list. A section with nothing to list reads "None."
+
+The skill ships with the [tooling package](development/tooling.mdx#agent-skills) as `vendor/drevops/eddy-tooling/skills/update-readme/SKILL.md`. To run it, ask your AI agent to "update the README". [Update the scaffold](updating/README.mdx) runs it too, so your README keeps the structure of each release.
+
+## Update the Drupal.org project page
+
+Drupal.org has no API for editing a project page, so you paste its description by hand. The `create-drupalorg-project-page` skill writes that description as HTML that Drupal.org accepts.
+
+The skill copies each section of your [README](#fill-in-the-readme) into the matching section of the Drupal.org template, and states nothing the README doesn't. When the README lacks a section or still holds the template's placeholder text, the skill runs `update-readme` first.
+
+The skill ships with the [tooling package](development/tooling.mdx#agent-skills) as `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`, so it matches the tooling release your project installs. In a fresh clone, run `ahoy info` or `make info` first, or `scripts/eddy-tooling` without a command wrapper, to install the tooling. When the file is still missing, your tooling release predates the skill: [update the scaffold](updating/README.mdx) first, which raises the tooling constraint.
+
+1. In your project, ask your AI agent to "update the Drupal.org project page". Your project's `AGENTS.md` points the agent at the skill. In a project installed without the AI agent files, tell the agent to follow the skill's `SKILL.md` yourself. The skill writes the page to `.artifacts/drupalorg-project-page.html`.
+2. On Drupal.org, edit your project and replace its description with the content of `.artifacts/drupalorg-project-page.html`.
+3. Clear the project's **Summary** field, or replace it with a summary of 200 characters or less. Drupal.org shows the first 200 characters of the description only while that field is empty.
+
 ## Next steps
 
 With the questions answered, [build the site](development/building.mdx):
