@@ -3,6 +3,6 @@
    push:
      branches:
 +      - 'main'
-       - '*.x'
+       - '[0-9]+.x'
  
  permissions: {}

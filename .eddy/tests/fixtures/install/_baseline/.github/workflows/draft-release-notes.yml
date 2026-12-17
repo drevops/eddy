@@ -3,7 +3,7 @@ name: Draft release notes
 on:
   push:
     branches:
-      - '*.x'
+      - '[0-9]+.x'
 
 permissions: {}
 

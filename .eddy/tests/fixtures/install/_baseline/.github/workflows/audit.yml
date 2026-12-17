@@ -9,10 +9,10 @@ on:
     - cron: '37 5 * * 1'
   push:
     branches:
-      - '*.x'
+      - '[0-9]+.x'
   pull_request:
     branches:
-      - '*.x'
+      - '[0-9]+.x'
   branch_protection_rule:
 
 permissions: {}
