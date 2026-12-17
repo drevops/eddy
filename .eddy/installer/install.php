@@ -17,8 +17,8 @@
  *   (e.g. INSTALL_NAME, INSTALL_TYPE, INSTALL_DRUPAL_VERSION).
  * - INSTALL_BRANCHES: The branches the shipped workflows run on,
  *   comma-separated, as names or patterns. Defaults to the 'push' branches of
- *   the committed '.github/workflows/test.yml', or to '*.x' after the current
- *   branch when '*.x' doesn't match it.
+ *   the committed '.github/workflows/test.yml', or to '*.x' after the default
+ *   branch of 'origin' and the current branch that '*.x' doesn't match.
  * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
  *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
  *   repository that the current directory is the root of, or to the machine
@@ -768,7 +768,8 @@ Other environment variables:
                           or patterns (e.g. 1.x,2.x or main,*.x). Defaults to
                           the push branches of the committed
                           .github/workflows/test.yml, or to *.x after the
-                          current branch when *.x doesn't match it.
+                          default branch of origin and the current branch
+                          that *.x doesn't match.
   INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to
                           https://api.github.com.
   INSTALL_GITHUB_URL      URL that git pushes a created repository to.
@@ -1814,21 +1815,18 @@ function process_workflow_branches(array $branches): array {
  * List the branches of the workflows of a new project.
  *
  * '*.x' matches every major branch, including one created after the install.
- * A current branch that '*.x' doesn't match, such as 'main', goes first by
- * name, so the first push of the project runs the workflows.
+ * The default branch of 'origin' and the current branch go first by name when
+ * '*.x' doesn't match them, such as 'main'. So pushes to the default branch
+ * and the first push of the project run the workflows.
  *
  * @return non-empty-array<int, string>
  *   The branches, unquoted.
  */
 function default_workflow_branches(): array {
-  $branches = ['*.x'];
-  $current = current_git_branch();
+  $pattern = '*.x';
+  $names = array_filter([origin_default_branch(), current_git_branch()], static fn(?string $branch): bool => $branch !== NULL && !workflow_branches_match([$pattern], $branch));
 
-  if ($current !== NULL && !workflow_branches_match($branches, $current)) {
-    array_unshift($branches, workflow_glob_escape($current));
-  }
-
-  return $branches;
+  return [...array_map(workflow_glob_escape(...), array_values(array_unique($names))), $pattern];
 }
 
 /**
@@ -2100,16 +2098,41 @@ function origin_github_repository(): ?string {
  *   repository or its 'HEAD' is detached.
  */
 function current_git_branch(): ?string {
-  if (!git_root_is_cwd()) {
-    return NULL;
-  }
+  return git_root_is_cwd() ? git_symbolic_ref('HEAD') : NULL;
+}
 
+/**
+ * Read the default branch of the 'origin' remote.
+ *
+ * A clone records it as 'refs/remotes/origin/HEAD'. Only a repository whose
+ * root is the current directory counts, as in 'origin_github_repository()'.
+ *
+ * @return string|null
+ *   The branch, or NULL when the current directory is not the root of a git
+ *   repository or the repository records no default branch of 'origin'.
+ */
+function origin_default_branch(): ?string {
+  $ref = git_root_is_cwd() ? git_symbolic_ref('refs/remotes/origin/HEAD') : NULL;
+
+  return $ref !== NULL && str_starts_with($ref, 'origin/') && strlen($ref) > 7 ? substr($ref, 7) : NULL;
+}
+
+/**
+ * Read the short name of the ref that a symbolic ref points to.
+ *
+ * @param string $ref
+ *   The symbolic ref, such as 'HEAD'.
+ *
+ * @return string|null
+ *   The short name, or NULL when the ref is missing or not symbolic.
+ */
+function git_symbolic_ref(string $ref): ?string {
   $output = [];
   $exit_code = 0;
-  exec('git symbolic-ref --quiet --short HEAD 2>' . null_device(), $output, $exit_code);
-  $branch = trim($output[0] ?? '');
+  exec('git symbolic-ref --quiet --short ' . escapeshellarg($ref) . ' 2>' . null_device(), $output, $exit_code);
+  $name = trim($output[0] ?? '');
 
-  return $exit_code === 0 && $branch !== '' ? $branch : NULL;
+  return $exit_code === 0 && $name !== '' ? $name : NULL;
 }
 
 /**
@@ -4224,7 +4247,13 @@ function workflow_scalar(string $value): string {
   }
 
   if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $matches) === 1) {
-    return stripcslashes($matches[1]);
+    // 1 pass decodes each escape once, so an escaped backslash can't start
+    // another escape. 'stripcslashes()' knows no '\u' or '\U'.
+    return (string) preg_replace_callback('/\\\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|x[0-9a-fA-F]{2}|.)/s', static function (array $escape): string {
+      $code = ($escape[1] ?? '') !== '' ? $escape[1] : ($escape[2] ?? '');
+
+      return $code === '' ? stripcslashes($escape[0]) : html_entity_decode('&#x' . $code . ';', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }, $matches[1]);
   }
 
   return trim((string) preg_replace('/\s+#.*$/', '', $value));

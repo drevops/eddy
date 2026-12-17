@@ -166,7 +166,7 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 
 - When `INSTALL_BRANCHES` lists any branches, the project gets those. `install.php` reads the variable directly rather than through a prompt, so an unattended run without it never waits for input.
 - Otherwise, when `HEAD` holds a project copy of `test.yml`, as it does when `install.php` runs again in the root of an existing project, the project keeps that copy's `push` branches.
-- Otherwise the project gets `*.x` from `default_workflow_branches()`, so a major branch created after the install runs the workflows too. In the root of a git repository, the current branch goes first by name when `*.x` doesn't match it, such as `main`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
+- Otherwise the project gets `*.x` from `default_workflow_branches()`, so a major branch created after the install runs the workflows too. In the root of a git repository, the default branch of `origin`, which a clone records as `refs/remotes/origin/HEAD`, and the current branch go first by name when `*.x` doesn't match them, such as `main`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
 
 `parse_branch_list()` and `committed_workflow_branches()` unquote each branch with `workflow_scalar()`, and `set_workflow_branches()` writes each one single-quoted, because an unquoted `*` starts a YAML alias. So `INSTALL_BRANCHES` takes `*.x` and `'*.x'` alike, and an update keeps a quoted pattern as it is.
 

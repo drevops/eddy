@@ -39,6 +39,7 @@ use function machine_name_error;
 use function main;
 use function move_entries;
 use function next_steps;
+use function origin_default_branch;
 use function origin_github_repository;
 use function parse_branch_list;
 use function parse_github_repository;
@@ -83,6 +84,7 @@ use function uncomment_line;
 use function workflow_branches_match;
 use function workflow_glob_escape;
 use function workflow_push_branches;
+use function workflow_scalar;
 use function write_json_file;
 
 #[Group('p0')]
@@ -1826,6 +1828,52 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut . '/' . $directory);
 
     $this->assertSame($expected, current_git_branch());
+  }
+
+  /**
+   * @param array<int, array<int, string>> $commands
+   */
+  #[DataProvider('dataProviderOriginDefaultBranch')]
+  public function testOriginDefaultBranch(array $commands, string $directory, ?string $expected): void {
+    foreach ($commands as $command) {
+      self::gitRun(self::$sut, $command);
+    }
+
+    File::mkdir(self::$sut . '/' . $directory, 0755);
+    chdir(self::$sut . '/' . $directory);
+
+    $this->assertSame($expected, origin_default_branch());
+  }
+
+  public static function dataProviderOriginDefaultBranch(): \Iterator {
+    $init = ['init', '--initial-branch=feature'];
+    $origin_head = static fn(string $target): array => ['symbolic-ref', 'refs/remotes/origin/HEAD', $target];
+
+    yield 'no repository' => [[], '', NULL];
+    yield 'no origin head' => [[$init], '', NULL];
+    yield 'origin head' => [[$init, $origin_head('refs/remotes/origin/main')], '', 'main'];
+    yield 'origin head below a directory' => [[$init, $origin_head('refs/remotes/origin/release/2.x')], '', 'release/2.x'];
+    yield 'origin head outside origin' => [[$init, $origin_head('refs/heads/main')], '', NULL];
+    yield 'directory inside the repository' => [[$init, $origin_head('refs/remotes/origin/main')], 'extension', NULL];
+  }
+
+  #[DataProvider('dataProviderWorkflowScalar')]
+  public function testWorkflowScalar(string $value, string $expected): void {
+    $this->assertSame($expected, workflow_scalar($value));
+  }
+
+  public static function dataProviderWorkflowScalar(): \Iterator {
+    yield 'plain' => ['1.x', '1.x'];
+    yield 'plain with a comment' => ['1.x # Current.', '1.x'];
+    yield 'single-quoted' => ["'*.x'", '*.x'];
+    yield 'single-quoted with a quote' => ["'it''s'", "it's"];
+    yield 'double-quoted' => ['"*.x"', '*.x'];
+    yield 'double-quoted with a comment' => ['"*.x" # Majors.', '*.x'];
+    yield 'short unicode escape' => ['"\\u0031.x"', '1.x'];
+    yield 'long unicode escape' => ['"\U00000031.x"', '1.x'];
+    yield 'hex escape' => ['"\x31.x"', '1.x'];
+    yield 'escaped quote' => ['"a\"b"', 'a"b'];
+    yield 'escaped backslash before u' => ['"a\\\\u0031"', 'a\\u0031'];
   }
 
   #[DataProvider('dataProviderWorkflowGlobEscape')]

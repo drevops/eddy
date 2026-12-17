@@ -1513,13 +1513,19 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * A new project lists the current branch by name when '*.x' misses it.
+   * A new project lists the default branch of 'origin' and the current branch
+   * by name when '*.x' misses them.
    *
    * @param array<int, string> $expected
+   * @param array<int, array<int, string>> $commands
    */
   #[DataProvider('dataProviderProcessListsCurrentBranch')]
-  public function testProcessListsCurrentBranch(string $branch, array $expected): void {
+  public function testProcessListsCurrentBranch(string $branch, array $expected, array $commands = []): void {
     self::gitInit(self::$sut, ['--initial-branch=' . $branch]);
+
+    foreach ($commands as $command) {
+      self::gitRun(self::$sut, $command);
+    }
 
     process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE);
 
@@ -1532,6 +1538,12 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'major branch' => ['2.x', ['*.x']];
     yield 'branch below a directory' => ['release/2.x', ['release/2.x', '*.x']];
     yield 'branch with filter operators' => ['release+next!', ['release\+next\!', '*.x']];
+
+    $origin_head = static fn(string $target): array => ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/' . $target];
+
+    yield 'default branch of origin before a feature branch' => ['feature/docs', ['main', 'feature/docs', '*.x'], [$origin_head('main')]];
+    yield 'current branch is the default branch of origin' => ['main', ['main', '*.x'], [$origin_head('main')]];
+    yield 'major default branch of origin' => ['develop', ['develop', '*.x'], [$origin_head('2.x')]];
   }
 
   /**
