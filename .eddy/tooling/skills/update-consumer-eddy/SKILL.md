@@ -81,9 +81,7 @@ Always set:
 - `INSTALL_REMOVE_SELF=true`
 - `INSTALL_PROCEED=true`
 - `INSTALL_GITHUB_REPOSITORY`: `owner/name` from `git remote get-url origin` when it's a github.com URL, else from the github.com URLs of the README badges
-- `INSTALL_BRANCHES`: the entries under `on.push.branches` of `.github/workflows/test.yml`, comma-separated, as written
-
-Then list the remote's branches with `git ls-remote --heads origin`. A branch that ends in `.x`, such as `3.x`, runs no lint or tests on its pull requests and never deploys when no `INSTALL_BRANCHES` entry matches it. In those entries, `*` matches any characters but `/`. Tell the user which branches CI skips. When they agree, add `'*.x'` to `INSTALL_BRANCHES`, plus the exact name of each skipped branch that holds a `/`, such as `release/3.x`.
+- `INSTALL_BRANCHES`: the entries under `on.push.branches` of `.github/workflows/test.yml` that aren't a major branch, such as `main` or `develop`, then `[0-9]+.x`, comma-separated. A major branch is a number followed by `.x`, such as `2.x`, and `[0-9]+.x` matches all of them
 
 ## 4. Render and copy over the project
 

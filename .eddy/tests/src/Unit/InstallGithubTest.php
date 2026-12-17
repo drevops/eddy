@@ -1284,8 +1284,8 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'quoted branch' => ["on:\n  push:\n    branches:\n      - '2.x'\n", '2.x'];
     yield 'pattern before a branch' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n      - develop\n", 'develop'];
     yield 'patterns only' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n", 'main'];
-    yield 'major branch pattern only' => ["on:\n  push:\n    branches:\n      - '*.x'\n", '1.x'];
-    yield 'major branch pattern after 1.x' => ["on:\n  push:\n    branches:\n      - '*.x'\n      - '!1.x'\n", 'main'];
+    yield 'major branch pattern only' => ["on:\n  push:\n    branches:\n      - '[0-9]+.x'\n", '1.x'];
+    yield 'major branch pattern after 1.x' => ["on:\n  push:\n    branches:\n      - '[0-9]+.x'\n      - '!1.x'\n", 'main'];
     yield 'push without a branch filter' => ["on:\n  push:\n    tags:\n      - '*'\n", 'main'];
     yield 'repetition before a branch' => ["on:\n  push:\n    branches:\n      - 'release-1+.x'\n      - main\n", 'main'];
   }
@@ -1320,6 +1320,12 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'character set' => [['[12].x'], '2.x', TRUE];
     yield 'character outside the set' => [['[12].x'], '3.x', FALSE];
     yield 'character range' => [['[0-9].x'], '7.x', TRUE];
+    yield 'major branches with 1 digit' => [['[0-9]+.x'], '1.x', TRUE];
+    yield 'major branches with 2 digits' => [['[0-9]+.x'], '10.x', TRUE];
+    yield 'major branches without a digit' => [['[0-9]+.x'], 'test.x', FALSE];
+    yield 'major branches with letters after digits' => [['[0-9]+.x'], '1a.x', FALSE];
+    yield 'major branches in a legacy branch' => [['[0-9]+.x'], '7.x-1.x', FALSE];
+    yield 'major branches below a directory' => [['[0-9]+.x'], 'release/3.x', FALSE];
     yield 'unclosed set' => [['[1.x'], '[1.x', TRUE];
     yield 'escaped plus' => [['release\\+.x'], 'release+.x', TRUE];
     yield 'escaped plus is not a quantifier' => [['release\\+.x'], 'releasee.x', FALSE];

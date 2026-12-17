@@ -175,7 +175,7 @@ final class InstallTest extends FunctionalTestCase {
 
     yield 'branches' => [
       [
-        'branches' => 'main,*.x',
+        'branches' => 'main,[0-9]+.x',
       ],
     ];
 

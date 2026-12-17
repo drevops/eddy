@@ -17,8 +17,9 @@
  *   (e.g. INSTALL_NAME, INSTALL_TYPE, INSTALL_DRUPAL_VERSION).
  * - INSTALL_BRANCHES: The branches the shipped workflows run on,
  *   comma-separated, as names or patterns. Defaults to the 'push' branches of
- *   the committed '.github/workflows/test.yml', or to '*.x' after the default
- *   branch of 'origin' and the current branch that '*.x' doesn't match.
+ *   the committed '.github/workflows/test.yml', or to '[0-9]+.x' after the
+ *   default branch of 'origin' and the current branch that '[0-9]+.x' doesn't
+ *   match.
  * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
  *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
  *   repository that the current directory is the root of, or to the machine
@@ -127,6 +128,14 @@ const GITHUB_SKIPPED = 4030;
  * The workflows whose pull request jobs the default branch ruleset requires.
  */
 const GITHUB_REQUIRED_CHECK_WORKFLOWS = ['.github/workflows/test.yml', '.github/workflows/audit.yml'];
+
+/**
+ * The branch filter that matches every major branch, such as '1.x' or '10.x'.
+ *
+ * GitHub reads '+' as 1 or more of the character before it, so the filter
+ * matches only digits before '.x'.
+ */
+const WORKFLOW_MAJOR_BRANCHES = '[0-9]+.x';
 
 /**
  * The environment that gates the deployment of a version tag.
@@ -765,11 +774,11 @@ Other environment variables:
   EDDY_GITHUB_TOKEN       GitHub token of the repository setup. Only this
                           variable is read, never GITHUB_TOKEN.
   INSTALL_BRANCHES        Branches the workflows run on: comma-separated names
-                          or patterns (e.g. 1.x,2.x or main,*.x). Defaults to
-                          the push branches of the committed
-                          .github/workflows/test.yml, or to *.x after the
-                          default branch of origin and the current branch
-                          that *.x doesn't match.
+                          or patterns (e.g. 1.x,2.x or main,[0-9]+.x).
+                          Defaults to the push branches of the committed
+                          .github/workflows/test.yml, or to [0-9]+.x after
+                          the default branch of origin and the current
+                          branch that [0-9]+.x doesn't match.
   INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to
                           https://api.github.com.
   INSTALL_GITHUB_URL      URL that git pushes a created repository to.
@@ -1814,19 +1823,18 @@ function process_workflow_branches(array $branches): array {
 /**
  * List the branches of the workflows of a new project.
  *
- * '*.x' matches every major branch, including one created after the install.
- * The default branch of 'origin' and the current branch go first by name when
- * '*.x' doesn't match them, such as 'main'. So pushes to the default branch
- * and the first push of the project run the workflows.
+ * 'WORKFLOW_MAJOR_BRANCHES' matches every major branch, including one created
+ * after the install. The default branch of 'origin' and the current branch go
+ * first by name when it doesn't match them, such as 'main'. So pushes to the
+ * default branch and the first push of the project run the workflows.
  *
  * @return non-empty-array<int, string>
  *   The branches, unquoted.
  */
 function default_workflow_branches(): array {
-  $pattern = '*.x';
-  $names = array_filter([origin_default_branch(), current_git_branch()], static fn(?string $branch): bool => $branch !== NULL && !workflow_branches_match([$pattern], $branch));
+  $names = array_filter([origin_default_branch(), current_git_branch()], static fn(?string $branch): bool => $branch !== NULL && !workflow_branches_match([WORKFLOW_MAJOR_BRANCHES], $branch));
 
-  return [...array_map(workflow_glob_escape(...), array_values(array_unique($names))), $pattern];
+  return [...array_map(workflow_glob_escape(...), array_values(array_unique($names))), WORKFLOW_MAJOR_BRANCHES];
 }
 
 /**
@@ -1848,11 +1856,11 @@ function workflow_glob_escape(string $branch): string {
 /**
  * Parse a comma-separated list of workflow branches.
  *
- * Each branch is unquoted as a YAML scalar, so '*.x' and *.x are the same
- * branch.
+ * Each branch is unquoted as a YAML scalar, so '[0-9]+.x' and [0-9]+.x are
+ * the same branch.
  *
  * @param string $list
- *   The list, such as '1.x,2.x' or '*.x'.
+ *   The list, such as '1.x,2.x' or 'main,[0-9]+.x'.
  *
  * @return array<int, string>
  *   The branches, unquoted, or an empty array when the list holds none.
@@ -1987,8 +1995,9 @@ function workflow_event_branches(string $content, string $event, string $filter 
 /**
  * Replace the 'main' branch filters of a workflow.
  *
- * Each branch is written single-quoted, because an unquoted pattern such as
- * '*.x' starts a YAML alias.
+ * Each branch is written single-quoted, because YAML reads a leading '[' of
+ * an unquoted pattern such as '[0-9]+.x' as a sequence, and a leading '*' as
+ * an alias.
  *
  * @param string $file
  *   The workflow path.
@@ -2916,8 +2925,8 @@ function github_committed(bool $committed = FALSE): bool {
  * In a git repository, it is the current branch. Otherwise it is the first
  * 'push' branch of the test workflow that is a branch name rather than a
  * pattern, because the workflows run on those branches only. A filter of
- * patterns that match '1.x', such as '*.x', names the first release branch
- * of a Drupal.org project.
+ * patterns that match '1.x', such as '[0-9]+.x', names the first release
+ * branch of a Drupal.org project.
  *
  * @return string
  *   The branch.

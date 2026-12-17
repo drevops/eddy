@@ -120,13 +120,23 @@ jobs:
           # commit that triggered the run rather than the name alone.
           if git tag --points-at "${HEAD_SHA}" | grep -Fxq "${HEAD_BRANCH}"; then
             # A tag can point at any commit, so only a version tag on the
-            # default branch is deployed.
+            # default branch or a major branch, such as '2.x', is deployed.
             if [[ ! "${HEAD_BRANCH}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
               echo "::error::Tag '${HEAD_BRANCH}' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed."
               exit 1
             fi
-            if ! git merge-base --is-ancestor "${HEAD_SHA}" "refs/remotes/origin/${DEFAULT_BRANCH}" 2>/dev/null; then
-              echo "::error::Tag '${HEAD_BRANCH}' is not on the default branch '${DEFAULT_BRANCH}', so it is not deployed."
+            TAG_BRANCH=''
+            while IFS= read -r BRANCH; do
+              if [ "${BRANCH}" != "${DEFAULT_BRANCH}" ] && [[ ! "${BRANCH}" =~ ^[0-9]+\.x$ ]]; then
+                continue
+              fi
+              if git merge-base --is-ancestor "${HEAD_SHA}" "refs/remotes/origin/${BRANCH}" 2>/dev/null; then
+                TAG_BRANCH="${BRANCH}"
+                break
+              fi
+            done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/)
+            if [ -z "${TAG_BRANCH}" ]; then
+              echo "::error::Tag '${HEAD_BRANCH}' is not on the default branch '${DEFAULT_BRANCH}' or a major branch, such as 1.x, so it is not deployed."
               exit 1
             fi
 

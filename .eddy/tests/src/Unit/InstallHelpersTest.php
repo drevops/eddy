@@ -1430,8 +1430,8 @@ final class InstallHelpersTest extends UnitTestCase {
 
     yield 'several branches' => [
       "on:\n  push:\n    branches:\n      - main\n",
-      ['main', '*.x'],
-      "on:\n  push:\n    branches:\n      - 'main'\n      - '*.x'\n",
+      ['main', '[0-9]+.x'],
+      "on:\n  push:\n    branches:\n      - 'main'\n      - '[0-9]+.x'\n",
     ];
 
     yield 'single quote in a branch' => [
@@ -1486,7 +1486,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'no committed workflow' => [[], '', []];
     yield 'committed template copy' => [['.github/workflows/test.yml' => $template], '', []];
     yield 'committed project copy' => [['.github/workflows/test.yml' => $project], '', ['2.x']];
-    yield 'committed quoted pattern' => [['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 'main'\n      - '*.x'\n      - \"3.x\"\n"], '', ['main', '*.x', '3.x']];
+    yield 'committed quoted pattern' => [['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 'main'\n      - '[0-9]+.x'\n      - \"3.x\"\n"], '', ['main', '[0-9]+.x', '3.x']];
 
     yield 'project in a subdirectory of the repository' => [
       ['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 3.x\n", 'extension/.github/workflows/test.yml' => $project],
@@ -1514,8 +1514,8 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'escaped single quote' => ["'it''s'", ["it's"]];
     yield 'empty quoted branch' => ["'',1.x", ['1.x']];
     yield 'pattern' => ['releases/**', ['releases/**']];
-    yield 'major pattern' => ['main,*.x', ['main', '*.x']];
-    yield 'quoted major pattern' => ["main,'*.x'", ['main', '*.x']];
+    yield 'major pattern' => ['main,[0-9]+.x', ['main', '[0-9]+.x']];
+    yield 'quoted major pattern' => ["main,'[0-9]+.x'", ['main', '[0-9]+.x']];
   }
 
   #[DataProvider('dataProviderParseBranchListInvalid')]
@@ -1866,10 +1866,10 @@ final class InstallHelpersTest extends UnitTestCase {
   public static function dataProviderWorkflowScalar(): \Iterator {
     yield 'plain' => ['1.x', '1.x'];
     yield 'plain with a comment' => ['1.x # Current.', '1.x'];
-    yield 'single-quoted' => ["'*.x'", '*.x'];
+    yield 'single-quoted' => ["'[0-9]+.x'", '[0-9]+.x'];
     yield 'single-quoted with a quote' => ["'it''s'", "it's"];
-    yield 'double-quoted' => ['"*.x"', '*.x'];
-    yield 'double-quoted with a comment' => ['"*.x" # Majors.', '*.x'];
+    yield 'double-quoted' => ['"[0-9]+.x"', '[0-9]+.x'];
+    yield 'double-quoted with a comment' => ['"[0-9]+.x" # Majors.', '[0-9]+.x'];
     yield 'short unicode escape' => ['"\\u0031.x"', '1.x'];
     yield 'long unicode escape' => ['"\U00000031.x"', '1.x'];
     yield 'hex escape' => ['"\x31.x"', '1.x'];

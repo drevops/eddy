@@ -25,12 +25,12 @@ Every workflow grants its token no access at the top and gives each job only the
 
 The Pull request template tool adds `.github/PULL_REQUEST_TEMPLATE.md`, which GitHub copies into the description of each new pull request.
 
-A new project's filters hold `'*.x'`, which matches every major branch, such as a `3.x` you create later. To build a branch that `'*.x'` doesn't match, such as `develop`, add it to these branch filters:
+A new project's filters hold `'[0-9]+.x'`, which matches every major branch, such as a `3.x` or `10.x` you create later. Each major branch lints, tests and deploys the same way as the default branch. To build a branch that `'[0-9]+.x'` doesn't match, such as `develop`, add it to these branch filters:
 
 - The `push` branches of `test.yml`, `draft-release-notes.yml` and `audit.yml`
 - The `pull_request` branches of `test.yml` and `audit.yml`
 
-Quote each pattern, as in `- '*.x'`, because YAML reads an unquoted `*` as an alias. The installer sets these filters from its `INSTALL_BRANCHES` environment variable, such as `1.x,2.x` or `main,*.x`. See [What the installer changes](../installation.mdx#what-the-installer-changes) for the default.
+Quote each pattern, as in `- '[0-9]+.x'`, because YAML reads a leading `[` as a list and a leading `*` as an alias. In a filter, `+` repeats the character before it, and `*` matches any characters but `/`. The installer sets these filters from its `INSTALL_BRANCHES` environment variable, such as `1.x,2.x` or `main,[0-9]+.x`. See [What the installer changes](../installation.mdx#what-the-installer-changes) for the default.
 
 ## What each job runs
 

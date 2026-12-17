@@ -1463,7 +1463,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   /**
    * The shipped workflows take the given branches, or a project's committed
-   * branches, or '*.x', each written single-quoted.
+   * branches, or '[0-9]+.x', each written single-quoted.
    *
    * @param array<int, string> $branches
    * @param array<int, string> $expected
@@ -1474,7 +1474,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     if ($committed !== NULL) {
       // A scaffold update leaves the template's copy in the working tree and
-      // the project's copy in 'HEAD'. '*.x' matches the current branch, so
+      // the project's copy in 'HEAD'. '[0-9]+.x' matches the current branch, so
       // the defaults name no branch.
       $template = File::read($workflow);
       File::dump($workflow, $committed);
@@ -1500,21 +1500,21 @@ final class InstallProcessTest extends UnitTestCase {
   public static function dataProviderProcessSetsWorkflowBranches(): \Iterator {
     $project = "on:\n  push:\n    branches:\n      - 2.x\n";
 
-    yield 'new project' => [[], NULL, ['*.x']];
+    yield 'new project' => [[], NULL, ['[0-9]+.x']];
     yield 'project branch' => [[], $project, ['2.x']];
     yield 'project branches' => [[], "on:\n  push:\n    branches:\n      - 1.x\n      - 2.x\n", ['1.x', '2.x']];
-    yield 'project pattern' => [[], "on:\n  push:\n    branches:\n      - main\n      - '*.x'\n", ['main', '*.x']];
-    yield 'project double-quoted pattern' => [[], "on:\n  push:\n    branches: [\"*.x\"]\n", ['*.x']];
-    yield 'project without a push branch filter' => [[], "on: [push, pull_request]\n", ['*.x']];
+    yield 'project pattern' => [[], "on:\n  push:\n    branches:\n      - main\n      - '[0-9]+.x'\n", ['main', '[0-9]+.x']];
+    yield 'project double-quoted pattern' => [[], "on:\n  push:\n    branches: [\"[0-9]+.x\"]\n", ['[0-9]+.x']];
+    yield 'project without a push branch filter' => [[], "on: [push, pull_request]\n", ['[0-9]+.x']];
     yield 'given branches on a new project' => [['2.x', '3.x'], NULL, ['2.x', '3.x']];
-    yield 'given pattern on a new project' => [['main', '*.x'], NULL, ['main', '*.x']];
+    yield 'given pattern on a new project' => [['main', '[0-9]+.x'], NULL, ['main', '[0-9]+.x']];
     yield 'given branch with a quote' => [["it's"], NULL, ["it's"]];
     yield 'given branches over the committed ones' => [['3.x'], $project, ['3.x']];
   }
 
   /**
    * A new project lists the default branch of 'origin' and the current branch
-   * by name when '*.x' misses them.
+   * by name when '[0-9]+.x' misses them.
    *
    * @param array<int, string> $expected
    * @param array<int, array<int, string>> $commands
@@ -1534,16 +1534,19 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessListsCurrentBranch(): \Iterator {
-    yield 'default branch outside the pattern' => ['main', ['main', '*.x']];
-    yield 'major branch' => ['2.x', ['*.x']];
-    yield 'branch below a directory' => ['release/2.x', ['release/2.x', '*.x']];
-    yield 'branch with filter operators' => ['release+next!', ['release\+next\!', '*.x']];
+    yield 'default branch outside the pattern' => ['main', ['main', '[0-9]+.x']];
+    yield 'major branch' => ['2.x', ['[0-9]+.x']];
+    yield 'major branch with 2 digits' => ['10.x', ['[0-9]+.x']];
+    yield 'non-numeric branch ending in .x' => ['test.x', ['test.x', '[0-9]+.x']];
+    yield 'legacy Drupal branch' => ['7.x-1.x', ['7.x-1.x', '[0-9]+.x']];
+    yield 'branch below a directory' => ['release/2.x', ['release/2.x', '[0-9]+.x']];
+    yield 'branch with filter operators' => ['release+next!', ['release\+next\!', '[0-9]+.x']];
 
     $origin_head = static fn(string $target): array => ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/' . $target];
 
-    yield 'default branch of origin before a feature branch' => ['feature/docs', ['main', 'feature/docs', '*.x'], [$origin_head('main')]];
-    yield 'current branch is the default branch of origin' => ['main', ['main', '*.x'], [$origin_head('main')]];
-    yield 'major default branch of origin' => ['develop', ['develop', '*.x'], [$origin_head('2.x')]];
+    yield 'default branch of origin before a feature branch' => ['feature/docs', ['main', 'feature/docs', '[0-9]+.x'], [$origin_head('main')]];
+    yield 'current branch is the default branch of origin' => ['main', ['main', '[0-9]+.x'], [$origin_head('main')]];
+    yield 'major default branch of origin' => ['develop', ['develop', '[0-9]+.x'], [$origin_head('2.x')]];
   }
 
   /**

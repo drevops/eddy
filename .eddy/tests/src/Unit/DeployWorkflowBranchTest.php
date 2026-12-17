@@ -17,8 +17,8 @@ use Symfony\Component\Process\Process;
  * A tag push reports the tag name as the head branch, so the workflow deploys
  * that tag instead of a branch. A tag can share a branch's name, so the run
  * counts as a tag push only when that tag points at the triggering commit.
- * A tag that is not a version, or that is not on the default branch, fails
- * the run.
+ * A tag that is not a version, or that is on neither the default branch nor a
+ * major branch such as '2.x', fails the run.
  *
  * A branch push deploys only while its commit is the branch tip on 'origin'.
  * Runs finish out of order and can be re-run, and deploying an older commit
@@ -53,6 +53,18 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   protected const string NON_VERSION_TAG = 'v1.2.0';
 
   protected const string OFF_BRANCH_TAG = '3.0.0';
+
+  protected const string MAJOR_BRANCH = '10.x';
+
+  protected const string MAJOR_BRANCH_TAG = '10.1.0';
+
+  protected const string OTHER_BRANCH = 'develop';
+
+  protected const string OTHER_BRANCH_TAG = '4.0.0';
+
+  protected const string NESTED_MAJOR_BRANCH = 'release/5.x';
+
+  protected const string NESTED_MAJOR_BRANCH_TAG = '5.0.0';
 
   /**
    * @param array<string, string>|null $expected
@@ -104,6 +116,22 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'head_commit' => 'tagged',
       'after_checkout' => 'none',
       'expected' => ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::PRERELEASE_TAG],
+    ];
+
+    yield 'version tag on a major branch' => [
+      'deploy_branch' => '',
+      'head_branch' => self::MAJOR_BRANCH_TAG,
+      'head_commit' => 'major',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::MAJOR_BRANCH_TAG],
+    ];
+
+    yield 'major branch push' => [
+      'deploy_branch' => '',
+      'head_branch' => self::MAJOR_BRANCH,
+      'head_commit' => 'major',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => self::MAJOR_BRANCH, 'DEPLOY_TAG' => ''],
     ];
 
     yield 'branch sharing a name with a tag on another commit' => [
@@ -207,7 +235,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     ]);
     $process->wait();
 
-    $this->assertFalse($process->isSuccessful(), 'A tag that is not a version on the default branch must fail the run.');
+    $this->assertFalse($process->isSuccessful(), 'A tag that is not a version on the default branch or a major branch must fail the run.');
     $this->assertSame($expected_error . "\n", $process->getOutput());
     $this->assertNull(self::readDeployment());
   }
@@ -220,19 +248,40 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'expected_error' => sprintf("::error::Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", self::NON_VERSION_TAG),
     ];
 
-    yield 'version tag off the default branch' => [
+    yield 'version tag off every branch' => [
       'tag' => self::OFF_BRANCH_TAG,
       'head_commit' => 'side',
       'default_branch' => self::DEFAULT_BRANCH,
-      'expected_error' => sprintf("::error::Tag '%s' is not on the default branch '%s', so it is not deployed.", self::OFF_BRANCH_TAG, self::DEFAULT_BRANCH),
+      'expected_error' => self::offBranchError(self::OFF_BRANCH_TAG, self::DEFAULT_BRANCH),
+    ];
+
+    yield 'version tag on a branch that is not a major branch' => [
+      'tag' => self::OTHER_BRANCH_TAG,
+      'head_commit' => 'other',
+      'default_branch' => self::DEFAULT_BRANCH,
+      'expected_error' => self::offBranchError(self::OTHER_BRANCH_TAG, self::DEFAULT_BRANCH),
+    ];
+
+    yield 'version tag on a major branch below a directory' => [
+      'tag' => self::NESTED_MAJOR_BRANCH_TAG,
+      'head_commit' => 'nested',
+      'default_branch' => self::DEFAULT_BRANCH,
+      'expected_error' => self::offBranchError(self::NESTED_MAJOR_BRANCH_TAG, self::DEFAULT_BRANCH),
     ];
 
     yield 'default branch missing from the clone' => [
-      'tag' => self::LIGHTWEIGHT_TAG,
-      'head_commit' => 'tagged',
+      'tag' => self::OTHER_BRANCH_TAG,
+      'head_commit' => 'other',
       'default_branch' => 'missing',
-      'expected_error' => sprintf("::error::Tag '%s' is not on the default branch 'missing', so it is not deployed.", self::LIGHTWEIGHT_TAG),
+      'expected_error' => self::offBranchError(self::OTHER_BRANCH_TAG, 'missing'),
     ];
+  }
+
+  /**
+   * Build the error for a version tag on no branch that deploys.
+   */
+  protected static function offBranchError(string $tag, string $default_branch): string {
+    return sprintf("::error::Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $tag, $default_branch);
   }
 
   public function testSkippedRunReportsNotice(): void {
@@ -307,7 +356,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   public function testStepReceivesDefaultBranch(): void {
     $default_branch = self::deployChild(self::deployChild(self::deployStep(self::STEP), 'env'), 'DEFAULT_BRANCH');
 
-    $this->assertSame('${{ github.event.repository.default_branch }}', $default_branch, sprintf('The "%s" step must receive the default branch, which a deployed tag must be on.', self::STEP));
+    $this->assertSame('${{ github.event.repository.default_branch }}', $default_branch, sprintf('The "%s" step must receive the default branch, which a deployed tag can be on.', self::STEP));
   }
 
   public function testStepTakesEveryValueFromEnvironment(): void {
@@ -409,6 +458,14 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $side_commit = self::gitRun($origin, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Side commit']);
     self::gitRun($origin, ['tag', self::OFF_BRANCH_TAG, $side_commit]);
 
+    $branch_tags = [self::MAJOR_BRANCH => self::MAJOR_BRANCH_TAG, self::OTHER_BRANCH => self::OTHER_BRANCH_TAG, self::NESTED_MAJOR_BRANCH => self::NESTED_MAJOR_BRANCH_TAG];
+
+    foreach ($branch_tags as $branch => $tag) {
+      $commit = self::gitRun($origin, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Commit on ' . $branch]);
+      self::gitRun($origin, ['update-ref', 'refs/heads/' . $branch, $commit]);
+      self::gitRun($origin, ['tag', $tag, $commit]);
+    }
+
     File::dump($origin . '/file.txt', 'second');
     self::gitRun($origin, ['commit', '--all', '--message', 'Second commit']);
 
@@ -469,6 +526,9 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'tagged' => self::gitRun($repository, ['rev-parse', self::DEFAULT_BRANCH . '~1']),
       'tip' => self::gitRun($repository, ['rev-parse', self::DEFAULT_BRANCH]),
       'side' => self::gitRun($repository, ['rev-parse', self::OFF_BRANCH_TAG . '^{commit}']),
+      'major' => self::gitRun($repository, ['rev-parse', self::MAJOR_BRANCH_TAG . '^{commit}']),
+      'other' => self::gitRun($repository, ['rev-parse', self::OTHER_BRANCH_TAG . '^{commit}']),
+      'nested' => self::gitRun($repository, ['rev-parse', self::NESTED_MAJOR_BRANCH_TAG . '^{commit}']),
       'unknown' => str_repeat('0', 40),
       default => self::fail(sprintf('Unknown commit "%s".', $name)),
     };

@@ -166,13 +166,15 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 
 - When `INSTALL_BRANCHES` lists any branches, the project gets those. `install.php` reads the variable directly rather than through a prompt, so an unattended run without it never waits for input.
 - Otherwise, when `HEAD` holds a project copy of `test.yml`, as it does when `install.php` runs again in the root of an existing project, the project keeps that copy's `push` branches.
-- Otherwise the project gets `*.x` from `default_workflow_branches()`, so a major branch created after the install runs the workflows too. In the root of a git repository, the default branch of `origin`, which a clone records as `refs/remotes/origin/HEAD`, and the current branch go first by name when `*.x` doesn't match them, such as `main`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
+- Otherwise the project gets `WORKFLOW_MAJOR_BRANCHES`, `[0-9]+.x`, from `default_workflow_branches()`, so a major branch created after the install, such as `10.x`, runs the workflows too. GitHub reads `+` as 1 or more of the character before it, so the filter matches only digits before `.x`. In the root of a git repository, the default branch of `origin`, which a clone records as `refs/remotes/origin/HEAD`, and the current branch go first by name when the filter doesn't match them, such as `main`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
 
-`parse_branch_list()` and `committed_workflow_branches()` unquote each branch with `workflow_scalar()`, and `set_workflow_branches()` writes each one single-quoted, because an unquoted `*` starts a YAML alias. So `INSTALL_BRANCHES` takes `*.x` and `'*.x'` alike, and an update keeps a quoted pattern as it is.
+`parse_branch_list()` and `committed_workflow_branches()` unquote each branch with `workflow_scalar()`, and `set_workflow_branches()` writes each one single-quoted, because YAML reads an unquoted leading `[` as a sequence and `*` as an alias. So `INSTALL_BRANCHES` takes `[0-9]+.x` and `'[0-9]+.x'` alike, and an update keeps a quoted pattern as it is.
+
+A major branch builds, tests and deploys the same way as the default branch: `deploy.yml` sends it through `canary`, and a version tag on it deploys through `release`, since the tag check accepts a tag on the default branch or on any branch named like `[0-9]+.x`.
 
 `draft-release-notes.yml` runs its job on the default branch only, whatever its filter matches: Release Drafter updates 1 draft from whichever branch pushes.
 
-The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to the installer. A branch filter that a release adds to those 3 files then names the project's branches.
+The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`. So it passes `INSTALL_BRANCHES` itself: the `push` branches of the project's `test.yml` that aren't major branches, then `[0-9]+.x`, so every update moves the project onto the template's filter. A branch filter that a release adds to those 3 files then names the project's branches.
 
 `draft-release-notes.yml` and `audit.yml` ship only with their tools, Release Drafter and Audit, and `set_workflow_branches()` skips a file that's gone.
 
