@@ -63,7 +63,7 @@ final class ToolingSkillsTest extends UnitTestCase {
     $this->assertSame(['/skills/*/.claude-plugin', '/skills/*/evals'], $matches[1], 'The package archive must hold the skills, without their eval suites and plugin manifests.');
   }
 
-  #[DataProvider('dataProviderSkill')]
+  #[DataProvider('dataProviderSkillEvals')]
   public function testSkillEvals(string $name): void {
     $dir = self::toolingDir() . '/skills/' . $name;
 
@@ -78,6 +78,10 @@ final class ToolingSkillsTest extends UnitTestCase {
     $this->assertIsArray($manifest, 'The plugin manifest is not valid JSON.');
     $this->assertSame($name, $manifest['name'] ?? NULL, 'The plugin manifest names another skill.');
     $this->assertNotSame([], glob($dir . '/evals/*/prompt.md') ?: [], 'The eval suite holds no case.');
+  }
+
+  public static function dataProviderSkillEvals(): \Iterator {
+    return self::dataProviderSkill();
   }
 
   #[DataProvider('dataProviderReadmeSections')]
