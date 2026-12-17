@@ -6,7 +6,7 @@
  | `Test` | `test.yml` | The pushed tag | Lints and tests the tagged commit |
  | `Deploy` | `deploy.yml` | `Test` passing on the tag | Waits for a reviewer of the `release` environment to approve it, and reads the deploy secrets from that environment. Then checks that the tag is a version on the default branch and pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
  
-@@ -33,7 +32,7 @@
+@@ -34,7 +33,7 @@
  
  2. On the **Actions** tab, confirm that the `Test` run for the tag passes. When its `Deploy` run shows **Waiting**, open it, click **Review deployments**, select `release` and click **Approve and deploy**. The run waits only when the `release` environment has required reviewers, which a private repository gets only on a GitHub plan that offers them.
  3. Confirm that the `Deploy` run passes. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
