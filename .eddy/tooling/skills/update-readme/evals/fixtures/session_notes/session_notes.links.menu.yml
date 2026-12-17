@@ -1,0 +1,5 @@
+session_notes.settings:
+  title: 'Session notes'
+  description: 'Set the length and the retention of private notes.'
+  parent: system.admin_config_content
+  route_name: session_notes.settings

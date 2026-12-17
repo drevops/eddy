@@ -107,7 +107,7 @@ vendor/bin/eddy-eject phpstan.neon
 
 ## Agent skills
 
-The package ships skills for AI coding agents in `skills/`. `create-drupalorg-project-page` writes the body of the extension's Drupal.org project page. `update-consumer-eddy` merges a new Eddy release into the project. The project's `AGENTS.md` points agents at each `vendor/drevops/eddy-tooling/skills/<name>/SKILL.md`, so a skill matches the installed release.
+The package ships skills for AI coding agents in `skills/`. `update-readme` fills in the extension's `README.md` from its code. `create-drupalorg-project-page` copies the README into the body of the extension's Drupal.org project page. `update-consumer-eddy` merges a new Eddy release into the project. Each skill's `evals/` and `.claude-plugin/` stay out of the package. The project's `AGENTS.md` points agents at each `vendor/drevops/eddy-tooling/skills/<name>/SKILL.md`, so a skill matches the installed release.
 
 ## Verbose output
 

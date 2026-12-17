@@ -6,34 +6,52 @@ user-invocable: true
 
 # Write the Drupal.org project page
 
-Drupal.org starts every new project page from a template: an intro, then 7 sections, each with a question to answer. This skill answers those questions for this extension and writes the result as the HTML body of the page, ready to paste into the project's **Description** on Drupal.org. Drupal.org has no API for editing a project page, so the maintainer pastes it by hand.
+Drupal.org starts every new project page from a template: an intro, then 7 sections, each with a question to answer. The extension's `README.md` holds the answers, in the structure that the `update-readme` skill writes. This skill copies the README into the template as the HTML body of the page, ready to paste into the project's **Description** on Drupal.org. Drupal.org has no API for editing a project page, so the maintainer pastes it by hand.
 
-The page is for people who are new to Drupal and are deciding whether to install the extension. Write for them: say what problem the extension solves before how it works, and explain every step in a way someone who has never configured a module can follow.
+The copy is mechanical: the page states only what the README states. When the page needs a fact that the README lacks or gets wrong, fix the README first with `update-readme`, then copy again. That keeps the 2 in step, so the next run never copies an old README back.
 
 ## The template
 
-`references/template-project.html`, next to this file, holds the Drupal.org template: the intro, the 7 `<h3 id="module-project--...">` sections with their questions, and the closing line about additional information. Read it first. The page keeps its sections, their ids and their order, and replaces each question with the answer.
+`references/template-project.html`, next to this file, holds the Drupal.org template: the intro, the 7 `<h3 id="module-project--...">` sections with their questions, and the closing line about additional information. Read it first. The page keeps its sections, their ids and their order, and replaces each question with the README's content.
+
+## The section map
+
+Each README part goes into the page part on the same row. A heading may start with an emoji, which the page drops.
+
+| README | Page |
+|---|---|
+| Logo, `<h1>`, badges and the first `---` | Left out |
+| The intro paragraph | The intro, as `<p>`. A screenshot before it is left out |
+| `## Features` | **Features**: `<h3 id="module-project--features">Features</h3>` |
+| `## Installation` | Left out: Drupal.org shows the Composer command on every project page |
+| `## Post-installation` | **Post-Installation**: `<h3 id="module-project--post-installation">Post-Installation</h3>` |
+| `## Additional requirements` | **Additional Requirements**: `<h3 id="module-project--additional-requirements">Additional Requirements</h3>` |
+| `## Recommended modules` | **Recommended modules/libraries**: `<h3 id="module-project--recommended-libraries">Recommended modules/libraries</h3>` |
+| `## Similar projects` | **Similar projects**: `<h3 id="module-project--similar-projects">Similar projects</h3>` |
+| `## Supporting this project` | **Supporting this Module**: `<h3 id="module-project--support">Supporting this Module</h3>` |
+| `## Community documentation` | **Community Documentation**: `<h3 id="module-project--community-documentation">Community Documentation</h3>` |
+| Each other `##` section before Contributing | An `<h3>` of the same name, after the 7 sections, in the README's order |
+| `## Contributing` | Left out |
+| `## Security` | `<h3>Security</h3>`, after the other sections, without the paragraph that links `SECURITY.md`. Left out when only that paragraph is there |
+| The last `---` and the Eddy line | Left out |
+
+A section that reads "None." in the README reads "None." on the page. The page has no closing line about additional information.
 
 ## Workflow
 
-1. **Read the template.** Note the question each section asks.
-2. **Read the project.** Start with `README.md`. Where the README is thin or says nothing about a question, read the extension itself:
-   - the `.info.yml` file for the name, the description, the dependencies and the supported Drupal versions
-   - `*.routing.yml` and `*.links.menu.yml` for the pages it adds, such as a settings form and its path
-   - `config/install/`, `config/schema/` and `src/Form/` for what a site builder can configure
-   - `*.services.yml`, `src/` and the hooks in `*.module` or `*.theme` for what it does on a site
-   - `composer.json` for the libraries it requires
-3. **Write each section.** Answer the section's question from what you read, in plain language. Use the README's facts, not its layout: a README section such as "Use case" or "How it works" answers Features, and "Installation" with "Configuration" answer Post-Installation.
-   - **Intro**: answer "What solution does this module provide?" in 1 short paragraph. Drupal.org shows its first 200 characters when people browse projects, so those characters have to work alone as the summary: lead with what the extension does and for whom, not with a disclaimer or a badge.
-   - **Features**: the basic functionality, what enabling it adds, and when and why someone would use it, with the use cases.
-   - **Post-Installation**: what to do after enabling it, such as the configuration page to visit, with its path, or the permissions to grant. Say so when there's nothing to configure.
-   - **Additional Requirements**: the modules, libraries and APIs it needs beyond Drupal core, or "None beyond Drupal core".
-   - **Recommended modules/libraries**, **Similar projects**, **Supporting this Module** and **Community Documentation**: fill them from the project when it says something about them.
-4. **Ask about what the project can't answer.** A project rarely says which projects are similar or how to fund it. For each section you can't fill from the project, ask the maintainer for the answer. Leave a section out only when the maintainer agrees, and never keep the template's question in the page.
-5. **Add the rest.** After the 7 sections, add what else a site builder needs to know as `<h3>` sections of their own, such as a limitation or a security note. Leave out what only a contributor needs: local development, coding standards, tests, release steps and badges.
-6. **Write the page** to `.logs/project-page.html`. Create `.logs/` if it doesn't exist. Git ignores it.
-7. **Check the page** against the checklist below, fix what fails, and check again.
-8. **Hand it over.** Tell the maintainer to edit the project on Drupal.org and replace the **Description** with the content of `.logs/project-page.html`. Show the first 200 characters of the intro too. Drupal.org shows them as the summary only while the project's **Summary** field is empty, so tell the maintainer to clear that field, or to paste a summary of 200 characters or less written from the intro.
+1. **Read the template.** Note the id and the heading of each section.
+2. **Check the README.** It needs every part of the section map, in its order, and no stub text from the template: "solves a problem for someone", "Your first feature", and the sentences that start "Describe", "List the modules" and "Link to". When any part is missing or holds stub text, stop and follow `update-readme` first.
+3. **Copy each part** by the section map, converting the Markdown to HTML:
+   - A paragraph becomes `<p>`, a list `<ul>` or `<ol>` with `<li>`, and `**text**` becomes `<strong>`.
+   - `###` becomes `<h4>`, and `####` becomes `<h5>`.
+   - Inline code becomes `<code>`, and a fenced block `<pre><code>`, with the code written verbatim.
+   - A table becomes `<table>`, with the header row in `<thead>` and the rest in `<tbody>`.
+   - A link becomes `<a href>`. A relative link, such as `docs/setup.md`, becomes a link to the GitHub repository, such as `https://github.com/OWNER/REPO/blob/HEAD/docs/setup.md`. Take `OWNER/REPO` from `git remote get-url origin`.
+   - An in-page link, such as `#add-a-report`, points at the `id` of the section it names on the page. Give an `<h4>` an `id` when a link points at it.
+4. **Bold the name.** Wrap every mention of the extension's name in the page body in `<strong>`, such as `<strong>Integration Report</strong>`. Leave mentions inside code and links as they are.
+5. **Write the page** to `.artifacts/drupalorg-project-page.html`. Create `.artifacts/` if it doesn't exist. Git ignores it.
+6. **Check the page** against the checklist below, fix what fails, and check again.
+7. **Hand it over.** Tell the maintainer to edit the project on Drupal.org and replace the **Description** with the content of `.artifacts/drupalorg-project-page.html`. Show the first 200 characters of the intro too. Drupal.org shows them as the summary only while the project's **Summary** field is empty, so tell the maintainer to clear that field, or to paste a summary of 200 characters or less written from the intro.
 
 ## Checklist
 
@@ -44,11 +62,12 @@ The Drupal.org input filter strips most markup, and a page that relies on it ren
 - [ ] No images and no `<div>`.
 - [ ] No document markup such as `<html>`, `<head>` or `<body>`. The page is a fragment.
 - [ ] No `<h1>` or `<h2>`. The page title is the project name, and the sections are `<h3>`, with `<h4>` below them.
-- [ ] The 7 template sections that the page keeps, in the template's order, each with its template id.
+- [ ] The 7 template sections, in the template's order, each with its template id.
+- [ ] Every fact on the page in the README too, and nothing from the parts that the section map leaves out.
+- [ ] The extension's name in `<strong>` everywhere in the page body, apart from code and links.
 - [ ] Code inside `<code>` and `<pre><code>` written verbatim, such as `->` and `&`, never `-&gt;` or `&amp;`. Drupal.org escapes it itself.
 - [ ] No Markdown left over, such as `**`, `` ` `` or `](`.
-- [ ] Every relative link from the README, such as `docs/setup.md`, resolved to the GitHub repository, such as `https://github.com/OWNER/REPO/blob/HEAD/docs/setup.md`. Take `OWNER/REPO` from `git remote get-url origin`.
+- [ ] No relative link left: every link to a file of the repository points at GitHub.
 - [ ] Every in-page link, such as `href="#module-project--features"`, pointing at an `id` that the page holds.
-- [ ] No stub text from the README that Eddy generates: "Few lines describing your project.", "Your first feature as a list item", and the sentences that start "Describe what to do after installing", "List what", "List the modules and libraries", "Describe how", "Link to where people can support" and "Link to walkthroughs".
 - [ ] No question from the template left in place of an answer.
 - [ ] An intro whose first 200 characters work as the summary on their own.

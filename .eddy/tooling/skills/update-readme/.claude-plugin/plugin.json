@@ -1,0 +1,5 @@
+{
+  "name": "update-readme",
+  "version": "0.1.0",
+  "description": "Fills in the README of a Drupal extension in the structure of its Drupal.org project page. Packaged as a skills-directory plugin so 'claude plugin eval' can run the suite in evals/."
+}

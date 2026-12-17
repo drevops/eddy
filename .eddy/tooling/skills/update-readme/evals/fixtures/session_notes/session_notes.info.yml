@@ -1,0 +1,9 @@
+name: Session Notes
+type: module
+description: 'Lets editors keep private notes on any node.'
+package: Content
+core_version_requirement: ^11.4 || ^12
+configure: session_notes.settings
+dependencies:
+  - drupal:node
+  - token:token

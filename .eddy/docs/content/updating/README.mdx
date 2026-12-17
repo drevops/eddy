@@ -71,6 +71,7 @@ To update without Claude Code:
    - When your `composer.dev.json` holds `extra.eddy`, keep only what you added or changed in it: your own packages and constraints, a package you set to `false`, your `extra.patches` and your `config`. Leave out the `drevops/eddy-tooling` constraint, which only `scripts/.eddy-tooling-version` sets. Delete the file when nothing is left.
    - Take `scripts/eddy-tooling` as the release ships it, and drop any change you made to it. To change what a tooling command does, [patch the package](../development/tooling.mdx#patch-the-package) instead.
    - Refresh the tooling constraint: delete `scripts/.eddy-tooling-version` and run `scripts/eddy-tooling`, which records the newest tooling release in the file.
+   - Move your README's sections into the [structure of the new `README.md`](../deployment/README.mdx#fill-in-the-readme).
    - When your `.cspell.json` has a `words` list, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move each of your own words to that file, 1 per line.
 7. When you keep your own `package.json`, restore your `package-lock.json` with `git checkout HEAD -- package-lock.json`.
 8. If `package.json` changed, run `npm install --package-lock-only` to bring the lock file in line with it.
