@@ -25,7 +25,7 @@ Make sure you have the following:
 
 ## Release a version
 
-1. On an up-to-date default branch, or the major branch of the release, such as `2.x`, tag the commit and push the tag:
+1. On an up-to-date default branch, or the major branch of the release, such as `1.x` for `__VERSION__`, tag the commit and push the tag:
 
    ```bash
    git tag __VERSION__
@@ -35,6 +35,8 @@ Make sure you have the following:
 2. On the **Actions** tab, confirm that the `Test` run for the tag passes. When its `Deploy` run shows **Waiting**, open it, click **Review deployments**, select `release` and click **Approve and deploy**. The run waits only when the `release` environment has required reviewers, which a private repository gets only on a GitHub plan that offers them.
 3. Confirm that the `Deploy` run passes. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
 4. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
+
+   The draft holds the changes of the default branch, so keep it for that branch. For a release from another major branch, click **Draft a new release** instead. Select the tag, set the title, click **Generate release notes** and edit the notes.
 5. Click **Publish release**.
 6. On Drupal.org, open the project's page and add a release for the tag.
 7. If `README.md` changed since the last release, check out the tag and ask Claude Code to "update the Drupal.org project page", so the page copies the README of the release. A README fix that the skill makes goes into the next release. Then replace the description of the project page with the content of `.artifacts/drupalorg-project-page.html`, as [Update the Drupal.org project page](https://eddy.drevops.com/installation#update-the-drupalorg-project-page) shows.
@@ -54,7 +56,7 @@ A version tag deploys through the `release` environment, and the default branch 
 | `DEPLOY_USER_NAME` | Secret of `release` and `canary` | Yes | The git user name on the CI runner |
 | `DEPLOY_USER_EMAIL` | Secret of `release` and `canary` | Yes | The git email address on the CI runner |
 | `DEPLOY_PROCEED` | Repository variable | Yes | `1` turns the push on. Any other value stops the run before the push |
-| `DEPLOY_BRANCH` | Repository variable | No | The destination branch that every deployed branch pushes to. Tags deploy as tags |
+| `DEPLOY_BRANCH` | Repository variable | No | The destination branch of the default branch. Every other branch pushes to its own name, and tags deploy as tags |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Repository variable | No | The SSH host keys of a destination other than `git.drupal.org` and `github.com` |
 
 To move the secrets from the repository into both environments, follow [Move the deploy secrets into environments](https://eddy.drevops.com/deployment#move-the-deploy-secrets-into-environments). It checks `deploy.yml` and the branch policy of both environments before the repository copies go. A job reads the repository secret when its environment has none. So a project that keeps the secrets in the repository still deploys, but every pull request job can read them. A private repository without a GitHub plan that offers environments keeps them in the repository.
