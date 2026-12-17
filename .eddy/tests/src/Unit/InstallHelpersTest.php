@@ -1854,6 +1854,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'origin head' => [[$init, $origin_head('refs/remotes/origin/main')], '', 'main'];
     yield 'origin head below a directory' => [[$init, $origin_head('refs/remotes/origin/release/2.x')], '', 'release/2.x'];
     yield 'origin head outside origin' => [[$init, $origin_head('refs/heads/main')], '', NULL];
+    yield 'origin head named like a tag' => [[$init, ['-c', 'user.name=Test User', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '--message', 'Initial commit'], ['tag', 'origin/main'], $origin_head('refs/remotes/origin/main')], '', 'main'];
     yield 'directory inside the repository' => [[$init, $origin_head('refs/remotes/origin/main')], 'extension', NULL];
   }
 
@@ -1900,6 +1901,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'branch without commits' => [[$init], '', 'main'];
     yield 'branch with commits' => [[$init, $commit, ['switch', '--create', '2.x']], '', '2.x'];
     yield 'detached head' => [[$init, $commit, ['switch', '--detach']], '', NULL];
+    yield 'branch named like a tag' => [[$init, $commit, ['tag', 'main']], '', 'main'];
     yield 'directory inside the repository' => [[$init], 'extension', NULL];
   }
 

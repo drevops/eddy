@@ -2098,7 +2098,7 @@ function origin_github_repository(): ?string {
  *   repository or its 'HEAD' is detached.
  */
 function current_git_branch(): ?string {
-  return git_root_is_cwd() ? git_symbolic_ref('HEAD') : NULL;
+  return git_root_is_cwd() ? git_symbolic_ref('HEAD', 'refs/heads/') : NULL;
 }
 
 /**
@@ -2112,27 +2112,35 @@ function current_git_branch(): ?string {
  *   repository or the repository records no default branch of 'origin'.
  */
 function origin_default_branch(): ?string {
-  $ref = git_root_is_cwd() ? git_symbolic_ref('refs/remotes/origin/HEAD') : NULL;
-
-  return $ref !== NULL && str_starts_with($ref, 'origin/') && strlen($ref) > 7 ? substr($ref, 7) : NULL;
+  return git_root_is_cwd() ? git_symbolic_ref('refs/remotes/origin/HEAD', 'refs/remotes/origin/') : NULL;
 }
 
 /**
- * Read the short name of the ref that a symbolic ref points to.
+ * Read the name of the ref that a symbolic ref points to, under a prefix.
+ *
+ * The full target is read, because '--short' keeps 'heads/' on a branch that
+ * shares its name with a tag.
  *
  * @param string $ref
  *   The symbolic ref, such as 'HEAD'.
+ * @param string $prefix
+ *   The prefix that the target must start with, such as 'refs/heads/'.
  *
  * @return string|null
- *   The short name, or NULL when the ref is missing or not symbolic.
+ *   The target without the prefix, or NULL when the ref is missing, not
+ *   symbolic or points outside the prefix.
  */
-function git_symbolic_ref(string $ref): ?string {
+function git_symbolic_ref(string $ref, string $prefix): ?string {
   $output = [];
   $exit_code = 0;
-  exec('git symbolic-ref --quiet --short ' . escapeshellarg($ref) . ' 2>' . null_device(), $output, $exit_code);
-  $name = trim($output[0] ?? '');
+  exec('git symbolic-ref --quiet ' . escapeshellarg($ref) . ' 2>' . null_device(), $output, $exit_code);
+  $target = trim($output[0] ?? '');
 
-  return $exit_code === 0 && $name !== '' ? $name : NULL;
+  if ($exit_code !== 0 || !str_starts_with($target, $prefix) || strlen($target) === strlen($prefix)) {
+    return NULL;
+  }
+
+  return substr($target, strlen($prefix));
 }
 
 /**
