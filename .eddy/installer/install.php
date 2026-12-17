@@ -148,12 +148,13 @@ const GITHUB_RELEASE_ENVIRONMENT = 'release';
 const GITHUB_CANARY_ENVIRONMENT = 'canary';
 
 /**
- * The deployment branch policy that allows every major branch, such as '2.x'.
+ * The GitHub patterns that match the major branches, such as '2.x'.
  *
- * Environment policies use 'fnmatch' patterns, which have no '+', so the
- * policy is the 'WORKFLOW_MAJOR_BRANCHES' filter with '*' in its place.
+ * Environment policies and rulesets use 'fnmatch' patterns, which have no
+ * '+', and '*' there also matches letters, so each pattern names a count of
+ * digits, up to 999.
  */
-const GITHUB_MAJOR_BRANCH_POLICY = '[0-9]*.x';
+const GITHUB_MAJOR_BRANCH_PATTERNS = ['[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x'];
 
 /**
  * The branch policy of an environment that allows only the branches it names.
@@ -2302,7 +2303,7 @@ function github_settings_hints(): array {
     'immutable_releases' => 'Locks the tag and the assets of every published release.',
     'release_environment' => "Creates release, which makes each version tag wait for your approval before it deploys, and canary for branch deployments. Pull requests can't read the deploy secrets in them.",
     'tag_ruleset' => 'Lets only the maintain and admin roles create, move or delete a tag.',
-    'branch_ruleset' => 'Blocks deleting and force-pushing the default branch, and requires the CI checks of your workflows.',
+    'branch_ruleset' => 'Blocks deleting and force-pushing the default branch and the major branches, such as 2.x, and requires the CI checks of your workflows.',
   ];
 }
 
@@ -3594,9 +3595,9 @@ function github_apply_environment(\Closure $request, string $repository, string 
  *
  * A deployment job runs on 'workflow_run', whose ref is always the default
  * branch, so the default branch must match a policy. Every major branch, such
- * as '2.x', can be the default branch, so 'GITHUB_MAJOR_BRANCH_POLICY' covers
- * them, and a default branch it doesn't match, such as 'main', goes first by
- * name.
+ * as '2.x', can be the default branch, so 'GITHUB_MAJOR_BRANCH_PATTERNS'
+ * cover them, and a default branch they don't match, such as 'main', goes
+ * first by name.
  *
  * @param string $default_branch
  *   The default branch of the repository.
@@ -3605,10 +3606,10 @@ function github_apply_environment(\Closure $request, string $repository, string 
  *   The branch policy names.
  */
 function github_environment_branches(string $default_branch): array {
-  $policies = [GITHUB_MAJOR_BRANCH_POLICY];
+  $policies = GITHUB_MAJOR_BRANCH_PATTERNS;
 
-  // The workflow filter syntax reads '*' and '[0-9]' as 'fnmatch' does.
-  if (!workflow_branches_match([GITHUB_MAJOR_BRANCH_POLICY], $default_branch)) {
+  // The workflow filter syntax reads '[0-9]' as 'fnmatch' does.
+  if (!workflow_branches_match($policies, $default_branch)) {
     array_unshift($policies, $default_branch);
   }
 
@@ -3809,6 +3810,9 @@ function github_tag_ruleset(): array {
 /**
  * Define the default branch ruleset.
  *
+ * It protects the default branch and every major branch, such as '2.x', the
+ * same way, since any of them can be the default branch.
+ *
  * @param list<string> $checks
  *   The required checks. Without any, the ruleset keeps the checks it has.
  *
@@ -3816,6 +3820,8 @@ function github_tag_ruleset(): array {
  *   The ruleset body, and the rule types and role IDs it manages.
  */
 function github_branch_ruleset(array $checks): array {
+  $major_refs = array_map(static fn(string $pattern): string => 'refs/heads/' . $pattern, GITHUB_MAJOR_BRANCH_PATTERNS);
+  $refs = ['~DEFAULT_BRANCH', ...$major_refs];
   $rules = [['type' => 'deletion'], ['type' => 'non_fast_forward']];
   $rule_types = ['deletion', 'non_fast_forward'];
 
@@ -3839,7 +3845,7 @@ function github_branch_ruleset(array $checks): array {
       'name' => 'default-branch',
       'target' => 'branch',
       'enforcement' => 'active',
-      'conditions' => ['ref_name' => ['include' => ['~DEFAULT_BRANCH'], 'exclude' => []]],
+      'conditions' => ['ref_name' => ['include' => $refs, 'exclude' => []]],
       'rules' => $rules,
       'bypass_actors' => [github_role_actor(GITHUB_ROLE_ADMIN)],
     ],

@@ -13,7 +13,7 @@ CI pushes to your extension's Drupal.org repository with an SSH key. Follow this
 Make sure you have the following:
 
 - Administrator access to your extension's GitHub repository, to add secrets and variables.
-- The `release` and `canary` environments in the repository. The installer creates both when it [configures your GitHub repository](../installation.mdx#configure-the-github-repository). Without it, create them under **Settings > Environments**. Give each the deployment branch `[0-9]*.x`, plus the default branch when it isn't a major branch, such as `main`, and give `release` **Required reviewers**. A private repository needs a GitHub plan that offers environments; without one, it keeps the secrets in the repository, as step 6 describes.
+- The `release` and `canary` environments in the repository. The installer creates both when it [configures your GitHub repository](../installation.mdx#configure-the-github-repository). Without it, create them under **Settings > Environments**. Give each the deployment branches `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`, plus the default branch when it isn't a major branch, such as `main`, and give `release` **Required reviewers**. A private repository needs a GitHub plan that offers environments; without one, it keeps the secrets in the repository, as step 6 describes.
 - The [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`.
 - A Drupal.org account that can push to your extension's repository.
 - `ssh-keygen`, which comes with OpenSSH.
