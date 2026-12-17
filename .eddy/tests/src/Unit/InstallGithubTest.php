@@ -857,6 +857,11 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'none set' => [$both, [], [], [], 'add DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to release and canary'];
     yield 'canary missing some' => [$both, [], $all, ['DEPLOY_SSH_KEY', 'DEPLOY_USER_NAME'], 'add DEPLOY_REMOTE and DEPLOY_USER_EMAIL to canary'];
     yield 'each missing others' => [$both, [], ['DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'], ['DEPLOY_SSH_KEY', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'], 'add DEPLOY_SSH_KEY to release; add DEPLOY_REMOTE to canary'];
+    yield 'proceed secret' => [$both, ['DEPLOY_PROCEED'], $all, $all, 'move DEPLOY_PROCEED into a repository variable, then delete the secret'];
+    yield 'proceed secret and deploy secrets in the repository' => [$both, ['DEPLOY_PROCEED', ...$all], $all, $all, 'move DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL into release and canary, then delete them from the repository; move DEPLOY_PROCEED into a repository variable, then delete the secret'];
+    yield 'proceed secret and missing secrets' => [$both, ['DEPLOY_PROCEED'], [], [], 'add DEPLOY_SSH_KEY, DEPLOY_REMOTE, DEPLOY_USER_NAME and DEPLOY_USER_EMAIL to release and canary; move DEPLOY_PROCEED into a repository variable, then delete the secret'];
+    yield 'proceed secret without environments' => [[], ['DEPLOY_PROCEED', ...$all], [], [], 'stay in the repository, which has no release and canary environments; move DEPLOY_PROCEED into a repository variable, then delete the secret'];
+    yield 'proceed secret in an environment' => [$both, [], [...$all, 'DEPLOY_PROCEED'], $all, 'unchanged'];
   }
 
   /**
@@ -881,6 +886,13 @@ final class InstallGithubTest extends UnitTestCase {
 
     yield 'environments' => [['GET repos/acme/widgets/environments?per_page=100&page=1' => $forbidden], 'token lacks Actions: read'];
     yield 'repository secrets' => [['GET repos/acme/widgets/actions/secrets?per_page=100&page=1' => $forbidden], 'token lacks Secrets: read'];
+    yield 'repository secrets without environments' => [
+      [
+        'GET repos/acme/widgets/environments?per_page=100&page=1' => [200, ['total_count' => 0, 'environments' => []]],
+        'GET repos/acme/widgets/actions/secrets?per_page=100&page=1' => $forbidden,
+      ],
+      'token lacks Secrets: read',
+    ];
     yield 'environment secrets' => [['GET repos/acme/widgets/environments/release/secrets?per_page=100&page=1' => $forbidden], 'token lacks Environments: read'];
   }
 

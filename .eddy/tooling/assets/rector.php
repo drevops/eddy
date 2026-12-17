@@ -20,7 +20,6 @@ use DrupalFinder\DrupalFinderComposerRuntime;
 use DrupalRector\Set\DrupalSetList;
 use Rector\CodeQuality\Rector\ClassMethod\InlineArrayReturnAssignRector;
 use Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector;
-use Rector\CodingStyle\Rector\Catch_\CatchExceptionNameMatchingTypeRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\If_\RemoveAlwaysTrueIfConditionRector;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
@@ -42,7 +41,6 @@ if (!is_dir($cache_dir)) {
 return RectorConfig::configure()
   ->withSkip([
     // Specific rules to skip based on project coding standards.
-    CatchExceptionNameMatchingTypeRector::class,
     ChangeSwitchToMatchRector::class,
     InlineArrayReturnAssignRector::class,
     PrivatizeFinalClassMethodRector::class,

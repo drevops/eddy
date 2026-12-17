@@ -88,6 +88,7 @@ final class GeneratedProjectTest extends ToolingTestCase {
 
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
+    $this->assertLintWarningsEmpty();
 
     $this->processRun('make', ['test'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
@@ -101,6 +102,25 @@ final class GeneratedProjectTest extends ToolingTestCase {
     // The 19 tests are the 7 Unit, the 9 Kernel, the Functional and the
     // FunctionalJavascript tests, and the Kernel test of the bundled themes.
     yield 'module bundling themes' => ['module', 'themes', 'theme', 'force_crystal_admin', 19];
+  }
+
+  /**
+   * Assert that the last lint run printed no warning.
+   *
+   * A tool exits with 0 on a warning, such as Rector on a deprecated rule in
+   * its configuration, so only the output shows it.
+   */
+  protected function assertLintWarningsEmpty(): void {
+    $process = $this->processGet();
+    $output = (string) preg_replace('/\e\[[0-9;]*m/', '', $process->getOutput() . "\n" . $process->getErrorOutput());
+
+    // Rector, PHPStan and Twig CS Fixer print '[WARNING]', PHPCS prints
+    // 'WARNING' in its report, and ESLint and Stylelint count the warnings in
+    // their summary. A case-insensitive match would also hit the
+    // '--max-warnings=0' that npm echoes.
+    $warnings = preg_grep('/\bWARNINGS?\b|\b[1-9]\d* warnings?\b/', explode("\n", $output)) ?: [];
+
+    $this->assertSame([], array_values($warnings), "Lint printed warnings:\n" . implode("\n", $warnings));
   }
 
   /**
