@@ -32,7 +32,7 @@ Each README part goes into the page part on the same row. A heading may start wi
 | `## Community documentation` | **Community Documentation**: `<h3 id="module-project--community-documentation">Community Documentation</h3>` |
 | Each other `##` section before Contributing | An `<h3>` of the same name, after the 7 sections, in the README's order |
 | `## Contributing` | Left out |
-| `## Security` | `<h3>Security</h3>`, after the other sections, without the paragraph that links `SECURITY.md`. Left out when only that paragraph is there |
+| `## Security` | `<h3>Security</h3>`, after the other sections, without the sentence that links `SECURITY.md`. Left out when nothing else is there |
 | The last `---` and the Eddy line | Left out |
 
 A section that reads "None." in the README reads "None." on the page. The page has no closing line about additional information.
@@ -41,17 +41,18 @@ A section that reads "None." in the README reads "None." on the page. The page h
 
 1. **Read the template.** Note the id and the heading of each section.
 2. **Check the README.** It needs every part of the section map, in its order, and no stub text from the template: "solves a problem for someone", "Your first feature", and the sentences that start "Describe", "List the modules" and "Link to". When any part is missing or holds stub text, stop and follow `vendor/drevops/eddy-tooling/skills/update-readme/SKILL.md` first. When that file isn't there, tell the user that the README needs the `update-readme` skill first, name each part to fill in, and write no page.
-3. **Copy each part** by the section map, converting the Markdown to HTML:
+3. **Check the code examples.** Compare every code example in the README with the extension's code and its own examples: the class it extends, the constructor, the method signatures, the service arguments and the error handling. When an example is wrong, fix it in the README first and tell the maintainer what changed.
+4. **Copy each part** by the section map, converting the Markdown to HTML:
    - A paragraph becomes `<p>`, a list `<ul>` or `<ol>` with `<li>`, and `**text**` becomes `<strong>`.
    - `###` becomes `<h4>`, and `####` becomes `<h5>`.
    - Inline code becomes `<code>`, and a fenced block `<pre><code>`, with the code written verbatim.
    - A table becomes `<table>`, with the header row in `<thead>` and the rest in `<tbody>`.
    - A link becomes `<a href>`. A relative link, such as `docs/setup.md`, becomes a link to the GitHub repository, such as `https://github.com/OWNER/REPO/blob/HEAD/docs/setup.md`. Take `OWNER/REPO` from `git remote get-url origin`.
    - An in-page link, such as `#add-a-report`, points at the `id` of the section it names on the page. Give an `<h4>` an `id` when a link points at it.
-4. **Bold the name.** Wrap every mention of the extension's name in the page body in `<strong>`, such as `<strong>Integration Report</strong>`. Leave mentions inside code and links as they are.
-5. **Write the page** to `.artifacts/drupalorg-project-page.html`. Create `.artifacts/` if it doesn't exist. Git ignores it.
-6. **Check the page** against the checklist below, fix what fails, and check again.
-7. **Hand it over.** Tell the maintainer to edit the project on Drupal.org and replace the **Description** with the content of `.artifacts/drupalorg-project-page.html`. Show the first 200 characters of the intro too. Drupal.org shows them as the summary only while the project's **Summary** field is empty, so tell the maintainer to clear that field, or to paste a summary of 200 characters or less written from the intro.
+5. **Bold the name.** Wrap every mention of the extension's name in the page body in `<strong>`, such as `<strong>Integration Report</strong>`. Leave mentions inside code and links as they are.
+6. **Write the page** to `.artifacts/drupalorg-project-page.html`. Create `.artifacts/` if it doesn't exist. Git ignores it.
+7. **Check the page** against the checklist below, fix what fails, and check again.
+8. **Hand it over.** Tell the maintainer to edit the project on Drupal.org and replace the **Description** with the content of `.artifacts/drupalorg-project-page.html`. Show the first 200 characters of the intro too. Drupal.org shows them as the summary only while the project's **Summary** field is empty, so tell the maintainer to clear that field, or to paste a summary of 200 characters or less written from the intro.
 
 ## Checklist
 

@@ -104,7 +104,7 @@ Follow 3 rules for a change to a workflow's shell:
 
 `update-readme` and `create-drupalorg-project-page` each hold an eval suite in `evals/`, which `claude plugin eval` runs against the skill. Each case copies a small module from `evals/fixtures/` into a new workspace, asks for the skill's task, then grades the result. Regex graders check the README or the page for the structure the skill promises. LLM graders check what a pattern can't, such as whether a feature reads as a benefit. The `.claude-plugin/plugin.json` next to each `SKILL.md` lets the runner load the skill as a plugin. `.eddy/tooling/.gitattributes` keeps `evals/` and `.claude-plugin/` out of the tooling package.
 
-The suites call a model on your Claude Code login and cost money on every run, so CI doesn't run them. Run a suite after you change its skill. Each case's `scaffold.sh` sets up its workspace, so the runner needs `--scaffold`:
+The suites call a model on your Claude Code login and cost money on every run, so CI doesn't run them. Run a suite after you change its skill. The cases run `git` through Claude Code's sandbox, which needs `bubblewrap` and `socat` on Linux and WSL2 on Windows. Each case's `scaffold.sh` sets up its workspace, so the runner needs `--scaffold`:
 
 ```bash
 claude plugin eval .eddy/tooling/skills/update-readme --scaffold --allow-tools Write Edit "Bash(git *)" --trust-plugin --model opus --judge-model sonnet

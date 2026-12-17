@@ -147,7 +147,7 @@ The tooling that step 6 installed ships the skills that keep the README and the 
 1. Follow `vendor/drevops/eddy-tooling/skills/update-readme/SKILL.md`. It moves the project's sections into the structure of the release's `README.md`, fills in the parts that hold placeholder text and asks the user about the rest.
 2. Follow `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`. It writes the page to `.artifacts/drupalorg-project-page.html`. Tell the user to paste it into the project's description on Drupal.org after the update merges.
 
-When either file is missing, the tooling release predates the skill: tell the user, and go on to step 8.
+When either file is missing, the tooling release predates the skill: tell the user. Without `update-readme`, keep the project's README sections as they are, add each section of the release's `README.md` that the project lacks, and ask the user to fill it in or remove it. Then go on to step 8.
 
 ## 8. Build, lint, test
 

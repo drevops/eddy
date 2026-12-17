@@ -1,6 +1,6 @@
 ---
 type: regex
 target: { source: file, path: README.md }
-pattern: '## Similar projects\n\n(?:(?!\n## )[\s\S])*\]\(https?://'
-match: not_contains
+pattern: '\n## Similar projects\n\n(?:None\.|Describe how Session Notes differs from projects with similar functionality\.)\n\n## '
+match: contains
 ---
