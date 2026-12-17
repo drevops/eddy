@@ -40,7 +40,7 @@ A section that reads "None." in the README reads "None." on the page. The page h
 ## Workflow
 
 1. **Read the template.** Note the id and the heading of each section.
-2. **Check the README.** It needs every part of the section map, in its order, and no stub text from the template: "solves a problem for someone", "Your first feature", and the sentences that start "Describe", "List the modules" and "Link to". When any part is missing or holds stub text, stop and follow `update-readme` first.
+2. **Check the README.** It needs every part of the section map, in its order, and no stub text from the template: "solves a problem for someone", "Your first feature", and the sentences that start "Describe", "List the modules" and "Link to". When any part is missing or holds stub text, stop and follow `vendor/drevops/eddy-tooling/skills/update-readme/SKILL.md` first. When that file isn't there, tell the user that the README needs the `update-readme` skill first, name each part to fill in, and write no page.
 3. **Copy each part** by the section map, converting the Markdown to HTML:
    - A paragraph becomes `<p>`, a list `<ul>` or `<ol>` with `<li>`, and `**text**` becomes `<strong>`.
    - `###` becomes `<h4>`, and `####` becomes `<h5>`.
