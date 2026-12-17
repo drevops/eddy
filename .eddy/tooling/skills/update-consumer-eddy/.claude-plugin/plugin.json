@@ -1,0 +1,5 @@
+{
+  "name": "update-consumer-eddy",
+  "version": "0.1.0",
+  "description": "Merges a new Eddy release into a Drupal extension project. Packaged as a skills-directory plugin so 'claude plugin eval' can run the suite in evals/."
+}

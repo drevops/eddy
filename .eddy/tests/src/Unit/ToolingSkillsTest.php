@@ -113,7 +113,11 @@ final class ToolingSkillsTest extends UnitTestCase {
 
     $this->assertIsArray($manifest, 'The plugin manifest is not valid JSON.');
     $this->assertSame($name, $manifest['name'] ?? NULL, 'The plugin manifest names another skill.');
-    $this->assertNotSame([], glob($dir . '/evals/*/prompt.md') ?: [], 'The eval suite holds no case.');
+    $prompts = glob($dir . '/evals/*/prompt.md') ?: [];
+    $this->assertNotSame([], $prompts, 'The eval suite holds no case.');
+
+    $smoke = array_filter($prompts, static fn(string $path): bool => (bool) preg_match('/^tags: \[[^\]\n]*\bsmoke\b/m', File::read($path)));
+    $this->assertNotSame([], $smoke, 'The eval suite tags no case as "smoke", which "--tag smoke" runs.');
   }
 
   public static function dataProviderSkillEvals(): \Iterator {

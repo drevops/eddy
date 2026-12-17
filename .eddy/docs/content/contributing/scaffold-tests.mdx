@@ -102,7 +102,7 @@ Follow 3 rules for a change to a workflow's shell:
 
 ## Evaluate the agent skills
 
-`update-readme` and `create-drupalorg-project-page` each hold an eval suite in `evals/`, which `claude plugin eval` runs against the skill. Each case copies a small module from `evals/fixtures/` into a new workspace, asks for the skill's task, then grades the result. Regex graders check the README or the page for the structure the skill promises. LLM graders check what a pattern can't, such as whether a feature reads as a benefit. The `.claude-plugin/plugin.json` next to each `SKILL.md` lets the runner load the skill as a plugin. `.eddy/tooling/.gitattributes` keeps `evals/` and `.claude-plugin/` out of the tooling package.
+Each skill in `.eddy/tooling/skills/` holds an eval suite in `evals/`, which `claude plugin eval` runs against the skill. Each case of `update-readme` and `create-drupalorg-project-page` copies a small module from `evals/fixtures/` into a new workspace, asks for the skill's task, then grades the result. Regex graders check the README or the page for the structure the skill promises. LLM graders check what a pattern can't, such as whether a feature reads as a benefit. The `.claude-plugin/plugin.json` next to each `SKILL.md` lets the runner load the skill as a plugin. `.eddy/tooling/.gitattributes` keeps `evals/` and `.claude-plugin/` out of the tooling package.
 
 The suites call a model on your Claude Code login and cost money on every run, so CI doesn't run them. Run a suite after you change its skill. The cases run `git` through Claude Code's sandbox, which needs `bubblewrap` and `socat` on Linux and WSL2 on Windows. Each case's `scaffold.sh` sets up its workspace, so the runner needs `--scaffold`:
 
@@ -118,6 +118,34 @@ Replace `update-readme` with `create-drupalorg-project-page` to run the other su
 | 1 case | `--case <name>` |
 | The main case of the suite only | `--tag smoke` |
 | A kept workspace for debugging | `--keep-temp` |
+
+### Evaluate the update skill
+
+The `update-consumer-eddy` suite updates a real project, so it needs the network and wider grants than the other 2 suites. Each case's `scaffold.sh` runs `evals/fixtures/project.sh`, which builds the project before the skill runs:
+
+1. It downloads the installer of Eddy 5.5.0 and checks it against the release's `SHA256SUMS`.
+2. It generates the `session_notes` module with answers that differ from the installer defaults: Drupal 11, the Makefile wrapper and 5 tools dropped.
+3. It adds lines of the project's own to `src/`, `tests/`, `core_version_requirement` and `scripts/eddy-tooling`.
+4. It commits the project on `2.x` and pushes it to a bare `origin` in `.artifacts/origin.git`.
+
+Then the skill downloads the latest release. The following table lists the cases, which both stop before the build of step 8:
+
+| Case | Tag | What it checks | Run time |
+|---|---|---|---|
+| `resolve-changes` | `smoke` | The checksum before the installer, the installer answers, the project's own code and `core_version_requirement`, the release's `scripts/eddy-tooling` and the `feature/update-eddy-<version>` branch | About 3 minutes |
+| `full-update` | None | The tooling refresh, the README and the Drupal.org project page of step 7, and the `Updated scaffold to <version>.` commit | About 15 minutes |
+
+The skill runs `curl`, `php`, `git` and `sha256sum`, so the cases get the whole `Bash` tool. The sandbox lets a command reach only the hosts of the `WebFetch(domain:...)` grants. The installer downloads come from `github.com` and `release-assets.githubusercontent.com`. The tooling install of `full-update` also reaches Packagist and the GitHub archive hosts. To run the smoke case:
+
+```bash
+claude plugin eval .eddy/tooling/skills/update-consumer-eddy --scaffold --tag smoke --allow-tools Write Edit Bash "WebFetch(domain:github.com)" "WebFetch(domain:api.github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:codeload.github.com)" "WebFetch(domain:objects.githubusercontent.com)" "WebFetch(domain:repo.packagist.org)" --trust-plugin --model opus --judge-model sonnet
+```
+
+Drop `--tag smoke` to run both cases. Keep 3 limits in mind:
+
+- `full-update` grades the README and the project page that the `update-readme` and `create-drupalorg-project-page` skills of the installed tooling write. Those graders fail until a tooling release ships both skills.
+- On macOS, the sandbox blocks the Xcode `git` in `/usr/bin`. The agent falls back to another `git`, such as Homebrew's, by its full path, so a run takes more turns.
+- Before a run with a `Bash` grant, the runner reads the credential stores of the host, such as `~/.docker`, to keep them out of the sandbox. A large `~/.docker` delays the start of each run.
 
 ## Regenerate the snapshot fixtures
 
