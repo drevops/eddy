@@ -7,6 +7,7 @@ namespace DrevOps\Eddy\Tests\Unit;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Process\Process;
 
 /**
  * Tests the agent skills that the tooling package ships.
@@ -61,6 +62,41 @@ final class ToolingSkillsTest extends UnitTestCase {
     preg_match_all('/^(\/?skills\S*)\s.*export-ignore/m', File::read(self::toolingDir() . '/.gitattributes'), $matches);
 
     $this->assertSame(['/skills/*/.claude-plugin', '/skills/*/evals'], $matches[1], 'The package archive must hold the skills, without their eval suites and plugin manifests.');
+  }
+
+  /**
+   * The package archive leaves out the eval suites and plugin manifests.
+   *
+   * GitHub builds the archive that Composer installs with 'git archive' of
+   * the mirror, whose root is '.eddy/tooling'. 'git stash create' records
+   * the tracked changes of the working tree, so the test covers them too.
+   */
+  public function testPackageArchive(): void {
+    $root = self::rootDir();
+
+    // A stash commit needs an identity, which a CI checkout has none of.
+    $stash = new Process(['git', '-c', 'user.name=Tests', '-c', 'user.email=tests@example.com', 'stash', 'create'], $root);
+    $stash->mustRun();
+    $tree = (trim($stash->getOutput()) ?: 'HEAD') . ':.eddy/tooling';
+
+    $files = new Process(['git', 'ls-tree', '-r', '-z', '--name-only', $tree], $root);
+    $files->mustRun();
+    $tracked = array_values(array_filter(explode("\0", $files->getOutput()), static fn(string $path): bool => $path !== ''));
+
+    $archive = new Process(['git', 'archive', '--format=tar', $tree], $root);
+    $archive->mustRun();
+    $list = new Process(['tar', '-tf', '-'], $root);
+    $list->setInput($archive->getOutput());
+    $list->mustRun();
+    $actual = array_values(array_filter(explode("\n", str_replace("\r", '', $list->getOutput())), static fn(string $path): bool => $path !== '' && !str_ends_with($path, '/')));
+
+    $expected = array_values(array_filter($tracked, static fn(string $path): bool => preg_match('#^skills/[^/]+/(?:evals|\.claude-plugin)/#', $path) !== 1));
+    sort($expected);
+    sort($actual);
+
+    $this->assertNotSame($tracked, $expected, 'The tooling holds no eval suite for the archive to leave out.');
+    $this->assertContains('skills/update-readme/SKILL.md', $actual, 'The archive holds the skills.');
+    $this->assertSame($expected, $actual, 'The archive holds every tracked file of the tooling apart from the eval suites and plugin manifests of the skills.');
   }
 
   #[DataProvider('dataProviderSkillEvals')]
