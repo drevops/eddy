@@ -3,7 +3,7 @@
   <img width=200px height=200px src="logo.png" alt="Force Crystal logo"></a>
 </div>
 
-<h1 align="center">Few lines describing your project.</h1>
+<h1 align="center">Force Crystal</h1>
 
 <div align="center">
 
@@ -26,19 +26,28 @@
 
 ---
 
+**Force Crystal** solves a problem for someone. Describe the problem it solves and who it's for, in 1 short paragraph.
+
 ## Features
 
-- Your first feature as a list item
-- Your second feature as a list item
-- Your third feature as a list item
+- **Your first feature** - Describe what it gives the people who use it, in 1 sentence.
+- **Your second feature** - Describe what it gives the people who use it, in 1 sentence.
+- **Your third feature** - Describe what it gives the people who use it, in 1 sentence.
+
+## Installation
+
+```bash
+composer require drupal/force_crystal
+drush pm:install force_crystal
+```
 
 ## Post-installation
 
-Describe what to do after installing Force Crystal, such as the configuration page to visit or the permissions to grant.
+1. Describe the first step after installing Force Crystal, such as the configuration page to visit or the permission to grant.
 
-## Requirements
+## Additional requirements
 
-List what Force Crystal needs beyond Drupal core, such as modules, libraries or APIs.
+None.
 
 ## Recommended modules
 
@@ -48,11 +57,11 @@ List the modules and libraries that work well with Force Crystal.
 
 Describe how Force Crystal differs from projects with similar functionality.
 
-## Support
+## Supporting this project
 
 Link to where people can support the development of Force Crystal, such as Open Collective.
 
-## Documentation
+## Community documentation
 
 Link to walkthroughs, external documentation or a demo site.
 
