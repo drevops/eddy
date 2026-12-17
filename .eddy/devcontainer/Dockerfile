@@ -133,8 +133,8 @@ RUN version=22.24.0 && \
 # tag, as Renovate looks the release up by its tag.
 # @see https://github.com/ahoy-cli/ahoy/releases
 # renovate: datasource=github-release-attachments depName=ahoy-cli/ahoy
-RUN version=v3.0.2 && \
-    sha256=8c6b75ca3ef763febed31a9ec85b7e1fd5ab4c3921abdd611ccf30ba1c9cf835 && \
+RUN version=v3.1.0 && \
+    sha256=cbf0d233b12bb8fc86f2cc72965707daf1f7852b699c0854f9515547d4c45f8c && \
     base="https://github.com/ahoy-cli/ahoy/releases/download/${version}" && \
     sums="ahoy_${version#v}_checksums.txt" && \
     file="ahoy-bin-linux-$(dpkg --print-architecture)-static" && \
