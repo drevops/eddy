@@ -1175,7 +1175,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * The Scorecard badge goes with the code scanning workflow.
+   * The Scorecard badge goes with the Audit workflow.
    *
    * @param array<string> $tools_remove
    */
@@ -1187,13 +1187,13 @@ final class InstallProcessTest extends UnitTestCase {
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
 
     $this->assertSame($expect, str_contains($readme, '[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/owner/my_extension/badge)](https://scorecard.dev/viewer/?uri=github.com/owner/my_extension)'), 'README.md Scorecard badge presence mismatch.');
-    $this->assertSame($expect, str_contains($contributing, 'The `Audit` workflow, `audit.yml`'), 'CONTRIBUTING.md code scanning note presence mismatch.');
+    $this->assertSame($expect, str_contains($contributing, 'The `Audit` workflow, `audit.yml`'), 'CONTRIBUTING.md Audit note presence mismatch.');
     $this->assertSame($expect, File::exists(self::$sut . '/.github/workflows/audit.yml'), 'audit.yml presence mismatch.');
   }
 
   public static function dataProviderProcessRemovesScorecardBadge(): \Iterator {
-    yield 'code scanning' => [[], TRUE];
-    yield 'no code scanning' => [['audit'], FALSE];
+    yield 'audit' => [[], TRUE];
+    yield 'no audit' => [['audit'], FALSE];
   }
 
   /**

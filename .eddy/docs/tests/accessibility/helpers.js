@@ -10,20 +10,29 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 export const COLOR_MODES = ['light', 'dark'];
 
-// Development builds have no sitemap, so the pages come from the build
-// directory: 'development/building.html' is served at '/development/building'.
-export const builtPages = () => {
+const REDIRECT_TARGET = /<meta http-equiv="refresh" content="0; url=([^"]+)">/;
+
+const htmlFiles = () => {
   if (!fs.existsSync(BUILD_DIR)) {
     throw new Error('No build to check: run "npm run build" first.');
   }
 
   const files = fs.readdirSync(BUILD_DIR, { recursive: true }).map((file) => file.split(path.sep).join('/'));
 
-  return files
-    .filter((file) => file.endsWith('.html') && !file.startsWith('assets/'))
-    .map((file) => `/${file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')}`)
-    .sort();
+  return files.filter((file) => file.endsWith('.html') && !file.startsWith('assets/'));
 };
+
+const redirectTarget = (file) => fs.readFileSync(path.join(BUILD_DIR, file), 'utf8').match(REDIRECT_TARGET)?.[1];
+
+// Development builds have no sitemap, so the pages come from the build
+// directory: 'development/building.html' is served at '/development/building'.
+const fileUrl = (file) => `/${file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')}`;
+
+// The redirect pages of '@docusaurus/plugin-client-redirects' hold no
+// content, so they are left out.
+export const builtPages = () => htmlFiles().filter((file) => !redirectTarget(file)).map(fileUrl).sort();
+
+export const redirectPages = () => htmlFiles().filter((file) => redirectTarget(file)).map((file) => ({ url: fileUrl(file), target: redirectTarget(file) })).sort((a, b) => a.url.localeCompare(b.url));
 
 // Opens a page in a color mode and waits until it is fully drawn.
 export const open = async (page, url, colorMode) => {

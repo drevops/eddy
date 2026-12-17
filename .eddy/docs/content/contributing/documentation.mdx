@@ -42,6 +42,7 @@ Every page follows these conventions:
   - Set `pagination_label` to the entry's name, so the **Previous** and **Next** links of the pages around it name the folder.
   - Leave out `sidebar_label`, because it replaces **Overview**.
 - **Link by file.** Link to another page by its relative path, such as `[Webserver](../development/webserver.mdx#how-the-port-is-picked)`. The build checks every link and anchor, and fails on a broken one.
+- **Redirect a moved page.** To rename or move a page, add its old route to the `redirects` of `@docusaurus/plugin-client-redirects` in `docusaurus.config.js`, so links from outside the site keep working. Add the redirect to `REDIRECTS` in `tests/accessibility/redirects.spec.js` too, which fails until the 2 lists match.
 - **Commands for every setup.** A generated project has Make, Ahoy, both or neither, so show commands with the `CommandTabs` component. Its `make`, `ahoy` and `none` props fill the **Make**, **Ahoy** and **No wrapper** tabs, in that order. A prop can hold several commands, 1 per line:
 
   ```jsx

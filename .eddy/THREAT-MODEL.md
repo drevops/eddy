@@ -134,7 +134,7 @@ Repository and mirror settings, such as rulesets, environments and immutable rel
 ### S7 Documentation site
 - paths: `.eddy/docs/**`, `.github/workflows/eddy-deploy-site.yml`
 - reached by: P2, P6, P7
-- input: pull request code of the site, the `version` input, npm packages.
+- input: pull request code of the site, the `version` input, npm packages, such as `@docusaurus/plugin-client-redirects` at an exact version. The plugin builds static redirect pages from the fixed routes in `.eddy/docs/docusaurus.config.js`, so no request sets a redirect target, and it adds no `/install` route.
 - invariants:
   - I33 The prod deploy runs only on a version that's a tag on `main`. Enforced: `.github/workflows/eddy-deploy-site.yml` `eddy-deploy-site-prod`, which runs `.eddy/ci/check-release-tag.sh`.
   - I34 The prod build fails when it holds `/install`. Enforced: `.github/workflows/eddy-deploy-site.yml` step `Check that the site holds no installer`.

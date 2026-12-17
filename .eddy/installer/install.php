@@ -412,7 +412,7 @@ function tool_options(): array {
     'phpunit' => 'PHPUnit',
     'functional_javascript' => 'FunctionalJavascript tests',
     'renovate' => 'Renovate',
-    'audit' => 'Code scanning',
+    'audit' => 'Audit',
     'release_drafter' => 'Release Drafter',
     'assign_author' => 'Assign author',
     'pr_template' => 'Pull request template',
