@@ -28,9 +28,7 @@ The 2 kinds of push deploy differently:
 - **A branch push** force-pushes the commit that CI tested to the branch of the same name in the destination repository. The first deployment of a branch creates it there. It pushes no tags, so a tag whose own `Test` run fails stays off the destination (see [Tags that don't deploy](#tags-that-dont-deploy)).
 - **A tag** pushes only that tag and leaves the destination branches unchanged, so a tag behind a branch's tip can't rewind the branch.
 
-To send a branch to a destination branch of another name, set the `DEPLOY_BRANCH` repository variable to that name. For example, when you develop on `main` and have added `main` to the `push` filter, set `DEPLOY_BRANCH` to `1.x`. Tags still deploy as tags.
-
-Set `DEPLOY_BRANCH` only when 1 branch deploys. It applies to every branch that deploys, so several branches would all force-push to that 1 destination branch, and the latest deployment would replace the others.
+To send the default branch to a destination branch of another name, set the `DEPLOY_BRANCH` repository variable to that name. For example, when you develop on `main`, set `DEPLOY_BRANCH` to `1.x`. Every other branch, such as `2.x`, deploys to the branch of its own name, so no 2 branches push to the same destination branch. Tags still deploy as tags.
 
 ### Tags that don't deploy
 
@@ -74,7 +72,7 @@ To approve a tag's deployment:
 
 An older commit of a branch never replaces a newer one on the destination. Each deployment of a branch waits for the previous one, then checks the branch on GitHub right before it pushes. When the tested commit is no longer the tip of the branch, the deployment skips the push with a notice, and the run passes. That happens after a newer push, and after a re-run of the `Test` or `Deploy` run of an older commit.
 
-Deployments of different branches run independently, even when `DEPLOY_BRANCH` sends them to the same destination branch.
+Deployments of different branches run independently, since each one pushes to a destination branch of its own.
 
 ## SSH host keys
 
@@ -123,7 +121,7 @@ The `release` and `canary` environments allow only the default branch and the ma
 To move the secrets:
 
 1. Confirm that the `environment` line of your `.github/workflows/deploy.yml` ends in `'release' || 'canary' }}`. An older `deploy.yml` runs branch deployments in no environment, so they can't read environment secrets. [Update the scaffold](../updating/README.mdx) first when it doesn't.
-2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and sets the deployment branches of both to `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`, plus the default branch when it isn't a major branch, such as `main`. It removes every other branch and tag rule, such as an earlier `1.x`, and its `Deploy secrets` line names the secrets left in the repository. Without the installer, open each environment under **Settings > Environments** and confirm that **Deployment branches and tags** lists only those branches. GitHub creates a missing `canary` on its first deployment with no branch rule, and any branch can then read its secrets.
+2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and sets the deployment branches of both to `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`, plus the default branch when none of them matches it, such as `main`. It removes every other branch and tag rule, such as an earlier `1.x`, and its `Deploy secrets` line names the secrets left in the repository. Without the installer, open each environment under **Settings > Environments** and confirm that **Deployment branches and tags** lists only those branches. GitHub creates a missing `canary` on its first deployment with no branch rule, and any branch can then read its secrets.
 3. Set each of `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` in both environments, then delete the repository copy:
 
    ```bash

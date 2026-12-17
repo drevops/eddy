@@ -39,6 +39,7 @@ use function github_installer_path;
 use function github_labels;
 use function github_lines_failed;
 use function github_list;
+use function github_major_branches_checked;
 use function github_redirect;
 use function github_release_environment_body;
 use function github_repository_error;
@@ -1406,6 +1407,26 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'default activity types' => ["    types:\n      - opened\n      - synchronize\n      - reopened\n", ['Lint']];
     yield 'closed only' => ["    types:\n      - closed\n", []];
     yield 'opened only' => ["    types: [opened]\n", []];
+  }
+
+  #[DataProvider('dataProviderMajorBranchesChecked')]
+  public function testMajorBranchesChecked(string $filter, bool $expected): void {
+    chdir(self::$sut);
+    File::dump(self::$sut . '/.github/workflows/test.yml', "on:\n  pull_request:\n" . $filter . "jobs:\n  lint:\n    name: Lint\n");
+
+    $this->assertSame($expected, github_major_branches_checked(FALSE, github_required_checks(FALSE, '1.x')));
+  }
+
+  public static function dataProviderMajorBranchesChecked(): \Iterator {
+    yield 'no filter' => ['', TRUE];
+    yield 'major branches' => ["    branches:\n      - 'main'\n      - '[0-9]+.x'\n", TRUE];
+    yield 'default branch only' => ["    branches:\n      - '1.x'\n", FALSE];
+    yield 'majors up to 2 digits' => ["    branches:\n      - '[0-9].x'\n      - '[0-9][0-9].x'\n", FALSE];
+    yield 'major branch excluded' => ["    branches:\n      - '[0-9]+.x'\n      - '!11.x'\n", FALSE];
+  }
+
+  public function testBranchRulesetWithoutMajorBranches(): void {
+    $this->assertSame(['~DEFAULT_BRANCH'], github_branch_ruleset(['Lint'], FALSE)['body']['conditions']['ref_name']['include']);
   }
 
   /**

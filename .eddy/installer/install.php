@@ -3012,7 +3012,11 @@ function github_sections(\Closure $request, string $repository, array $state, ar
   }
 
   if (isset($selected['branch_ruleset'])) {
-    $sections['Default branch ruleset'] = static fn(): string => github_apply_ruleset($request, $repository, github_branch_ruleset(github_required_checks($private, $default_branch)));
+    $sections['Default branch ruleset'] = static function () use ($request, $repository, $private, $default_branch): string {
+      $checks = github_required_checks($private, $default_branch);
+
+      return github_apply_ruleset($request, $repository, github_branch_ruleset($checks, github_major_branches_checked($private, $checks)));
+    };
   }
 
   return $sections;
@@ -3815,12 +3819,15 @@ function github_tag_ruleset(): array {
  *
  * @param list<string> $checks
  *   The required checks. Without any, the ruleset keeps the checks it has.
+ * @param bool $major_branches
+ *   Whether the ruleset covers the major branches too. A project whose
+ *   workflows run only on the default branch covers that branch alone.
  *
  * @return array{body: array, rule_types: list<string>, actor_ids: list<int>}
  *   The ruleset body, and the rule types and role IDs it manages.
  */
-function github_branch_ruleset(array $checks): array {
-  $major_refs = array_map(static fn(string $pattern): string => 'refs/heads/' . $pattern, GITHUB_MAJOR_BRANCH_PATTERNS);
+function github_branch_ruleset(array $checks, bool $major_branches = TRUE): array {
+  $major_refs = $major_branches ? array_map(static fn(string $pattern): string => 'refs/heads/' . $pattern, GITHUB_MAJOR_BRANCH_PATTERNS) : [];
   $refs = ['~DEFAULT_BRANCH', ...$major_refs];
   $rules = [['type' => 'deletion'], ['type' => 'non_fast_forward']];
   $rule_types = ['deletion', 'non_fast_forward'];
@@ -4007,6 +4014,32 @@ function github_required_checks(bool $private, string $default_branch): array {
   }
 
   return array_values(array_unique($checks));
+}
+
+/**
+ * Check whether a pull request to a major branch reports the required checks.
+ *
+ * A ruleset requires its checks on every branch it covers, so a major branch
+ * whose pull requests run no 'test.yml' would never merge. 1 branch of each
+ * of 'GITHUB_MAJOR_BRANCH_PATTERNS' stands in for the rest, such as '11.x'.
+ *
+ * @param bool $private
+ *   Whether the repository is private.
+ * @param list<string> $checks
+ *   The checks of the default branch, as 'github_required_checks()' lists
+ *   them.
+ *
+ * @return bool
+ *   Whether every major branch reports the same checks.
+ */
+function github_major_branches_checked(bool $private, array $checks): bool {
+  foreach (GITHUB_MAJOR_BRANCH_PATTERNS as $pattern) {
+    if (github_required_checks($private, str_replace('[0-9]', '1', $pattern)) !== $checks) {
+      return FALSE;
+    }
+  }
+
+  return TRUE;
 }
 
 /**

@@ -142,12 +142,28 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'expected' => ['DEPLOY_BRANCH' => self::LIGHTWEIGHT_TAG, 'DEPLOY_TAG' => ''],
     ];
 
-    yield 'repository variable redirects a branch push' => [
+    yield 'repository variable redirects a default branch push' => [
+      'deploy_branch' => 'custom',
+      'head_branch' => self::DEFAULT_BRANCH,
+      'head_commit' => 'tip',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => 'custom', 'DEPLOY_TAG' => ''],
+    ];
+
+    yield 'repository variable leaves a major branch push alone' => [
+      'deploy_branch' => 'custom',
+      'head_branch' => self::MAJOR_BRANCH,
+      'head_commit' => 'major',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => self::MAJOR_BRANCH, 'DEPLOY_TAG' => ''],
+    ];
+
+    yield 'repository variable leaves another branch push alone' => [
       'deploy_branch' => 'custom',
       'head_branch' => self::FEATURE_BRANCH,
       'head_commit' => 'tip',
       'after_checkout' => 'none',
-      'expected' => ['DEPLOY_BRANCH' => 'custom', 'DEPLOY_TAG' => ''],
+      'expected' => ['DEPLOY_BRANCH' => self::FEATURE_BRANCH, 'DEPLOY_TAG' => ''],
     ];
 
     yield 'repository variable leaves a tag push alone' => [

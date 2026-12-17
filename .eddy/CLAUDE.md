@@ -172,9 +172,11 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 
 A major branch builds, tests and deploys the same way as the default branch: `deploy.yml` sends it through `canary`, and a version tag on it deploys through `release`, since the tag check accepts a tag on the default branch or on any branch named like `[0-9]+.x`.
 
-`draft-release-notes.yml` runs its job on the default branch only, whatever its filter matches: Release Drafter updates 1 draft from whichever branch pushes.
+`draft-release-notes.yml` runs its job on the default branch only, whatever its filter matches: Release Drafter updates 1 draft from whichever branch pushes. Its `release-drafter` concurrency group sits on the job, so a skipped run of another branch takes no slot in the queue.
 
-The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`. So it passes `INSTALL_BRANCHES` itself: the `push` branches of the project's `test.yml` that aren't major branches, then `[0-9]+.x`, so every update moves the project onto the template's filter. A branch filter that a release adds to those 3 files then names the project's branches.
+`deploy.yml` passes `DEPLOY_BRANCH` only for the default branch. Every other branch deploys to the branch of its own name, so 2 deployed branches never force-push to 1 destination branch.
+
+The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`. So it passes `INSTALL_BRANCHES` itself: the `push` branches of the project's `test.yml` that aren't major branches or exclusions, then `[0-9]+.x`, then the `!` exclusions, so every update moves the project onto the template's filter and keeps its exclusions working. A branch filter that a release adds to those 3 files then names the project's branches.
 
 `draft-release-notes.yml` and `audit.yml` ship only with their tools, Release Drafter and Audit, and `set_workflow_branches()` skips a file that's gone.
 
