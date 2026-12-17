@@ -26,7 +26,7 @@
         <mxCell id="kind" value="Tag or branch?" style="rhombus;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#7fb8d8;strokeWidth=1.5;fontColor=#0b2545;fontFamily=Helvetica;fontSize=14;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="365" y="370" width="180" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="version" value="Version on the defaultvalue="Version on the&lt;br&gt;default branch?"lt;brvalue="Version on the&lt;br&gt;default branch?"gt;or a major branch?" style="rhombus;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#7fb8d8;strokeWidth=1.5;fontColor=#0b2545;fontFamily=Helvetica;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="version" value="Version on the default&lt;br&gt;or a major branch?" style="rhombus;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#7fb8d8;strokeWidth=1.5;fontColor=#0b2545;fontFamily=Helvetica;fontSize=14;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="120" y="510" width="220" height="120" as="geometry" />
         </mxCell>
         <mxCell id="tip" value="Still the tip&lt;br&gt;of the branch?" style="rhombus;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#7fb8d8;strokeWidth=1.5;fontColor=#0b2545;fontFamily=Helvetica;fontSize=14;fontStyle=1;" vertex="1" parent="1">
