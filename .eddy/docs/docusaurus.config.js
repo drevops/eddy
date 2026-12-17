@@ -82,6 +82,14 @@ const config = {
         preserveComponents: ['CommandTabs'],
       },
     ],
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        redirects: [
+          {from: '/continuous-integration/code-scanning', to: '/continuous-integration/audit'},
+        ],
+      },
+    ],
   ],
 
   markdown: {
