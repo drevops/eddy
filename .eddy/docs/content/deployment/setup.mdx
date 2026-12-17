@@ -59,6 +59,10 @@ Make sure you have the following:
 
 Confirm that `gh secret list --env release` and `gh secret list --env canary` both list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`, or that `gh secret list` lists them for a repository without environments. You add `DEPLOY_PROCEED`, the variable that turns the push on, after the test in the next section.
 
+With environments, the **Environment secrets** table under **Settings > Secrets and variables > Actions** lists each secret once for `release` and once for `canary`:
+
+![The Environment secrets table on GitHub, listing DEPLOY_REMOTE, DEPLOY_SSH_KEY, DEPLOY_USER_EMAIL and DEPLOY_USER_NAME, each once for the release environment and once for the canary environment](/img/deployment-environment-secrets.png)
+
 ## Confirm that it works
 
 Until the `DEPLOY_PROCEED` variable is `1`, the `Deploy` job runs but stops before the push, so you can test it first:
