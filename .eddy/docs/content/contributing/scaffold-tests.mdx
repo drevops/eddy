@@ -133,12 +133,12 @@ Then the skill downloads the latest release. The following table lists the cases
 | Case | Tag | What it checks | Run time |
 |---|---|---|---|
 | `resolve-changes` | `smoke` | The checksum before the installer, the installer answers, the project's own code and `core_version_requirement`, the release's `scripts/eddy-tooling` and the `feature/update-eddy-<version>` branch | About 3 minutes |
-| `full-update` | None | The tooling refresh, the README and the Drupal.org project page of step 7, and the `Updated scaffold to <version>.` commit | About 15 minutes |
+| `full-update` | None | The tooling refresh, the README and the Drupal.org project page of step 7, and the `Updated scaffold to <version>.` commit | About 4 minutes |
 
 The skill runs `curl`, `php`, `git` and `sha256sum`, so the cases get the whole `Bash` tool. The sandbox lets a command reach only the hosts of the `WebFetch(domain:...)` grants. The installer downloads come from `github.com` and `release-assets.githubusercontent.com`. The tooling install of `full-update` also reaches Packagist and the GitHub archive hosts. To run the smoke case:
 
 ```bash
-claude plugin eval .eddy/tooling/skills/update-consumer-eddy --scaffold --tag smoke --allow-tools Write Edit Bash "WebFetch(domain:github.com)" "WebFetch(domain:api.github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:codeload.github.com)" "WebFetch(domain:objects.githubusercontent.com)" "WebFetch(domain:repo.packagist.org)" --trust-plugin --model opus --judge-model sonnet
+claude plugin eval .eddy/tooling/skills/update-consumer-eddy --scaffold --tag smoke --allow-tools Write Edit Bash "WebFetch(domain:github.com)" "WebFetch(domain:api.github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:codeload.github.com)" "WebFetch(domain:objects.githubusercontent.com)" "WebFetch(domain:repo.packagist.org)" "WebFetch(domain:packagist.org)" --trust-plugin --model opus --judge-model sonnet
 ```
 
 Drop `--tag smoke` to run both cases. Keep 3 limits in mind:
