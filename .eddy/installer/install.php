@@ -1825,10 +1825,26 @@ function default_workflow_branches(): array {
   $current = current_git_branch();
 
   if ($current !== NULL && !workflow_branches_match($branches, $current)) {
-    array_unshift($branches, $current);
+    array_unshift($branches, workflow_glob_escape($current));
   }
 
   return $branches;
+}
+
+/**
+ * Escape a branch name for a branch filter of a workflow trigger.
+ *
+ * Git allows '+', '!' and '\' in a branch name, which GitHub reads as
+ * filter operators.
+ *
+ * @param string $branch
+ *   The branch name.
+ *
+ * @return string
+ *   The filter pattern that matches only the branch.
+ */
+function workflow_glob_escape(string $branch): string {
+  return (string) preg_replace('/[\\\\*?+\[\]!]/', '\\\\$0', $branch);
 }
 
 /**

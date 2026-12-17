@@ -1531,6 +1531,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'default branch outside the pattern' => ['main', ['main', '*.x']];
     yield 'major branch' => ['2.x', ['*.x']];
     yield 'branch below a directory' => ['release/2.x', ['release/2.x', '*.x']];
+    yield 'branch with filter operators' => ['release+next!', ['release\+next\!', '*.x']];
   }
 
   /**

@@ -16,6 +16,7 @@ use function command_wrapper_text;
 use function committed_workflow_branches;
 use function convert_string;
 use function core_version_requirement;
+use function current_git_branch;
 use function directory_entries;
 use function download_template;
 use function drupal_version_constraints;
@@ -38,7 +39,6 @@ use function machine_name_error;
 use function main;
 use function move_entries;
 use function next_steps;
-use function current_git_branch;
 use function origin_github_repository;
 use function parse_branch_list;
 use function parse_github_repository;
@@ -80,6 +80,8 @@ use function tool_default;
 use function tool_options;
 use function tool_specs;
 use function uncomment_line;
+use function workflow_branches_match;
+use function workflow_glob_escape;
 use function workflow_push_branches;
 use function write_json_file;
 
@@ -1824,6 +1826,22 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut . '/' . $directory);
 
     $this->assertSame($expected, current_git_branch());
+  }
+
+  #[DataProvider('dataProviderWorkflowGlobEscape')]
+  public function testWorkflowGlobEscape(string $branch, string $expected, string $other): void {
+    $pattern = workflow_glob_escape($branch);
+
+    $this->assertSame($expected, $pattern);
+    $this->assertTrue(workflow_branches_match([$pattern], $branch), 'The pattern matches the branch.');
+    $this->assertFalse(workflow_branches_match([$pattern], $other), 'The pattern matches only the branch.');
+  }
+
+  public static function dataProviderWorkflowGlobEscape(): \Iterator {
+    yield 'plain name' => ['main', 'main', 'mainline'];
+    yield 'repetition' => ['release+next', 'release\+next', 'releaseenext'];
+    yield 'leading negation' => ['!hotfix', '\!hotfix', 'hotfix'];
+    yield 'every operator' => ['a*b?c+d[e]f!g\h', 'a\*b\?c\+d\[e\]f\!g\\\\h', 'aXbcdefgh'];
   }
 
   public static function dataProviderCurrentGitBranch(): \Iterator {
