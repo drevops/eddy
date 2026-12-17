@@ -1,15 +1,12 @@
-@@ -5,10 +5,12 @@
+@@ -5,9 +5,11 @@
      tags:
        - '**'
      branches:
--      - 1.x
-+      - 2.x
-+      - 3.x
++      - 'main'
+       - '*.x'
    pull_request:
      branches:
--      - 1.x
-+      - 2.x
-+      - 3.x
++      - 'main'
+       - '*.x'
  
  permissions: {}
- 

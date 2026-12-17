@@ -8,7 +8,7 @@ A release starts from a version tag that a maintainer pushes from the default br
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
-| `Draft release notes` | `draft-release-notes.yml` | Every push to a branch in its `push` filter, which must include the default branch | Keeps a draft release with notes for the merged pull requests |
+| `Draft release notes` | `draft-release-notes.yml` | Every push to the default branch, which its `push` filter must include | Keeps a draft release with notes for the merged pull requests |
 | `Test` | `test.yml` | The pushed tag | Lints and tests the tagged commit |
 | `Deploy` | `deploy.yml` | `Test` passing on the tag | Waits for a reviewer of the `release` environment to approve it, and reads the deploy secrets from that environment. Then checks that the tag is a version on the default branch and pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
 

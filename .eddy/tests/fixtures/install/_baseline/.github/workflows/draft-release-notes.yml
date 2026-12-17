@@ -3,7 +3,7 @@ name: Draft release notes
 on:
   push:
     branches:
-      - 1.x
+      - '*.x'
 
 permissions: {}
 
@@ -17,6 +17,10 @@ concurrency:
 jobs:
   release-drafter:
     name: Draft release notes
+
+    # Release Drafter updates 1 draft from whichever branch pushes, so a push
+    # to another branch would replace the notes with that branch's changes.
+    if: github.ref_name == github.event.repository.default_branch
 
     permissions:
       contents: write # Create and update the draft release.

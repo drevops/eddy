@@ -5,10 +5,10 @@ on:
     tags:
       - '**'
     branches:
-      - 1.x
+      - '*.x'
   pull_request:
     branches:
-      - 1.x
+      - '*.x'
 
 permissions: {}
 
