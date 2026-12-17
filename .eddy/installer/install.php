@@ -16,8 +16,9 @@
  * - INSTALL_*: Set environment variables to pre-fill prompts
  *   (e.g. INSTALL_NAME, INSTALL_TYPE, INSTALL_DRUPAL_VERSION).
  * - INSTALL_BRANCHES: The branches the shipped workflows run on,
- *   comma-separated. Defaults to the 'push' branches of the committed
- *   '.github/workflows/test.yml', or '1.x'.
+ *   comma-separated, as names or patterns. Defaults to the 'push' branches of
+ *   the committed '.github/workflows/test.yml', or to '*.x' after the current
+ *   branch when '*.x' doesn't match it.
  * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
  *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
  *   repository that the current directory is the root of, or to the machine
@@ -763,9 +764,11 @@ Environment variables (to pre-fill prompts):
 Other environment variables:
   EDDY_GITHUB_TOKEN       GitHub token of the repository setup. Only this
                           variable is read, never GITHUB_TOKEN.
-  INSTALL_BRANCHES        Branches the workflows run on: comma-separated
-                          (e.g. 1.x,2.x). Defaults to the push branches of the
-                          committed .github/workflows/test.yml, or 1.x.
+  INSTALL_BRANCHES        Branches the workflows run on: comma-separated names
+                          or patterns (e.g. 1.x,2.x or main,*.x). Defaults to
+                          the push branches of the committed
+                          .github/workflows/test.yml, or to *.x after the
+                          current branch when *.x doesn't match it.
   INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to
                           https://api.github.com.
   INSTALL_GITHUB_URL      URL that git pushes a created repository to.
@@ -1787,17 +1790,18 @@ function remove_renovate_eddy_managers(): void {
  *
  * The template's workflows filter on 'main', the template's own branch. They
  * take the given branches instead. Without any, they take the 'push' branches
- * of the committed 'test.yml', or '1.x' when 'HEAD' holds no project copy of
- * it.
+ * of the committed 'test.yml', or the defaults of
+ * 'default_workflow_branches()' when 'HEAD' holds no project copy of it.
  *
  * @param array<int, string> $branches
- *   The branches, or an empty array to read them from the committed workflow.
+ *   The branches, unquoted, or an empty array to read them from the committed
+ *   workflow.
  *
  * @return array<int, string>
  *   The branches the workflows run on.
  */
 function process_workflow_branches(array $branches): array {
-  $branches = $branches ?: committed_workflow_branches('.github/workflows/test.yml') ?: ['1.x'];
+  $branches = $branches ?: committed_workflow_branches('.github/workflows/test.yml') ?: default_workflow_branches();
 
   set_workflow_branches('.github/workflows/test.yml', $branches);
   set_workflow_branches('.github/workflows/draft-release-notes.yml', $branches);
@@ -1807,21 +1811,43 @@ function process_workflow_branches(array $branches): array {
 }
 
 /**
+ * List the branches of the workflows of a new project.
+ *
+ * '*.x' matches every major branch, including one created after the install.
+ * A current branch that '*.x' doesn't match, such as 'main', goes first by
+ * name, so the first push of the project runs the workflows.
+ *
+ * @return non-empty-array<int, string>
+ *   The branches, unquoted.
+ */
+function default_workflow_branches(): array {
+  $branches = ['*.x'];
+  $current = current_git_branch();
+
+  if ($current !== NULL && !workflow_branches_match($branches, $current)) {
+    array_unshift($branches, $current);
+  }
+
+  return $branches;
+}
+
+/**
  * Parse a comma-separated list of workflow branches.
  *
- * Each branch is kept as written, quotes included.
+ * Each branch is unquoted as a YAML scalar, so '*.x' and *.x are the same
+ * branch.
  *
  * @param string $list
- *   The list, such as '1.x,2.x'.
+ *   The list, such as '1.x,2.x' or '*.x'.
  *
  * @return array<int, string>
- *   The branches, or an empty array when the list holds none.
+ *   The branches, unquoted, or an empty array when the list holds none.
  *
  * @throws \Exception
  *   When a branch holds whitespace or a control character.
  */
 function parse_branch_list(string $list): array {
-  $branches = array_values(array_filter(array_map(trim(...), explode(',', $list)), static fn(string $branch): bool => $branch !== ''));
+  $branches = array_values(array_filter(array_map(workflow_scalar(...), explode(',', $list)), static fn(string $branch): bool => $branch !== ''));
 
   foreach ($branches as $branch) {
     // Each branch is written as 1 line of a YAML sequence.
@@ -1842,8 +1868,8 @@ function parse_branch_list(string $list): array {
  *   The workflow path, relative to the current directory.
  *
  * @return array<int, string>
- *   The branches, or an empty array when the current directory has no commit
- *   that holds a project copy of the workflow.
+ *   The branches, unquoted, or an empty array when the current directory has
+ *   no commit that holds a project copy of the workflow.
  */
 function committed_workflow_branches(string $file): array {
   $output = [];
@@ -1862,7 +1888,7 @@ function committed_workflow_branches(string $file): array {
     return [];
   }
 
-  return workflow_push_branches($content);
+  return array_values(array_filter(array_map(workflow_scalar(...), workflow_push_branches($content)), static fn(string $branch): bool => $branch !== ''));
 }
 
 /**
@@ -1947,10 +1973,13 @@ function workflow_event_branches(string $content, string $event, string $filter 
 /**
  * Replace the 'main' branch filters of a workflow.
  *
+ * Each branch is written single-quoted, because an unquoted pattern such as
+ * '*.x' starts a YAML alias.
+ *
  * @param string $file
  *   The workflow path.
  * @param non-empty-array<int, string> $branches
- *   The branches to filter on instead.
+ *   The branches to filter on instead, unquoted.
  */
 function set_workflow_branches(string $file, array $branches): void {
   if (!file_exists($file)) {
@@ -1968,7 +1997,7 @@ function set_workflow_branches(string $file, array $branches): void {
   // Each replacement line keeps the indentation and the line ending of the
   // line it replaces.
   $content = preg_replace_callback('/^( +)- main(\r?)$/m', static function (array $matches) use ($branches): string {
-    $lines = array_map(static fn(string $branch): string => $matches[1] . '- ' . $branch . $matches[2], $branches);
+    $lines = array_map(static fn(string $branch): string => $matches[1] . "- '" . str_replace("'", "''", $branch) . "'" . $matches[2], $branches);
 
     return implode("\n", $lines);
   }, $content) ?? $content;
@@ -2033,19 +2062,53 @@ function github_repository_from_url(string $url): ?string {
  *   the root of a git repository with an 'origin' remote on GitHub.
  */
 function origin_github_repository(): ?string {
+  if (!git_root_is_cwd()) {
+    return NULL;
+  }
+
+  $output = [];
+  $exit_code = 0;
+  exec('git remote get-url origin 2>' . null_device(), $output, $exit_code);
+
+  return $exit_code === 0 ? github_repository_from_url($output[0] ?? '') : NULL;
+}
+
+/**
+ * Read the current branch of the git repository.
+ *
+ * Only a repository whose root is the current directory counts, as in
+ * 'origin_github_repository()'.
+ *
+ * @return string|null
+ *   The branch, or NULL when the current directory is not the root of a git
+ *   repository or its 'HEAD' is detached.
+ */
+function current_git_branch(): ?string {
+  if (!git_root_is_cwd()) {
+    return NULL;
+  }
+
+  $output = [];
+  $exit_code = 0;
+  exec('git symbolic-ref --quiet --short HEAD 2>' . null_device(), $output, $exit_code);
+  $branch = trim($output[0] ?? '');
+
+  return $exit_code === 0 && $branch !== '' ? $branch : NULL;
+}
+
+/**
+ * Check whether the current directory is the root of a git repository.
+ *
+ * @return bool
+ *   Whether it is.
+ */
+function git_root_is_cwd(): bool {
   $output = [];
   $exit_code = 0;
   exec('git rev-parse --show-toplevel 2>' . null_device(), $output, $exit_code);
   $root = $output[0] ?? '';
 
-  if ($exit_code !== 0 || $root === '' || realpath($root) !== realpath((string) getcwd())) {
-    return NULL;
-  }
-
-  $output = [];
-  exec('git remote get-url origin 2>' . null_device(), $output, $exit_code);
-
-  return $exit_code === 0 ? github_repository_from_url($output[0] ?? '') : NULL;
+  return $exit_code === 0 && $root !== '' && realpath($root) === realpath((string) getcwd());
 }
 
 /**
@@ -2805,7 +2868,9 @@ function github_committed(bool $committed = FALSE): bool {
  *
  * In a git repository, it is the current branch. Otherwise it is the first
  * 'push' branch of the test workflow that is a branch name rather than a
- * pattern, because the workflows run on those branches only.
+ * pattern, because the workflows run on those branches only. A filter of
+ * patterns that match '1.x', such as '*.x', names the first release branch
+ * of a Drupal.org project.
  *
  * @return string
  *   The branch.
@@ -2827,7 +2892,7 @@ function github_initial_branch(): string {
     }
   }
 
-  return 'main';
+  return $branches !== [] && workflow_branches_match($branches, '1.x') ? '1.x' : 'main';
 }
 
 /**

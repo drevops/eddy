@@ -166,7 +166,11 @@ The scaffold builds from `main`, so the branch filters of `.github/workflows/tes
 
 - When `INSTALL_BRANCHES` lists any branches, the project gets those. `install.php` reads the variable directly rather than through a prompt, so an unattended run without it never waits for input.
 - Otherwise, when `HEAD` holds a project copy of `test.yml`, as it does when `install.php` runs again in the root of an existing project, the project keeps that copy's `push` branches.
-- Otherwise the project gets `1.x`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
+- Otherwise the project gets `*.x` from `default_workflow_branches()`, so a major branch created after the install runs the workflows too. In the root of a git repository, the current branch goes first by name when `*.x` doesn't match it, such as `main`. A committed copy that still holds `#;` markers is the template's own, such as in a repository created with **Use this template**, so it doesn't count.
+
+`parse_branch_list()` and `committed_workflow_branches()` unquote each branch with `workflow_scalar()`, and `set_workflow_branches()` writes each one single-quoted, because an unquoted `*` starts a YAML alias. So `INSTALL_BRANCHES` takes `*.x` and `'*.x'` alike, and an update keeps a quoted pattern as it is.
+
+`draft-release-notes.yml` runs its job on the default branch only, whatever its filter matches: Release Drafter updates 1 draft from whichever branch pushes.
 
 The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`, so it reads the `push` branches of the project's `test.yml` itself and passes them as `INSTALL_BRANCHES` to the installer. A branch filter that a release adds to those 3 files then names the project's branches.
 

@@ -284,7 +284,7 @@ final class InstallMainTest extends UnitTestCase {
     $this->assertStringContainsString('Set to 2.x and 3.x', $output);
 
     $workflow = File::read(self::$sut . '/.github/workflows/test.yml');
-    $this->assertStringContainsString("    branches:\n      - 2.x\n      - 3.x\n", $workflow);
+    $this->assertStringContainsString("    branches:\n      - '2.x'\n      - '3.x'\n", $workflow);
     $this->assertStringNotContainsString('- main', $workflow);
     $this->assertStringContainsString('https://codecov.io/gh/acme/widgets/graph/badge.svg', File::read(self::$sut . '/README.md'));
   }

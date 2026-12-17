@@ -1284,6 +1284,9 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'quoted branch' => ["on:\n  push:\n    branches:\n      - '2.x'\n", '2.x'];
     yield 'pattern before a branch' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n      - develop\n", 'develop'];
     yield 'patterns only' => ["on:\n  push:\n    branches:\n      - 'releases/**'\n", 'main'];
+    yield 'major branch pattern only' => ["on:\n  push:\n    branches:\n      - '*.x'\n", '1.x'];
+    yield 'major branch pattern after 1.x' => ["on:\n  push:\n    branches:\n      - '*.x'\n      - '!1.x'\n", 'main'];
+    yield 'push without a branch filter' => ["on:\n  push:\n    tags:\n      - '*'\n", 'main'];
     yield 'repetition before a branch' => ["on:\n  push:\n    branches:\n      - 'release-1+.x'\n      - main\n", 'main'];
   }
 

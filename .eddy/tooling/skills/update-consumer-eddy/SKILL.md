@@ -83,6 +83,8 @@ Always set:
 - `INSTALL_GITHUB_REPOSITORY`: `owner/name` from `git remote get-url origin` when it's a github.com URL, else from the github.com URLs of the README badges
 - `INSTALL_BRANCHES`: the entries under `on.push.branches` of `.github/workflows/test.yml`, comma-separated, as written
 
+Then list the remote's branches with `git ls-remote --heads origin`. A branch that ends in `.x`, such as `3.x`, runs no lint or tests on its pull requests and never deploys when no `INSTALL_BRANCHES` entry matches it. In those entries, `*` matches any characters but `/`. Tell the user which branches CI skips, and add `'*.x'` to `INSTALL_BRANCHES` when they agree.
+
 ## 4. Render and copy over the project
 
 Run the installer in the scratch directory with every variable from step 3. Build the command from the answers - this is its shape, not a command to copy:

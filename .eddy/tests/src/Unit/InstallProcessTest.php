@@ -1463,7 +1463,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   /**
    * The shipped workflows take the given branches, or a project's committed
-   * branches, or '1.x'.
+   * branches, or '*.x', each written single-quoted.
    *
    * @param array<int, string> $branches
    * @param array<int, string> $expected
@@ -1474,10 +1474,11 @@ final class InstallProcessTest extends UnitTestCase {
 
     if ($committed !== NULL) {
       // A scaffold update leaves the template's copy in the working tree and
-      // the project's copy in 'HEAD'.
+      // the project's copy in 'HEAD'. '*.x' matches the current branch, so
+      // the defaults name no branch.
       $template = File::read($workflow);
       File::dump($workflow, $committed);
-      self::gitInit(self::$sut);
+      self::gitInit(self::$sut, ['--initial-branch=1.x']);
       self::gitRun(self::$sut, ['add', '.github/workflows/test.yml']);
       self::gitRun(self::$sut, ['commit', '--message', 'Project workflow']);
       File::dump($workflow, $template);
@@ -1488,17 +1489,48 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expected, self::triggerBranches($workflow, 'push'), 'test.yml push branches mismatch.');
     $this->assertSame($expected, self::triggerBranches($workflow, 'pull_request'), 'test.yml pull_request branches mismatch.');
     $this->assertSame($expected, self::triggerBranches(self::$sut . '/.github/workflows/draft-release-notes.yml', 'push'), 'draft-release-notes.yml push branches mismatch.');
+
+    $content = File::read($workflow);
+
+    foreach ($expected as $branch) {
+      $this->assertStringContainsString("      - '" . str_replace("'", "''", $branch) . "'\n", $content, 'test.yml writes each branch single-quoted.');
+    }
   }
 
   public static function dataProviderProcessSetsWorkflowBranches(): \Iterator {
     $project = "on:\n  push:\n    branches:\n      - 2.x\n";
 
-    yield 'new project' => [[], NULL, ['1.x']];
+    yield 'new project' => [[], NULL, ['*.x']];
     yield 'project branch' => [[], $project, ['2.x']];
     yield 'project branches' => [[], "on:\n  push:\n    branches:\n      - 1.x\n      - 2.x\n", ['1.x', '2.x']];
-    yield 'project without a push branch filter' => [[], "on: [push, pull_request]\n", ['1.x']];
+    yield 'project pattern' => [[], "on:\n  push:\n    branches:\n      - main\n      - '*.x'\n", ['main', '*.x']];
+    yield 'project double-quoted pattern' => [[], "on:\n  push:\n    branches: [\"*.x\"]\n", ['*.x']];
+    yield 'project without a push branch filter' => [[], "on: [push, pull_request]\n", ['*.x']];
     yield 'given branches on a new project' => [['2.x', '3.x'], NULL, ['2.x', '3.x']];
+    yield 'given pattern on a new project' => [['main', '*.x'], NULL, ['main', '*.x']];
+    yield 'given branch with a quote' => [["it's"], NULL, ["it's"]];
     yield 'given branches over the committed ones' => [['3.x'], $project, ['3.x']];
+  }
+
+  /**
+   * A new project lists the current branch by name when '*.x' misses it.
+   *
+   * @param array<int, string> $expected
+   */
+  #[DataProvider('dataProviderProcessListsCurrentBranch')]
+  public function testProcessListsCurrentBranch(string $branch, array $expected): void {
+    self::gitInit(self::$sut, ['--initial-branch=' . $branch]);
+
+    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE);
+
+    $this->assertSame($expected, self::triggerBranches(self::$sut . '/.github/workflows/test.yml', 'push'), 'test.yml push branches mismatch.');
+    $this->assertSame($expected, self::triggerBranches(self::$sut . '/.github/workflows/test.yml', 'pull_request'), 'test.yml pull_request branches mismatch.');
+  }
+
+  public static function dataProviderProcessListsCurrentBranch(): \Iterator {
+    yield 'default branch outside the pattern' => ['main', ['main', '*.x']];
+    yield 'major branch' => ['2.x', ['*.x']];
+    yield 'branch below a directory' => ['release/2.x', ['release/2.x', '*.x']];
   }
 
   /**

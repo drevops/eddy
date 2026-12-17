@@ -38,6 +38,7 @@ use function machine_name_error;
 use function main;
 use function move_entries;
 use function next_steps;
+use function current_git_branch;
 use function origin_github_repository;
 use function parse_branch_list;
 use function parse_github_repository;
@@ -1420,25 +1421,31 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'every trigger' => [
       "on:\n  push:\n    branches:\n      - main\n  pull_request:\n    branches:\n      - main\n",
       ['1.x'],
-      "on:\n  push:\n    branches:\n      - 1.x\n  pull_request:\n    branches:\n      - 1.x\n",
+      "on:\n  push:\n    branches:\n      - '1.x'\n  pull_request:\n    branches:\n      - '1.x'\n",
     ];
 
     yield 'several branches' => [
       "on:\n  push:\n    branches:\n      - main\n",
-      ['1.x', "'2.x'"],
-      "on:\n  push:\n    branches:\n      - 1.x\n      - '2.x'\n",
+      ['main', '*.x'],
+      "on:\n  push:\n    branches:\n      - 'main'\n      - '*.x'\n",
+    ];
+
+    yield 'single quote in a branch' => [
+      "on:\n  push:\n    branches:\n      - main\n",
+      ["it's"],
+      "on:\n  push:\n    branches:\n      - 'it''s'\n",
     ];
 
     yield 'other items' => [
       "on:\n  push:\n    branches:\n      - main\n      - mainline\n    tags:\n      - main-*\n",
       ['1.x'],
-      "on:\n  push:\n    branches:\n      - 1.x\n      - mainline\n    tags:\n      - main-*\n",
+      "on:\n  push:\n    branches:\n      - '1.x'\n      - mainline\n    tags:\n      - main-*\n",
     ];
 
     yield 'windows line endings' => [
       "on:\r\n  push:\r\n    branches:\r\n      - main\r\n",
       ['1.x', '2.x'],
-      "on:\r\n  push:\r\n    branches:\r\n      - 1.x\r\n      - 2.x\r\n",
+      "on:\r\n  push:\r\n    branches:\r\n      - '1.x'\r\n      - '2.x'\r\n",
     ];
   }
 
@@ -1475,6 +1482,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'no committed workflow' => [[], '', []];
     yield 'committed template copy' => [['.github/workflows/test.yml' => $template], '', []];
     yield 'committed project copy' => [['.github/workflows/test.yml' => $project], '', ['2.x']];
+    yield 'committed quoted pattern' => [['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 'main'\n      - '*.x'\n      - \"3.x\"\n"], '', ['main', '*.x', '3.x']];
 
     yield 'project in a subdirectory of the repository' => [
       ['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 3.x\n", 'extension/.github/workflows/test.yml' => $project],
@@ -1498,8 +1506,12 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'spaces around branches' => [' 1.x , 2.x ', ['1.x', '2.x']];
     yield 'empty items' => [',1.x,,2.x,', ['1.x', '2.x']];
     yield 'only separators' => [' , ', []];
-    yield 'quotes kept' => ["'2.x',\"3.x\"", ["'2.x'", '"3.x"']];
+    yield 'quotes removed' => ["'2.x',\"3.x\"", ['2.x', '3.x']];
+    yield 'escaped single quote' => ["'it''s'", ["it's"]];
+    yield 'empty quoted branch' => ["'',1.x", ['1.x']];
     yield 'pattern' => ['releases/**', ['releases/**']];
+    yield 'major pattern' => ['main,*.x', ['main', '*.x']];
+    yield 'quoted major pattern' => ["main,'*.x'", ['main', '*.x']];
   }
 
   #[DataProvider('dataProviderParseBranchListInvalid')]
@@ -1797,6 +1809,32 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'origin elsewhere' => [[$init, $origin('git@git.drupal.org:project/eddy.git')], '', NULL];
     yield 'other remote only' => [[$init, ['remote', 'add', 'upstream', 'git@github.com:drevops/eddy.git']], '', NULL];
     yield 'directory inside the repository' => [[$init, $origin('git@github.com:drevops/eddy.git')], 'extension', NULL];
+  }
+
+  /**
+   * @param array<int, array<int, string>> $commands
+   */
+  #[DataProvider('dataProviderCurrentGitBranch')]
+  public function testCurrentGitBranch(array $commands, string $directory, ?string $expected): void {
+    foreach ($commands as $command) {
+      self::gitRun(self::$sut, $command);
+    }
+
+    File::mkdir(self::$sut . '/' . $directory, 0755);
+    chdir(self::$sut . '/' . $directory);
+
+    $this->assertSame($expected, current_git_branch());
+  }
+
+  public static function dataProviderCurrentGitBranch(): \Iterator {
+    $init = ['init', '--initial-branch=main'];
+    $commit = ['-c', 'user.name=Test User', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '--message', 'Initial commit'];
+
+    yield 'no repository' => [[], '', NULL];
+    yield 'branch without commits' => [[$init], '', 'main'];
+    yield 'branch with commits' => [[$init, $commit, ['switch', '--create', '2.x']], '', '2.x'];
+    yield 'detached head' => [[$init, $commit, ['switch', '--detach']], '', NULL];
+    yield 'directory inside the repository' => [[$init], 'extension', NULL];
   }
 
   /**

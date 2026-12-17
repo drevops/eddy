@@ -240,11 +240,11 @@ The installer rewrites the template in its directory. It makes these changes:
 - Uncomments the `export-ignore` lines of `.gitattributes`. The release archives that Drupal.org packages then leave out the development files, such as `.github`, `scripts` and `tests`.
 - Sets the branches that the workflows run on, from the first of these that applies:
 
-  1. The branches in `INSTALL_BRANCHES`, such as `1.x,2.x`
+  1. The branches in `INSTALL_BRANCHES`, such as `1.x,2.x` or `main,*.x`
   2. The `push` branches of the `.github/workflows/test.yml` that your project commits, when you run the installer on a copy of Eddy in the root of an existing project
-  3. `1.x`
+  3. `'*.x'`, which matches every major branch, including one you create later. In the root of a git repository, the current branch comes first by name when `'*.x'` doesn't match it, such as `main`
 
-  In a repository created with **Use this template**, the installer skips item 2, because the committed `test.yml` is the template's own. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
+  The installer writes each branch in single quotes. In a repository created with **Use this template**, the installer skips item 2, because the committed `test.yml` is the template's own. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
 
 The README badges name your GitHub repository. When you [configure the GitHub repository](#configure-the-github-repository), they name the repository you answer. Otherwise, set `INSTALL_GITHUB_REPOSITORY` to its planned name when you run the installer, such as `INSTALL_GITHUB_REPOSITORY=owner/my_extension php install.php`. You can also correct the badges in `README.md` before your first commit.
 
@@ -290,7 +290,7 @@ To create a repository, give the token access to **All repositories** of its own
 
 Without a terminal, set the answers as `INSTALL_GITHUB`, `INSTALL_GITHUB_REPOSITORY`, `INSTALL_GITHUB_CREATE`, `INSTALL_GITHUB_VISIBILITY`, `INSTALL_GITHUB_SETTINGS` and `INSTALL_GITHUB_LABELS_PRUNE`. `php install.php --help` lists their values.
 
-A created repository gets 1 commit with your whole project. Its message names the Eddy release, such as `Updated scaffold to 5.3.0.`, as step 7 of the [overview](#overview) asks. Its branch is the first of the [workflow branches](#what-the-installer-changes), such as `1.x`, so CI runs on the first push. In a directory that already has commits, the installer pushes them as they are and leaves uncommitted changes out. A repository that exists but holds no commits gets the same push, so you can create it on GitHub first.
+A created repository gets 1 commit with your whole project. Its message names the Eddy release, such as `Updated scaffold to 5.3.0.`, as step 7 of the [overview](#overview) asks. Its branch is the first of the [workflow branches](#what-the-installer-changes) that names a branch, or `1.x` when they hold only `'*.x'`, so CI runs on the first push. In a directory that already has commits, the installer pushes them as they are and leaves uncommitted changes out. A repository that exists but holds no commits gets the same push, so you can create it on GitHub first.
 
 When the repository already has an `origin` remote, the installer stops if your answer names another repository. It never changes the remote.
 

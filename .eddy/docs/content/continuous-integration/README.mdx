@@ -17,7 +17,7 @@ Your extension gets `Test` and `Deploy`, plus a workflow for each of these insta
 |--------------------------------------------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
 | `Test` (`test.yml`)                        | Pushes to your branches and tags, and pull requests that target your branches | Tests the extension on the PHP and Drupal versions of the [version matrix](#the-version-matrix), and lints it once per Drupal major. |
 | `Deploy` (`deploy.yml`)                    | A successful `Test` run of a push                          | Mirrors the code to Drupal.org or another git remote. See [Deployment](../deployment/README.mdx).              |
-| `Draft release notes` (`draft-release-notes.yml`) | Pushes to your branches                             | Keeps a draft GitHub release up to date with the pull requests merged since the last published release.        |
+| `Draft release notes` (`draft-release-notes.yml`) | Pushes to your default branch                       | Keeps a draft GitHub release up to date with the pull requests merged since the last published release.        |
 | `Assign author` (`assign-author.yml`) | Opened, reopened and updated pull requests from a branch of your repository | Assigns each pull request without an assignee to its author. A pull request from a fork gets a read-only token, so assign it by hand. |
 | `Audit` (`audit.yml`)                      | Pushes to your branches, pull requests that target them, a weekly schedule and branch protection changes | Uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning. See [Audit](audit.mdx). |
 
@@ -25,12 +25,12 @@ Every workflow grants its token no access at the top and gives each job only the
 
 The Pull request template tool adds `.github/PULL_REQUEST_TEMPLATE.md`, which GitHub copies into the description of each new pull request.
 
-To build another branch, such as `2.x`, add it to these branch filters:
+A new project's filters hold `'*.x'`, which matches every major branch, such as a `3.x` you create later. To build a branch that `'*.x'` doesn't match, such as `develop`, add it to these branch filters:
 
 - The `push` branches of `test.yml`, `draft-release-notes.yml` and `audit.yml`
 - The `pull_request` branches of `test.yml` and `audit.yml`
 
-The installer sets these filters from its `INSTALL_BRANCHES` environment variable, such as `1.x,2.x`. Without the variable, it keeps the `push` branches of your committed `test.yml`, or sets them to `1.x`. See [What the installer changes](../installation.mdx#what-the-installer-changes) for the full rule.
+Quote each pattern, as in `- '*.x'`, because YAML reads an unquoted `*` as an alias. The installer sets these filters from its `INSTALL_BRANCHES` environment variable, such as `1.x,2.x` or `main,*.x`. See [What the installer changes](../installation.mdx#what-the-installer-changes) for the default.
 
 ## What each job runs
 
