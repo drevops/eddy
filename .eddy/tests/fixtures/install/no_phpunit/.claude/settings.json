@@ -1,0 +1,15 @@
+@@ -15,13 +15,7 @@
+             "Bash(ahoy lint-sdc)",
+             "Bash(ahoy phpstan-baseline)",
+             "Bash(ahoy test)",
+-            "Bash(ahoy test-unit)",
+-            "Bash(ahoy test-kernel)",
+-            "Bash(ahoy test-functional)",
+-            "Bash(ahoy test-functional-javascript)",
+-            "Bash(ahoy test-javascript)",
+-            "Bash(ahoy browser-start)",
+-            "Bash(ahoy browser-stop)"
++            "Bash(ahoy test-javascript)"
+         ],
+         "deny": []
+     }

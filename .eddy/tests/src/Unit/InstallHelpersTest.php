@@ -49,6 +49,7 @@ use function process_drupal_version_text;
 use function process_extension_type_text;
 use function quality_tools_note;
 use function read_json_file;
+use function remove_claude_settings_commands;
 use function remove_dir;
 use function remove_installer;
 use function remove_drupal_versions;
@@ -76,6 +77,7 @@ use function template_archive_url;
 use function template_version;
 use function tool_default;
 use function tool_options;
+use function tool_specs;
 use function uncomment_line;
 use function workflow_push_branches;
 use function write_json_file;
@@ -2664,6 +2666,83 @@ final class InstallHelpersTest extends UnitTestCase {
   public static function dataProviderRemoveTools(): \Iterator {
     yield 'unknown tool' => [['unknown'], "start\n#;< DEV_PHPCS\nphpcs\n#;> DEV_PHPCS\nend\n"];
     yield 'unknown and known tools' => [['unknown', 'phpcs'], "start\nend\n"];
+  }
+
+  /**
+   * @param array<int, mixed> $allow
+   * @param array<string> $commands
+   * @param array<int, mixed> $expected
+   */
+  #[DataProvider('dataProviderRemoveClaudeSettingsCommands')]
+  public function testRemoveClaudeSettingsCommands(array $allow, array $commands, array $expected): void {
+    chdir(self::$sut);
+    File::dump('.claude/settings.json', (string) json_encode(['permissions' => ['allow' => $allow, 'deny' => []]]));
+
+    remove_claude_settings_commands($commands);
+
+    $this->assertSame(['permissions' => ['allow' => $expected, 'deny' => []]], json_decode(File::read('.claude/settings.json'), TRUE));
+  }
+
+  public static function dataProviderRemoveClaudeSettingsCommands(): \Iterator {
+    $allow = ['Bash(ahoy lint)', 'Bash(ahoy lint-sdc)', 'Bash(make lint-sdc)', 'Bash(make lint-sdc:*)', 'Bash(ahoy lint-sdc --verbose)', 'Bash(make lint-sdc-extra)', 'Bash(make:*)', 'Bash(git lint-sdc)', 'Read(lint-sdc)'];
+
+    yield 'no command' => [$allow, [], $allow];
+    yield 'command of both wrappers' => [$allow, ['lint-sdc'], ['Bash(ahoy lint)', 'Bash(make lint-sdc-extra)', 'Bash(make:*)', 'Bash(git lint-sdc)', 'Read(lint-sdc)']];
+    yield 'several commands' => [['Bash(ahoy test)', 'Bash(ahoy test-unit)', 'Bash(make test-kernel)', 'Bash(make test-functional)'], ['test-unit', 'test-kernel'], ['Bash(ahoy test)', 'Bash(make test-functional)']];
+    yield 'unknown command' => [$allow, ['unknown'], $allow];
+    yield 'non-string permission' => [[42, 'Bash(ahoy lint-sdc)'], ['lint-sdc'], [42]];
+  }
+
+  public function testRemoveClaudeSettingsCommandsSkipsMissingFile(): void {
+    chdir(self::$sut);
+
+    remove_claude_settings_commands(['lint-sdc']);
+
+    $this->assertFileDoesNotExist(self::$sut . '/.claude/settings.json');
+  }
+
+  /**
+   * The 'commands' of each tool in 'tool_specs()' are the commands that its
+   * blocks define in the template wrappers, so a removed tool takes the
+   * permissions of exactly those commands.
+   */
+  public function testToolSpecsCommandsMatchWrapperBlocks(): void {
+    $ahoy = File::read(self::rootDir() . '/.ahoy.yml');
+    $makefile = File::read(self::rootDir() . '/Makefile');
+
+    foreach (tool_specs() as $tool => $spec) {
+      $expected = $spec['commands'] ?? [];
+      sort($expected);
+
+      $ahoy_block = self::tokenBlocks($ahoy, $spec['token']);
+      preg_match_all('/^  ([a-z][\w-]*):\s*$/m', $ahoy_block, $names);
+      preg_match_all('/^    aliases: \[(.+)\]$/m', $ahoy_block, $aliases);
+      $ahoy_commands = [...$names[1], ...array_merge(...array_map(static fn(string $list): array => explode(', ', $list), $aliases[1]))];
+      sort($ahoy_commands);
+      $this->assertSame($expected, $ahoy_commands, sprintf('The commands of "%s" in tool_specs() differ from its blocks in .ahoy.yml.', $tool));
+
+      preg_match_all('/^TARGETS \+= (.+)$/m', self::tokenBlocks($makefile, $spec['token']), $targets);
+      $make_commands = array_merge(...array_map(static fn(string $list): array => explode(' ', $list), $targets[1]));
+      sort($make_commands);
+      $this->assertSame($expected, $make_commands, sprintf('The commands of "%s" in tool_specs() differ from its TARGETS in the Makefile.', $tool));
+    }
+  }
+
+  /**
+   * Join the content of every block of a token.
+   *
+   * @param string $content
+   *   The file content.
+   * @param string $token
+   *   The token, such as 'DEV_SDC'.
+   *
+   * @return string
+   *   The lines inside the blocks, without the marker lines.
+   */
+  protected static function tokenBlocks(string $content, string $token): string {
+    preg_match_all('/^[^\n]*#;< ' . preg_quote($token, '/') . '\n(.*?)^[^\n]*#;> ' . preg_quote($token, '/') . '$/ms', $content, $matches);
+
+    return implode('', $matches[1]);
   }
 
   /**

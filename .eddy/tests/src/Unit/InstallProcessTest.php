@@ -549,6 +549,60 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
+   * Every wrapper permission in '.claude/settings.json' names a command that
+   * the generated '.ahoy.yml' or 'Makefile' defines.
+   *
+   * @param array<string> $tools_remove
+   * @param array<string> $expected_removed
+   */
+  #[DataProvider('dataProviderProcessRemovesToolClaudeRules')]
+  public function testProcessRemovesToolClaudeRules(array $tools_remove, array $expected_removed): void {
+    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE);
+
+    $ahoy = Yaml::parse(File::read(self::$sut . '/.ahoy.yml'));
+    $this->assertIsArray($ahoy);
+    $this->assertIsArray($ahoy['commands'] ?? NULL);
+    $ahoy_commands = array_keys($ahoy['commands']);
+
+    foreach ($ahoy['commands'] as $command) {
+      $ahoy_commands = [...$ahoy_commands, ...(is_array($command) && is_array($command['aliases'] ?? NULL) ? $command['aliases'] : [])];
+    }
+
+    preg_match_all('/^([a-z][\w-]*):/m', File::read(self::$sut . '/Makefile'), $targets);
+    $make_commands = $targets[1];
+
+    $decoded = json_decode(File::read(self::$sut . '/.claude/settings.json'), TRUE);
+    $this->assertIsArray($decoded);
+    $this->assertIsArray($decoded['permissions'] ?? NULL);
+    $this->assertIsArray($decoded['permissions']['allow'] ?? NULL);
+    $allow = $decoded['permissions']['allow'];
+
+    foreach ($allow as $permission) {
+      $this->assertIsString($permission);
+      if (preg_match('/^Bash\((ahoy|make) ([a-z][\w-]*)\)$/', $permission, $matches) !== 1) {
+        $this->fail(sprintf('%s is not a wrapper command permission.', $permission));
+      }
+
+      $defined = $matches[1] === 'ahoy' ? $ahoy_commands : $make_commands;
+      $this->assertContains($matches[2], $defined, sprintf('%s allows a command that the generated wrapper does not define.', $permission));
+    }
+
+    $expected = array_values(array_filter(self::claudeAllow(['ahoy', 'make']), static fn(string $permission): bool => !in_array(substr(strstr($permission, ' ') ?: '', 1, -1), $expected_removed, TRUE)));
+    $this->assertSame($expected, $allow);
+  }
+
+  public static function dataProviderProcessRemovesToolClaudeRules(): \Iterator {
+    yield 'no tool' => [[], []];
+    yield 'tool without commands' => [['phpcs', 'cspell'], []];
+    yield 'sdc_devel' => [['sdc_devel'], ['lint-sdc']];
+    yield 'phpstan' => [['phpstan'], ['phpstan-baseline']];
+    yield 'phpunit' => [['phpunit'], ['test-unit', 'test-kernel', 'test-functional', 'test-functional-javascript', 'browser-start', 'browser-stop']];
+    yield 'functional_javascript' => [['functional_javascript'], ['test-functional-javascript', 'browser-start', 'browser-stop']];
+    yield 'jest' => [['jest'], ['test-javascript']];
+    yield 'every tool with commands' => [['sdc_devel', 'phpstan', 'phpunit', 'jest'], ['lint-sdc', 'phpstan-baseline', 'test-unit', 'test-kernel', 'test-functional', 'test-functional-javascript', 'browser-start', 'browser-stop', 'test-javascript']];
+  }
+
+  /**
    * The 'info' lines in 'AGENTS.md' name the WebDriver port only with
    * FunctionalJavascript.
    *

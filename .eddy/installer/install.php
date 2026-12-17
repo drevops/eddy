@@ -1538,6 +1538,48 @@ function join_list(array $items, string $conjunction = 'and'): string {
  *   The selected command wrappers ('ahoy', 'makefile', or both).
  */
 function trim_claude_settings_permissions(array $command_wrapper): void {
+  filter_claude_settings_permissions(static function (mixed $permission) use ($command_wrapper): bool {
+    // A settings file of an earlier install allows each wrapper as a whole,
+    // such as 'Bash(make:*)'.
+    $wrapper = match (TRUE) {
+      is_string($permission) && preg_match('/^Bash\(ahoy[ :]/', $permission) === 1 => 'ahoy',
+      is_string($permission) && preg_match('/^Bash\(make[ :]/', $permission) === 1 => 'makefile',
+      default => NULL,
+    };
+
+    return $wrapper === NULL || in_array($wrapper, $command_wrapper, TRUE);
+  });
+}
+
+/**
+ * Remove the Claude permissions for wrapper commands that no longer exist.
+ *
+ * @param array<string> $commands
+ *   The names of the removed 'ahoy' and 'make' commands, such as 'lint-sdc'.
+ */
+function remove_claude_settings_commands(array $commands): void {
+  if ($commands === []) {
+    return;
+  }
+
+  filter_claude_settings_permissions(static function (mixed $permission) use ($commands): bool {
+    // Matches 'Bash(ahoy lint-sdc)' and a prefix rule such as
+    // 'Bash(make lint-sdc:*)'.
+    if (!is_string($permission) || preg_match('/^Bash\((?:ahoy|make) ([^\s:)]+)/', $permission, $matches) !== 1) {
+      return TRUE;
+    }
+
+    return !in_array($matches[1], $commands, TRUE);
+  });
+}
+
+/**
+ * Keep the Claude permissions that a filter accepts.
+ *
+ * @param \Closure(mixed): bool $keep
+ *   Returns whether to keep a permission of the 'allow' list.
+ */
+function filter_claude_settings_permissions(\Closure $keep): void {
   $file = '.claude/settings.json';
 
   if (!file_exists($file)) {
@@ -1558,20 +1600,7 @@ function trim_claude_settings_permissions(array $command_wrapper): void {
     throw new \RuntimeException('Invalid .claude/settings.json structure.');
   }
 
-  $config['permissions']['allow'] = array_values(array_filter(
-    $config['permissions']['allow'],
-    static function ($permission) use ($command_wrapper): bool {
-      // A settings file of an earlier install allows each wrapper as a whole,
-      // such as 'Bash(make:*)'.
-      $wrapper = match (TRUE) {
-        is_string($permission) && preg_match('/^Bash\(ahoy[ :]/', $permission) === 1 => 'ahoy',
-        is_string($permission) && preg_match('/^Bash\(make[ :]/', $permission) === 1 => 'makefile',
-        default => NULL,
-      };
-
-      return $wrapper === NULL || in_array($wrapper, $command_wrapper, TRUE);
-    },
-  ));
+  $config['permissions']['allow'] = array_values(array_filter($config['permissions']['allow'], $keep));
 
   $encoded = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
@@ -4147,8 +4176,9 @@ function workflow_job_name(string $template, array $matrix): ?string {
  * every project file. Markers for kept tools are stripped later by
  * 'remove_special_comments()'.
  *
- * It also removes the tool's files and directories listed in 'tool_specs()'.
- * The text in the tool's 'replacements' is rewritten.
+ * It also removes the tool's files and directories listed in 'tool_specs()',
+ * and the Claude permissions for its commands. The text in the tool's
+ * 'replacements' is rewritten.
  *
  * The 'AGENTS.md' note on the quality tools that run in the build names only
  * the languages of the PHP and JavaScript linters that stay.
@@ -4161,6 +4191,7 @@ function workflow_job_name(string $template, array $matrix): ?string {
 function remove_tools(array $tools_remove): void {
   $tools_remove = add_dependent_tools($tools_remove);
   $specs = tool_specs();
+  $commands = [];
 
   foreach ($tools_remove as $tool) {
     if (!isset($specs[$tool])) {
@@ -4170,6 +4201,8 @@ function remove_tools(array $tools_remove): void {
     $spec = $specs[$tool];
 
     remove_tokens_with_content($spec['token']);
+
+    $commands = [...$commands, ...($spec['commands'] ?? [])];
 
     foreach ($spec['files'] as $file) {
       @unlink($file);
@@ -4183,6 +4216,8 @@ function remove_tools(array $tools_remove): void {
       replace_string_content($search, $replacement);
     }
   }
+
+  remove_claude_settings_commands($commands);
 
   // The NodeJS lint step of CI covers ESLint and Stylelint, so it goes only
   // when both are gone.
@@ -4254,10 +4289,15 @@ function quality_tools_note(array $languages): string {
  * names the tool among other items, is rewritten instead. 'replacements' maps
  * the template text to the text without the tool.
  *
+ * 'commands' lists the commands that the tool's blocks define in '.ahoy.yml'
+ * and the 'Makefile', aliases included. '.claude/settings.json' holds no
+ * blocks, so its permissions for these commands are removed by name.
+ *
  * @return array<string, array{
  *   token: string,
  *   files: list<string>,
  *   dirs: list<string>,
+ *   commands?: list<string>,
  *   replacements?: array<string, string>,
  *   }>
  *   Map of tool machine name to its removal specification.
@@ -4273,6 +4313,7 @@ function tool_specs(): array {
       'token' => 'DEV_PHPSTAN',
       'files' => [],
       'dirs' => [],
+      'commands' => ['phpstan-baseline'],
     ],
     'rector' => [
       'token' => 'DEV_RECTOR',
@@ -4288,6 +4329,7 @@ function tool_specs(): array {
       'token' => 'DEV_SDC',
       'files' => [],
       'dirs' => [],
+      'commands' => ['lint-sdc'],
     ],
     'eslint' => [
       'token' => 'DEV_ESLINT',
@@ -4308,16 +4350,19 @@ function tool_specs(): array {
       'token' => 'DEV_JEST',
       'files' => ['js/your_extension.test.js'],
       'dirs' => [],
+      'commands' => ['test-javascript', 'test-js'],
     ],
     'phpunit' => [
       'token' => 'DEV_PHPUNIT',
       'files' => [],
       'dirs' => ['tests'],
+      'commands' => ['test-unit', 'test-kernel', 'test-functional'],
     ],
     'functional_javascript' => [
       'token' => 'DEV_FUNCTIONAL_JAVASCRIPT',
       'files' => [],
       'dirs' => ['tests/src/FunctionalJavascript'],
+      'commands' => ['test-functional-javascript', 'browser-start', 'browser-stop'],
       'replacements' => [
         'XDebug state, WebDriver port, build directory' => 'XDebug state, build directory',
         'PHPUnit tests (Unit/, FunctionalJavascript/)' => 'PHPUnit tests (Unit/)',
