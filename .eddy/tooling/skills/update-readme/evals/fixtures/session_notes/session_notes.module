@@ -1,0 +1,51 @@
+<?php
+
+/**
+ * @file
+ * Hooks of the Session Notes module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
+use Drupal\node\NodeInterface;
+use Drupal\session_notes\Form\NoteForm;
+
+/**
+ * Implements hook_node_view().
+ */
+function session_notes_node_view(array &$build, NodeInterface $node, EntityViewDisplayInterface $display, string $view_mode): void {
+  $account = \Drupal::currentUser();
+
+  if ($view_mode !== 'full' || !$account->hasPermission('add session notes')) {
+    return;
+  }
+
+  $items = [];
+
+  foreach (\Drupal::service('session_notes.storage')->loadForNode((int) $node->id(), (int) $account->id()) as $note) {
+    // A note is user input, so it renders as plain text.
+    $items[] = ['#plain_text' => $note->text];
+  }
+
+  $build['session_notes'] = [
+    '#theme' => 'item_list',
+    '#title' => t('Your notes'),
+    '#items' => $items,
+    '#empty' => t('You have no notes on this page.'),
+    '#cache' => ['contexts' => ['user'], 'max-age' => 0],
+    '#weight' => 100,
+  ];
+
+  $build['session_notes_form'] = \Drupal::formBuilder()->getForm(NoteForm::class, $node);
+  $build['session_notes_form']['#weight'] = 101;
+}
+
+/**
+ * Implements hook_cron().
+ */
+function session_notes_cron(): void {
+  $days = (int) \Drupal::config('session_notes.settings')->get('retention_days');
+
+  \Drupal::service('session_notes.storage')->deleteOlderThan($days);
+}

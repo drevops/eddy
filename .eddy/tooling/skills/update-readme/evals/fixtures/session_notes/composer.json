@@ -1,0 +1,13 @@
+{
+    "name": "drupal/session_notes",
+    "description": "Lets editors keep private notes on any node.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.3",
+        "drupal/token": "^1.15"
+    },
+    "suggest": {
+        "drupal/diff": "Compares the revisions that a note refers to."
+    }
+}

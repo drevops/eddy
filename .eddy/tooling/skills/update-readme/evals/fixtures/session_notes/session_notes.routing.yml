@@ -1,0 +1,7 @@
+session_notes.settings:
+  path: '/admin/config/content/session-notes'
+  defaults:
+    _form: '\Drupal\session_notes\Form\SettingsForm'
+    _title: 'Session notes'
+  requirements:
+    _permission: 'administer session notes'

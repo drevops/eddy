@@ -153,6 +153,10 @@ When `vendor/` has no such file, such as in a fresh clone, run `ahoy info` first
 
 When the user asks to update this project's scaffold (e.g. "update scaffold" or "update Eddy"), follow `vendor/drevops/eddy-tooling/skills/update-consumer-eddy/SKILL.md`.
 
+### README
+
+When the user asks to write, fill in or restructure the README (e.g. "update the README"), follow `vendor/drevops/eddy-tooling/skills/update-readme/SKILL.md`. It fills in each section from the extension's code, in the structure that the Drupal.org project page copies.
+
 ### Drupal.org project page
 
-When the user asks to write or update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), follow `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`. It writes the page body to `.logs/project-page.html` for you to paste into the project's description on Drupal.org.
+When the user asks to write or update the extension's Drupal.org project page (e.g. "update the Drupal.org project page"), follow `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`. It copies the README into the page body and writes it to `.artifacts/drupalorg-project-page.html` for you to paste into the project's description on Drupal.org.

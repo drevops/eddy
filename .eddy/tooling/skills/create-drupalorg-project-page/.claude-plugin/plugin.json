@@ -1,0 +1,5 @@
+{
+  "name": "create-drupalorg-project-page",
+  "version": "0.1.0",
+  "description": "Copies the README of a Drupal extension into the body of its Drupal.org project page. Packaged as a skills-directory plugin so 'claude plugin eval' can run the suite in evals/."
+}

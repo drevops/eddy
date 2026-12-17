@@ -1,0 +1,6 @@
+administer session notes:
+  title: 'Administer session notes'
+  restrict access: true
+add session notes:
+  title: 'Add session notes'
+  description: 'Add private notes to the nodes the user can view.'

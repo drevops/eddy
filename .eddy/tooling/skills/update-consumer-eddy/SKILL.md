@@ -16,9 +16,10 @@ What this skill does:
 4. **Render and copy** - run the installer in a scratch directory and copy the result over the project.
 5. **Resolve each change** - go through every changed file and keep or discard each line.
 6. **Tooling and post-update tasks** - refresh the tooling version, then do what the release notes ask of a project that updates.
-7. **Build, lint, test** - build and check everything passes.
-8. **Check the GitHub repository** - compare the required checks, the deployment environments and the secrets with the updated workflows.
-9. **Commit** - commit the update, then open a pull request or leave it to the user.
+7. **README and project page** - bring the README into the release's structure, then write the Drupal.org project page from it.
+8. **Build, lint, test** - build and check everything passes.
+9. **Check the GitHub repository** - compare the required checks, the deployment environments and the secrets with the updated workflows.
+10. **Commit** - commit the update, then open a pull request or leave it to the user.
 
 ## 1. Prepare
 
@@ -58,7 +59,7 @@ cd <project_root>/.artifacts/tmp/eddy-update/new && gpg --verify SHA256SUMS.asc 
 Then keep a copy of the verified installer, and read the release and the questions:
 
 ```bash
-cp <project_root>/.artifacts/tmp/eddy-update/new/install.php <project_root>/.artifacts/tmp/eddy-update/install.php   # the render removes new/install.php, and step 8 runs this copy
+cp <project_root>/.artifacts/tmp/eddy-update/new/install.php <project_root>/.artifacts/tmp/eddy-update/install.php   # the render removes new/install.php, and step 9 runs this copy
 php <project_root>/.artifacts/tmp/eddy-update/new/install.php --version   # the release to update to
 php <project_root>/.artifacts/tmp/eddy-update/new/install.php --help      # the questions: 1 INSTALL_* variable each
 cd <project_root>
@@ -116,7 +117,8 @@ The release's copy of each file stays in `.artifacts/tmp/eddy-update/new` while 
 - `scripts/eddy-tooling`: the release's copy, always.
 - Version pins (npm ranges, action and image digests): keep the newer one.
 - A tracked file that the render doesn't have: `git rm` it only when the release notes, which step 6 shows how to read, say the release dropped it or moved it into the tooling. First check `git log -p -- <file>` for the project's own lines: when the tooling supplies the file, run `ahoy eject <file>` or `make eject <file>` after step 6 installs the tooling and put those lines back, otherwise ask the user how to keep them. Keep any other such file, and ask the user when its origin is unclear.
-- A section that the release adds with placeholder text to a file the project has filled in, such as the README: keep the project's own sections as they are, add the new section, and ask the user to fill it in or remove it.
+- `README.md`: take the release's logo, title, badges, `## Contributing`, `## Security` line and footer, and keep the project's own sections and their content. Step 7 restructures the rest.
+- A section that the release adds with placeholder text to another file the project has filled in: keep the project's own sections as they are, add the new section, and ask the user to fill it in or remove it.
 
 ## 6. Tooling and post-update tasks
 
@@ -136,9 +138,18 @@ curl -fsSL https://api.github.com/repos/drevops/eddy/releases/tags/<version>    
 ```
 
 - Do what the notes ask, oldest release first. When 2 releases ask for different things, the later release wins.
-- A task that changes the repository's settings, secrets or variables on GitHub: step 8 covers the required checks, the deployment environments and the deploy secrets. Tell the user what else to change.
+- A task that changes the repository's settings, secrets or variables on GitHub: step 9 covers the required checks, the deployment environments and the deploy secrets. Tell the user what else to change.
 
-## 7. Build, lint, test
+## 7. README and project page
+
+The tooling that step 6 installed ships the skills that keep the README and the Drupal.org project page in the release's structure:
+
+1. Follow `vendor/drevops/eddy-tooling/skills/update-readme/SKILL.md`. It moves the project's sections into the structure of the release's `README.md`, fills in the parts that hold placeholder text and asks the user about the rest.
+2. Follow `vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`. It writes the page to `.artifacts/drupalorg-project-page.html`. Tell the user to paste it into the project's description on Drupal.org after the update merges.
+
+When either file is missing, the tooling release predates the skill: tell the user. Without `update-readme`, keep the project's README sections as they are, add each section of the release's `README.md` that the project lacks, and ask the user to fill it in or remove it. Then go on to step 8.
+
+## 8. Build, lint, test
 
 ```bash
 ahoy build                     # or make build, or the commands CONTRIBUTING.md lists
@@ -148,7 +159,7 @@ ahoy test                      # or make test
 
 - Fix what lint and tests report in the extension's code.
 
-## 8. Check the GitHub repository
+## 9. Check the GitHub repository
 
 A release can rename or drop a CI job, deploy through environments the repository lacks, or read a value from a variable in place of a secret. Those settings live on GitHub, so compare them with the updated project. `<owner>/<name>` is the `INSTALL_GITHUB_REPOSITORY` of step 3. When `gh` isn't installed or logged in, tell the user to compare them under **Settings > Rules**, **Settings > Branches**, **Settings > Environments** and **Settings > Secrets and variables > Actions**.
 
@@ -174,7 +185,7 @@ The workflows report a check for each job of `.github/workflows/test.yml` and `.
   Pass its `Deploy secrets` line on to the user. GitHub never returns a secret's value, so the user sets each secret again from its original value. Tell them to delete the repository copies only after the update merges, because the default branch deploys with them until then. Without the user's agreement, tell them the environments to create and the secrets to move.
 - A `DEPLOY_PROCEED` secret while `deploy.yml` reads `vars.DEPLOY_PROCEED`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret after the update merges.
 
-## 9. Commit and open the PR
+## 10. Commit and open the PR
 
 ```bash
 git add -u

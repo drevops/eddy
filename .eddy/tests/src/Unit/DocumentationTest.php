@@ -207,7 +207,7 @@ final class DocumentationTest extends UnitTestCase {
 
   public function testDeploymentGuideNamesProjectPageSkill(): void {
     $this->assertFileExists(self::toolingDir() . '/skills/create-drupalorg-project-page/SKILL.md');
-    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx'), 'The deployment guide does not name the project page skill in the package.');
+    $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', File::read(self::rootDir() . '/.eddy/docs/content/installation.mdx'), 'The installation guide does not name the project page skill in the package.');
   }
 
   public function testUpdateSkillSkipsGithubSetup(): void {

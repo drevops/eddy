@@ -30,8 +30,11 @@ The `.eddy/` directory holds these parts:
   - `verify-release.php` - `eddy-release.yml` runs it to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
 - `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)). Its `skills/` directory holds the [agent skills](../development/tooling.mdx#agent-skills) that a project's `AGENTS.md` points agents at in `vendor/drevops/eddy-tooling/skills/`:
-  - `create-drupalorg-project-page` - writes the body of a project's [Drupal.org project page](../deployment/README.mdx#update-the-drupalorg-project-page) from the Drupal.org template in its `references/template-project.html`.
+  - `create-drupalorg-project-page` - copies a project's README into the Drupal.org template in its `references/template-project.html`, as the body of the [Drupal.org project page](../installation.mdx#update-the-drupalorg-project-page).
   - `update-consumer-eddy` - merges a new Eddy release into a project.
+  - `update-readme` - fills in a project's [README](../installation.mdx#fill-in-the-readme) from its code.
+
+  `update-readme` and `create-drupalorg-project-page` each keep an eval suite in `evals/` and the plugin manifest that `claude plugin eval` loads in `.claude-plugin/`. The tooling package leaves both out (see [Evaluate the agent skills](scaffold-tests.mdx#evaluate-the-agent-skills)).
 - `.eddy/skills/` - the Claude Code skills that run from a clone of Eddy:
   - `update-consumer-eddy` - a redirect to the update skill in `.eddy/tooling/skills/`, for projects whose `AGENTS.md` still downloads this path. Eddy 5.6 removes it.
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).

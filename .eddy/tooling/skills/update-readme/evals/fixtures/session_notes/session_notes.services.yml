@@ -1,0 +1,4 @@
+services:
+  session_notes.storage:
+    class: Drupal\session_notes\NoteStorage
+    arguments: ['@database', '@datetime.time']

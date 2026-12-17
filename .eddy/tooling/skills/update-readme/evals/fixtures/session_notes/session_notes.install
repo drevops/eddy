@@ -1,0 +1,28 @@
+<?php
+
+/**
+ * @file
+ * Install hooks of the Session Notes module.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_schema().
+ */
+function session_notes_schema(): array {
+  $schema['session_notes'] = [
+    'description' => 'Private notes of users on nodes.',
+    'fields' => [
+      'id' => ['type' => 'serial', 'unsigned' => TRUE, 'not null' => TRUE],
+      'nid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+      'uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+      'text' => ['type' => 'text', 'size' => 'normal', 'not null' => TRUE],
+      'created' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+    ],
+    'primary key' => ['id'],
+    'indexes' => ['node_user' => ['nid', 'uid']],
+  ];
+
+  return $schema;
+}
