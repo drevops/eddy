@@ -3561,27 +3561,30 @@ function github_apply_environment(\Closure $request, string $repository, string 
   $policy = ($update ?? $environment)['deployment_branch_policy'] ?? NULL;
   $wanted = github_environment_branches($default_branch);
   $missing = $wanted;
+  $obsolete = [];
   $removed = [];
 
   if (($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
-    $policies = github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies');
-
-    foreach ($policies as $policy) {
-      $policy_name = github_field($policy, 'name');
-
-      if (github_field($policy, 'type') === 'branch' && in_array($policy_name, $wanted, TRUE)) {
-        $missing = array_values(array_diff($missing, [$policy_name]));
+    foreach (github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies') as $policy) {
+      if (github_field($policy, 'type') === 'branch' && in_array(github_field($policy, 'name'), $wanted, TRUE)) {
+        $missing = array_values(array_diff($missing, [github_field($policy, 'name')]));
 
         continue;
       }
 
-      github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
-      $removed[] = $policy_name;
+      $obsolete[] = $policy;
     }
   }
 
+  // The new policies go first, so a failed request leaves the old ones in
+  // place and the default branch can still deploy.
   foreach ($missing as $branch) {
     github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $branch, 'type' => 'branch']), 'Administration: write');
+  }
+
+  foreach ($obsolete as $policy) {
+    github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
+    $removed[] = github_field($policy, 'name');
   }
 
   $branches = join_list($wanted);

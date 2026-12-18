@@ -685,12 +685,12 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'default branch policy replaced' => [
       ['GET ' . $path => $configured, $policies => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'branch']]]]],
       'updated release for [0-9].x, [0-9][0-9].x and [0-9][0-9][0-9].x with a required review, removing 1.x',
-      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], ...$posts],
+      [...$posts, ['DELETE ' . $path . '/deployment-branch-policies/4', NULL]],
     ];
     yield 'tag policy only' => [
       ['GET ' . $path => $configured, $policies => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
       'updated release for [0-9].x, [0-9][0-9].x and [0-9][0-9][0-9].x with a required review, removing 1.x',
-      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], ...$posts],
+      [...$posts, ['DELETE ' . $path . '/deployment-branch-policies/4', NULL]],
     ];
     yield 'no restriction' => [['GET ' . $path => [200, ['deployment_branch_policy' => NULL, 'protection_rules' => []]]], 'updated release for [0-9].x, [0-9][0-9].x and [0-9][0-9][0-9].x with a required review', [$put, ...$posts]];
   }
@@ -800,12 +800,12 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'default branch policy replaced' => [
       $configured + [$policies => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'branch']]]]],
       'updated canary for [0-9].x, [0-9][0-9].x and [0-9][0-9][0-9].x, removing 1.x',
-      [['DELETE ' . $path . '/deployment-branch-policies/4', NULL], ...$posts],
+      [...$posts, ['DELETE ' . $path . '/deployment-branch-policies/4', NULL]],
     ];
     yield 'other branch only' => [
       $configured + [$policies => [200, ['branch_policies' => [['id' => 3, 'name' => 'develop', 'type' => 'branch']]]]],
       'updated canary for [0-9].x, [0-9][0-9].x and [0-9][0-9][0-9].x, removing develop',
-      [['DELETE ' . $path . '/deployment-branch-policies/3', NULL], ...$posts],
+      [...$posts, ['DELETE ' . $path . '/deployment-branch-policies/3', NULL]],
     ];
     yield 'other policies beside the major branches' => [
       $configured + [$policies => [200, ['branch_policies' => [['id' => 1, 'name' => '[0-9].x', 'type' => 'branch'], ['id' => 2, 'name' => '[0-9][0-9].x', 'type' => 'branch'], ['id' => 5, 'name' => '[0-9][0-9][0-9].x', 'type' => 'branch'], ['id' => 3, 'name' => 'refs/pull/*/merge', 'type' => 'branch'], ['id' => 4, 'name' => '1.x', 'type' => 'tag']]]]],
@@ -826,6 +826,23 @@ final class InstallGithubTest extends UnitTestCase {
       $posts,
       'main',
     ];
+  }
+
+  public function testApplyCanaryEnvironmentKeepsOldPolicyOnFailedCreate(): void {
+    $path = 'repos/acme/widgets/environments/canary';
+    $request = $this->fakeRequest([
+      'GET ' . $path => [200, ['deployment_branch_policy' => ['protected_branches' => FALSE, 'custom_branch_policies' => TRUE], 'protection_rules' => []]],
+      'GET ' . $path . '/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['id' => 4, 'name' => '1.x', 'type' => 'branch']]]],
+      'POST ' . $path . '/deployment-branch-policies' => [500, ['message' => 'Server error']],
+    ]);
+
+    try {
+      github_apply_canary_environment($request, 'acme/widgets', '1.x');
+      $this->fail('A failed create must stop the setting.');
+    }
+    catch (\RuntimeException) {
+      $this->assertSame([['POST ' . $path . '/deployment-branch-policies', ['name' => '[0-9].x', 'type' => 'branch']]], $this->writes(), 'The 1.x policy stays until its replacements exist.');
+    }
   }
 
   /**

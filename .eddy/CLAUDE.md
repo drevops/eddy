@@ -176,7 +176,7 @@ A major branch builds, tests and deploys the same way as the default branch: `de
 
 `deploy.yml` passes `DEPLOY_BRANCH` only for the default branch. Every other branch deploys to the branch of its own name, so 2 deployed branches never force-push to 1 destination branch.
 
-The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`. So it passes `INSTALL_BRANCHES` itself: the `push` branches of the project's `test.yml` that aren't major branches or exclusions, then `[0-9]+.x`, then the `!` exclusions, so every update moves the project onto the template's filter and keeps its exclusions working. A branch filter that a release adds to those 3 files then names the project's branches.
+The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`. So it passes `INSTALL_BRANCHES` itself: the `push` branches of the project's `test.yml` in their order, without the major branches, with `[0-9]+.x` before the first `!` exclusion. So every update moves the project onto the template's filter, and its exclusions and the branches listed after them keep working. A branch filter that a release adds to those 3 files then names the project's branches.
 
 `draft-release-notes.yml` and `audit.yml` ship only with their tools, Release Drafter and Audit, and `set_workflow_branches()` skips a file that's gone.
 
