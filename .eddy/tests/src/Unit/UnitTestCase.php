@@ -142,12 +142,12 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    * Read the constraint that the template requires the tooling package with.
    *
    * @return string
-   *   The constraint in 'scripts/.eddy-tooling-version'.
+   *   The constraint in '.eddy/tooling-version'.
    */
   protected static function toolingConstraint(): string {
-    $constraint = trim(File::read(self::rootDir() . '/scripts/.eddy-tooling-version'));
+    $constraint = trim(File::read(self::rootDir() . '/.eddy/tooling-version'));
 
-    self::assertNotSame('', $constraint, 'scripts/.eddy-tooling-version holds no constraint.');
+    self::assertNotSame('', $constraint, '.eddy/tooling-version holds no constraint.');
 
     return $constraint;
   }

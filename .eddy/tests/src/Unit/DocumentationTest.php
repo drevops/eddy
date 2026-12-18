@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
  * documentation site.
  *
  * The package README and the documentation site show the tooling constraint
- * in 'scripts/.eddy-tooling-version', which can be raised without them.
+ * in '.eddy/tooling-version', which can be raised without them.
  *
  * A path can be copied into a PHPUnit config without being rebased onto the
  * build root.
@@ -282,7 +282,7 @@ final class DocumentationTest extends UnitTestCase {
 
     $documented = str_contains(File::read($path), $block);
 
-    $this->assertTrue($documented, sprintf('%s does not show the tooling constraint of scripts/.eddy-tooling-version in a text block: `%s` is missing.', self::relativePath($path), self::toolingConstraint()));
+    $this->assertTrue($documented, sprintf('%s does not show the tooling constraint of .eddy/tooling-version in a text block: `%s` is missing.', self::relativePath($path), self::toolingConstraint()));
   }
 
   public static function dataProviderToolingConstraintIsDocumented(): \Iterator {

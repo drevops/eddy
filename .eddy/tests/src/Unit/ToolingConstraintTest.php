@@ -12,10 +12,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests that the tooling constraint allows only releases the template can use.
  *
  * A checkout keeps the tooling release it installed until the constraint in
- * 'scripts/.eddy-tooling-version' changes, so it can hold any release
- * that the constraint allows, down to the lowest. Every command and
- * 'eddy-info' field that the template calls has to ship in that lowest
- * release.
+ * '.eddy/tooling-version' changes, so it can hold any release that the
+ * constraint allows, down to the lowest. Every command and 'eddy-info' field
+ * that the template calls has to ship in that lowest release.
  *
  * The other tests install the in-tree package, so they pass while the lowest
  * release lacks a call.
@@ -65,7 +64,7 @@ final class ToolingConstraintTest extends UnitTestCase {
     $release = self::RELEASES[$call];
     $lowest = self::lowestRelease();
 
-    $this->assertTrue(version_compare($release, $lowest, '<='), sprintf('%s, which tooling %s first ships, but the tooling constraint in scripts/.eddy-tooling-version allows %s. Raise the constraint to ~%s.', $location, $release, $lowest, $release));
+    $this->assertTrue(version_compare($release, $lowest, '<='), sprintf('%s, which tooling %s first ships, but the tooling constraint in .eddy/tooling-version allows %s. Raise the constraint to ~%s.', $location, $release, $lowest, $release));
   }
 
   public static function dataProviderLowestReleaseShipsCall(): \Iterator {
@@ -115,7 +114,7 @@ final class ToolingConstraintTest extends UnitTestCase {
   protected static function lowestRelease(): string {
     $constraint = self::toolingConstraint();
 
-    self::assertMatchesRegularExpression('/^~\d+\.\d+\.\d+$/', $constraint, sprintf('The tooling constraint "%s" in scripts/.eddy-tooling-version is not a "~X.Y.Z" constraint, which holds the minor version and starts from release X.Y.Z.', $constraint));
+    self::assertMatchesRegularExpression('/^~\d+\.\d+\.\d+$/', $constraint, sprintf('The tooling constraint "%s" in .eddy/tooling-version is not a "~X.Y.Z" constraint, which holds the minor version and starts from release X.Y.Z.', $constraint));
 
     return substr($constraint, 1);
   }

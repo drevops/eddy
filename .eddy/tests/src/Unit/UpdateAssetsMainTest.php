@@ -80,7 +80,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $this->projectDir = self::$sut . '/project';
     $this->recordingsDir = $this->projectDir . '/.artifacts/tmp/asciinema';
     File::mkdir($this->assetsDir . '/node_modules/svg-term');
-    File::dump($this->projectDir . '/scripts/.eddy-tooling-version', "~1.4.0\n");
+    File::dump($this->projectDir . '/.eddy/tooling-version', "~1.4.0\n");
 
     $this->composerHome = self::$sut . '/composer-home';
     File::dump($this->composerHome . '/config.json', '{"config": {"platform": {"php": "8.3.0"}}}');
@@ -263,7 +263,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $this->isToolingExportFailing = $is_tooling_export_failing;
 
     if ($version_constraint !== NULL) {
-      File::dump($this->projectDir . '/scripts/.eddy-tooling-version', $version_constraint);
+      File::dump($this->projectDir . '/.eddy/tooling-version', $version_constraint);
     }
 
     $this->mockCommands();
@@ -299,7 +299,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       NULL,
       FALSE,
       '*',
-      "Unable to read a tooling version from '*' in scripts/.eddy-tooling-version.",
+      "Unable to read a tooling version from '*' in .eddy/tooling-version.",
       ['export', 'export: tooling', 'remove: workspace'],
     ];
     yield 'preparing an asset fails' => [

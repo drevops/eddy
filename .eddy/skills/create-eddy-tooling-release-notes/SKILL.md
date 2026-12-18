@@ -161,7 +161,7 @@ Projects require `~1.<minor>.<patch>` through `scripts/.eddy-tooling-version`, s
 - **Minor** (e.g. `1.1.0`): a new command or a new opt-in capability, flag or environment variable; a change that needs the matching scaffold update; new behaviour that existing projects are unaffected by.
 - **Patch** (e.g. `1.0.1`): a bug fix, a hardening change, an internal refactor with no contract change, or documentation fixes, all of them safe for projects on their current scaffold.
 
-Remind the user to raise the constraint in `scripts/.eddy-tooling-version` of `drevops/eddy` to the new release when it's a minor or major release, or when an entry from Step 3 changed the command wrappers or the workflows along with the package, since the scaffold then relies on what the release ships. The "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes the raise. Skip the reminder when `prepare-eddy-release` runs this skill, since that skill raises the constraint itself.
+Remind the user to raise the constraint in `.eddy/tooling-version` of `drevops/eddy` to the new release when it's a minor or major release, or when an entry from Step 3 changed the command wrappers or the workflows along with the package, since the scaffold then relies on what the release ships. The "Raise the constraint" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes the raise. Skip the reminder when `prepare-eddy-release` runs this skill, since that skill raises the constraint itself.
 
 ### Step 5: Write, display and apply the notes
 

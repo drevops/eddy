@@ -580,8 +580,8 @@ function create_workspace(string $project_dir): string {
  *
  * A recorded build installs the tooling as a new project does, from the
  * newest release. The tooling of the commit is offered as the release that
- * 'scripts/.eddy-tooling-version' names, so the recordings show the tooling
- * the template ships with, before that release is published.
+ * '.eddy/tooling-version' names, so the recordings show the tooling the
+ * template ships with, before that release is published.
  *
  * The tooling and a Composer home go into 'vendor/' of the workspace, which
  * 'assemble' and the linters leave out. The home keeps the global
@@ -612,7 +612,7 @@ function prepare_tooling(string $project_dir, string $workspace_dir): array {
     throw new \RuntimeException('Failed to export the tooling: ' . (is_string($output) ? $output : 'unknown error'));
   }
 
-  $version = tooling_version((string) @file_get_contents($project_dir . '/scripts/.eddy-tooling-version'));
+  $version = tooling_version((string) @file_get_contents($project_dir . '/.eddy/tooling-version'));
   $global_home = trim((string) shell_exec('composer config --global home 2>/dev/null'));
   $cache_dir = trim((string) shell_exec('composer config --global cache-dir 2>/dev/null'));
 
@@ -641,7 +641,7 @@ function prepare_tooling(string $project_dir, string $workspace_dir): array {
  */
 function tooling_version(string $constraint): string {
   if (preg_match('/^\s*[~^]?v?(\d+\.\d+\.\d+)\s*$/', $constraint, $matches) !== 1) {
-    throw new \RuntimeException(sprintf("Unable to read a tooling version from '%s' in scripts/.eddy-tooling-version.", trim($constraint)));
+    throw new \RuntimeException(sprintf("Unable to read a tooling version from '%s' in .eddy/tooling-version.", trim($constraint)));
   }
 
   return $matches[1];

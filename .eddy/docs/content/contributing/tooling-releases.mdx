@@ -85,7 +85,7 @@ The verify job warns when Packagist doesn't list the version within 5 minutes. C
 
 ## Raise the constraint
 
-In the scaffold, `scripts/.eddy-tooling-version` holds the lowest `drevops/eddy-tooling` release that the template calls. Generated projects don't get the file: each records the newest release on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes it. Raise the scaffold's constraint to a new release, such as `~1.1.0`, in any of these cases:
+In the scaffold, `.eddy/tooling-version` holds the lowest `drevops/eddy-tooling` release that the template calls. Generated projects don't get the file. Each records the newest release in its own `scripts/.eddy-tooling-version` on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes that file. Raise the scaffold's constraint to a new release, such as `~1.1.0`, in any of these cases:
 
 - The release is a new minor or major version.
 - The command wrappers, the workflows or the docs of a generated project call a command or an `eddy-info` field that the release ships.
