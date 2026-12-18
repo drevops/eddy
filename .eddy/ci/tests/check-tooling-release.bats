@@ -15,8 +15,8 @@ setup() {
   fixture_git_repo "${TOOLING_ORIGIN}" 'composer.json={}' 'assets/composer.dev.json=old' 'assets/package.json=old' 'assets/package-lock.json=old' 'assets/phpcs.xml=same' 'src/eddy-assemble=assemble' 'README.md=~1.3.0' >/dev/null
   git -C "${TOOLING_ORIGIN}" tag '1.3.2'
 
-  mkdir -p scripts
-  printf '~1.3.0\n' >scripts/.eddy-tooling-version
+  mkdir -p .eddy
+  printf '~1.3.0\n' >.eddy/tooling-version
   GITHUB_SHA="$(fixture_git_repo "${WORK_DIR}" '.eddy/tooling/composer.json={}' '.eddy/tooling/assets/composer.dev.json=new' '.eddy/tooling/assets/package.json=new' '.eddy/tooling/assets/package-lock.json=new' '.eddy/tooling/assets/phpcs.xml=same' '.eddy/tooling/src/eddy-assemble=assemble' '.eddy/tooling/README.md=~1.3.2')"
   export GITHUB_SHA
 
@@ -72,22 +72,22 @@ mock_attestation() {
 }
 
 @test "Fails for a constraint that is not '~X.Y.Z'" {
-  printf '^1.3\n' >scripts/.eddy-tooling-version
+  printf '^1.3\n' >.eddy/tooling-version
 
   run "${CI_DIR}/check-tooling-release.sh"
 
   assert_failure
-  assert_output_contains "::error::The tooling constraint '^1.3' in scripts/.eddy-tooling-version is not a '~X.Y.Z' constraint."
+  assert_output_contains "::error::The tooling constraint '^1.3' in .eddy/tooling-version is not a '~X.Y.Z' constraint."
   mock_assert_not_called gh
 }
 
 @test "Fails for a missing constraint" {
-  rm scripts/.eddy-tooling-version
+  rm .eddy/tooling-version
 
   run "${CI_DIR}/check-tooling-release.sh"
 
   assert_failure
-  assert_output_contains "::error::The tooling constraint '' in scripts/.eddy-tooling-version is not a '~X.Y.Z' constraint."
+  assert_output_contains "::error::The tooling constraint '' in .eddy/tooling-version is not a '~X.Y.Z' constraint."
 }
 
 @test "Fails when the releases can't be listed" {

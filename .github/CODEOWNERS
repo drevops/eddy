@@ -4,7 +4,7 @@
 # The tooling ships to every project through its releases, which hold
 # '.eddy/tooling/' as merged. The dev container images, the release check and
 # the installer stamp ship too, 'scripts/eddy-tooling' runs in every project
-# and 'scripts/.eddy-tooling-version' picks the tooling release it installs.
+# and '.eddy/tooling-version' names the tooling release a release requires.
 # Every project that updates follows the update skill in '.eddy/skills/' as
 # 'main' holds it.
 /.github/workflows/ @AlexSkrypnyk
@@ -15,7 +15,7 @@
 /.eddy/skills/ @AlexSkrypnyk
 /.eddy/docs/src/installer.js @AlexSkrypnyk
 /.eddy/docs/scripts/stamp-installer.mjs @AlexSkrypnyk
+/.eddy/tooling-version @AlexSkrypnyk
 /scripts/eddy-tooling @AlexSkrypnyk
-/scripts/.eddy-tooling-version @AlexSkrypnyk
 /.github/CODEOWNERS @AlexSkrypnyk
 /.gitattributes @AlexSkrypnyk

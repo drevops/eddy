@@ -5533,7 +5533,6 @@ function scaffold_paths(): array {
     'RELEASING.md',
     'SECURITY.md',
     'logo.svg',
-    'scripts/.eddy-tooling-version',
   ];
 }
 

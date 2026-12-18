@@ -12,7 +12,7 @@ The skill changes 3 things, each in a commit of its own:
 
 | Change | Files |
 |---|---|
-| The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `scripts/.eddy-tooling-version`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
+| The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `.eddy/tooling-version`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
 | The other dependencies that projects get | `composer.dev.json`, `package.json` and `package-lock.json` in `.eddy/tooling/assets/` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
 
@@ -60,7 +60,7 @@ git switch -c feature/release-5-4-0 origin/main
 
 ## Step 3: Raise the tooling constraint
 
-`scripts/.eddy-tooling-version` holds the lowest tooling release that the template calls, and `Eddy - Release`, `ToolingConstraintTest` and `DocumentationTest` read it. Generated projects don't get the file: each records the newest tooling release on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes it.
+`.eddy/tooling-version` holds the lowest tooling release that the template calls, and `Eddy - Release`, `ToolingConstraintTest` and `DocumentationTest` read it. Generated projects don't get the file. Each records the newest tooling release in its own `scripts/.eddy-tooling-version` on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes that file.
 
 1. Read the latest release of the tooling:
 
@@ -92,9 +92,9 @@ git switch -c feature/release-5-4-0 origin/main
 
    When the body is empty, holds the `<!-- release-tooling:default-notes -->` marker or holds only a `**Full Changelog**` line, follow `.eddy/skills/create-eddy-tooling-release-notes/SKILL.md` with `TOOLING_VERSION` as the release. It writes `.artifacts/release-notes-tooling-TOOLING_VERSION.md` and replaces the release's notes once the maintainer approves them. When the release already holds its own notes, keep them.
 
-   When `scripts/.eddy-tooling-version` already holds `~TOOLING_VERSION`, skip the rest of this step.
+   When `.eddy/tooling-version` already holds `~TOOLING_VERSION`, skip the rest of this step.
 
-5. Write `~TOOLING_VERSION`, such as `~1.2.1`, as the only line of `scripts/.eddy-tooling-version`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
+5. Write `~TOOLING_VERSION`, such as `~1.2.1`, as the only line of `.eddy/tooling-version`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
 
 6. Run the constraint tests:
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ##
 # Check the tooling release that the constraint in
-# 'scripts/.eddy-tooling-version' starts from.
+# '.eddy/tooling-version' starts from.
 #
 # The release that the constraint starts from must be published. On an
 # 'X.Y.0' version, pre-releases included, the newest release that the
@@ -16,8 +16,8 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-constraint="$(tr -d '[:space:]' 2>/dev/null <scripts/.eddy-tooling-version || true)"
-[[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || fail "The tooling constraint '${constraint}' in scripts/.eddy-tooling-version is not a '~X.Y.Z' constraint."
+constraint="$(tr -d '[:space:]' 2>/dev/null <.eddy/tooling-version || true)"
+[[ "${constraint}" =~ ^~(([0-9]+\.[0-9]+)\.[0-9]+)$ ]] || fail "The tooling constraint '${constraint}' in .eddy/tooling-version is not a '~X.Y.Z' constraint."
 floor="${BASH_REMATCH[1]}"
 minor="${BASH_REMATCH[2]}"
 
