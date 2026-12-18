@@ -16,8 +16,10 @@
  * - INSTALL_*: Set environment variables to pre-fill prompts
  *   (e.g. INSTALL_NAME, INSTALL_TYPE, INSTALL_DRUPAL_VERSION).
  * - INSTALL_BRANCHES: The branches the shipped workflows run on,
- *   comma-separated. Defaults to the 'push' branches of the committed
- *   '.github/workflows/test.yml', or '1.x'.
+ *   comma-separated, as names or patterns. Defaults to the 'push' branches of
+ *   the committed '.github/workflows/test.yml', or to '[0-9]+.x' after the
+ *   default branch of 'origin' and the current branch that '[0-9]+.x' doesn't
+ *   match.
  * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
  *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
  *   repository that the current directory is the root of, or to the machine
@@ -128,6 +130,14 @@ const GITHUB_SKIPPED = 4030;
 const GITHUB_REQUIRED_CHECK_WORKFLOWS = ['.github/workflows/test.yml', '.github/workflows/audit.yml'];
 
 /**
+ * The branch filter that matches every major branch, such as '1.x' or '10.x'.
+ *
+ * GitHub reads '+' as 1 or more of the character before it, so the filter
+ * matches only digits before '.x'.
+ */
+const WORKFLOW_MAJOR_BRANCHES = '[0-9]+.x';
+
+/**
  * The environment that gates the deployment of a version tag.
  */
 const GITHUB_RELEASE_ENVIRONMENT = 'release';
@@ -136,6 +146,15 @@ const GITHUB_RELEASE_ENVIRONMENT = 'release';
  * The environment of the default branch and '.x' branch deployments.
  */
 const GITHUB_CANARY_ENVIRONMENT = 'canary';
+
+/**
+ * The GitHub patterns that match the major branches, such as '2.x'.
+ *
+ * Environment policies and rulesets use 'fnmatch' patterns, which have no
+ * '+', and '*' there also matches letters, so each pattern names a count of
+ * digits, up to 999.
+ */
+const GITHUB_MAJOR_BRANCH_PATTERNS = ['[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x'];
 
 /**
  * The branch policy of an environment that allows only the branches it names.
@@ -763,9 +782,12 @@ Environment variables (to pre-fill prompts):
 Other environment variables:
   EDDY_GITHUB_TOKEN       GitHub token of the repository setup. Only this
                           variable is read, never GITHUB_TOKEN.
-  INSTALL_BRANCHES        Branches the workflows run on: comma-separated
-                          (e.g. 1.x,2.x). Defaults to the push branches of the
-                          committed .github/workflows/test.yml, or 1.x.
+  INSTALL_BRANCHES        Branches the workflows run on: comma-separated names
+                          or patterns (e.g. 1.x,2.x or main,[0-9]+.x).
+                          Defaults to the push branches of the committed
+                          .github/workflows/test.yml, or to [0-9]+.x after
+                          the default branch of origin and the current
+                          branch that [0-9]+.x doesn't match.
   INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to
                           https://api.github.com.
   INSTALL_GITHUB_URL      URL that git pushes a created repository to.
@@ -1787,17 +1809,18 @@ function remove_renovate_eddy_managers(): void {
  *
  * The template's workflows filter on 'main', the template's own branch. They
  * take the given branches instead. Without any, they take the 'push' branches
- * of the committed 'test.yml', or '1.x' when 'HEAD' holds no project copy of
- * it.
+ * of the committed 'test.yml', or the defaults of
+ * 'default_workflow_branches()' when 'HEAD' holds no project copy of it.
  *
  * @param array<int, string> $branches
- *   The branches, or an empty array to read them from the committed workflow.
+ *   The branches, unquoted, or an empty array to read them from the committed
+ *   workflow.
  *
  * @return array<int, string>
  *   The branches the workflows run on.
  */
 function process_workflow_branches(array $branches): array {
-  $branches = $branches ?: committed_workflow_branches('.github/workflows/test.yml') ?: ['1.x'];
+  $branches = $branches ?: committed_workflow_branches('.github/workflows/test.yml') ?: default_workflow_branches();
 
   set_workflow_branches('.github/workflows/test.yml', $branches);
   set_workflow_branches('.github/workflows/draft-release-notes.yml', $branches);
@@ -1807,21 +1830,55 @@ function process_workflow_branches(array $branches): array {
 }
 
 /**
+ * List the branches of the workflows of a new project.
+ *
+ * 'WORKFLOW_MAJOR_BRANCHES' matches every major branch, including one created
+ * after the install. The default branch of 'origin' and the current branch go
+ * first by name when it doesn't match them, such as 'main'. So pushes to the
+ * default branch and the first push of the project run the workflows.
+ *
+ * @return non-empty-array<int, string>
+ *   The branches, unquoted.
+ */
+function default_workflow_branches(): array {
+  $names = array_filter([origin_default_branch(), current_git_branch()], static fn(?string $branch): bool => $branch !== NULL && !workflow_branches_match([WORKFLOW_MAJOR_BRANCHES], $branch));
+
+  return [...array_map(workflow_glob_escape(...), array_values(array_unique($names))), WORKFLOW_MAJOR_BRANCHES];
+}
+
+/**
+ * Escape a branch name for a branch filter of a workflow trigger.
+ *
+ * Git allows '+', '!' and '\' in a branch name, which GitHub reads as
+ * filter operators.
+ *
+ * @param string $branch
+ *   The branch name.
+ *
+ * @return string
+ *   The filter pattern that matches only the branch.
+ */
+function workflow_glob_escape(string $branch): string {
+  return (string) preg_replace('/[\\\\*?+\[\]!]/', '\\\\$0', $branch);
+}
+
+/**
  * Parse a comma-separated list of workflow branches.
  *
- * Each branch is kept as written, quotes included.
+ * Each branch is unquoted as a YAML scalar, so '[0-9]+.x' and [0-9]+.x are
+ * the same branch.
  *
  * @param string $list
- *   The list, such as '1.x,2.x'.
+ *   The list, such as '1.x,2.x' or 'main,[0-9]+.x'.
  *
  * @return array<int, string>
- *   The branches, or an empty array when the list holds none.
+ *   The branches, unquoted, or an empty array when the list holds none.
  *
  * @throws \Exception
  *   When a branch holds whitespace or a control character.
  */
 function parse_branch_list(string $list): array {
-  $branches = array_values(array_filter(array_map(trim(...), explode(',', $list)), static fn(string $branch): bool => $branch !== ''));
+  $branches = array_values(array_filter(array_map(workflow_scalar(...), explode(',', $list)), static fn(string $branch): bool => $branch !== ''));
 
   foreach ($branches as $branch) {
     // Each branch is written as 1 line of a YAML sequence.
@@ -1842,8 +1899,8 @@ function parse_branch_list(string $list): array {
  *   The workflow path, relative to the current directory.
  *
  * @return array<int, string>
- *   The branches, or an empty array when the current directory has no commit
- *   that holds a project copy of the workflow.
+ *   The branches, unquoted, or an empty array when the current directory has
+ *   no commit that holds a project copy of the workflow.
  */
 function committed_workflow_branches(string $file): array {
   $output = [];
@@ -1862,7 +1919,7 @@ function committed_workflow_branches(string $file): array {
     return [];
   }
 
-  return workflow_push_branches($content);
+  return array_values(array_filter(array_map(workflow_scalar(...), workflow_push_branches($content)), static fn(string $branch): bool => $branch !== ''));
 }
 
 /**
@@ -1947,10 +2004,14 @@ function workflow_event_branches(string $content, string $event, string $filter 
 /**
  * Replace the 'main' branch filters of a workflow.
  *
+ * Each branch is written single-quoted, because YAML reads a leading '[' of
+ * an unquoted pattern such as '[0-9]+.x' as a sequence, and a leading '*' as
+ * an alias.
+ *
  * @param string $file
  *   The workflow path.
  * @param non-empty-array<int, string> $branches
- *   The branches to filter on instead.
+ *   The branches to filter on instead, unquoted.
  */
 function set_workflow_branches(string $file, array $branches): void {
   if (!file_exists($file)) {
@@ -1968,7 +2029,7 @@ function set_workflow_branches(string $file, array $branches): void {
   // Each replacement line keeps the indentation and the line ending of the
   // line it replaces.
   $content = preg_replace_callback('/^( +)- main(\r?)$/m', static function (array $matches) use ($branches): string {
-    $lines = array_map(static fn(string $branch): string => $matches[1] . '- ' . $branch . $matches[2], $branches);
+    $lines = array_map(static fn(string $branch): string => $matches[1] . "- '" . str_replace("'", "''", $branch) . "'" . $matches[2], $branches);
 
     return implode("\n", $lines);
   }, $content) ?? $content;
@@ -2033,19 +2094,86 @@ function github_repository_from_url(string $url): ?string {
  *   the root of a git repository with an 'origin' remote on GitHub.
  */
 function origin_github_repository(): ?string {
+  if (!git_root_is_cwd()) {
+    return NULL;
+  }
+
+  $output = [];
+  $exit_code = 0;
+  exec('git remote get-url origin 2>' . null_device(), $output, $exit_code);
+
+  return $exit_code === 0 ? github_repository_from_url($output[0] ?? '') : NULL;
+}
+
+/**
+ * Read the current branch of the git repository.
+ *
+ * Only a repository whose root is the current directory counts, as in
+ * 'origin_github_repository()'.
+ *
+ * @return string|null
+ *   The branch, or NULL when the current directory is not the root of a git
+ *   repository or its 'HEAD' is detached.
+ */
+function current_git_branch(): ?string {
+  return git_root_is_cwd() ? git_symbolic_ref('HEAD', 'refs/heads/') : NULL;
+}
+
+/**
+ * Read the default branch of the 'origin' remote.
+ *
+ * A clone records it as 'refs/remotes/origin/HEAD'. Only a repository whose
+ * root is the current directory counts, as in 'origin_github_repository()'.
+ *
+ * @return string|null
+ *   The branch, or NULL when the current directory is not the root of a git
+ *   repository or the repository records no default branch of 'origin'.
+ */
+function origin_default_branch(): ?string {
+  return git_root_is_cwd() ? git_symbolic_ref('refs/remotes/origin/HEAD', 'refs/remotes/origin/') : NULL;
+}
+
+/**
+ * Read the name of the ref that a symbolic ref points to, under a prefix.
+ *
+ * The full target is read, because '--short' keeps 'heads/' on a branch that
+ * shares its name with a tag.
+ *
+ * @param string $ref
+ *   The symbolic ref, such as 'HEAD'.
+ * @param string $prefix
+ *   The prefix that the target must start with, such as 'refs/heads/'.
+ *
+ * @return string|null
+ *   The target without the prefix, or NULL when the ref is missing, not
+ *   symbolic or points outside the prefix.
+ */
+function git_symbolic_ref(string $ref, string $prefix): ?string {
+  $output = [];
+  $exit_code = 0;
+  exec('git symbolic-ref --quiet ' . escapeshellarg($ref) . ' 2>' . null_device(), $output, $exit_code);
+  $target = trim($output[0] ?? '');
+
+  if ($exit_code !== 0 || !str_starts_with($target, $prefix) || strlen($target) === strlen($prefix)) {
+    return NULL;
+  }
+
+  return substr($target, strlen($prefix));
+}
+
+/**
+ * Check whether the current directory is the root of a git repository.
+ *
+ * @return bool
+ *   Whether it is.
+ */
+function git_root_is_cwd(): bool {
   $output = [];
   $exit_code = 0;
   exec('git rev-parse --show-toplevel 2>' . null_device(), $output, $exit_code);
   $root = $output[0] ?? '';
 
-  if ($exit_code !== 0 || $root === '' || realpath($root) !== realpath((string) getcwd())) {
-    return NULL;
-  }
-
-  $output = [];
-  exec('git remote get-url origin 2>' . null_device(), $output, $exit_code);
-
-  return $exit_code === 0 ? github_repository_from_url($output[0] ?? '') : NULL;
+  return $exit_code === 0 && $root !== '' && realpath($root) === realpath((string) getcwd());
 }
 
 /**
@@ -2175,7 +2303,7 @@ function github_settings_hints(): array {
     'immutable_releases' => 'Locks the tag and the assets of every published release.',
     'release_environment' => "Creates release, which makes each version tag wait for your approval before it deploys, and canary for branch deployments. Pull requests can't read the deploy secrets in them.",
     'tag_ruleset' => 'Lets only the maintain and admin roles create, move or delete a tag.',
-    'branch_ruleset' => 'Blocks deleting and force-pushing the default branch, and requires the CI checks of your workflows.',
+    'branch_ruleset' => 'Blocks deleting and force-pushing the default branch and the major branches, such as 2.x, and requires the CI checks of your workflows.',
   ];
 }
 
@@ -2805,7 +2933,9 @@ function github_committed(bool $committed = FALSE): bool {
  *
  * In a git repository, it is the current branch. Otherwise it is the first
  * 'push' branch of the test workflow that is a branch name rather than a
- * pattern, because the workflows run on those branches only.
+ * pattern, because the workflows run on those branches only. A filter of
+ * patterns that match '1.x', such as '[0-9]+.x', names the first release
+ * branch of a Drupal.org project.
  *
  * @return string
  *   The branch.
@@ -2827,7 +2957,7 @@ function github_initial_branch(): string {
     }
   }
 
-  return 'main';
+  return $branches !== [] && workflow_branches_match($branches, '1.x') ? '1.x' : 'main';
 }
 
 /**
@@ -2882,7 +3012,11 @@ function github_sections(\Closure $request, string $repository, array $state, ar
   }
 
   if (isset($selected['branch_ruleset'])) {
-    $sections['Default branch ruleset'] = static fn(): string => github_apply_ruleset($request, $repository, github_branch_ruleset(github_required_checks($private, $default_branch)));
+    $sections['Default branch ruleset'] = static function () use ($request, $repository, $private, $default_branch): string {
+      $checks = github_required_checks($private, $default_branch);
+
+      return github_apply_ruleset($request, $repository, github_branch_ruleset($checks, github_major_branches_checked($private, $checks)));
+    };
   }
 
   return $sections;
@@ -3389,12 +3523,12 @@ function github_apply_canary_environment(\Closure $request, string $repository, 
 }
 
 /**
- * Create or update a deployment environment that allows the default branch.
+ * Create or update a deployment environment that allows the major branches.
  *
- * The deployment runs on 'workflow_run', whose ref is always the default
- * branch, so the environment allows only that branch, and every other branch
- * and tag policy goes. A pull request job runs on its merge ref, so it can't
- * enter the environment or read its secrets.
+ * The environment allows the branches of 'github_environment_branches()',
+ * and every other branch and tag policy goes, such as a '1.x' that an earlier
+ * setup named. A pull request job runs on its merge ref, so it can't enter
+ * the environment or read its secrets.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3425,34 +3559,68 @@ function github_apply_environment(\Closure $request, string $repository, string 
 
   // GitHub refuses a branch policy unless the environment uses custom ones.
   $policy = ($update ?? $environment)['deployment_branch_policy'] ?? NULL;
-  $policy_added = FALSE;
+  $wanted = github_environment_branches($default_branch);
+  $missing = $wanted;
+  $obsolete = [];
   $removed = [];
 
   if (($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
-    $policies = github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies');
-    $names = array_map(static fn(array $policy): string => github_field($policy, 'type') . ':' . github_field($policy, 'name'), $policies);
-    $policy_added = !in_array('branch:' . $default_branch, $names, TRUE);
+    foreach (github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies') as $policy) {
+      if (github_field($policy, 'type') === 'branch' && in_array(github_field($policy, 'name'), $wanted, TRUE)) {
+        $missing = array_values(array_diff($missing, [github_field($policy, 'name')]));
 
-    foreach ($policies as $index => $policy) {
-      if ($names[$index] !== 'branch:' . $default_branch) {
-        github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
-        $removed[] = github_field($policy, 'name');
+        continue;
       }
+
+      $obsolete[] = $policy;
     }
   }
 
-  if ($policy_added) {
-    $policy = ['name' => $default_branch, 'type' => 'branch'];
-    github_expect($request('POST', $path . '/deployment-branch-policies', $policy), 'Administration: write');
+  // The new policies go first, so a failed request leaves the old ones in
+  // place and the default branch can still deploy.
+  foreach ($missing as $branch) {
+    github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $branch, 'type' => 'branch']), 'Administration: write');
   }
 
+  foreach ($obsolete as $policy) {
+    github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
+    $removed[] = github_field($policy, 'name');
+  }
+
+  $branches = join_list($wanted);
   $removed_note = $removed === [] ? '' : sprintf(', removing %s', join_list($removed));
 
   if ($environment === NULL) {
-    return sprintf('created %s for %s%s', $name, $default_branch, $suffix);
+    return sprintf('created %s for %s%s', $name, $branches, $suffix);
   }
 
-  return $update === NULL && !$policy_added && $removed === [] ? 'unchanged' : sprintf('updated %s for %s%s%s', $name, $default_branch, $suffix, $removed_note);
+  return $update === NULL && $missing === [] && $removed === [] ? 'unchanged' : sprintf('updated %s for %s%s%s', $name, $branches, $suffix, $removed_note);
+}
+
+/**
+ * List the branch policies of a deployment environment.
+ *
+ * A deployment job runs on 'workflow_run', whose ref is always the default
+ * branch, so the default branch must match a policy. Every major branch, such
+ * as '2.x', can be the default branch, so 'GITHUB_MAJOR_BRANCH_PATTERNS'
+ * cover them, and a default branch they don't match, such as 'main', goes
+ * first by name.
+ *
+ * @param string $default_branch
+ *   The default branch of the repository.
+ *
+ * @return non-empty-list<string>
+ *   The branch policy names.
+ */
+function github_environment_branches(string $default_branch): array {
+  $policies = GITHUB_MAJOR_BRANCH_PATTERNS;
+
+  // The workflow filter syntax reads '[0-9]' as 'fnmatch' does.
+  if (!workflow_branches_match($policies, $default_branch)) {
+    array_unshift($policies, $default_branch);
+  }
+
+  return $policies;
 }
 
 /**
@@ -3649,13 +3817,21 @@ function github_tag_ruleset(): array {
 /**
  * Define the default branch ruleset.
  *
+ * It protects the default branch and every major branch, such as '2.x', the
+ * same way, since any of them can be the default branch.
+ *
  * @param list<string> $checks
  *   The required checks. Without any, the ruleset keeps the checks it has.
+ * @param bool $major_branches
+ *   Whether the ruleset covers the major branches too. A project whose
+ *   workflows run only on the default branch covers that branch alone.
  *
  * @return array{body: array, rule_types: list<string>, actor_ids: list<int>}
  *   The ruleset body, and the rule types and role IDs it manages.
  */
-function github_branch_ruleset(array $checks): array {
+function github_branch_ruleset(array $checks, bool $major_branches = TRUE): array {
+  $major_refs = $major_branches ? array_map(static fn(string $pattern): string => 'refs/heads/' . $pattern, GITHUB_MAJOR_BRANCH_PATTERNS) : [];
+  $refs = ['~DEFAULT_BRANCH', ...$major_refs];
   $rules = [['type' => 'deletion'], ['type' => 'non_fast_forward']];
   $rule_types = ['deletion', 'non_fast_forward'];
 
@@ -3679,7 +3855,7 @@ function github_branch_ruleset(array $checks): array {
       'name' => 'default-branch',
       'target' => 'branch',
       'enforcement' => 'active',
-      'conditions' => ['ref_name' => ['include' => ['~DEFAULT_BRANCH'], 'exclude' => []]],
+      'conditions' => ['ref_name' => ['include' => $refs, 'exclude' => []]],
       'rules' => $rules,
       'bypass_actors' => [github_role_actor(GITHUB_ROLE_ADMIN)],
     ],
@@ -3841,6 +4017,32 @@ function github_required_checks(bool $private, string $default_branch): array {
   }
 
   return array_values(array_unique($checks));
+}
+
+/**
+ * Check whether a pull request to a major branch reports the required checks.
+ *
+ * A ruleset requires its checks on every branch it covers, so a major branch
+ * whose pull requests run no 'test.yml' would never merge. 1 branch of each
+ * of 'GITHUB_MAJOR_BRANCH_PATTERNS' stands in for the rest, such as '11.x'.
+ *
+ * @param bool $private
+ *   Whether the repository is private.
+ * @param list<string> $checks
+ *   The checks of the default branch, as 'github_required_checks()' lists
+ *   them.
+ *
+ * @return bool
+ *   Whether every major branch reports the same checks.
+ */
+function github_major_branches_checked(bool $private, array $checks): bool {
+  foreach (GITHUB_MAJOR_BRANCH_PATTERNS as $pattern) {
+    if (github_required_checks($private, str_replace('[0-9]', '1', $pattern)) !== $checks) {
+      return FALSE;
+    }
+  }
+
+  return TRUE;
 }
 
 /**
@@ -4143,7 +4345,13 @@ function workflow_scalar(string $value): string {
   }
 
   if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $matches) === 1) {
-    return stripcslashes($matches[1]);
+    // 1 pass decodes each escape once, so an escaped backslash can't start
+    // another escape. 'stripcslashes()' knows no '\u' or '\U'.
+    return (string) preg_replace_callback('/\\\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|x[0-9a-fA-F]{2}|.)/s', static function (array $escape): string {
+      $code = ($escape[1] ?? '') !== '' ? $escape[1] : ($escape[2] ?? '');
+
+      return $code === '' ? stripcslashes($escape[0]) : html_entity_decode('&#x' . $code . ';', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }, $matches[1]);
   }
 
   return trim((string) preg_replace('/\s+#.*$/', '', $value));

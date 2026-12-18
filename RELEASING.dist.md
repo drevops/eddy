@@ -4,15 +4,15 @@ Follow this page to release a new version of Your Extension. It's for maintainer
 
 ## How a release works
 
-A release starts from a version tag that a maintainer pushes from the default branch. These workflows take part:
+A release starts from a version tag that a maintainer pushes from the default branch or a major branch, such as `2.x`. These workflows take part:
 
 | Workflow | File | Runs on | Does |
 |---|---|---|---|
 <!-- #;< DEV_RELEASE_DRAFTER -->
-| `Draft release notes` | `draft-release-notes.yml` | Every push to a branch in its `push` filter, which must include the default branch | Keeps a draft release with notes for the merged pull requests |
+| `Draft release notes` | `draft-release-notes.yml` | Every push to the default branch, which its `push` filter must include | Keeps a draft release with notes for the merged pull requests |
 <!-- #;> DEV_RELEASE_DRAFTER -->
 | `Test` | `test.yml` | The pushed tag | Lints and tests the tagged commit |
-| `Deploy` | `deploy.yml` | `Test` passing on the tag | Waits for a reviewer of the `release` environment to approve it, and reads the deploy secrets from that environment. Then checks that the tag is a version on the default branch and pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
+| `Deploy` | `deploy.yml` | `Test` passing on the tag | Waits for a reviewer of the `release` environment to approve it, and reads the deploy secrets from that environment. Then checks that the tag is a version on the default branch or a major branch and pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
 
 A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc.1`, with no `v`. A release attaches no files. With immutable releases on, a published release and its tag can't change, so a fix ships as a new version.
 
@@ -29,7 +29,7 @@ Make sure you have the following:
 
 ## Release a version
 
-1. On an up-to-date default branch, tag the commit and push the tag:
+1. On an up-to-date default branch, or the major branch of the release, such as `1.x` for `1.2.3`, tag the commit and push the tag:
 
    ```bash
    git tag 1.2.3
@@ -40,6 +40,8 @@ Make sure you have the following:
 3. Confirm that the `Deploy` run passes. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
 <!-- #;< DEV_RELEASE_DRAFTER -->
 4. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
+
+   The draft holds the changes of the default branch, so keep it for that branch. For a release from another major branch, click **Draft a new release** instead. Select the tag, set the title, click **Generate release notes** and edit the notes.
 <!-- #;> DEV_RELEASE_DRAFTER -->
 <!-- #;< DEV_NO_RELEASE_DRAFTER -->
 4. On the **Releases** page, click **Draft a new release**. Select the tag you pushed, set the title to the version, click **Generate release notes** and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
@@ -54,7 +56,7 @@ Push 1 version tag at a time, and push the tag before you publish the release. P
 
 ## Deployment secrets and variables
 
-A version tag deploys through the `release` environment, and the default branch and the `.x` branches deploy through `canary`. Keep the 4 secrets in both environments, under **Settings > Environments**. Both environments allow only the default branch, so a pull request job can't read the secrets in them.
+A version tag deploys through the `release` environment, and the default branch and the `.x` branches deploy through `canary`. Keep the 4 secrets in both environments, under **Settings > Environments**. Both environments allow only the default branch and the major branches, such as `2.x`, so a pull request job can't read the secrets in them.
 
 `deploy.yml` reads these secrets and variables:
 
@@ -65,7 +67,7 @@ A version tag deploys through the `release` environment, and the default branch 
 | `DEPLOY_USER_NAME` | Secret of `release` and `canary` | Yes | The git user name on the CI runner |
 | `DEPLOY_USER_EMAIL` | Secret of `release` and `canary` | Yes | The git email address on the CI runner |
 | `DEPLOY_PROCEED` | Repository variable | Yes | `1` turns the push on. Any other value stops the run before the push |
-| `DEPLOY_BRANCH` | Repository variable | No | The destination branch that every deployed branch pushes to. Tags deploy as tags |
+| `DEPLOY_BRANCH` | Repository variable | No | The destination branch of the default branch. Every other branch pushes to its own name, and tags deploy as tags |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Repository variable | No | The SSH host keys of a destination other than `git.drupal.org` and `github.com` |
 
 To move the secrets from the repository into both environments, follow [Move the deploy secrets into environments](https://eddy.drevops.com/deployment#move-the-deploy-secrets-into-environments). It checks `deploy.yml` and the branch policy of both environments before the repository copies go. A job reads the repository secret when its environment has none. So a project that keeps the secrets in the repository still deploys, but every pull request job can read them. A private repository without a GitHub plan that offers environments keeps them in the repository.

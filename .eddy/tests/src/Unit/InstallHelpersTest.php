@@ -16,6 +16,7 @@ use function command_wrapper_text;
 use function committed_workflow_branches;
 use function convert_string;
 use function core_version_requirement;
+use function current_git_branch;
 use function directory_entries;
 use function download_template;
 use function drupal_version_constraints;
@@ -38,6 +39,7 @@ use function machine_name_error;
 use function main;
 use function move_entries;
 use function next_steps;
+use function origin_default_branch;
 use function origin_github_repository;
 use function parse_branch_list;
 use function parse_github_repository;
@@ -79,7 +81,10 @@ use function tool_default;
 use function tool_options;
 use function tool_specs;
 use function uncomment_line;
+use function workflow_branches_match;
+use function workflow_glob_escape;
 use function workflow_push_branches;
+use function workflow_scalar;
 use function write_json_file;
 
 #[Group('p0')]
@@ -1420,25 +1425,31 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'every trigger' => [
       "on:\n  push:\n    branches:\n      - main\n  pull_request:\n    branches:\n      - main\n",
       ['1.x'],
-      "on:\n  push:\n    branches:\n      - 1.x\n  pull_request:\n    branches:\n      - 1.x\n",
+      "on:\n  push:\n    branches:\n      - '1.x'\n  pull_request:\n    branches:\n      - '1.x'\n",
     ];
 
     yield 'several branches' => [
       "on:\n  push:\n    branches:\n      - main\n",
-      ['1.x', "'2.x'"],
-      "on:\n  push:\n    branches:\n      - 1.x\n      - '2.x'\n",
+      ['main', '[0-9]+.x'],
+      "on:\n  push:\n    branches:\n      - 'main'\n      - '[0-9]+.x'\n",
+    ];
+
+    yield 'single quote in a branch' => [
+      "on:\n  push:\n    branches:\n      - main\n",
+      ["it's"],
+      "on:\n  push:\n    branches:\n      - 'it''s'\n",
     ];
 
     yield 'other items' => [
       "on:\n  push:\n    branches:\n      - main\n      - mainline\n    tags:\n      - main-*\n",
       ['1.x'],
-      "on:\n  push:\n    branches:\n      - 1.x\n      - mainline\n    tags:\n      - main-*\n",
+      "on:\n  push:\n    branches:\n      - '1.x'\n      - mainline\n    tags:\n      - main-*\n",
     ];
 
     yield 'windows line endings' => [
       "on:\r\n  push:\r\n    branches:\r\n      - main\r\n",
       ['1.x', '2.x'],
-      "on:\r\n  push:\r\n    branches:\r\n      - 1.x\r\n      - 2.x\r\n",
+      "on:\r\n  push:\r\n    branches:\r\n      - '1.x'\r\n      - '2.x'\r\n",
     ];
   }
 
@@ -1475,6 +1486,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'no committed workflow' => [[], '', []];
     yield 'committed template copy' => [['.github/workflows/test.yml' => $template], '', []];
     yield 'committed project copy' => [['.github/workflows/test.yml' => $project], '', ['2.x']];
+    yield 'committed quoted pattern' => [['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 'main'\n      - '[0-9]+.x'\n      - \"3.x\"\n"], '', ['main', '[0-9]+.x', '3.x']];
 
     yield 'project in a subdirectory of the repository' => [
       ['.github/workflows/test.yml' => "on:\n  push:\n    branches:\n      - 3.x\n", 'extension/.github/workflows/test.yml' => $project],
@@ -1498,8 +1510,12 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'spaces around branches' => [' 1.x , 2.x ', ['1.x', '2.x']];
     yield 'empty items' => [',1.x,,2.x,', ['1.x', '2.x']];
     yield 'only separators' => [' , ', []];
-    yield 'quotes kept' => ["'2.x',\"3.x\"", ["'2.x'", '"3.x"']];
+    yield 'quotes removed' => ["'2.x',\"3.x\"", ['2.x', '3.x']];
+    yield 'escaped single quote' => ["'it''s'", ["it's"]];
+    yield 'empty quoted branch' => ["'',1.x", ['1.x']];
     yield 'pattern' => ['releases/**', ['releases/**']];
+    yield 'major pattern' => ['main,[0-9]+.x', ['main', '[0-9]+.x']];
+    yield 'quoted major pattern' => ["main,'[0-9]+.x'", ['main', '[0-9]+.x']];
   }
 
   #[DataProvider('dataProviderParseBranchListInvalid')]
@@ -1797,6 +1813,96 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'origin elsewhere' => [[$init, $origin('git@git.drupal.org:project/eddy.git')], '', NULL];
     yield 'other remote only' => [[$init, ['remote', 'add', 'upstream', 'git@github.com:drevops/eddy.git']], '', NULL];
     yield 'directory inside the repository' => [[$init, $origin('git@github.com:drevops/eddy.git')], 'extension', NULL];
+  }
+
+  /**
+   * @param array<int, array<int, string>> $commands
+   */
+  #[DataProvider('dataProviderCurrentGitBranch')]
+  public function testCurrentGitBranch(array $commands, string $directory, ?string $expected): void {
+    foreach ($commands as $command) {
+      self::gitRun(self::$sut, $command);
+    }
+
+    File::mkdir(self::$sut . '/' . $directory, 0755);
+    chdir(self::$sut . '/' . $directory);
+
+    $this->assertSame($expected, current_git_branch());
+  }
+
+  /**
+   * @param array<int, array<int, string>> $commands
+   */
+  #[DataProvider('dataProviderOriginDefaultBranch')]
+  public function testOriginDefaultBranch(array $commands, string $directory, ?string $expected): void {
+    foreach ($commands as $command) {
+      self::gitRun(self::$sut, $command);
+    }
+
+    File::mkdir(self::$sut . '/' . $directory, 0755);
+    chdir(self::$sut . '/' . $directory);
+
+    $this->assertSame($expected, origin_default_branch());
+  }
+
+  public static function dataProviderOriginDefaultBranch(): \Iterator {
+    $init = ['init', '--initial-branch=feature'];
+    $origin_head = static fn(string $target): array => ['symbolic-ref', 'refs/remotes/origin/HEAD', $target];
+
+    yield 'no repository' => [[], '', NULL];
+    yield 'no origin head' => [[$init], '', NULL];
+    yield 'origin head' => [[$init, $origin_head('refs/remotes/origin/main')], '', 'main'];
+    yield 'origin head below a directory' => [[$init, $origin_head('refs/remotes/origin/release/2.x')], '', 'release/2.x'];
+    yield 'origin head outside origin' => [[$init, $origin_head('refs/heads/main')], '', NULL];
+    yield 'origin head named like a tag' => [[$init, ['-c', 'user.name=Test User', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '--message', 'Initial commit'], ['tag', 'origin/main'], $origin_head('refs/remotes/origin/main')], '', 'main'];
+    yield 'directory inside the repository' => [[$init, $origin_head('refs/remotes/origin/main')], 'extension', NULL];
+  }
+
+  #[DataProvider('dataProviderWorkflowScalar')]
+  public function testWorkflowScalar(string $value, string $expected): void {
+    $this->assertSame($expected, workflow_scalar($value));
+  }
+
+  public static function dataProviderWorkflowScalar(): \Iterator {
+    yield 'plain' => ['1.x', '1.x'];
+    yield 'plain with a comment' => ['1.x # Current.', '1.x'];
+    yield 'single-quoted' => ["'[0-9]+.x'", '[0-9]+.x'];
+    yield 'single-quoted with a quote' => ["'it''s'", "it's"];
+    yield 'double-quoted' => ['"[0-9]+.x"', '[0-9]+.x'];
+    yield 'double-quoted with a comment' => ['"[0-9]+.x" # Majors.', '[0-9]+.x'];
+    yield 'short unicode escape' => ['"\\u0031.x"', '1.x'];
+    yield 'long unicode escape' => ['"\U00000031.x"', '1.x'];
+    yield 'hex escape' => ['"\x31.x"', '1.x'];
+    yield 'escaped quote' => ['"a\"b"', 'a"b'];
+    yield 'escaped backslash before u' => ['"a\\\\u0031"', 'a\\u0031'];
+  }
+
+  #[DataProvider('dataProviderWorkflowGlobEscape')]
+  public function testWorkflowGlobEscape(string $branch, string $expected, string $other): void {
+    $pattern = workflow_glob_escape($branch);
+
+    $this->assertSame($expected, $pattern);
+    $this->assertTrue(workflow_branches_match([$pattern], $branch), 'The pattern matches the branch.');
+    $this->assertFalse(workflow_branches_match([$pattern], $other), 'The pattern matches only the branch.');
+  }
+
+  public static function dataProviderWorkflowGlobEscape(): \Iterator {
+    yield 'plain name' => ['main', 'main', 'mainline'];
+    yield 'repetition' => ['release+next', 'release\+next', 'releaseenext'];
+    yield 'leading negation' => ['!hotfix', '\!hotfix', 'hotfix'];
+    yield 'every operator' => ['a*b?c+d[e]f!g\h', 'a\*b\?c\+d\[e\]f\!g\\\\h', 'aXbcdefgh'];
+  }
+
+  public static function dataProviderCurrentGitBranch(): \Iterator {
+    $init = ['init', '--initial-branch=main'];
+    $commit = ['-c', 'user.name=Test User', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '--message', 'Initial commit'];
+
+    yield 'no repository' => [[], '', NULL];
+    yield 'branch without commits' => [[$init], '', 'main'];
+    yield 'branch with commits' => [[$init, $commit, ['switch', '--create', '2.x']], '', '2.x'];
+    yield 'detached head' => [[$init, $commit, ['switch', '--detach']], '', NULL];
+    yield 'branch named like a tag' => [[$init, $commit, ['tag', 'main']], '', 'main'];
+    yield 'directory inside the repository' => [[$init], 'extension', NULL];
   }
 
   /**

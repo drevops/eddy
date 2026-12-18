@@ -3,20 +3,25 @@ name: Draft release notes
 on:
   push:
     branches:
-      - 1.x
+      - '[0-9]+.x'
 
 permissions: {}
-
-# Overlapping runs can each create a draft, so runs queue instead. 'queue: max'
-# keeps every waiting run, where the default queue cancels all but the newest.
-concurrency:
-  group: release-drafter
-  cancel-in-progress: false
-  queue: max
 
 jobs:
   release-drafter:
     name: Draft release notes
+
+    # Release Drafter updates 1 draft from whichever branch pushes, so a push
+    # to another branch would replace the notes with that branch's changes.
+    if: github.ref_name == github.event.repository.default_branch
+
+    # Overlapping runs can each create a draft, so runs queue instead. 'queue:
+    # max' keeps every waiting run, where the default queue cancels all but the
+    # newest. The group sits on the job, so a skipped run takes no queue slot.
+    concurrency:
+      group: release-drafter
+      cancel-in-progress: false
+      queue: max
 
     permissions:
       contents: write # Create and update the draft release.

@@ -81,7 +81,7 @@ Always set:
 - `INSTALL_REMOVE_SELF=true`
 - `INSTALL_PROCEED=true`
 - `INSTALL_GITHUB_REPOSITORY`: `owner/name` from `git remote get-url origin` when it's a github.com URL, else from the github.com URLs of the README badges
-- `INSTALL_BRANCHES`: the entries under `on.push.branches` of `.github/workflows/test.yml`, comma-separated, as written
+- `INSTALL_BRANCHES`: the entries under `on.push.branches` of `.github/workflows/test.yml`, comma-separated and in their order, without the ones that name a major branch, such as `2.x`, or are `[0-9]+.x`. Insert `[0-9]+.x` before the first entry that starts with `!`, or at the end when none does. A major branch is a number followed by `.x`, and `[0-9]+.x` matches all of them. GitHub applies the entries in order, so an exclusion such as `!2.x` stays after the pattern it excludes from, and a branch listed after an exclusion stays included
 
 ## 4. Render and copy over the project
 

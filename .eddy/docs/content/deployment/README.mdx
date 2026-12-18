@@ -15,28 +15,26 @@ To see a destination at work, look at [drevops/eddy_destination](https://github.
 
 CI deploys each of these pushes after the `Test` run of that push passes:
 
-- A push to a branch in the `push` filter of `.github/workflows/test.yml`. The installer sets that filter to the branches in `INSTALL_BRANCHES`, or to `1.x` by default (see [What the installer changes](../installation.mdx#what-the-installer-changes)).
-- A version tag on the default branch: 3 numbers with an optional suffix after a `-`, such as `1.2.3` or `1.2.3-rc.1`. The suffix holds only letters, digits, dots and hyphens, so `v1.2.3` and `1.2.3+build.1` don't deploy.
+- A push to a branch in the `push` filter of `.github/workflows/test.yml`. The installer sets that filter to the branches in `INSTALL_BRANCHES`, or to `'[0-9]+.x'` by default, which matches every major branch, such as `2.x` (see [What the installer changes](../installation.mdx#what-the-installer-changes)).
+- A version tag on the default branch or a major branch: 3 numbers with an optional suffix after a `-`, such as `1.2.3` or `1.2.3-rc.1`. The suffix holds only letters, digits, dots and hyphens, so `v1.2.3` and `1.2.3+build.1` don't deploy.
 
-Pull requests never deploy. To deploy another branch, such as `2.x`, add it to the `push` filter. The [`update-consumer-eddy`](../updating/README.mdx) skill keeps your branches in that filter when it updates the scaffold.
+Pull requests never deploy. To deploy a branch that the filter doesn't match, such as `develop`, add it to the `push` filter. The [`update-consumer-eddy`](../updating/README.mdx) skill keeps your branches in that filter when it updates the scaffold.
 
-![A push to a branch or a tag runs the Test workflow, and the Deploy workflow runs after it passes. A tag that's a version on the default branch is pushed alone, and any other tag fails with an error. A branch whose tested commit is still its tip is pushed alone, and otherwise the push is skipped with a notice.](/img/diagrams/deploy-light.svg#gh-light-mode-only)
-![A push to a branch or a tag runs the Test workflow, and the Deploy workflow runs after it passes. A tag that's a version on the default branch is pushed alone, and any other tag fails with an error. A branch whose tested commit is still its tip is pushed alone, and otherwise the push is skipped with a notice.](/img/diagrams/deploy-dark.svg#gh-dark-mode-only)
+![A push to a branch or a tag runs the Test workflow, and the Deploy workflow runs after it passes. A tag that's a version on the default branch or a major branch is pushed alone, and any other tag fails with an error. A branch whose tested commit is still its tip is pushed alone, and otherwise the push is skipped with a notice.](/img/diagrams/deploy-light.svg#gh-light-mode-only)
+![A push to a branch or a tag runs the Test workflow, and the Deploy workflow runs after it passes. A tag that's a version on the default branch or a major branch is pushed alone, and any other tag fails with an error. A branch whose tested commit is still its tip is pushed alone, and otherwise the push is skipped with a notice.](/img/diagrams/deploy-dark.svg#gh-dark-mode-only)
 
 The 2 kinds of push deploy differently:
 
 - **A branch push** force-pushes the commit that CI tested to the branch of the same name in the destination repository. The first deployment of a branch creates it there. It pushes no tags, so a tag whose own `Test` run fails stays off the destination (see [Tags that don't deploy](#tags-that-dont-deploy)).
 - **A tag** pushes only that tag and leaves the destination branches unchanged, so a tag behind a branch's tip can't rewind the branch.
 
-To send a branch to a destination branch of another name, set the `DEPLOY_BRANCH` repository variable to that name. For example, when you develop on `main` and have added `main` to the `push` filter, set `DEPLOY_BRANCH` to `1.x`. Tags still deploy as tags.
-
-Set `DEPLOY_BRANCH` only when 1 branch deploys. It applies to every branch that deploys, so several branches would all force-push to that 1 destination branch, and the latest deployment would replace the others.
+To send the default branch to a destination branch of another name, set the `DEPLOY_BRANCH` repository variable to that name. For example, when you develop on `main`, set `DEPLOY_BRANCH` to `1.x`. Every other branch, such as `2.x`, deploys to the branch of its own name, so no 2 branches push to the same destination branch. Tags still deploy as tags.
 
 ### Tags that don't deploy
 
 CI deploys a tag only after the tag's own `Test` run passes. That keeps a tag that fails its tests off Drupal.org, where a tag can't be moved or deleted after a release uses it. CI leaves a tag off the destination in these cases:
 
-- **It isn't a version on the default branch.** The `Deploy` run fails for a tag such as `v1.2.3` or `nightly`, and for a tag on a commit that the repository's default branch doesn't hold. Tag the release commit on the default branch with a version, such as `1.2.3`.
+- **It isn't a version on the default branch or a major branch.** The `Deploy` run fails for a tag such as `v1.2.3` or `nightly`, and for a tag on a commit that neither the default branch nor a major branch, such as `2.x`, holds. Tag the release commit on one of those branches with a version, such as `1.2.3`.
 - **Its `Test` run fails.** Fix the code and release the fix under a new tag, such as `1.2.1` after a failed `1.2.0`. When the failure has nothing to do with the code, such as a flaky test, re-run the `Test` run instead.
 - **Deployment was off when its `Test` run passed.** The `DEPLOY_REMOTE` secret wasn't set yet, or the `DEPLOY_PROCEED` variable wasn't `1`.
 - **Its deployment failed.** For example, the `DEPLOY_SSH_KEY` secret was missing, or the destination was unreachable.
@@ -74,7 +72,7 @@ To approve a tag's deployment:
 
 An older commit of a branch never replaces a newer one on the destination. Each deployment of a branch waits for the previous one, then checks the branch on GitHub right before it pushes. When the tested commit is no longer the tip of the branch, the deployment skips the push with a notice, and the run passes. That happens after a newer push, and after a re-run of the `Test` or `Deploy` run of an older commit.
 
-Deployments of different branches run independently, even when `DEPLOY_BRANCH` sends them to the same destination branch.
+Deployments of different branches run independently, since each one pushes to a destination branch of its own.
 
 ## SSH host keys
 
@@ -118,12 +116,12 @@ With the 4 secrets and the variable set, the workflow pushes.
 
 ### Move the deploy secrets into environments
 
-The `release` and `canary` environments allow only the default branch, so a pull request job can't enter them or read their secrets. Any job can read a repository secret, so a pull request that changes a workflow can read a repository copy of `DEPLOY_SSH_KEY`. A job reads the repository secret when its environment has none, so a project that keeps the secrets in the repository still deploys, without that protection.
+The `release` and `canary` environments allow only the default branch and the major branches, such as `2.x`, so a pull request job can't enter them or read their secrets. Any job can read a repository secret, so a pull request that changes a workflow can read a repository copy of `DEPLOY_SSH_KEY`. A job reads the repository secret when its environment has none, so a project that keeps the secrets in the repository still deploys, without that protection.
 
 To move the secrets:
 
 1. Confirm that the `environment` line of your `.github/workflows/deploy.yml` ends in `'release' || 'canary' }}`. An older `deploy.yml` runs branch deployments in no environment, so they can't read environment secrets. [Update the scaffold](../updating/README.mdx) first when it doesn't.
-2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, leaves the default branch as the only deployment branch of both, and its `Deploy secrets` line names the secrets left in the repository. Without the installer, open each environment under **Settings > Environments** and confirm that **Deployment branches and tags** lists only the default branch. GitHub creates a missing `canary` on its first deployment with no branch rule, and any branch can then read its secrets.
+2. Run the installer's [`github` command](../installation.mdx#configure-an-existing-project) with **Deployment environments** selected. It creates `release` and `canary` when they're missing, and sets the deployment branches of both to `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`, plus the default branch when none of them matches it, such as `main`. It removes every other branch and tag rule, such as an earlier `1.x`, and its `Deploy secrets` line names the secrets left in the repository. Without the installer, open each environment under **Settings > Environments** and confirm that **Deployment branches and tags** lists only those branches. GitHub creates a missing `canary` on its first deployment with no branch rule, and any branch can then read its secrets.
 3. Set each of `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL` in both environments, then delete the repository copy:
 
    ```bash
