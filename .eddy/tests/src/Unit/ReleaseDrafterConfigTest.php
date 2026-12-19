@@ -60,6 +60,18 @@ final class ReleaseDrafterConfigTest extends UnitTestCase {
   }
 
   /**
+   * Tests that drafts and releases are not filtered by target branch.
+   *
+   * GitHub records the default branch as the target of a release created on
+   * an existing tag, so the filter still matches a major branch's draft. It
+   * also drops releases published before a default branch change from the
+   * previous release lookup.
+   */
+  public function testDraftsAreNotFilteredByCommitish(): void {
+    $this->assertArrayNotHasKey('filter-by-commitish', self::config(), 'The `filter-by-commitish` option must not be set: it keeps no major branch draft apart and hides earlier releases after a default branch change.');
+  }
+
+  /**
    * Read the release drafter configuration.
    *
    * @return array<mixed, mixed>
