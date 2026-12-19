@@ -1,0 +1,174 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * @file
+ * Deploy the branch or tag that a CI run tested.
+ *
+ * Decides what the run deploys, then runs 'eddy-deploy':
+ * - A tag on the tested commit deploys as that tag alone. The tag must be a
+ *   version on the default branch or on a major branch, such as '2.x', or the
+ *   run fails.
+ * - A branch deploys to the branch of the same name while the tested commit
+ *   is still its tip on 'origin', and is skipped otherwise. DEPLOY_BRANCH
+ *   renames the destination of the default branch only, and the run fails
+ *   when it names another branch of 'origin'.
+ *
+ * Run it from a clone whose 'origin' is the tested repository. The variables
+ * of 'eddy-deploy', such as DEPLOY_REMOTE, pass through to it.
+ *
+ * - DEPLOY_REF - the branch or tag that the CI run tested.
+ * - DEPLOY_COMMIT - the full SHA of the commit that the CI run tested.
+ * - DEPLOY_DEFAULT_BRANCH - the default branch of the repository.
+ * - DEPLOY_BRANCH - the destination branch of the default branch. Defaults to
+ *   the default branch itself.
+ * - GITHUB_TOKEN - the token that the fetch from 'origin' authenticates with.
+ */
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tooling;
+
+require_once __DIR__ . '/helpers.php';
+
+// -----------------------------------------------------------------------------
+// Variables.
+// -----------------------------------------------------------------------------
+
+// The branch or tag that the CI run tested.
+$deploy_ref = getenv_or_fail('DEPLOY_REF');
+
+// The full SHA of the commit that the CI run tested.
+$deploy_commit = getenv_or_fail('DEPLOY_COMMIT');
+
+// The default branch of the repository.
+$default_branch = getenv_or_fail('DEPLOY_DEFAULT_BRANCH');
+
+// The destination branch of the default branch.
+$deploy_branch = getenv_default('DEPLOY_BRANCH', '');
+
+// The token that the fetch from 'origin' authenticates with.
+$github_token = getenv_default('GITHUB_TOKEN', '');
+
+// -----------------------------------------------------------------------------
+
+$fail = static function (string $message, string ...$notes): void {
+  github_annotation('error', $message);
+  FAIL_NO_EXIT('%s', $message);
+
+  foreach ($notes as $note) {
+    NOTE('%s', $note);
+  }
+
+  quit(1);
+};
+
+TASK('Fetching the branches of origin.');
+
+// A checkout that keeps no credentials needs the token to fetch from a private
+// repository. Git reads the header from the environment, so the token stays
+// out of every command line and is gone before 'eddy-deploy' pushes.
+$auth = $github_token === '' ? [] : [
+  'GIT_CONFIG_COUNT' => '1',
+  'GIT_CONFIG_KEY_0' => 'http.extraheader',
+  'GIT_CONFIG_VALUE_0' => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . $github_token),
+];
+
+$saved = [];
+
+foreach ($auth as $name => $value) {
+  $saved[$name] = getenv($name);
+  putenv($name . '=' . $value);
+}
+
+// The branches can move after the checkout, so they are fetched again.
+passthru_or_fail('git fetch --prune --no-tags origin ' . escapeshellarg('+refs/heads/*:refs/remotes/origin/*'), 'Unable to fetch the branches of origin.');
+
+foreach ($saved as $name => $value) {
+  putenv($value === FALSE ? $name : $name . '=' . $value);
+}
+
+PASS('Fetched the branches of origin.');
+
+// A tag push reports the tag name as the ref. A branch can share a name with
+// an unrelated tag, so the ref counts as a tag only when that tag points at
+// the tested commit.
+$is_tag = in_array($deploy_ref, split_lines(git_output(['tag', '--points-at', $deploy_commit]) ?? ''), TRUE);
+
+$target_branch = '';
+$target_tag = '';
+
+if ($is_tag) {
+  if (!is_version_tag($deploy_ref)) {
+    $fail(sprintf("Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", $deploy_ref));
+  }
+
+  // Each line ends with a tab and the full ref name. A '--format' would need
+  // a '%', which escapeshellarg() drops on Windows.
+  $refs = git_output(['for-each-ref', 'refs/remotes/origin/']);
+
+  if ($refs === NULL) {
+    $fail('Unable to list the branches of origin.');
+  }
+
+  // A tag can point at any commit, so only a tag on the default branch or a
+  // major branch is deployed.
+  $tag_branch = '';
+
+  foreach (split_lines((string) $refs) as $line) {
+    $branch = preg_match('#\trefs/remotes/origin/(.+)$#', $line, $matches) === 1 ? $matches[1] : '';
+
+    if ($branch !== $default_branch && !is_major_branch($branch)) {
+      continue;
+    }
+
+    if (git_output(['merge-base', '--is-ancestor', $deploy_commit, 'refs/remotes/origin/' . $branch]) !== NULL) {
+      $tag_branch = $branch;
+      break;
+    }
+  }
+
+  if ($tag_branch === '') {
+    $fail(sprintf("Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $deploy_ref, $default_branch));
+  }
+
+  PASS('Tag %s is a version on branch %s.', $deploy_ref, $tag_branch);
+
+  // Pushing the tagged commit to a branch rewinds the branch when the tag is
+  // behind its tip, so only the tag is deployed.
+  $target_tag = $deploy_ref;
+}
+else {
+  // Runs finish out of order and can be re-run, so deploying a commit that is
+  // no longer the branch tip would rewind the remote branch.
+  $tip = git_output(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $deploy_ref]);
+
+  if ($tip !== $deploy_commit) {
+    $message = sprintf('Skip deployment because %s is no longer the tip of %s.', $deploy_commit, $deploy_ref);
+    github_annotation('notice', $message);
+    PASS('%s', $message);
+    quit(0);
+  }
+
+  // Several branches deploy, so a shared destination branch would let each
+  // one replace the others' code. The runs of the default branch and of the
+  // branch that DEPLOY_BRANCH names both fail on a collision.
+  $renamed = $deploy_branch !== '' && $deploy_branch !== $default_branch;
+  $collides = $renamed && in_array($deploy_ref, [$default_branch, $deploy_branch], TRUE);
+
+  if ($collides && git_output(['show-ref', '--verify', '--quiet', 'refs/remotes/origin/' . $deploy_branch]) !== NULL) {
+    $fail(
+      sprintf("DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.", $default_branch, $deploy_branch),
+      'Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.',
+    );
+  }
+
+  $target_branch = $deploy_ref === $default_branch && $deploy_branch !== '' ? $deploy_branch : $deploy_ref;
+
+  PASS('Commit %s is the tip of %s, which deploys to branch %s.', $deploy_commit, $deploy_ref, $target_branch);
+}
+
+putenv('DEPLOY_BRANCH=' . $target_branch);
+putenv('DEPLOY_TAG=' . $target_tag);
+
+passthru_verbose_or_fail(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/eddy-deploy'));

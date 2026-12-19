@@ -31,7 +31,7 @@ final class ToolingConstraintTest extends UnitTestCase {
     'eddy-assemble' => '1.0.0',
     'eddy-browser-start' => '1.0.0',
     'eddy-browser-stop' => '1.0.0',
-    'eddy-deploy' => '1.0.0',
+    'eddy-deploy-ref' => '1.6.0',
     'eddy-eject' => '1.4.0',
     'eddy-info' => '1.0.0',
     'eddy-info site-url' => '1.0.0',

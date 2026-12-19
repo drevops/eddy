@@ -23,7 +23,7 @@ scripts/eddy-tooling
 The installer reads the version constraint from `scripts/.eddy-tooling-version`, which holds 1 line:
 
 ```text
-~1.5.4
+~1.6.0
 ```
 
 A new project has no such file. The first run of the installer installs the newest stable release, writes that release's constraint to the file and prints the constraint it recorded. Commit the file. Until you do, every fresh checkout and CI run installs the newest release on its own. To hold your project on other releases, change the line and commit the file.
@@ -65,6 +65,7 @@ The package installs the following commands into `vendor/bin`:
 | `eddy-phpstan-baseline` | Writes every error that PHPStan reports to `phpstan-baseline.neon` in the project root.                              |
 | `eddy-eject`         | Copies configuration files of the package into your project root, to change them there. See [Override a tool's configuration](#override-a-tools-configuration). |
 | `eddy-deploy`        | Mirrors the extension to a remote git repository, such as Drupal.org. CI runs it.                                       |
+| `eddy-deploy-ref`    | Decides whether the branch or tag that a CI run tested deploys, and where to, then runs `eddy-deploy`. The `Deploy` workflow runs it. |
 | `eddy-browser-start` | Starts the WebDriver backend for FunctionalJavascript tests. When neither your shell nor `.env` sets `WEBDRIVER_PORT`, discovers a free port from 4444 to 4543 and writes it to `.env`. |
 | `eddy-browser-stop`  | Stops the WebDriver backend.                                                                                            |
 | `eddy-info`          | Prints a summary of the environment, or a single field such as `site-url` for the wrappers to read.                     |
@@ -77,7 +78,7 @@ These pages describe each command in detail:
 - [Provision the site](provisioning.mdx) for `eddy-provision` and `eddy-login`
 - [FunctionalJavascript tests](../testing/functional-javascript.mdx) for the browser commands
 - [Public tunnel](tunnel.mdx) for `eddy-qrcode`
-- [Deployment](../deployment/README.mdx) for `eddy-deploy`
+- [Deployment](../deployment/README.mdx) for `eddy-deploy` and `eddy-deploy-ref`
 
 ### `eddy-info` fields
 

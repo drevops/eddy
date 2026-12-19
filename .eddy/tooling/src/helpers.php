@@ -176,6 +176,76 @@ function is_ssh_remote(string $remote): bool {
 }
 
 /**
+ * Check whether a tag name is a release version.
+ *
+ * A version is 3 numbers with an optional suffix after a '-', such as '1.2.3'
+ * or '1.2.3-rc.1'. The suffix holds only letters, digits, dots and hyphens,
+ * so 'v1.2.3' and '1.2.3+build.1' are not versions.
+ *
+ * @param string $name
+ *   The tag name.
+ *
+ * @return bool
+ *   TRUE when the name is a version.
+ */
+function is_version_tag(string $name): bool {
+  return preg_match('/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/D', $name) === 1;
+}
+
+/**
+ * Check whether a branch name is a major branch, such as '2.x'.
+ *
+ * @param string $name
+ *   The branch name.
+ *
+ * @return bool
+ *   TRUE when the name is digits followed by '.x'.
+ */
+function is_major_branch(string $name): bool {
+  return preg_match('/^\d+\.x$/D', $name) === 1;
+}
+
+/**
+ * Run git and capture its standard output.
+ *
+ * The standard error is discarded, so a failure that the caller handles
+ * prints nothing.
+ *
+ * @param list<string> $arguments
+ *   The arguments after 'git'.
+ *
+ * @return string|null
+ *   The output without its trailing line ending, or NULL when git exits with
+ *   a non-zero code.
+ */
+function git_output(array $arguments): ?string {
+  $lines = [];
+  $exit_code = 0;
+  exec('git ' . implode(' ', array_map(escapeshellarg(...), $arguments)) . ' 2>' . null_device(), $lines, $exit_code);
+
+  return $exit_code === 0 ? implode("\n", $lines) : NULL;
+}
+
+/**
+ * Print a message as a GitHub Actions annotation.
+ *
+ * Prints nothing outside GitHub Actions, where the line would be noise.
+ *
+ * @param string $type
+ *   The annotation type: 'error', 'warning' or 'notice'.
+ * @param string $message
+ *   The message.
+ */
+function github_annotation(string $type, string $message): void {
+  if (getenv('GITHUB_ACTIONS') !== 'true') {
+    return;
+  }
+
+  // The workflow command ends at a line break, which it reads escaped.
+  echo '::' . $type . '::' . str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], $message) . "\n";
+}
+
+/**
  * Check whether a string holds a whole number of 1 or more.
  *
  * @param string $value

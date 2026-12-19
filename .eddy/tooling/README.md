@@ -14,7 +14,7 @@ A project uses `scripts/eddy-tooling` as-is from Eddy: never modify it, by hand 
 The installer installs the releases that the constraint in `scripts/.eddy-tooling-version` allows. The file holds 1 line, the Composer constraint:
 
 ```text
-~1.5.4
+~1.6.0
 ```
 
 A new project has no such file. Its first run of the installer installs the newest stable release and writes that release's `~X.Y.Z` constraint to the file. Commit the file: until you do, every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold a project on other releases, change the line and commit the file.
@@ -39,6 +39,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
 | `eddy-eject`         | Copy configuration files of this package into the project root, to change them there. See [Tool defaults](#tool-defaults). |
 | `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. Used in CI.                                        |
+| `eddy-deploy-ref`    | Decide whether the branch or tag that a CI run tested deploys, and where to, then run `eddy-deploy`. Used in CI.        |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
 | `eddy-browser-stop`  | Stop the WebDriver backend.                                                                                             |
 | `eddy-info`          | Print a summary of the environment, or a single field such as `site-url`, for the wrappers to consume.                  |
