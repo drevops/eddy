@@ -310,7 +310,7 @@ Each setting reads the repository first and changes only what differs, so you ca
 
 The default branch ruleset requires every job that `test.yml` and `audit.yml` run on a pull request to the default branch, read from the workflow files in your project. On a private repository, it leaves out the `Audit code with CodeQL and Semgrep` job, whose upload needs GitHub Advanced Security. [Branch protection](continuous-integration/branch-protection.mdx) lists the jobs for each Drupal major.
 
-The installer finds each ruleset by its name. It keeps the rules and bypass actors that it doesn't manage, so a rule you add to `default-branch` stays.
+The installer finds each ruleset by its name. It keeps the rules and bypass actors that it doesn't manage, so a rule you add to `default-branch` stays. It also keeps **Require branches to be up to date before merging** when it updates the required checks.
 
 Each setting reports its result on its own line. A setting that the token or the plan doesn't allow reports `skipped` and names the missing permission, and the other settings still run. Any other failure, such as a rate limit, reports `failed`. After a failure, an install keeps your project and ends with the command to run again, and the `github` command exits with code 1.
 
