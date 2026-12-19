@@ -364,7 +364,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $process->wait();
 
     $this->assertFalse($process->isSuccessful(), 'A DEPLOY_BRANCH that names a branch of the repository must fail the runs that would push to it.');
-    $this->assertSame(sprintf("::error::DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there. Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.\n", self::DEFAULT_BRANCH, $deploy_branch), $process->getOutput());
+    $this->assertSame(sprintf("::error::DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.\nSet DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.\n", self::DEFAULT_BRANCH, $deploy_branch), $process->getOutput());
     $this->assertNull(self::readDeployment());
   }
 
