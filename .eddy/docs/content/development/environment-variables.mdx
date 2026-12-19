@@ -100,7 +100,7 @@ The following table lists the deployment variables:
 | `DEPLOY_TAG`                 | Workflow      | The tag to deploy. `eddy-deploy-ref` sets it for a tag push, and `eddy-deploy` then pushes only that tag and ignores `DEPLOY_BRANCH`. Without it, `eddy-deploy` pushes the branch and no tags. |
 | `DEPLOY_REF`                 | Workflow      | The branch or tag that the CI run tested. `eddy-deploy-ref` deploys it as a tag when a tag of that name points at `DEPLOY_COMMIT`, and as a branch otherwise. |
 | `DEPLOY_COMMIT`              | Workflow      | The full SHA of the commit that the CI run tested. `eddy-deploy-ref` skips a branch whose tip on `origin` has moved past it. |
-| `DEPLOY_DEFAULT_BRANCH`      | Workflow      | The default branch of the repository. `eddy-deploy-ref` deploys a tag on it or on a major branch, such as `2.x`, and applies `DEPLOY_BRANCH` to it alone. |
+| `DEPLOY_DEFAULT_BRANCH`      | Workflow      | The default branch of the repository. `eddy-deploy-ref` applies `DEPLOY_BRANCH` to it alone, and deploys a tag only when the tag is on it or on a major branch. |
 | `GITHUB_TOKEN`               | Workflow      | The token that `eddy-deploy-ref` fetches the branches of `origin` with, since the checkout keeps no credentials. |
 | `GIT_SSH_COMMAND`            | Your workflow | The command that git runs to reach an SSH remote. Defaults to `ssh`. `eddy-deploy` adds the options that turn on strict host key checking against its pinned host keys. |
 | `DEPLOY_SSH_KEY_FINGERPRINT` | Your workflow | Loads `~/.ssh/id_rsa_<fingerprint>` into the SSH agent before the push, starting an agent when `SSH_AGENT_PID` is empty. For a CI that installs keys by fingerprint. |
