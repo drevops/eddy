@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
+use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\GitTrait;
 use function DrevOps\Eddy\Tooling\git_output;
 use function DrevOps\Eddy\Tooling\github_annotation;
 use function DrevOps\Eddy\Tooling\is_major_branch;
@@ -18,6 +20,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversFunction('DrevOps\Eddy\Tooling\github_annotation')]
 #[Group('p0')]
 final class HelpersDeployRefTest extends UnitTestCase {
+
+  use GitTrait;
 
   #[DataProvider('dataProviderIsVersionTag')]
   public function testIsVersionTag(string $name, bool $expected): void {
@@ -70,21 +74,40 @@ final class HelpersDeployRefTest extends UnitTestCase {
    * @param list<string> $lines
    */
   #[DataProvider('dataProviderGitOutput')]
-  public function testGitOutput(array $arguments, bool $windows, string $expected_command, array $lines, int $exit_code, ?string $expected): void {
-    $this->mockWindows($windows);
-    $this->mockExecOutput($expected_command, $lines, $exit_code);
+  public function testGitOutput(array $arguments, array $lines, int $exit_code, ?string $expected): void {
+    $this->mockProcOpenOutputs([implode(' ', ['git', ...$arguments]) => [$lines, $exit_code]]);
 
     $this->assertSame($expected, git_output($arguments));
   }
 
   public static function dataProviderGitOutput(): \Iterator {
-    yield 'single line' => [['rev-parse', 'HEAD'], FALSE, "git 'rev-parse' 'HEAD' 2>/dev/null", ['abc123'], 0, 'abc123'];
-    yield 'several lines' => [['tag', '--points-at', 'abc123'], FALSE, "git 'tag' '--points-at' 'abc123' 2>/dev/null", ['1.0.0', '2.0.0'], 0, "1.0.0\n2.0.0"];
-    yield 'no output' => [['show-ref', '--verify', '--quiet', 'refs/heads/main'], FALSE, "git 'show-ref' '--verify' '--quiet' 'refs/heads/main' 2>/dev/null", [], 0, ''];
-    yield 'argument with a quote' => [['rev-parse', "it's"], FALSE, "git 'rev-parse' 'it'\\''s' 2>/dev/null", ['abc123'], 0, 'abc123'];
-    yield 'failure' => [['rev-parse', '--verify', 'missing'], FALSE, "git 'rev-parse' '--verify' 'missing' 2>/dev/null", [], 1, NULL];
-    yield 'failure with output' => [['merge-base', '--is-ancestor', 'a', 'b'], FALSE, "git 'merge-base' '--is-ancestor' 'a' 'b' 2>/dev/null", ['partial'], 128, NULL];
-    yield 'Windows' => [['rev-parse', 'HEAD'], TRUE, 'git "rev-parse" "HEAD" 2>NUL', ['abc123'], 0, 'abc123'];
+    yield 'single line' => [['rev-parse', 'HEAD'], ['abc123'], 0, 'abc123'];
+    yield 'several lines' => [['tag', '--points-at', 'abc123'], ['1.0.0', '2.0.0'], 0, "1.0.0\n2.0.0"];
+    yield 'no output' => [['show-ref', '--verify', '--quiet', 'refs/heads/main'], [], 0, ''];
+    yield 'failure' => [['rev-parse', '--verify', 'missing'], [], 1, NULL];
+    yield 'failure with output' => [['merge-base', '--is-ancestor', 'a', 'b'], ['partial'], 128, NULL];
+  }
+
+  public function testGitOutputNotStarted(): void {
+    $this->mockFunction('proc_open', static fn(): bool => FALSE);
+
+    $this->assertNull(git_output(['status']));
+  }
+
+  public function testGitOutputPassesArgumentsAsTheyAre(): void {
+    // Real git runs here, so the null device is the host's.
+    $this->mockHost();
+    $repository = self::$tmp . '/repository';
+    File::mkdir($repository);
+    self::gitInit($repository, ['--initial-branch=main']);
+    self::gitRun($repository, ['commit', '--allow-empty', '--message', 'Commit']);
+    self::gitRun($repository, ['branch', 'feature/100%!']);
+    $head = self::gitRun($repository, ['rev-parse', 'HEAD']);
+    chdir($repository);
+
+    $this->assertSame($head, git_output(['rev-parse', '--verify', '--quiet', 'refs/heads/feature/100%!']), 'A ref name with "%" and "!" must reach git unchanged.');
+    $this->assertSame("feature/100%!\nmain", git_output(['for-each-ref', '--format=%(refname:strip=2)', 'refs/heads/']));
+    $this->assertNull(git_output(['rev-parse', '--verify', '--quiet', 'refs/heads/missing']));
   }
 
   #[DataProvider('dataProviderGithubAnnotation')]

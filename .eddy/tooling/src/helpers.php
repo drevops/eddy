@@ -208,22 +208,32 @@ function is_major_branch(string $name): bool {
 /**
  * Run git and capture its standard output.
  *
- * The standard error is discarded, so a failure that the caller handles
- * prints nothing.
+ * Git runs without a shell, so each argument reaches it as it is. On Windows,
+ * escapeshellarg() replaces the '%' and '!' that a ref name can hold. The
+ * standard error is discarded, so a failure that the caller handles prints
+ * nothing.
  *
  * @param list<string> $arguments
  *   The arguments after 'git'.
  *
  * @return string|null
  *   The output without its trailing line ending, or NULL when git exits with
- *   a non-zero code.
+ *   a non-zero code or cannot be started.
  */
 function git_output(array $arguments): ?string {
-  $lines = [];
-  $exit_code = 0;
-  exec('git ' . implode(' ', array_map(escapeshellarg(...), $arguments)) . ' 2>' . null_device(), $lines, $exit_code);
+  $pipes = [];
+  $null = null_device();
+  $descriptors = [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']];
+  $process = proc_open(['git', ...$arguments], $descriptors, $pipes);
 
-  return $exit_code === 0 ? implode("\n", $lines) : NULL;
+  if (!is_resource($process)) {
+    return NULL;
+  }
+
+  $output = (string) stream_get_contents($pipes[1]);
+  fclose($pipes[1]);
+
+  return proc_close($process) === 0 ? rtrim($output, "\r\n") : NULL;
 }
 
 /**

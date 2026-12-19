@@ -59,7 +59,7 @@ final class DeployRefTest extends UnitTestCase {
   public function testBranchDeploys(string $ref, string $deploy_branch, array $git, string $expected_branch): void {
     self::envSet('DEPLOY_REF', $ref);
     self::envSet('DEPLOY_BRANCH', $deploy_branch);
-    $this->mockExecOutputs($git + self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT));
+    $this->mockProcOpenOutputs($git + self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT));
     $this->mockPassthruCalls([0, 0]);
 
     $output = $this->runCommand('eddy-deploy-ref');
@@ -87,7 +87,7 @@ final class DeployRefTest extends UnitTestCase {
   public function testTagDeploys(string $tag, string $deploy_branch, array $refs, array $ancestors, string $expected_branch): void {
     self::envSet('DEPLOY_REF', $tag);
     self::envSet('DEPLOY_BRANCH', $deploy_branch);
-    $this->mockExecOutputs(self::gitTagsAt(['0.9.0', $tag]) + self::gitRefs($refs) + self::gitAncestors($ancestors));
+    $this->mockProcOpenOutputs(self::gitTagsAt(['0.9.0', $tag]) + self::gitRefs($refs) + self::gitAncestors($ancestors));
     $this->mockPassthruCalls([0, 0]);
 
     $output = $this->runCommand('eddy-deploy-ref');
@@ -111,7 +111,7 @@ final class DeployRefTest extends UnitTestCase {
   #[DataProvider('dataProviderTagFails')]
   public function testTagFails(string $tag, array $git, string $expected_error): void {
     self::envSet('DEPLOY_REF', $tag);
-    $this->mockExecOutputs(self::gitTagsAt([$tag]) + $git);
+    $this->mockProcOpenOutputs(self::gitTagsAt([$tag]) + $git);
     $this->mockPassthruCalls([0]);
     $this->mockQuit(1);
 
@@ -128,7 +128,7 @@ final class DeployRefTest extends UnitTestCase {
     yield 'on no branch' => ['1.2.3', self::gitRefs(['main', '2.x']) + self::gitAncestors(['main' => 1, '2.x' => 1]), "Tag '1.2.3' is not on the default branch 'main' or a major branch, such as 1.x, so it is not deployed."];
     yield 'on another branch only' => ['1.2.3', self::gitRefs(['develop', 'release/5.x']), "Tag '1.2.3' is not on the default branch 'main' or a major branch, such as 1.x, so it is not deployed."];
     yield 'no branches' => ['1.2.3', self::gitRefs([]), "Tag '1.2.3' is not on the default branch 'main' or a major branch, such as 1.x, so it is not deployed."];
-    yield 'branches unreadable' => ['1.2.3', [self::git('for-each-ref', 'refs/remotes/origin/') => [[], 128]], 'Unable to list the branches of origin.'];
+    yield 'branches unreadable' => ['1.2.3', [self::git('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [[], 128]], 'Unable to list the branches of origin.'];
   }
 
   /**
@@ -137,7 +137,7 @@ final class DeployRefTest extends UnitTestCase {
   #[DataProvider('dataProviderBranchSkips')]
   public function testBranchSkips(string $ref, array $git): void {
     self::envSet('DEPLOY_REF', $ref);
-    $this->mockExecOutputs($git);
+    $this->mockProcOpenOutputs($git);
     $this->mockPassthruCalls([0]);
     $this->mockQuit(0);
 
@@ -160,7 +160,7 @@ final class DeployRefTest extends UnitTestCase {
   public function testBranchCollides(string $ref): void {
     self::envSet('DEPLOY_REF', $ref);
     self::envSet('DEPLOY_BRANCH', '1.x');
-    $this->mockExecOutputs(self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT) + self::gitBranchExists('1.x', TRUE));
+    $this->mockProcOpenOutputs(self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT) + self::gitBranchExists('1.x', TRUE));
     $this->mockPassthruCalls([0]);
     $this->mockQuit(1);
 
@@ -179,7 +179,7 @@ final class DeployRefTest extends UnitTestCase {
 
   public function testFetchFailureFails(): void {
     self::envSet('DEPLOY_REF', 'main');
-    $this->mockExecOutputs([]);
+    $this->mockProcOpenOutputs([]);
     $this->mockPassthruCalls([128]);
     $this->mockQuit(128);
 
@@ -191,7 +191,7 @@ final class DeployRefTest extends UnitTestCase {
 
   public function testDeployFailureFails(): void {
     self::envSet('DEPLOY_REF', 'main');
-    $this->mockExecOutputs(self::gitTagsAt([]) + self::gitTip('main', self::COMMIT));
+    $this->mockProcOpenOutputs(self::gitTagsAt([]) + self::gitTip('main', self::COMMIT));
     $this->mockPassthruCalls([0, 1]);
     $this->mockQuit(1);
 
@@ -212,7 +212,7 @@ final class DeployRefTest extends UnitTestCase {
       self::envSet('GIT_CONFIG_COUNT', $existing_count);
     }
 
-    $this->mockExecOutputs(self::gitTagsAt([]) + self::gitTip('main', self::COMMIT));
+    $this->mockProcOpenOutputs(self::gitTagsAt([]) + self::gitTip('main', self::COMMIT));
     $this->mockPassthruCalls([0, 0]);
 
     $this->runCommand('eddy-deploy-ref');
@@ -235,7 +235,7 @@ final class DeployRefTest extends UnitTestCase {
   public function testOutsideGithubActionsPrintsNoAnnotations(): void {
     self::envUnset('GITHUB_ACTIONS');
     self::envSet('DEPLOY_REF', 'v1.2.3');
-    $this->mockExecOutputs(self::gitTagsAt(['v1.2.3']));
+    $this->mockProcOpenOutputs(self::gitTagsAt(['v1.2.3']));
     $this->mockPassthruCalls([0]);
     $this->mockQuit(1);
 
@@ -310,10 +310,10 @@ final class DeployRefTest extends UnitTestCase {
   }
 
   /**
-   * Build the command line that git_output() runs.
+   * Build the key of a git command for mockProcOpenOutputs().
    */
   protected static function git(string ...$arguments): string {
-    return 'git ' . implode(' ', array_map(self::shellQuote(...), $arguments)) . ' 2>/dev/null';
+    return implode(' ', ['git', ...$arguments]);
   }
 
   /**
@@ -323,7 +323,7 @@ final class DeployRefTest extends UnitTestCase {
    *   The tags.
    *
    * @return array<string, array{0: list<string>, 1: int}>
-   *   The exec() result.
+   *   The git result.
    */
   protected static function gitTagsAt(array $tags): array {
     return [self::git('tag', '--points-at', self::COMMIT) => [$tags, 0]];
@@ -338,7 +338,7 @@ final class DeployRefTest extends UnitTestCase {
    *   The tip, or NULL for a missing branch.
    *
    * @return array<string, array{0: list<string>, 1: int}>
-   *   The exec() result.
+   *   The git result.
    */
   protected static function gitTip(string $branch, ?string $tip): array {
     return [self::git('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $branch) => $tip === NULL ? [[], 1] : [[$tip], 0]];
@@ -348,7 +348,7 @@ final class DeployRefTest extends UnitTestCase {
    * Answer the query for whether a branch of 'origin' exists.
    *
    * @return array<string, array{0: list<string>, 1: int}>
-   *   The exec() result.
+   *   The git result.
    */
   protected static function gitBranchExists(string $branch, bool $exists): array {
     return [self::git('show-ref', '--verify', '--quiet', 'refs/remotes/origin/' . $branch) => [[], $exists ? 0 : 1]];
@@ -361,12 +361,10 @@ final class DeployRefTest extends UnitTestCase {
    *   The branches, in the order git lists them.
    *
    * @return array<string, array{0: list<string>, 1: int}>
-   *   The exec() result.
+   *   The git result.
    */
   protected static function gitRefs(array $branches): array {
-    $lines = array_map(static fn(string $branch): string => self::OTHER_COMMIT . " commit\trefs/remotes/origin/" . $branch, $branches);
-
-    return [self::git('for-each-ref', 'refs/remotes/origin/') => [$lines, 0]];
+    return [self::git('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [$branches, 0]];
   }
 
   /**
@@ -376,7 +374,7 @@ final class DeployRefTest extends UnitTestCase {
    *   The exit code of 'git merge-base --is-ancestor', keyed by branch.
    *
    * @return array<string, array{0: list<string>, 1: int}>
-   *   The exec() results.
+   *   The git results.
    */
   protected static function gitAncestors(array $branches): array {
     $results = [];

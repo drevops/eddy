@@ -103,11 +103,9 @@ if ($is_tag) {
     $fail(sprintf("Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", $deploy_ref));
   }
 
-  // Each line ends with a tab and the full ref name. A '--format' would need
-  // a '%', which escapeshellarg() drops on Windows.
-  $refs = git_output(['for-each-ref', 'refs/remotes/origin/']);
+  $branches = git_output(['for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/']);
 
-  if ($refs === NULL) {
+  if ($branches === NULL) {
     $fail('Unable to list the branches of origin.');
   }
 
@@ -115,9 +113,7 @@ if ($is_tag) {
   // major branch is deployed.
   $tag_branch = '';
 
-  foreach (split_lines((string) $refs) as $line) {
-    $branch = preg_match('#\trefs/remotes/origin/(.+)$#', $line, $matches) === 1 ? $matches[1] : '';
-
+  foreach (split_lines((string) $branches) as $branch) {
     if ($branch !== $default_branch && !is_major_branch($branch)) {
       continue;
     }

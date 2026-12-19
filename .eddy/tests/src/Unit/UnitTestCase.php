@@ -366,18 +366,43 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
   }
 
   /**
-   * Mock exec() with the result of each expected command.
+   * Mock proc_open() and proc_close() with the result of each command.
+   *
+   * Each started command gets a standard output pipe that holds its lines.
    *
    * @param array<string, array{0: list<string>, 1: int}> $results
    *   The lines each command prints and its exit code, keyed by the command
-   *   line. Any command not listed fails the test.
+   *   and its arguments joined by spaces. Any command not listed fails the
+   *   test.
    */
-  protected function mockExecOutputs(array $results): void {
-    $this->mockFunction('exec', function (string $command, ?array &$lines = NULL, ?int &$result_code = NULL) use ($results): string {
-      $this->assertArrayHasKey($command, $results, sprintf('exec() called with unexpected command "%s".', $command));
-      [$lines, $result_code] = $results[$command];
+  protected function mockProcOpenOutputs(array $results): void {
+    $exit_codes = [];
 
-      return '';
+    $this->mockFunction('proc_open', function (array|string $command, array $descriptors, ?array &$pipes = NULL) use ($results, &$exit_codes) {
+      $key = is_array($command) ? implode(' ', $command) : $command;
+      $this->assertArrayHasKey($key, $results, sprintf('proc_open() called with unexpected command "%s".', $key));
+      [$lines, $exit_code] = $results[$key];
+
+      $stdout = fopen('php://memory', 'w+');
+      $process = fopen('php://memory', 'r');
+
+      if ($stdout === FALSE || $process === FALSE) {
+        $this->fail('Unable to open a memory stream.');
+      }
+
+      fwrite($stdout, $lines === [] ? '' : implode("\n", $lines) . "\n");
+      rewind($stdout);
+      $pipes = [1 => $stdout];
+      $exit_codes[(int) $process] = $exit_code;
+
+      return $process;
+    });
+
+    $this->mockFunction('proc_close', function ($process) use (&$exit_codes): int {
+      $exit_code = $exit_codes[(int) $process];
+      fclose($process);
+
+      return $exit_code;
     });
   }
 
