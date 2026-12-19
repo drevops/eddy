@@ -86,34 +86,50 @@
         <testsuite name="unit">
             <!-- #;< EXTENSION_MODULE -->
             <directory>web/modules/custom/*/tests/src/Unit</directory>
+            <directory>web/modules/custom/*/modules/*/tests/src/Unit</directory>
+            <directory>web/modules/custom/*/themes/*/tests/src/Unit</directory>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <directory>web/themes/custom/*/tests/src/Unit</directory>
+            <directory>web/themes/custom/*/modules/*/tests/src/Unit</directory>
+            <directory>web/themes/custom/*/themes/*/tests/src/Unit</directory>
             <!-- #;> EXTENSION_THEME -->
         </testsuite>
         <testsuite name="kernel">
             <!-- #;< EXTENSION_MODULE -->
             <directory>web/modules/custom/*/tests/src/Kernel</directory>
+            <directory>web/modules/custom/*/modules/*/tests/src/Kernel</directory>
+            <directory>web/modules/custom/*/themes/*/tests/src/Kernel</directory>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <directory>web/themes/custom/*/tests/src/Kernel</directory>
+            <directory>web/themes/custom/*/modules/*/tests/src/Kernel</directory>
+            <directory>web/themes/custom/*/themes/*/tests/src/Kernel</directory>
             <!-- #;> EXTENSION_THEME -->
         </testsuite>
         <testsuite name="functional">
             <!-- #;< EXTENSION_MODULE -->
             <directory>web/modules/custom/*/tests/src/Functional</directory>
+            <directory>web/modules/custom/*/modules/*/tests/src/Functional</directory>
+            <directory>web/modules/custom/*/themes/*/tests/src/Functional</directory>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <directory>web/themes/custom/*/tests/src/Functional</directory>
+            <directory>web/themes/custom/*/modules/*/tests/src/Functional</directory>
+            <directory>web/themes/custom/*/themes/*/tests/src/Functional</directory>
             <!-- #;> EXTENSION_THEME -->
         </testsuite>
 
         <testsuite name="functional-javascript">
             <!-- #;< EXTENSION_MODULE -->
             <directory>web/modules/custom/*/tests/src/FunctionalJavascript</directory>
+            <directory>web/modules/custom/*/modules/*/tests/src/FunctionalJavascript</directory>
+            <directory>web/modules/custom/*/themes/*/tests/src/FunctionalJavascript</directory>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <directory>web/themes/custom/*/tests/src/FunctionalJavascript</directory>
+            <directory>web/themes/custom/*/modules/*/tests/src/FunctionalJavascript</directory>
+            <directory>web/themes/custom/*/themes/*/tests/src/FunctionalJavascript</directory>
             <!-- #;> EXTENSION_THEME -->
         </testsuite>
     </testsuites>
@@ -134,15 +150,20 @@
     </coverage>
     <source>
         <include>
+            <!-- A module holds its hooks in its '.module' and '.install' files,
+              and a theme its PHP in its '.theme' file. An extension can bundle
+              extensions of either type in its 'modules' and 'themes'
+              directories. -->
             <!-- #;< EXTENSION_MODULE -->
             <directory>web/modules/custom</directory>
-            <!-- A module holds its hooks in its '.module' and '.install' files. -->
             <directory suffix=".module">web/modules/custom</directory>
             <directory suffix=".install">web/modules/custom</directory>
+            <directory suffix=".theme">web/modules/custom</directory>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <directory>web/themes/custom</directory>
-            <!-- A theme holds its PHP in its '.theme' file. -->
+            <directory suffix=".module">web/themes/custom</directory>
+            <directory suffix=".install">web/themes/custom</directory>
             <directory suffix=".theme">web/themes/custom</directory>
             <!-- #;> EXTENSION_THEME -->
         </include>
@@ -152,10 +173,29 @@
             <directory>web/modules/custom/*/tests</directory>
             <directory suffix=".module">web/modules/custom/*/tests</directory>
             <directory suffix=".install">web/modules/custom/*/tests</directory>
+            <directory suffix=".theme">web/modules/custom/*/tests</directory>
+            <directory>web/modules/custom/*/modules/*/tests</directory>
+            <directory suffix=".module">web/modules/custom/*/modules/*/tests</directory>
+            <directory suffix=".install">web/modules/custom/*/modules/*/tests</directory>
+            <directory suffix=".theme">web/modules/custom/*/modules/*/tests</directory>
+            <directory>web/modules/custom/*/themes/*/tests</directory>
+            <directory suffix=".module">web/modules/custom/*/themes/*/tests</directory>
+            <directory suffix=".install">web/modules/custom/*/themes/*/tests</directory>
+            <directory suffix=".theme">web/modules/custom/*/themes/*/tests</directory>
             <!-- #;> EXTENSION_MODULE -->
             <!-- #;< EXTENSION_THEME -->
             <directory>web/themes/custom/*/tests</directory>
+            <directory suffix=".module">web/themes/custom/*/tests</directory>
+            <directory suffix=".install">web/themes/custom/*/tests</directory>
             <directory suffix=".theme">web/themes/custom/*/tests</directory>
+            <directory>web/themes/custom/*/modules/*/tests</directory>
+            <directory suffix=".module">web/themes/custom/*/modules/*/tests</directory>
+            <directory suffix=".install">web/themes/custom/*/modules/*/tests</directory>
+            <directory suffix=".theme">web/themes/custom/*/modules/*/tests</directory>
+            <directory>web/themes/custom/*/themes/*/tests</directory>
+            <directory suffix=".module">web/themes/custom/*/themes/*/tests</directory>
+            <directory suffix=".install">web/themes/custom/*/themes/*/tests</directory>
+            <directory suffix=".theme">web/themes/custom/*/themes/*/tests</directory>
             <!-- #;> EXTENSION_THEME -->
             <!-- #;< EXTENSION_MODULE -->
             <file>web/modules/custom/your_extension/rector.php</file>

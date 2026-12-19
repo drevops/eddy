@@ -38,7 +38,7 @@ The PHPUnit tests live in `tests/src`, 1 directory per suite. The installer adds
 - A module gets 1 in each suite, mostly for its service, settings form and hooks.
 - A theme gets a Unit test of its `.theme` hook and a FunctionalJavascript test with the theme as default.
 
-To run the tests of an extension you bundle with yours, see [Bundled extensions](../development/bundled-extensions.mdx#what-the-tooling-covers).
+The suites also run the tests in `tests/src` of each extension in your `modules/` and `themes/` directories. See [Bundled extensions](../development/bundled-extensions.mdx#what-the-tooling-covers).
 
 `phpunit.xml` configures PHPUnit. It bootstraps Drupal with core's `web/core/tests/bootstrap.php` and fails a run on a PHPUnit warning.
 
