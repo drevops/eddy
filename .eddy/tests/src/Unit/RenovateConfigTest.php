@@ -100,9 +100,14 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
     ];
 
+    yield 'GitHub Action major' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'major', 'packageFile' => '.github/workflows/test.yml'],
+      ['enabled' => FALSE],
+    ];
+
     yield 'GitHub Action major of the deploy workflow' => [
       ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'shimataro/ssh-key-action', 'updateType' => 'major', 'packageFile' => '.github/workflows/deploy.yml'],
-      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
+      ['enabled' => FALSE],
     ];
 
     yield 'GitHub Action of the release notes workflow' => [
@@ -150,15 +155,19 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
     ];
 
-    // The image runs the Node.js major of the CI of a project.
     yield 'dev container Node.js major' => [
       ['manager' => 'custom.regex', 'datasource' => 'node', 'depType' => '', 'depName' => 'node', 'updateType' => 'major', 'currentValue' => '22.23.5'],
       ['enabled' => FALSE],
     ];
 
     yield 'dev container tool release' => [
-      ['manager' => 'custom.regex', 'datasource' => 'github-tags', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'major', 'currentValue' => '1.0.12'],
+      ['manager' => 'custom.regex', 'datasource' => 'github-tags', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'minor', 'currentValue' => '1.0.12'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all'],
+    ];
+
+    yield 'dev container tool major' => [
+      ['manager' => 'custom.regex', 'datasource' => 'github-tags', 'depType' => '', 'depName' => 'krakjoe/pcov', 'updateType' => 'major', 'currentValue' => '1.0.12'],
+      ['enabled' => FALSE],
     ];
 
     yield 'dev container tool release with a pinned checksum' => [
@@ -171,6 +180,11 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
     ];
 
+    yield 'workflow image major' => [
+      ['manager' => 'custom.regex', 'datasource' => 'docker', 'depType' => '', 'depName' => 'kjanat/actionlint', 'updateType' => 'major', 'currentValue' => '1.17.0'],
+      ['enabled' => FALSE],
+    ];
+
     // The keyring decides which releasers the image trusts, so a change to
     // it is reviewed rather than merged with the other updates.
     yield 'dev container Node.js release keys' => [
@@ -179,14 +193,32 @@ final class RenovateConfigTest extends UnitTestCase {
     ];
 
     yield 'dev container feature' => [
-      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
+      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'minor'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-optional'],
+    ];
+
+    yield 'dev container feature major' => [
+      ['manager' => 'devcontainer', 'datasource' => 'docker', 'depType' => 'feature', 'depName' => 'ghcr.io/devcontainers/features/github-cli', 'updateType' => 'major'],
+      ['enabled' => FALSE],
     ];
 
     yield 'Node.js engine' => [
       ['manager' => 'npm', 'datasource' => 'npm', 'depType' => 'engines', 'depName' => 'node', 'updateType' => 'minor'],
       ['enabled' => FALSE],
     ];
+  }
+
+  #[DataProvider('dataProviderMajorUpdatesAreDisabled')]
+  public function testMajorUpdatesAreDisabled(string $manager): void {
+    $resolved = self::resolve(['manager' => $manager, 'datasource' => 'docker', 'depType' => '', 'depName' => 'vendor/package', 'updateType' => 'major', 'packageFile' => '.github/workflows/test.yml']);
+
+    $this->assertFalse($resolved['enabled'], sprintf('renovate.json must not update the %s manager to a new major version.', $manager));
+  }
+
+  public static function dataProviderMajorUpdatesAreDisabled(): \Iterator {
+    foreach ((array) (self::config()['enabledManagers'] ?? []) as $manager) {
+      yield $manager => [$manager];
+    }
   }
 
   /**
