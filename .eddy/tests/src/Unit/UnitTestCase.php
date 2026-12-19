@@ -365,4 +365,20 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
     });
   }
 
+  /**
+   * Mock exec() with the result of each expected command.
+   *
+   * @param array<string, array{0: list<string>, 1: int}> $results
+   *   The lines each command prints and its exit code, keyed by the command
+   *   line. Any command not listed fails the test.
+   */
+  protected function mockExecOutputs(array $results): void {
+    $this->mockFunction('exec', function (string $command, ?array &$lines = NULL, ?int &$result_code = NULL) use ($results): string {
+      $this->assertArrayHasKey($command, $results, sprintf('exec() called with unexpected command "%s".', $command));
+      [$lines, $result_code] = $results[$command];
+
+      return '';
+    });
+  }
+
 }

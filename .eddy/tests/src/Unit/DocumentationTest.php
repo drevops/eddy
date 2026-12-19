@@ -60,9 +60,9 @@ final class DocumentationTest extends UnitTestCase {
   use ProcessTrait;
 
   /**
-   * Variables that the shell or the SSH agent set, not the project.
+   * Variables that the shell, the CI runner or the SSH agent set.
    */
-  protected const array PROCESS_VARIABLES = ['HOME', 'SSH_AGENT_PID', 'TERM', 'XDG_CONFIG_HOME'];
+  protected const array PROCESS_VARIABLES = ['GITHUB_ACTIONS', 'HOME', 'SSH_AGENT_PID', 'TERM', 'XDG_CONFIG_HOME'];
 
   /**
    * The URL of the update skill on the main branch.

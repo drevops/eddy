@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 
 /**
- * Tests what the deploy workflow passes to the deploy script.
+ * Tests what the deploy step of the workflow pushes to the destination.
  *
  * A tag push reports the tag name as the head branch, so the workflow deploys
  * that tag instead of a branch. A tag can share a branch's name, so the run
@@ -33,8 +33,9 @@ use Symfony\Component\Process\Process;
  * the token itself.
  *
  * The step's shell is read out of the workflow and executed in a clone of a
- * purpose-built repository. These assertions therefore cover that script,
- * not a re-implementation.
+ * purpose-built repository, where it runs the tooling's 'eddy-deploy-ref' and
+ * 'eddy-deploy'. The push goes to a local bare repository, so these
+ * assertions cover the refs that reach the destination.
  */
 #[Group('p0')]
 final class DeployWorkflowBranchTest extends UnitTestCase {
@@ -82,11 +83,16 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     self::runStep($repository, [
       'DEPLOY_BRANCH' => $deploy_branch,
-      'HEAD_BRANCH' => $head_branch,
-      'HEAD_SHA' => $head_sha,
+      'DEPLOY_REF' => $head_branch,
+      'DEPLOY_COMMIT' => $head_sha,
     ]);
 
     $this->assertSame($expected, self::readDeployment());
+
+    if ($expected !== NULL) {
+      $ref = $expected['DEPLOY_TAG'] === '' ? 'refs/heads/' . $expected['DEPLOY_BRANCH'] : 'refs/tags/' . $expected['DEPLOY_TAG'];
+      $this->assertSame($head_sha, self::gitRun(self::destinationDir(), ['rev-parse', $ref . '^{commit}']), 'The destination must receive the tested commit.');
+    }
   }
 
   public static function dataProviderDeployment(): \Iterator {
@@ -274,14 +280,6 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'expected' => NULL,
     ];
 
-    yield 'no head branch' => [
-      'deploy_branch' => '',
-      'head_branch' => '',
-      'head_commit' => 'tip',
-      'after_checkout' => 'none',
-      'expected' => NULL,
-    ];
-
     yield 'head commit absent from the clone' => [
       'deploy_branch' => '',
       'head_branch' => self::LIGHTWEIGHT_TAG,
@@ -296,15 +294,16 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $repository = self::createRepository();
 
     $process = self::startStep($repository, [
-      'DEFAULT_BRANCH' => $default_branch,
+      'DEPLOY_DEFAULT_BRANCH' => $default_branch,
       'DEPLOY_BRANCH' => '',
-      'HEAD_BRANCH' => $tag,
-      'HEAD_SHA' => self::resolveCommit($repository, $head_commit),
+      'DEPLOY_REF' => $tag,
+      'DEPLOY_COMMIT' => self::resolveCommit($repository, $head_commit),
     ]);
     $process->wait();
 
     $this->assertFalse($process->isSuccessful(), 'A tag that is not a version on the default branch or a major branch must fail the run.');
-    $this->assertSame($expected_error . "\n", $process->getOutput());
+    $this->assertStringContainsString('::error::' . $expected_error . "\n", $process->getOutput());
+    $this->assertStringContainsString('[FAIL] ' . $expected_error . "\n", $process->getOutput());
     $this->assertNull(self::readDeployment());
   }
 
@@ -313,7 +312,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'tag' => self::NON_VERSION_TAG,
       'head_commit' => 'tagged',
       'default_branch' => self::DEFAULT_BRANCH,
-      'expected_error' => sprintf("::error::Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", self::NON_VERSION_TAG),
+      'expected_error' => sprintf("Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", self::NON_VERSION_TAG),
     ];
 
     yield 'version tag off every branch' => [
@@ -349,7 +348,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
    * Build the error for a version tag on no branch that deploys.
    */
   protected static function offBranchError(string $tag, string $default_branch): string {
-    return sprintf("::error::Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $tag, $default_branch);
+    return sprintf("Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $tag, $default_branch);
   }
 
   #[DataProvider('dataProviderDeployBranchCollision')]
@@ -358,13 +357,16 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     $process = self::startStep($repository, [
       'DEPLOY_BRANCH' => $deploy_branch,
-      'HEAD_BRANCH' => $head_branch,
-      'HEAD_SHA' => self::resolveCommit($repository, $head_commit),
+      'DEPLOY_REF' => $head_branch,
+      'DEPLOY_COMMIT' => self::resolveCommit($repository, $head_commit),
     ]);
     $process->wait();
 
+    $error = sprintf("DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.", self::DEFAULT_BRANCH, $deploy_branch);
+
     $this->assertFalse($process->isSuccessful(), 'A DEPLOY_BRANCH that names a branch of the repository must fail the runs that would push to it.');
-    $this->assertSame(sprintf("::error::DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.\nSet DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.\n", self::DEFAULT_BRANCH, $deploy_branch), $process->getOutput());
+    $this->assertStringContainsString('::error::' . $error . "\n", $process->getOutput());
+    $this->assertStringContainsString('[FAIL] ' . $error . "\n" . '       Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.' . "\n", $process->getOutput());
     $this->assertNull(self::readDeployment());
   }
 
@@ -400,11 +402,12 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     $output = self::runStep($repository, [
       'DEPLOY_BRANCH' => '',
-      'HEAD_BRANCH' => self::FEATURE_BRANCH,
-      'HEAD_SHA' => $head_sha,
+      'DEPLOY_REF' => self::FEATURE_BRANCH,
+      'DEPLOY_COMMIT' => $head_sha,
     ]);
 
-    $this->assertSame(sprintf("::notice::Skip deployment because %s is no longer the tip of %s.\n", $head_sha, self::FEATURE_BRANCH), $output);
+    $this->assertStringContainsString(sprintf("::notice::Skip deployment because %s is no longer the tip of %s.\n", $head_sha, self::FEATURE_BRANCH), $output);
+    $this->assertNull(self::readDeployment());
   }
 
   public function testFailedFetchFailsStep(): void {
@@ -413,8 +416,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     $process = self::startStep($repository, [
       'DEPLOY_BRANCH' => '',
-      'HEAD_BRANCH' => self::FEATURE_BRANCH,
-      'HEAD_SHA' => self::resolveCommit($repository, 'tip'),
+      'DEPLOY_REF' => self::FEATURE_BRANCH,
+      'DEPLOY_COMMIT' => self::resolveCommit($repository, 'tip'),
     ]);
     $process->wait();
 
@@ -443,8 +446,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     $process = self::startStep($repository, [
       'DEPLOY_BRANCH' => '',
-      'HEAD_BRANCH' => self::FEATURE_BRANCH,
-      'HEAD_SHA' => self::resolveCommit($repository, 'tip'),
+      'DEPLOY_REF' => self::FEATURE_BRANCH,
+      'DEPLOY_COMMIT' => self::resolveCommit($repository, 'tip'),
       'GITHUB_TOKEN' => $token,
       // A proxy set on the host would otherwise receive the request.
       'NO_PROXY' => '*',
@@ -457,16 +460,23 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $this->assertSame('basic ' . base64_encode('x-access-token:' . $token), $headers['authorization'] ?? NULL, 'The fetch must authenticate with the token, otherwise it fails on a private repository.');
   }
 
-  public function testStepReceivesToken(): void {
-    $token = self::deployChild(self::deployChild(self::deployStep(self::STEP), 'env'), 'GITHUB_TOKEN');
+  #[DataProvider('dataProviderStepPassesValue')]
+  public function testStepPassesValue(string $variable, string $expected, string $reason): void {
+    $value = self::deployChild(self::deployChild(self::deployStep(self::STEP), 'env'), $variable);
 
-    $this->assertSame('${{ secrets.GITHUB_TOKEN }}', $token, sprintf('The "%s" step must receive GITHUB_TOKEN, since its fetch needs credentials on a private repository.', self::STEP));
+    $this->assertSame($expected, $value, sprintf('The "%s" step must pass %s, %s.', self::STEP, $variable, $reason));
   }
 
-  public function testStepReceivesDefaultBranch(): void {
-    $default_branch = self::deployChild(self::deployChild(self::deployStep(self::STEP), 'env'), 'DEFAULT_BRANCH');
+  public static function dataProviderStepPassesValue(): \Iterator {
+    yield 'tested ref' => ['DEPLOY_REF', '${{ github.event.workflow_run.head_branch }}', 'the branch or tag that the run tested'];
+    yield 'tested commit' => ['DEPLOY_COMMIT', '${{ github.event.workflow_run.head_sha }}', 'since a workflow_run checkout names the commit explicitly'];
+    yield 'default branch' => ['DEPLOY_DEFAULT_BRANCH', '${{ github.event.repository.default_branch }}', 'which a deployed tag can be on'];
+    yield 'destination of the default branch' => ['DEPLOY_BRANCH', '${{ vars.DEPLOY_BRANCH }}', 'the repository variable that renames it'];
+    yield 'token' => ['GITHUB_TOKEN', '${{ secrets.GITHUB_TOKEN }}', 'since its fetch needs credentials on a private repository'];
+  }
 
-    $this->assertSame('${{ github.event.repository.default_branch }}', $default_branch, sprintf('The "%s" step must receive the default branch, which a deployed tag can be on.', self::STEP));
+  public function testStepRunsCommand(): void {
+    $this->assertSame('vendor/bin/eddy-deploy-ref', self::stepScript(), sprintf('The "%s" step must leave the deployment rules to the tooling command.', self::STEP));
   }
 
   public function testStepTakesEveryValueFromEnvironment(): void {
@@ -488,8 +498,30 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $script = self::$tmp . '/step.sh';
     File::dump($script, self::stepScript());
 
+    // The workflow checks out the tested commit, which 'eddy-deploy' pushes as
+    // a branch. A commit missing from the clone leaves the clone as it is.
+    (new Process(['git', 'checkout', '--quiet', '--detach', $environment['DEPLOY_COMMIT'] ?? ''], $repository, self::gitEnvironment()))->run();
+
+    // The values that the job and the runner provide, with deployment turned
+    // on. Each is set, so a value of the host's environment can't leak in.
+    $runner = [
+      'DEPLOY_DEFAULT_BRANCH' => self::DEFAULT_BRANCH,
+      'DEPLOY_REMOTE' => self::destinationDir(),
+      'DEPLOY_USER_NAME' => 'Deploy Bot',
+      'DEPLOY_USER_EMAIL' => 'deploy@example.com',
+      'DEPLOY_PROCEED' => '1',
+      'DEPLOY_TAG' => '',
+      'DEPLOY_SSH_KNOWN_HOSTS' => '',
+      'GITHUB_TOKEN' => '',
+      'GITHUB_ACTIONS' => 'true',
+      'DEBUG' => '',
+      'HOME' => self::$tmp,
+      // 'eddy-deploy' writes the git identity to the global configuration.
+      'GIT_CONFIG_GLOBAL' => self::$tmp . '/.gitconfig',
+    ];
+
     // GitHub Actions runs a `run` block as `bash -e {0}`.
-    $process = new Process(['bash', '-e', $script], $repository, $environment + ['DEFAULT_BRANCH' => self::DEFAULT_BRANCH] + self::gitEnvironment());
+    $process = new Process(['bash', '-e', $script], $repository, $environment + $runner + self::gitEnvironment());
     $process->start();
 
     return $process;
@@ -518,26 +550,32 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   }
 
   /**
-   * Read the variables the deploy script stub recorded.
+   * Read the branches and tags that reached the destination.
    *
    * @return array<string, string>|null
-   *   The recorded variables, or NULL when the deploy script did not run.
+   *   The pushed branches as DEPLOY_BRANCH and the pushed tags as DEPLOY_TAG,
+   *   each joined by ',', or NULL when nothing was pushed.
    */
   protected static function readDeployment(): ?array {
-    $file = self::deploymentFile();
+    $refs = self::gitRun(self::destinationDir(), ['for-each-ref', '--format=%(refname)']);
 
-    if (!File::exists($file)) {
+    if ($refs === '') {
       return NULL;
     }
 
-    $deployment = [];
+    $branches = [];
+    $tags = [];
 
-    foreach (preg_split('/\R/', File::read($file), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $line) {
-      [$name, $value] = explode('=', $line, 2) + [1 => ''];
-      $deployment[$name] = $value;
+    foreach (explode("\n", $refs) as $ref) {
+      if (str_starts_with($ref, 'refs/heads/')) {
+        $branches[] = substr($ref, strlen('refs/heads/'));
+      }
+      elseif (str_starts_with($ref, 'refs/tags/')) {
+        $tags[] = substr($ref, strlen('refs/tags/'));
+      }
     }
 
-    return $deployment;
+    return ['DEPLOY_BRANCH' => implode(',', $branches), 'DEPLOY_TAG' => implode(',', $tags)];
   }
 
   /**
@@ -586,10 +624,13 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $repository = self::$tmp . '/repository';
     self::gitRun(self::$tmp, ['clone', '--quiet', $origin, $repository]);
 
-    // The step ends by invoking the deploy command, so this stub records the
-    // variables it receives.
-    File::dump($repository . '/vendor/bin/eddy-deploy', sprintf("#!/usr/bin/env bash\nprintf 'DEPLOY_BRANCH=%%s\\nDEPLOY_TAG=%%s\\n' \"\${DEPLOY_BRANCH:-}\" \"\${DEPLOY_TAG:-}\" > %s\n", escapeshellarg(self::deploymentFile())));
-    chmod($repository . '/vendor/bin/eddy-deploy', 0755);
+    // The proxy stands in for the one Composer installs, and runs the command
+    // of the working tree with the PHP that runs the tests.
+    $proxy = $repository . '/vendor/bin/eddy-deploy-ref';
+    File::dump($proxy, sprintf("#!/usr/bin/env bash\nexec %s %s \"\$@\"\n", self::bashQuote(PHP_BINARY), self::bashQuote(self::toolingDir() . '/src/eddy-deploy-ref')));
+    chmod($proxy, 0755);
+
+    self::gitRun(self::$tmp, ['init', '--quiet', '--bare', self::destinationDir()]);
 
     return $repository;
   }
@@ -692,13 +733,26 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   }
 
   /**
-   * Path of the file the deploy script stub writes.
+   * Path of the bare repository that the deployment pushes to.
    *
    * @return string
    *   The absolute path.
    */
-  protected static function deploymentFile(): string {
-    return self::$tmp . '/deployment.txt';
+  protected static function destinationDir(): string {
+    return self::$tmp . '/destination.git';
+  }
+
+  /**
+   * Quote a value as 1 word of a bash command.
+   *
+   * @param string $value
+   *   The value to quote.
+   *
+   * @return string
+   *   The value in single quotes.
+   */
+  protected static function bashQuote(string $value): string {
+    return "'" . str_replace("'", "'\\''", $value) . "'";
   }
 
   /**
