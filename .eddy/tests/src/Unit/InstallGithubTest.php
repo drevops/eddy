@@ -1007,6 +1007,16 @@ final class InstallGithubTest extends UnitTestCase {
       'updated default-branch with 2 required checks: Lint; Test',
       [['PUT repos/acme/widgets/rulesets/9', $branch['body']]],
     ];
+    $strict = $branch['body'];
+    $strict['rules'][2]['parameters']['strict_required_status_checks_policy'] = TRUE;
+    yield 'up to date requirement kept' => [$branch, $listed, ['rules' => $strict['rules']] + $current, 'unchanged', []];
+    yield 'up to date requirement kept with new checks' => [
+      $branch,
+      $listed,
+      ['rules' => [['type' => 'required_status_checks', 'parameters' => ['strict_required_status_checks_policy' => TRUE, 'required_status_checks' => [['context' => 'Old']]]]]] + $current,
+      'updated default-branch with 2 required checks: Lint; Test',
+      [['PUT repos/acme/widgets/rulesets/9', $strict]],
+    ];
     $no_checks = github_branch_ruleset([]);
     $old_checks = ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old']]]];
     yield 'checks kept without new ones' => [

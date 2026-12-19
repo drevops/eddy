@@ -3882,7 +3882,8 @@ function github_role_actor(int $id): array {
  *
  * The ruleset is found by its name, so a ruleset of another name stays as it
  * is. An update keeps the rules and bypass actors that the ruleset doesn't
- * manage.
+ * manage, and an existing requirement that a branch is up to date with its
+ * base before it merges.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3918,7 +3919,18 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   }
 
   $existing = (array) github_expect($request('GET', $path . '/' . $id), 'Administration: read');
-  $kept_rules = array_filter(github_items($existing['rules'] ?? []), static fn(array $rule): bool => !in_array(github_field($rule, 'type'), $ruleset['rule_types'], TRUE));
+  $existing_rules = github_items($existing['rules'] ?? []);
+  $existing_checks = array_column($existing_rules, 'parameters', 'type')['required_status_checks'] ?? [];
+
+  if (is_array($existing_checks) && ($existing_checks['strict_required_status_checks_policy'] ?? FALSE) === TRUE) {
+    foreach ($body['rules'] as $index => $rule) {
+      if ($rule['type'] === 'required_status_checks') {
+        $body['rules'][$index]['parameters']['strict_required_status_checks_policy'] = TRUE;
+      }
+    }
+  }
+
+  $kept_rules = array_filter($existing_rules, static fn(array $rule): bool => !in_array(github_field($rule, 'type'), $ruleset['rule_types'], TRUE));
   $kept_actors = array_filter(github_items($existing['bypass_actors'] ?? []), static fn(array $actor): bool => github_field($actor, 'actor_type') !== 'RepositoryRole' || !in_array((int) github_field($actor, 'actor_id'), $ruleset['actor_ids'], TRUE));
   $body['rules'] = [...$body['rules'], ...array_values($kept_rules)];
   $body['bypass_actors'] = [...$body['bypass_actors'], ...array_values($kept_actors)];
