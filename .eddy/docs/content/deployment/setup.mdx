@@ -57,7 +57,7 @@ Make sure you have the following:
 
    Every other branch deploys to the branch of the same name, and so does the default branch without `DEPLOY_BRANCH`. Tags deploy as tags either way.
 
-   Pick a name that no branch of your repository has. When `DEPLOY_BRANCH` names a branch of your repository, the deployment fails, as [What deploys](README.mdx#what-deploys) describes.
+   Pick a name that no other branch of your repository has. When `DEPLOY_BRANCH` names another branch of your repository, the deployment fails, as [What deploys](README.mdx#what-deploys) describes.
 
 Confirm that `gh secret list --env release` and `gh secret list --env canary` both list `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE`, `DEPLOY_USER_NAME` and `DEPLOY_USER_EMAIL`, or that `gh secret list` lists them for a repository without environments. You add `DEPLOY_PROCEED`, the variable that turns the push on, after the test in the next section.
 
