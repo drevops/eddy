@@ -20,6 +20,12 @@
             "matchPackageNames": ["*"],
             "groupName": "all dependencies",
             "groupSlug": "all"
+        },
+        {
+            "matchFileNames": [".github/workflows/deploy.yml", ".github/workflows/draft-release-notes.yml"],
+            "groupName": "deploy workflow actions",
+            "groupSlug": "deploy",
+            "automerge": false
         }
     ]
 }
