@@ -17,7 +17,9 @@ jobs:
 
     runs-on: ubuntu-26.04
     # A fork pull request gets a read-only token, so the assignment would fail.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # A Renovate pull request can move the action's digest, so it would run
+    # unreviewed code with the write token.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'renovate[bot]'
 
     permissions:
       pull-requests: write
