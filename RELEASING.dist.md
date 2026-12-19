@@ -41,7 +41,7 @@ Make sure you have the following:
 <!-- #;< DEV_RELEASE_DRAFTER -->
 4. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
 
-   The draft holds the changes of the default branch, so keep it for that branch. For a release from another major branch, click **Draft a new release** instead. Select the tag, set the title, click **Generate release notes** and edit the notes.
+   The draft holds the changes of the default branch, so keep it for that branch. For a release from another major branch, click **Draft a new release** instead. Select the tag, set the title, click **Generate release notes** and edit the notes. Then publish the release in step 5 without clicking **Save draft**. On each push to the default branch, Release Drafter updates the newest draft and replaces its tag, title and notes.
 <!-- #;> DEV_RELEASE_DRAFTER -->
 <!-- #;< DEV_NO_RELEASE_DRAFTER -->
 4. On the **Releases** page, click **Draft a new release**. Select the tag you pushed, set the title to the version, click **Generate release notes** and edit the notes. For a tag with a suffix, select **Set as a pre-release**.

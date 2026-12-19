@@ -1213,6 +1213,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect_release_drafter, str_contains($releasing, '| `Draft release notes` | `draft-release-notes.yml` |'), 'RELEASING.md Draft release notes row presence mismatch.');
     $this->assertSame($expect_release_drafter, str_contains($releasing, 'click **Edit** on the draft release'), 'RELEASING.md draft release step presence mismatch.');
     $this->assertSame(!$expect_release_drafter, str_contains($releasing, '4. On the **Releases** page, click **Draft a new release**'), 'RELEASING.md new release step presence mismatch.');
+    $this->assertSame($expect_release_drafter, str_contains($releasing, 'in step 5 without clicking **Save draft**'), 'RELEASING.md major branch draft warning presence mismatch.');
     $this->assertSame(1, preg_match_all('/^4\. On the \*\*Releases\*\* page/m', $releasing), 'RELEASING.md holds more or fewer than 1 release step.');
     $this->assertSame($expect_release_drafter, str_contains($agents, '`.github/workflows/draft-release-notes.yml`'), 'AGENTS.md release notes note presence mismatch.');
 
