@@ -67,6 +67,12 @@
             "groupName": "runtime dependencies",
             "groupSlug": "runtime",
             "automerge": false
+        },
+        {
+            "matchFileNames": [".github/workflows/deploy.yml", ".github/workflows/draft-release-notes.yml"],
+            "groupName": "deploy workflow actions",
+            "groupSlug": "deploy",
+            "automerge": false
         }
     ],
     "customManagers": [

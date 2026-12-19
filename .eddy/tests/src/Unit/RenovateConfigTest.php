@@ -7,6 +7,7 @@ namespace DrevOps\Eddy\Tests\Unit;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Tests the update policy that the Renovate configuration sets.
@@ -83,8 +84,30 @@ final class RenovateConfigTest extends UnitTestCase {
     ];
 
     yield 'GitHub Action' => [
-      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest'],
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest', 'packageFile' => '.github/workflows/test.yml'],
       ['enabled' => TRUE, 'automerge' => TRUE, 'groupSlug' => 'all', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
+    ];
+
+    // The pull request never runs these workflows, and the merge hands the
+    // new action the deploy key or a write token.
+    yield 'GitHub Action of the deploy workflow' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'shimataro/ssh-key-action', 'updateType' => 'digest', 'packageFile' => '.github/workflows/deploy.yml'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
+    ];
+
+    yield 'GitHub Action shared with the deploy workflow' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest', 'packageFile' => '.github/workflows/deploy.yml'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
+    ];
+
+    yield 'GitHub Action major of the deploy workflow' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'shimataro/ssh-key-action', 'updateType' => 'major', 'packageFile' => '.github/workflows/deploy.yml'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
+    ];
+
+    yield 'GitHub Action of the release notes workflow' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'release-drafter/release-drafter', 'updateType' => 'minor', 'packageFile' => '.github/workflows/draft-release-notes.yml'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
     ];
 
     yield 'npm major update' => [
@@ -167,6 +190,37 @@ final class RenovateConfigTest extends UnitTestCase {
   }
 
   /**
+   * A pull request never runs a workflow without a 'pull_request' trigger,
+   * so no check covers the new digest of an action that only it uses.
+   */
+  #[DataProvider('dataProviderWorkflowsOutsidePullRequests')]
+  public function testWorkflowsOutsidePullRequestsWaitForReview(string $workflow): void {
+    $resolved = self::resolve(['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest', 'packageFile' => $workflow]);
+
+    $this->assertFalse($resolved['automerge'], sprintf('renovate.json must not automerge the actions of %s, which no pull request runs.', $workflow));
+  }
+
+  public static function dataProviderWorkflowsOutsidePullRequests(): \Iterator {
+    foreach (glob(self::rootDir() . '/.github/workflows/*.yml') ?: [] as $path) {
+      // The scaffold's own workflows don't ship, and its code owners review
+      // every change to them.
+      if (str_starts_with(basename($path), 'eddy-')) {
+        continue;
+      }
+
+      $workflow = Yaml::parse(File::read($path));
+      $on = is_array($workflow) ? $workflow['on'] ?? [] : [];
+      // The trigger takes a string, a list or a map of events.
+      $triggers = is_array($on) ? (array_is_list($on) ? $on : array_keys($on)) : [$on];
+
+      if (!in_array('pull_request', $triggers, TRUE)) {
+        $file = '.github/workflows/' . basename($path);
+        yield $file => [$file];
+      }
+    }
+  }
+
+  /**
    * Resolve an option of the lock file maintenance update.
    *
    * Renovate merges the `lockFileMaintenance` block onto the repository
@@ -190,7 +244,8 @@ final class RenovateConfigTest extends UnitTestCase {
    *
    * @param array<string, string> $update
    *   The 'manager', 'datasource', 'depType', 'depName' and 'updateType' of
-   *   the update, and its 'currentValue' when a rule matches on it.
+   *   the update, and its 'currentValue' and 'packageFile' when a rule
+   *   matches on them.
    *
    * @return array<string, mixed>
    *   The resolved 'enabled', 'automerge', 'groupSlug' and
@@ -199,7 +254,7 @@ final class RenovateConfigTest extends UnitTestCase {
   protected static function resolve(array $update): array {
     $config = self::config();
     $resolved = ['enabled' => TRUE, 'automerge' => $config['automerge'] ?? FALSE, 'groupSlug' => NULL, 'minimumReleaseAgeBehaviour' => $config['minimumReleaseAgeBehaviour'] ?? 'timestamp-required'];
-    $matchers = ['matchManagers' => 'manager', 'matchDatasources' => 'datasource', 'matchDepTypes' => 'depType', 'matchDepNames' => 'depName', 'matchPackageNames' => 'depName', 'matchUpdateTypes' => 'updateType', 'matchCurrentValue' => 'currentValue'];
+    $matchers = ['matchManagers' => 'manager', 'matchDatasources' => 'datasource', 'matchDepTypes' => 'depType', 'matchDepNames' => 'depName', 'matchPackageNames' => 'depName', 'matchUpdateTypes' => 'updateType', 'matchCurrentValue' => 'currentValue', 'matchFileNames' => 'packageFile'];
 
     foreach (self::packageRules() as $rule) {
       foreach (array_filter(array_keys($rule), static fn(int|string $key): bool => str_starts_with((string) $key, 'match')) as $key) {
