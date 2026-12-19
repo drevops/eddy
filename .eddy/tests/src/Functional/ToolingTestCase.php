@@ -184,7 +184,7 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     $this->assertFileExists($dir . '/.logs/coverage/phpunit/.coverage-html/index.html');
     // A change in the coverage value usually means that PHPUnit discovered a
     // different number of source files.
-    $this->assertFileContainsString($dir . '/.logs/coverage/phpunit/.coverage-html/index.html', '23.08% covered');
+    $this->assertFileContainsString($dir . '/.logs/coverage/phpunit/.coverage-html/index.html', '28.57% covered');
   }
 
 }
