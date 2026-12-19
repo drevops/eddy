@@ -193,14 +193,14 @@ final class RenovateConfigTest extends UnitTestCase {
    * A pull request never runs a workflow without a 'pull_request' trigger,
    * so no check covers the new digest of an action that only it uses.
    */
-  #[DataProvider('dataProviderWorkflowsOutsidePullRequests')]
+  #[DataProvider('dataProviderWorkflowsOutsidePullRequestsWaitForReview')]
   public function testWorkflowsOutsidePullRequestsWaitForReview(string $workflow): void {
     $resolved = self::resolve(['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'actions/checkout', 'updateType' => 'digest', 'packageFile' => $workflow]);
 
     $this->assertFalse($resolved['automerge'], sprintf('renovate.json must not automerge the actions of %s, which no pull request runs.', $workflow));
   }
 
-  public static function dataProviderWorkflowsOutsidePullRequests(): \Iterator {
+  public static function dataProviderWorkflowsOutsidePullRequestsWaitForReview(): \Iterator {
     foreach (glob(self::rootDir() . '/.github/workflows/*.yml') ?: [] as $path) {
       // The scaffold's own workflows don't ship, and its code owners review
       // every change to them.
