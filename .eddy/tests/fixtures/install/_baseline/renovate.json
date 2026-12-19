@@ -13,6 +13,10 @@
     "enabledManagers": ["github-actions"],
     "packageRules": [
         {
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
             "matchDatasources": ["docker"],
             "minimumReleaseAgeBehaviour": "timestamp-optional"
         },

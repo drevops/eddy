@@ -19,9 +19,9 @@ To add Renovate to an extension that left it out in the installer:
    - The `customManagers` block
 3. If your project has no `package.json`, remove these parts of `renovate.json`:
    - `"npm"` in `enabledManagers`
-   - The 3 `packageRules` that match `npm`
+   - The 2 `packageRules` that match `npm`
    - The `lockFileMaintenance` block
-4. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers` and the `packageRules` entry that matches it.
+4. If your project has no `.devcontainer/devcontainer.json`, remove `"devcontainer"` from `enabledManagers`.
 5. Add a `renovate.json export-ignore` line to `.gitattributes`, so the release archives that Drupal.org packages leave the file out.
 6. Install the Renovate GitHub app on your repository.
 
@@ -32,8 +32,9 @@ With this configuration, Renovate works like this. The parts about `package.json
 - Renovate waits 3 days after a release before it offers the new version, so a compromised release has time to be found and pulled first. Renovate applies the same wait to npm when it rebuilds `package-lock.json`. 2 kinds of update skip the wait:
   - A security fix that a GitHub vulnerability alert raises
   - An image from a registry other than Docker Hub, such as the dev container image. Renovate reads image release dates from Docker Hub only.
-- Minor, patch and digest updates share 1 pull request on the `deps/all` branch. The packages in the `dependencies` of `package.json` share 1 on `deps/runtime`. The GitHub Actions of `deploy.yml` and `draft-release-notes.yml` share 1 on `deps/deploy`. Major updates of GitHub Actions and Docker images share another on `deps/major-all`, and those of the 2 workflows on `deps/major-deploy`.
-- With [automerge](#automerge) on, GitHub merges each pull request after it meets the branch protection rules, apart from `deps/runtime`, `deps/deploy`, `deps/major-deploy` and `deps/lock-file-maintenance`.
+- Minor, patch and digest updates share 1 pull request on the `deps/all` branch. The packages in the `dependencies` of `package.json` share 1 on `deps/runtime`. The GitHub Actions of `deploy.yml` and `draft-release-notes.yml` share 1 on `deps/deploy`.
+- Renovate offers no major updates. A major version can drop inputs or change defaults, so you move to one by hand.
+- With [automerge](#automerge) on, GitHub merges each pull request after it meets the branch protection rules, apart from `deps/runtime`, `deps/deploy` and `deps/lock-file-maintenance`.
 - GitHub Actions and Docker images are pinned to SHA digests.
 - Version ranges in `package.json` are bumped to the newest minor or patch release, such as `^1.2` to `^1.3`.
 - Every week, Renovate rebuilds `package-lock.json` from scratch. When the result differs, it opens a pull request from the `deps/lock-file-maintenance` branch to your default branch. That pull request moves the dependencies of your npm packages to the newest releases their ranges allow. Between those pull requests, each of those dependencies stays at its locked version while that version still fits.
@@ -59,7 +60,8 @@ To merge every Renovate pull request yourself, set the top-level `automerge` of 
 Update these dependencies by hand:
 
 - The Composer packages in `composer.json`, keeping them compatible with Drupal.org packaging
-- In a `package.json` of your own, major versions of npm packages and the `node` and `yarn` versions, such as `engines.node`
+- Major versions of every dependency, such as `actions/checkout` from `v7` to `v8`
+- In a `package.json` of your own, the `node` and `yarn` versions, such as `engines.node`
 
 In your extension, the configuration enables only Renovate's GitHub Actions and dev container managers:
 

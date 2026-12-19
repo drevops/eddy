@@ -17,31 +17,18 @@
     "enabledManagers": ["github-actions", "npm", "devcontainer", "dockerfile", "custom.regex"],
     "packageRules": [
         {
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
             "matchDepNames": ["node", "yarn"],
             "matchManagers": ["npm"],
             "enabled": false
         },
         {
-            "matchManagers": ["npm"],
-            "matchUpdateTypes": ["major"],
-            "enabled": false
-        },
-        {
-            "matchManagers": ["devcontainer"],
-            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
-            "matchUpdateTypes": ["major"],
-            "enabled": false
-        },
-        {
             "matchManagers": ["dockerfile"],
             "matchPackageNames": ["mcr.microsoft.com/devcontainers/php"],
-            "matchUpdateTypes": ["major", "minor"],
-            "enabled": false
-        },
-        {
-            "matchManagers": ["custom.regex"],
-            "matchDepNames": ["node"],
-            "matchUpdateTypes": ["major"],
+            "matchUpdateTypes": ["minor"],
             "enabled": false
         },
         {

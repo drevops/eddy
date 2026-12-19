@@ -1,16 +1,9 @@
-@@ -10,8 +10,14 @@
+@@ -10,7 +10,7 @@
      },
      "pinDigests": true,
      "branchPrefix": "deps/",
 -    "enabledManagers": ["github-actions"],
 +    "enabledManagers": ["github-actions", "devcontainer"],
      "packageRules": [
-+        {
-+            "matchManagers": ["devcontainer"],
-+            "matchPackageNames": ["ghcr.io/drevops/eddy-devcontainer-php*"],
-+            "matchUpdateTypes": ["major"],
-+            "enabled": false
-+        },
          {
-             "matchDatasources": ["docker"],
-             "minimumReleaseAgeBehaviour": "timestamp-optional"
+             "matchUpdateTypes": ["major"],

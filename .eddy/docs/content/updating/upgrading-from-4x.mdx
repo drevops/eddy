@@ -274,7 +274,8 @@ The rest of the template changed too, and an upgrade merges these files like any
   - It holds regular updates for 3 days after each release, through `minimumReleaseAge`, `minimumReleaseAgePackageManagerSync` and `internalChecksFilter: strict`. A package rule sets `minimumReleaseAgeBehaviour` to `timestamp-optional` for Docker images, so an image from a registry other than Docker Hub skips the wait.
   - It turns on the weekly lock file maintenance, which waits for you to merge it.
   - It groups the `dependencies` of `package.json` into a `runtime dependencies` pull request, which waits for you to merge it.
-  - When you keep the dev container, it adds the `devcontainer` manager and turns off major updates of the Eddy dev container image.
+  - It turns off major updates, so you move each dependency to a new major version by hand.
+  - When you keep the dev container, it adds the `devcontainer` manager.
 
   It loses the npm manager, its package rules and the lock file maintenance, because the tooling supplies the npm files.
 - The project words of `.cspell.json` moved to `.cspell-project-words.txt`, 1 per line, which the tooling supplies. To keep your own words, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move them there. The tooling's word list adds `cweagans` for `scripts/eddy-tooling` and `isig` for `install.php`, and drops `killall`, `pkill` and the `ignorePaths` that pointed into `.scaffold/`.
