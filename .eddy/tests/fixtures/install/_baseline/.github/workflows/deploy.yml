@@ -53,9 +53,6 @@ jobs:
       DEPLOY_USER_EMAIL: ${{ secrets.DEPLOY_USER_EMAIL }}
       DEPLOY_REMOTE: ${{ secrets.DEPLOY_REMOTE }}
       DEPLOY_PROCEED: ${{ vars.DEPLOY_PROCEED || secrets.DEPLOY_PROCEED }}
-      # The commit that the 'Test' run tested. The checkout reads it from here
-      # because Scorecard flags any checkout 'ref' that names
-      # 'github.event.workflow_run', whatever the job condition.
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
 
     # Deployment is optional, so its steps run only when DEPLOY_REMOTE is set.
