@@ -39,6 +39,6 @@ With all 3, the score goes up to 8, because the required checks then count for t
 
 - An approval comes from someone other than the author. On a project with 1 maintainer, each of their pull requests merges only through the bypass that the ruleset gives the admin role.
 - [Renovate automerge](../updating/renovate.mdx#automerge) waits for an approval. Install Renovate's [`renovate-approve`](https://github.com/apps/renovate-approve) app to approve Renovate's pull requests.
-- GitHub blocks a merge until the branch holds the latest default branch. Each merge then runs CI again on every other open pull request after its update.
+- GitHub blocks a merge until the branch holds the latest commit of its base branch. Each merge then runs CI again on every other open pull request to that base branch after its update.
 
 To raise the score, turn on the 3 settings in the `default-branch` ruleset under **Settings > Rules > Rulesets**. The installer's `github` command keeps them when it updates the ruleset. To keep the ruleset as it is, dismiss the alert under **Security > Code scanning** as **Won't fix**.
