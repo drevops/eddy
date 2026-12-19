@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
@@ -69,6 +70,37 @@ final class ReleaseDrafterConfigTest extends UnitTestCase {
    */
   public function testDraftsAreNotFilteredByCommitish(): void {
     $this->assertArrayNotHasKey('filter-by-commitish', self::config(), 'The `filter-by-commitish` option must not be set: it keeps no major branch draft apart and hides earlier releases after a default branch change.');
+  }
+
+  /**
+   * Tests that change templates use no variable that Release Drafter removed.
+   *
+   * Release Drafter 8 stops with a configuration error when a change template
+   * holds an unprefixed change variable, so no draft gets updated.
+   */
+  #[DataProvider('dataProviderChangeTemplateUsesNoRemovedVariables')]
+  public function testChangeTemplateUsesNoRemovedVariables(string $key): void {
+    $template = self::config()[$key] ?? '';
+
+    if (!is_string($template)) {
+      $this->fail(sprintf('The `%s` setting is not a string.', $key));
+    }
+
+    preg_match_all('/\$(?:CATEGORY|TITLE|NUMBERS|NUMBER|AUTHORS|AUTHOR|AUTHOR_URL|BODY|URL|BASE_REF_NAME|HEAD_REF_NAME)\b/', $template, $matches);
+
+    $this->assertSame([], $matches[0], sprintf('The `%s` setting uses variables that Release Drafter 8 removed: use the `$CHANGE_*` variables.', $key));
+  }
+
+  /**
+   * Data provider for testChangeTemplateUsesNoRemovedVariables().
+   *
+   * @return \Iterator<string, array{string}>
+   *   The change template settings.
+   */
+  public static function dataProviderChangeTemplateUsesNoRemovedVariables(): \Iterator {
+    yield 'change-template' => ['change-template'];
+    yield 'pr-template' => ['pr-template'];
+    yield 'commit-template' => ['commit-template'];
   }
 
   /**
