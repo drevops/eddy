@@ -53,6 +53,7 @@ jobs:
       DEPLOY_USER_EMAIL: ${{ secrets.DEPLOY_USER_EMAIL }}
       DEPLOY_REMOTE: ${{ secrets.DEPLOY_REMOTE }}
       DEPLOY_PROCEED: ${{ vars.DEPLOY_PROCEED || secrets.DEPLOY_PROCEED }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
 
     # Deployment is optional, so its steps run only when DEPLOY_REMOTE is set.
     steps:
@@ -75,7 +76,7 @@ jobs:
         with:
           # `workflow_run` resolves refs against the default branch, so the
           # tested commit is named explicitly.
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -104,7 +105,6 @@ jobs:
           DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # The checkout keeps no credentials, and a private repository needs
