@@ -261,21 +261,24 @@ final class DeployTest extends UnitTestCase {
   }
 
   #[DataProvider('dataProviderDeployRefMissingValue')]
-  public function testDeployRefMissingValue(string $variable): void {
+  public function testDeployRefMissingValue(string $variable, bool $fetches): void {
     $this->setRefEnvironment('https://example.com/project.git', 'main');
     self::envUnset($variable);
     $this->mockProcOpenOutputs([]);
-    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+    $this->mockPassthruMultiple($fetches ? [['cmd' => self::FETCH]] : []);
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-deploy', 1);
 
     $this->assertStringContainsString(sprintf('Missing required value for %s.', $variable), $output);
+    $this->assertStringNotContainsString('Pushing', $output);
   }
 
   public static function dataProviderDeployRefMissingValue(): \Iterator {
-    yield 'commit' => ['DEPLOY_COMMIT'];
-    yield 'default branch' => ['DEPLOY_DEFAULT_BRANCH'];
+    // A CI run that passes an empty ref must not deploy as a run by hand.
+    yield 'ref' => ['DEPLOY_REF', FALSE];
+    yield 'commit' => ['DEPLOY_COMMIT', FALSE];
+    yield 'default branch' => ['DEPLOY_DEFAULT_BRANCH', TRUE];
   }
 
   /**
