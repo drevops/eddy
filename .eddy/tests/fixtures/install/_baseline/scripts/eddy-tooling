@@ -298,7 +298,7 @@ function unpinned_patches(array $patches): array {
 
     $sha256 = is_array($patch) ? ($patch['sha256'] ?? NULL) : NULL;
 
-    if (is_string($sha256) && preg_match('/^[0-9a-f]{64}$/', $sha256) === 1) {
+    if (is_string($sha256) && preg_match('/^[0-9a-f]{64}\z/', $sha256) === 1) {
       continue;
     }
 
