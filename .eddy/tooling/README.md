@@ -150,6 +150,8 @@ The package is installed into `vendor/`, so an edit made there is lost on the ne
 
 The installer applies the patches with [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) and installs the package again whenever the list changes or a local patch file is edited. Local patch paths are relative to the project root. The patches, like the package, stay out of the site build.
 
+Give each remote patch a `sha256` key with the SHA-256 checksum of the patch file, in the expanded definition format of composer-patches. The installer stops when a remote patch has no `sha256` key, and Composer stops when the download doesn't match it. The key pins the patch to the content you reviewed, because the author of a pull request can change its `.diff` after you declare it.
+
 ## Testing
 
 The commands are tested in [`drevops/eddy`](https://github.com/drevops/eddy): unit tests in [`.eddy/tests`](https://github.com/drevops/eddy/tree/main/.eddy/tests) cover every command with its external calls mocked, and functional tests build, run and lint a real extension through the same commands.
