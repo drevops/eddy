@@ -112,7 +112,7 @@ jobs:
           # The tested commit installs its own tooling release, which lacks the
           # command on a branch whose scaffold predates it.
           if [ ! -x vendor/bin/eddy-deploy-ref ]; then
-            echo "::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, then re-run its Test run. See https://eddy.drevops.com/deployment#tags-that-dont-deploy"
+            echo "::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, so the next push of the branch deploys. For a tag, tag a commit that holds the update, or push the tag yourself. See https://eddy.drevops.com/deployment#tags-that-dont-deploy"
             exit 1
           fi
 
