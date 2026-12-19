@@ -159,7 +159,7 @@ jobs:
           # and of the branch that DEPLOY_BRANCH names both fail on a collision.
           if [ -n "${DEPLOY_BRANCH}" ] && [ "${DEPLOY_BRANCH}" != "${DEFAULT_BRANCH}" ] && git show-ref --verify --quiet "refs/remotes/origin/${DEPLOY_BRANCH}"; then
             if [ "${HEAD_BRANCH}" = "${DEFAULT_BRANCH}" ] || [ "${HEAD_BRANCH}" = "${DEPLOY_BRANCH}" ]; then
-              echo "::error::DEPLOY_BRANCH sends the default branch '${DEFAULT_BRANCH}' to '${DEPLOY_BRANCH}', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there. Set DEPLOY_BRANCH to a name that no branch of this repository has, or remove it."
+              echo "::error::DEPLOY_BRANCH sends the default branch '${DEFAULT_BRANCH}' to '${DEPLOY_BRANCH}', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there. Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it."
               exit 1
             fi
           fi
