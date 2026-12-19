@@ -33,9 +33,9 @@ use Symfony\Component\Process\Process;
  * the token itself.
  *
  * The step's shell is read out of the workflow and executed in a clone of a
- * purpose-built repository, where it runs the tooling's 'eddy-deploy-ref' and
- * 'eddy-deploy'. The push goes to a local bare repository, so these
- * assertions cover the refs that reach the destination.
+ * purpose-built repository, where it runs the tooling's 'eddy-deploy'. The
+ * push goes to a local bare repository, so these assertions cover the refs
+ * that reach the destination.
  */
 #[Group('p0')]
 final class DeployWorkflowBranchTest extends UnitTestCase {
@@ -44,6 +44,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   use GitTrait;
 
   protected const string STEP = 'Deploy to Remote';
+
+  protected const string CHECK_STEP = 'Check the tooling';
 
   protected const string DEFAULT_BRANCH = 'main';
 
@@ -475,20 +477,43 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     yield 'token' => ['GITHUB_TOKEN', '${{ secrets.GITHUB_TOKEN }}', 'since its fetch needs credentials on a private repository'];
   }
 
-  public function testMissingCommandFails(): void {
-    $repository = self::createRepository();
-    File::remove($repository . '/vendor/bin/eddy-deploy-ref');
+  #[DataProvider('dataProviderToolingCheck')]
+  public function testToolingCheck(?string $eddy_deploy, bool $expected_pass): void {
+    $project = self::$tmp . '/project';
+    File::mkdir($project);
 
-    $process = self::startStep($repository, [
-      'DEPLOY_BRANCH' => '',
-      'DEPLOY_REF' => self::FEATURE_BRANCH,
-      'DEPLOY_COMMIT' => self::resolveCommit($repository, 'tip'),
-    ]);
-    $process->wait();
+    if ($eddy_deploy !== NULL) {
+      File::dump($project . '/vendor/drevops/eddy-tooling/src/eddy-deploy', $eddy_deploy);
+    }
 
-    $this->assertFalse($process->isSuccessful(), 'A commit whose tooling lacks the command must fail the step.');
-    $this->assertSame("::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, so the next push of the branch deploys. For a tag, tag a commit that holds the update, or push the tag yourself.\nSee https://eddy.drevops.com/deployment#tags-that-dont-deploy\n", $process->getOutput());
-    $this->assertNull(self::readDeployment());
+    $script = self::$tmp . '/check.sh';
+    File::dump($script, self::stepScript(self::CHECK_STEP));
+
+    $process = new Process(['bash', '-e', $script], $project);
+    $process->run();
+
+    if ($expected_pass) {
+      $this->assertTrue($process->isSuccessful(), sprintf("The \"%s\" step must pass with tooling that reads DEPLOY_REF:\n%s", self::CHECK_STEP, $process->getOutput()));
+      $this->assertSame('', $process->getOutput());
+
+      return;
+    }
+
+    $this->assertFalse($process->isSuccessful(), sprintf('The "%s" step must stop a deployment whose eddy-deploy ignores DEPLOY_REF.', self::CHECK_STEP));
+    $this->assertSame("::error::The eddy-deploy of this commit's tooling ignores DEPLOY_REF. Update the scaffold of its branch, so its next push deploys. For a tag, tag a commit that holds the update, or push the tag yourself.\nSee https://eddy.drevops.com/deployment#tags-that-dont-deploy\n", $process->getOutput());
+  }
+
+  public static function dataProviderToolingCheck(): \Iterator {
+    yield 'tooling of the working tree' => [File::read(self::toolingDir() . '/src/eddy-deploy'), TRUE];
+    yield 'tooling that ignores DEPLOY_REF' => ["<?php\n\$deploy_branch = getenv_default('DEPLOY_BRANCH', '');\n", FALSE];
+    yield 'no tooling' => [NULL, FALSE];
+  }
+
+  public function testToolingCheckComesBeforeKey(): void {
+    $names = array_map(static fn(mixed $step): mixed => self::deployChild($step, 'name'), self::deploySteps());
+
+    $this->assertLessThan(array_search('Install SSH key', $names, TRUE), array_search(self::CHECK_STEP, $names, TRUE), sprintf('The "%s" step must run before the SSH key reaches the runner.', self::CHECK_STEP));
+    $this->assertGreaterThan(array_search('Install the tooling', $names, TRUE), array_search(self::CHECK_STEP, $names, TRUE), sprintf('The "%s" step must run after the tooling is installed.', self::CHECK_STEP));
   }
 
   public function testStepTakesEveryValueFromEnvironment(): void {
@@ -638,8 +663,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
     // The proxy stands in for the one Composer installs, and runs the command
     // of the working tree with the PHP that runs the tests.
-    $proxy = $repository . '/vendor/bin/eddy-deploy-ref';
-    File::dump($proxy, sprintf("#!/usr/bin/env bash\nexec %s %s \"\$@\"\n", self::bashQuote(PHP_BINARY), self::bashQuote(self::toolingDir() . '/src/eddy-deploy-ref')));
+    $proxy = $repository . '/vendor/bin/eddy-deploy';
+    File::dump($proxy, sprintf("#!/usr/bin/env bash\nexec %s %s \"\$@\"\n", self::bashQuote(PHP_BINARY), self::bashQuote(self::toolingDir() . '/src/eddy-deploy')));
     chmod($proxy, 0755);
 
     self::gitRun(self::$tmp, ['init', '--quiet', '--bare', self::destinationDir()]);
@@ -768,16 +793,19 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   }
 
   /**
-   * Read the shell of the deploy step out of the workflow.
+   * Read the shell of a step out of the workflow.
+   *
+   * @param string $name
+   *   Name of the step.
    *
    * @return string
    *   The step's `run` script.
    */
-  protected static function stepScript(): string {
-    $script = self::deployChild(self::deployStep(self::STEP), 'run');
+  protected static function stepScript(string $name = self::STEP): string {
+    $script = self::deployChild(self::deployStep($name), 'run');
 
     if (!is_string($script)) {
-      self::fail(sprintf('The "%s" step of %s runs no script.', self::STEP, basename(self::deployWorkflowPath())));
+      self::fail(sprintf('The "%s" step of %s runs no script.', $name, basename(self::deployWorkflowPath())));
     }
 
     return $script;

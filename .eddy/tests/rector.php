@@ -30,7 +30,6 @@ return RectorConfig::configure()
     __DIR__ . '/../tooling/src/eddy-browser-start',
     __DIR__ . '/../tooling/src/eddy-browser-stop',
     __DIR__ . '/../tooling/src/eddy-deploy',
-    __DIR__ . '/../tooling/src/eddy-deploy-ref',
     __DIR__ . '/../tooling/src/helpers.php',
     __DIR__ . '/../tooling/src/eddy-info',
     __DIR__ . '/../tooling/src/eddy-lint-sdc',

@@ -12,7 +12,6 @@ parameters:
     - ../tooling/src/eddy-browser-start
     - ../tooling/src/eddy-browser-stop
     - ../tooling/src/eddy-deploy
-    - ../tooling/src/eddy-deploy-ref
     - ../tooling/src/eddy-eject
     - ../tooling/src/helpers.php
     - ../tooling/src/eddy-info

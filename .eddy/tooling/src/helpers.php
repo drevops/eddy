@@ -256,6 +256,163 @@ function github_annotation(string $type, string $message): void {
 }
 
 /**
+ * Report a failure in the log and as a GitHub Actions annotation, then exit.
+ *
+ * @param string $message
+ *   The failure.
+ * @param string ...$notes
+ *   Lines that follow the failure in the log only.
+ */
+function fail_annotated(string $message, string ...$notes): void {
+  github_annotation('error', $message);
+  FAIL_NO_EXIT('%s', $message);
+
+  foreach ($notes as $note) {
+    NOTE('%s', $note);
+  }
+
+  quit(1);
+}
+
+/**
+ * Fetch every branch of 'origin' into its remote-tracking ref.
+ *
+ * @param string $github_token
+ *   A GitHub token that the fetch authenticates with, or an empty string to
+ *   fetch with the credentials git already has.
+ */
+function fetch_origin_branches(string $github_token): void {
+  // Git reads the header from the environment, so the token stays out of
+  // every command line and is gone before a later push.
+  $auth = $github_token === '' ? [] : [
+    'GIT_CONFIG_COUNT' => '1',
+    'GIT_CONFIG_KEY_0' => 'http.extraheader',
+    'GIT_CONFIG_VALUE_0' => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . $github_token),
+  ];
+
+  $saved = [];
+
+  foreach ($auth as $name => $value) {
+    $saved[$name] = getenv($name);
+    putenv($name . '=' . $value);
+  }
+
+  passthru_or_fail('git fetch --prune --no-tags origin ' . escapeshellarg('+refs/heads/*:refs/remotes/origin/*'), 'Unable to fetch the branches of origin.');
+
+  foreach ($saved as $name => $value) {
+    putenv($value === FALSE ? $name : $name . '=' . $value);
+  }
+}
+
+/**
+ * Decide what a CI run of a branch or tag deploys.
+ *
+ * A tag on the tested commit deploys as that tag alone. It must be a version
+ * on the default branch or on a major branch, or the run fails. A branch
+ * deploys to its own name while the tested commit is still its tip on
+ * 'origin', and the run exits without deploying otherwise. The destination
+ * branch of the default branch can be renamed, and the run fails when the
+ * new name is another branch of 'origin'.
+ *
+ * Reads the remote-tracking refs of 'origin', so fetch them first.
+ *
+ * @param string $ref
+ *   The branch or tag that the run tested.
+ * @param string $commit
+ *   The full SHA of the commit that the run tested.
+ * @param string $default_branch
+ *   The default branch of the repository.
+ * @param string $default_destination
+ *   The destination branch of the default branch, or an empty string for the
+ *   default branch itself.
+ *
+ * @return array{branch: string, tag: string}
+ *   The destination branch, or the tag to push, with the other one empty.
+ */
+function resolve_deploy_ref(string $ref, string $commit, string $default_branch, string $default_destination): array {
+  // A tag push reports the tag name as the ref. A branch can share a name with
+  // an unrelated tag, so the ref counts as a tag only when that tag points at
+  // the tested commit.
+  if (in_array($ref, split_lines(git_output(['tag', '--points-at', $commit]) ?? ''), TRUE)) {
+    // Pushing the tagged commit to a branch rewinds the branch when the tag is
+    // behind its tip, so only the tag is deployed.
+    return ['branch' => '', 'tag' => resolve_deploy_tag($ref, $commit, $default_branch)];
+  }
+
+  // Runs finish out of order and can be re-run, so deploying a commit that is
+  // no longer the branch tip would rewind the remote branch.
+  if (git_output(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $ref]) !== $commit) {
+    $message = sprintf('Skip deployment because %s is no longer the tip of %s.', $commit, $ref);
+    github_annotation('notice', $message);
+    PASS('%s', $message);
+    quit(0);
+  }
+
+  // Several branches deploy, so a shared destination branch would let each one
+  // replace the others' code. The runs of the default branch and of the branch
+  // that the rename names both fail on a collision.
+  $renamed = $default_destination !== '' && $default_destination !== $default_branch;
+  $collides = $renamed && in_array($ref, [$default_branch, $default_destination], TRUE);
+
+  if ($collides && git_output(['show-ref', '--verify', '--quiet', 'refs/remotes/origin/' . $default_destination]) !== NULL) {
+    fail_annotated(
+      sprintf("DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.", $default_branch, $default_destination),
+      'Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.',
+    );
+  }
+
+  $branch = $ref === $default_branch && $default_destination !== '' ? $default_destination : $ref;
+  PASS('Commit %s is the tip of %s, which deploys to branch %s.', $commit, $ref, $branch);
+
+  return ['branch' => $branch, 'tag' => ''];
+}
+
+/**
+ * Check that a tag on the tested commit may deploy.
+ *
+ * @param string $tag
+ *   The tag.
+ * @param string $commit
+ *   The commit that the tag points at.
+ * @param string $default_branch
+ *   The default branch of the repository.
+ *
+ * @return string
+ *   The tag.
+ */
+function resolve_deploy_tag(string $tag, string $commit, string $default_branch): string {
+  if (!is_version_tag($tag)) {
+    fail_annotated(sprintf("Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", $tag));
+  }
+
+  $branches = git_output(['for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/']);
+
+  if ($branches === NULL) {
+    fail_annotated('Unable to list the branches of origin.');
+  }
+
+  // A tag can point at any commit, so only a tag on the default branch or a
+  // major branch is deployed.
+  foreach (split_lines((string) $branches) as $branch) {
+    if ($branch !== $default_branch && !is_major_branch($branch)) {
+      continue;
+    }
+
+    if (git_output(['merge-base', '--is-ancestor', $commit, 'refs/remotes/origin/' . $branch]) !== NULL) {
+      PASS('Tag %s is a version on branch %s.', $tag, $branch);
+
+      return $tag;
+    }
+  }
+
+  fail_annotated(sprintf("Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $tag, $default_branch));
+
+  // @codeCoverageIgnoreStart
+  return $tag;
+  // @codeCoverageIgnoreEnd
+}
+
+/**
  * Check whether a string holds a whole number of 1 or more.
  *
  * @param string $value

@@ -19,6 +19,16 @@ final class DeployTest extends UnitTestCase {
    */
   protected const string REMOTE = 'git@git.drupal.org:project/test.git';
 
+  /**
+   * The commit that a CI run of a ref tested.
+   */
+  protected const string COMMIT = '1111111111111111111111111111111111111111';
+
+  /**
+   * The fetch of the branches of 'origin' that a run of a ref starts with.
+   */
+  protected const string FETCH = "git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'";
+
   protected function setUp(): void {
     parent::setUp();
 
@@ -186,6 +196,109 @@ final class DeployTest extends UnitTestCase {
     yield 'tag with a branch set' => [
       'deploy_branch' => '1.x',
     ];
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderDeployRef')]
+  public function testDeployRef(string $ref, string $deploy_branch, array $git, string $expected_push, string $expected_output): void {
+    $deploy_remote = 'https://example.com/project.git';
+    $this->setRefEnvironment($deploy_remote, $ref);
+    self::envSet('DEPLOY_BRANCH', $deploy_branch);
+    // A run of a ref decides the tag itself.
+    self::envSet('DEPLOY_TAG', '9.9.9');
+
+    $this->mockProcOpenOutputs($git);
+    $this->mockShellExecOutputs(['git config --global user.name' => 'Existing', 'git config --global user.email' => 'existing@example.com']);
+    $this->mockPassthruMultiple([
+      ['cmd' => self::FETCH],
+      ['cmd' => 'git config --global push.default matching'],
+      ['cmd' => sprintf('git remote add deployremote %s', escapeshellarg($deploy_remote))],
+      ['cmd' => sprintf('git push --force deployremote %s', escapeshellarg($expected_push))],
+    ]);
+
+    $output = $this->runCommand('eddy-deploy');
+
+    $this->assertStringContainsString('[ OK ] Fetched the branches of origin.', $output);
+    $this->assertStringContainsString($expected_output, $output);
+    $this->assertStringContainsString('DEPLOY COMPLETE', $output);
+  }
+
+  public static function dataProviderDeployRef(): \Iterator {
+    yield 'version tag' => [
+      'ref' => '1.2.3',
+      'deploy_branch' => '',
+      'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [['1.2.3'], 0], self::gitKey('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [['main'], 0], self::gitKey('merge-base', '--is-ancestor', self::COMMIT, 'refs/remotes/origin/main') => [[], 0]],
+      'expected_push' => 'refs/tags/1.2.3',
+      'expected_output' => 'Remote tag    : 1.2.3',
+    ];
+    yield 'default branch renamed' => [
+      'ref' => 'main',
+      'deploy_branch' => '1.x',
+      'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main') => [[self::COMMIT], 0], self::gitKey('show-ref', '--verify', '--quiet', 'refs/remotes/origin/1.x') => [[], 1]],
+      'expected_push' => 'HEAD:refs/heads/1.x',
+      'expected_output' => 'Remote branch : 1.x',
+    ];
+    yield 'other branch keeps its name' => [
+      'ref' => 'feature/x',
+      'deploy_branch' => '1.x',
+      'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/feature/x') => [[self::COMMIT], 0]],
+      'expected_push' => 'HEAD:refs/heads/feature/x',
+      'expected_output' => 'Remote branch : feature/x',
+    ];
+  }
+
+  public function testDeployRefSkipsMovedBranch(): void {
+    $this->setRefEnvironment('https://example.com/project.git', 'feature/x');
+    $this->mockProcOpenOutputs([self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/feature/x') => [['2222222222222222222222222222222222222222'], 0]]);
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+    $this->mockQuit(0);
+
+    $output = $this->runCommand('eddy-deploy', 0);
+
+    $this->assertStringContainsString(sprintf('Skip deployment because %s is no longer the tip of feature/x.', self::COMMIT), $output);
+  }
+
+  #[DataProvider('dataProviderDeployRefMissingValue')]
+  public function testDeployRefMissingValue(string $variable): void {
+    $this->setRefEnvironment('https://example.com/project.git', 'main');
+    self::envUnset($variable);
+    $this->mockProcOpenOutputs([]);
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-deploy', 1);
+
+    $this->assertStringContainsString(sprintf('Missing required value for %s.', $variable), $output);
+  }
+
+  public static function dataProviderDeployRefMissingValue(): \Iterator {
+    yield 'commit' => ['DEPLOY_COMMIT'];
+    yield 'default branch' => ['DEPLOY_DEFAULT_BRANCH'];
+  }
+
+  /**
+   * Set the variables that the CI workflow passes for a run of a ref.
+   */
+  protected function setRefEnvironment(string $deploy_remote, string $ref): void {
+    self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
+    self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
+    self::envSet('DEPLOY_REMOTE', $deploy_remote);
+    self::envSet('DEPLOY_PROCEED', '1');
+    self::envSet('DEPLOY_REF', $ref);
+    self::envSet('DEPLOY_COMMIT', self::COMMIT);
+    self::envSet('DEPLOY_DEFAULT_BRANCH', 'main');
+    self::envUnset('GITHUB_TOKEN');
+    self::envUnset('GITHUB_ACTIONS');
+    self::envUnset('DEBUG');
+  }
+
+  /**
+   * Build the key of a git command for mockProcOpenOutputs().
+   */
+  protected static function gitKey(string ...$arguments): string {
+    return implode(' ', ['git', ...$arguments]);
   }
 
   #[DataProvider('dataProviderDeployPushFailure')]

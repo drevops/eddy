@@ -5,10 +5,18 @@
  * @file
  * Deploy code to a remote repository.
  *
+ * - With DEPLOY_REF, decides what the CI run of that branch or tag deploys.
  * - Pins the SSH host keys of the remote and keeps host key checking on.
  * - Configures local git.
  * - Force-pushes code to a remote code repository branch, or only a tag when
  *   DEPLOY_TAG is set.
+ *
+ * With DEPLOY_REF set, it fetches the branches of 'origin' again and applies
+ * the rules of resolve_deploy_ref(): a tag on the tested commit deploys alone
+ * when it's a version on the default branch or a major branch, and a branch
+ * deploys only while the tested commit is still its tip. DEPLOY_BRANCH then
+ * renames the destination of the default branch only, and DEPLOY_TAG is
+ * ignored.
  *
  * Add the following variables through CI provider UI.
  * - DEPLOY_USER_NAME - name of the user who will be committing to a remote
@@ -20,6 +28,12 @@
  *   testing CI configuration before an actual code push.
  * - DEPLOY_SSH_KNOWN_HOSTS - 'known_hosts' entries of a remote host other than
  *   Drupal.org and GitHub.
+ *
+ * The CI workflow sets the following variables.
+ * - DEPLOY_REF - the branch or tag that the CI run tested.
+ * - DEPLOY_COMMIT - the full SHA of the commit that the CI run tested.
+ * - DEPLOY_DEFAULT_BRANCH - the default branch of the repository.
+ * - GITHUB_TOKEN - the token that the fetch from 'origin' authenticates with.
  */
 
 declare(strict_types=1);
@@ -59,6 +73,12 @@ $deploy_ssh_key_fingerprint = getenv_default('DEPLOY_SSH_KEY_FINGERPRINT', '');
 // '\n' on a single line.
 $deploy_ssh_known_hosts = getenv_default('DEPLOY_SSH_KNOWN_HOSTS', '');
 
+// The branch or tag that the CI run tested.
+$deploy_ref = getenv_default('DEPLOY_REF', '');
+
+// The token that the fetch from 'origin' authenticates with.
+$github_token = getenv_default('GITHUB_TOKEN', '');
+
 // -----------------------------------------------------------------------------
 
 // Host keys of Drupal.org and GitHub, matching the fingerprints published at
@@ -77,6 +97,16 @@ echo '===============================' . "\n";
 echo '           🚚 DEPLOY           ' . "\n";
 echo '===============================' . "\n";
 echo "\n";
+
+if ($deploy_ref !== '') {
+  TASK('Fetching the branches of origin.');
+  fetch_origin_branches($github_token);
+  PASS('Fetched the branches of origin.');
+
+  $target = resolve_deploy_ref($deploy_ref, getenv_or_fail('DEPLOY_COMMIT'), getenv_or_fail('DEPLOY_DEFAULT_BRANCH'), $deploy_branch);
+  $deploy_branch = $target['branch'];
+  $deploy_tag = $target['tag'];
+}
 
 $is_ssh_remote = is_ssh_remote($deploy_remote);
 

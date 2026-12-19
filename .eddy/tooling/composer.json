@@ -24,7 +24,6 @@
         "src/eddy-browser-start",
         "src/eddy-browser-stop",
         "src/eddy-deploy",
-        "src/eddy-deploy-ref",
         "src/eddy-eject",
         "src/eddy-info",
         "src/eddy-lint-sdc",

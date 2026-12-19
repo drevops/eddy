@@ -1,0 +1,298 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tests\Unit;
+
+use function DrevOps\Eddy\Tooling\fail_annotated;
+use function DrevOps\Eddy\Tooling\fetch_origin_branches;
+use function DrevOps\Eddy\Tooling\resolve_deploy_ref;
+use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+/**
+ * Tests what a CI run of a branch or tag deploys, from the answers of git.
+ *
+ * Every git query and command is mocked, so each rule runs in isolation.
+ * DeployWorkflowBranchTest runs the same rules against real repositories.
+ */
+#[CoversFunction('DrevOps\Eddy\Tooling\resolve_deploy_ref')]
+#[CoversFunction('DrevOps\Eddy\Tooling\resolve_deploy_tag')]
+#[CoversFunction('DrevOps\Eddy\Tooling\fetch_origin_branches')]
+#[CoversFunction('DrevOps\Eddy\Tooling\fail_annotated')]
+#[RunTestsInSeparateProcesses]
+#[Group('p0')]
+final class HelpersResolveDeployRefTest extends UnitTestCase {
+
+  protected const string COMMIT = '1111111111111111111111111111111111111111';
+
+  protected const string OTHER_COMMIT = '2222222222222222222222222222222222222222';
+
+  protected const string FETCH = "git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'";
+
+  /**
+   * The variables that the fetch authenticates with.
+   */
+  protected const array AUTH_VARIABLES = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'];
+
+  protected function setUp(): void {
+    parent::setUp();
+
+    self::envSet('GITHUB_ACTIONS', 'true');
+    self::envUnset('DEBUG');
+
+    foreach (self::AUTH_VARIABLES as $variable) {
+      self::envUnset($variable);
+    }
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderBranchDeploys')]
+  public function testBranchDeploys(string $ref, string $default_destination, array $git, string $expected_branch): void {
+    $this->mockProcOpenOutputs($git + self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT));
+
+    $target = NULL;
+    $output = $this->capture(function () use ($ref, $default_destination, &$target): void {
+      $target = resolve_deploy_ref($ref, self::COMMIT, 'main', $default_destination);
+    });
+
+    $this->assertSame(['branch' => $expected_branch, 'tag' => ''], $target);
+    $this->assertSame(sprintf("[ OK ] Commit %s is the tip of %s, which deploys to branch %s.\n", self::COMMIT, $ref, $expected_branch), $output);
+  }
+
+  public static function dataProviderBranchDeploys(): \Iterator {
+    yield 'feature branch' => ['feature/x', '', [], 'feature/x'];
+    yield 'default branch' => ['main', '', [], 'main'];
+    yield 'major branch' => ['2.x', '', [], '2.x'];
+    yield 'default branch renamed' => ['main', '1.x', self::gitBranchExists('1.x', FALSE), '1.x'];
+    yield 'default branch renamed to itself' => ['main', 'main', [], 'main'];
+    yield 'major branch with a rename of the default branch' => ['2.x', '1.x', [], '2.x'];
+    yield 'branch named like an unrelated tag' => ['1.0.0', '', [], '1.0.0'];
+  }
+
+  /**
+   * @param list<string> $branches
+   * @param array<string, int> $ancestors
+   */
+  #[DataProvider('dataProviderTagDeploys')]
+  public function testTagDeploys(string $tag, string $default_destination, array $branches, array $ancestors, string $expected_branch): void {
+    $this->mockProcOpenOutputs(self::gitTagsAt(['0.9.0', $tag]) + self::gitBranches($branches) + self::gitAncestors($ancestors));
+
+    $target = NULL;
+    $output = $this->capture(function () use ($tag, $default_destination, &$target): void {
+      $target = resolve_deploy_ref($tag, self::COMMIT, 'main', $default_destination);
+    });
+
+    $this->assertSame(['branch' => '', 'tag' => $tag], $target);
+    $this->assertSame(sprintf("[ OK ] Tag %s is a version on branch %s.\n", $tag, $expected_branch), $output);
+  }
+
+  public static function dataProviderTagDeploys(): \Iterator {
+    yield 'on the default branch' => ['1.2.3', '', ['main'], ['main' => 0], 'main'];
+    yield 'pre-release' => ['1.2.3-rc.1', '', ['main'], ['main' => 0], 'main'];
+    yield 'on a major branch' => ['2.1.0', '', ['2.x', 'main'], ['2.x' => 0], '2.x'];
+    yield 'on a major branch after the default branch' => ['2.1.0', '', ['main', '2.x'], ['main' => 1, '2.x' => 0], '2.x'];
+    yield 'other branches are not checked' => ['1.2.3', '', ['HEAD', 'develop', 'release/5.x', '1.2.x', 'main'], ['main' => 0], 'main'];
+    yield 'rename of the default branch leaves a tag alone' => ['1.2.3', '1.x', ['main'], ['main' => 0], 'main'];
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderTagFails')]
+  public function testTagFails(string $tag, array $git, string $expected_error): void {
+    $this->mockProcOpenOutputs(self::gitTagsAt([$tag]) + $git);
+    $this->mockQuit(1);
+
+    $output = $this->capture(static fn(): array => resolve_deploy_ref($tag, self::COMMIT, 'main', ''), 1);
+
+    $this->assertSame('::error::' . $expected_error . "\n[FAIL] " . $expected_error . "\n", $output);
+  }
+
+  public static function dataProviderTagFails(): \Iterator {
+    $off_branch = "Tag '1.2.3' is not on the default branch 'main' or a major branch, such as 1.x, so it is not deployed.";
+
+    yield 'not a version' => ['v1.2.3', [], "Tag 'v1.2.3' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed."];
+    yield 'nightly' => ['nightly', [], "Tag 'nightly' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed."];
+    yield 'on no branch' => ['1.2.3', self::gitBranches(['main', '2.x']) + self::gitAncestors(['main' => 1, '2.x' => 1]), $off_branch];
+    yield 'on another branch only' => ['1.2.3', self::gitBranches(['develop', 'release/5.x']), $off_branch];
+    yield 'no branches' => ['1.2.3', self::gitBranches([]), $off_branch];
+    yield 'branches unreadable' => ['1.2.3', [self::git('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [[], 128]], 'Unable to list the branches of origin.'];
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderBranchSkips')]
+  public function testBranchSkips(string $ref, array $git): void {
+    $this->mockProcOpenOutputs($git);
+    $this->mockQuit(0);
+
+    $output = $this->capture(static fn(): array => resolve_deploy_ref($ref, self::COMMIT, 'main', ''), 0);
+
+    $message = sprintf('Skip deployment because %s is no longer the tip of %s.', self::COMMIT, $ref);
+    $this->assertSame('::notice::' . $message . "\n[ OK ] " . $message . "\n", $output);
+  }
+
+  public static function dataProviderBranchSkips(): \Iterator {
+    yield 'branch moved' => ['feature/x', self::gitTagsAt([]) + self::gitTip('feature/x', self::OTHER_COMMIT)];
+    yield 'branch deleted' => ['feature/x', self::gitTagsAt([]) + self::gitTip('feature/x', NULL)];
+    yield 'commit unknown' => ['1.2.3', [self::git('tag', '--points-at', self::COMMIT) => [[], 129]] + self::gitTip('1.2.3', NULL)];
+    yield 'tag of the same name on another commit' => ['1.2.3', self::gitTagsAt(['1.2.2']) + self::gitTip('1.2.3', self::OTHER_COMMIT)];
+  }
+
+  #[DataProvider('dataProviderBranchCollides')]
+  public function testBranchCollides(string $ref): void {
+    $this->mockProcOpenOutputs(self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT) + self::gitBranchExists('1.x', TRUE));
+    $this->mockQuit(1);
+
+    $output = $this->capture(static fn(): array => resolve_deploy_ref($ref, self::COMMIT, 'main', '1.x'), 1);
+
+    $error = "DEPLOY_BRANCH sends the default branch 'main' to '1.x', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.";
+    $this->assertSame('::error::' . $error . "\n[FAIL] " . $error . "\n       Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.\n", $output);
+  }
+
+  public static function dataProviderBranchCollides(): \Iterator {
+    yield 'default branch' => ['main'];
+    yield 'branch that DEPLOY_BRANCH names' => ['1.x'];
+  }
+
+  public function testFailAnnotatedOutsideGithubActions(): void {
+    self::envUnset('GITHUB_ACTIONS');
+    $this->mockQuit(1);
+
+    $output = $this->capture(static fn() => fail_annotated('Failed.', 'Fix it.'), 1);
+
+    $this->assertSame("[FAIL] Failed.\n       Fix it.\n", $output);
+  }
+
+  /**
+   * @param array<string, string|false> $expected_fetch_env
+   */
+  #[DataProvider('dataProviderFetchAuthenticates')]
+  public function testFetchAuthenticates(string $token, ?string $existing_count, array $expected_fetch_env, string|false $expected_count_after): void {
+    if ($existing_count !== NULL) {
+      self::envSet('GIT_CONFIG_COUNT', $existing_count);
+    }
+
+    $seen = [];
+    $this->mockFunction('passthru', function (string $command, ?int &$result_code = NULL) use (&$seen): ?bool {
+      $this->assertSame('{ ' . self::FETCH . '; } 2>&1', $command);
+
+      foreach (self::AUTH_VARIABLES as $variable) {
+        $seen[$variable] = getenv($variable);
+      }
+
+      $result_code = 0;
+
+      return NULL;
+    });
+
+    $this->capture(static fn() => fetch_origin_branches($token));
+
+    $this->assertSame($expected_fetch_env, $seen, 'The fetch must authenticate with the token alone.');
+    $this->assertSame($expected_count_after, getenv('GIT_CONFIG_COUNT'), 'The token must be gone after the fetch.');
+    $this->assertFalse(getenv('GIT_CONFIG_VALUE_0'), 'The token must be gone after the fetch.');
+  }
+
+  public static function dataProviderFetchAuthenticates(): \Iterator {
+    $header = 'AUTHORIZATION: basic ' . base64_encode('x-access-token:ghs_token');
+    $unset = ['GIT_CONFIG_COUNT' => FALSE, 'GIT_CONFIG_KEY_0' => FALSE, 'GIT_CONFIG_VALUE_0' => FALSE];
+
+    yield 'token' => ['ghs_token', NULL, ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'http.extraheader', 'GIT_CONFIG_VALUE_0' => $header], FALSE];
+    yield 'token over existing configuration' => ['ghs_token', '3', ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'http.extraheader', 'GIT_CONFIG_VALUE_0' => $header], '3'];
+    yield 'no token' => ['', NULL, $unset, FALSE];
+    yield 'no token keeps existing configuration' => ['', '3', ['GIT_CONFIG_COUNT' => '3'] + $unset, '3'];
+  }
+
+  public function testFetchFailureFails(): void {
+    $this->mockPassthru(['cmd' => self::FETCH, 'output' => 'fatal: unable to access', 'result_code' => 128]);
+    $this->mockQuit(128);
+
+    $output = $this->capture(static fn() => fetch_origin_branches(''), 128);
+
+    $this->assertSame("fatal: unable to access[FAIL] Unable to fetch the branches of origin.\n", $output);
+  }
+
+  /**
+   * Build the key of a git command for mockProcOpenOutputs().
+   */
+  protected static function git(string ...$arguments): string {
+    return implode(' ', ['git', ...$arguments]);
+  }
+
+  /**
+   * Answer the query for the tags on the tested commit.
+   *
+   * @param list<string> $tags
+   *   The tags.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git result.
+   */
+  protected static function gitTagsAt(array $tags): array {
+    return [self::git('tag', '--points-at', self::COMMIT) => [$tags, 0]];
+  }
+
+  /**
+   * Answer the query for the tip of a branch of 'origin'.
+   *
+   * @param string $branch
+   *   The branch.
+   * @param string|null $tip
+   *   The tip, or NULL for a missing branch.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git result.
+   */
+  protected static function gitTip(string $branch, ?string $tip): array {
+    return [self::git('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $branch) => $tip === NULL ? [[], 1] : [[$tip], 0]];
+  }
+
+  /**
+   * Answer the query for whether a branch of 'origin' exists.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git result.
+   */
+  protected static function gitBranchExists(string $branch, bool $exists): array {
+    return [self::git('show-ref', '--verify', '--quiet', 'refs/remotes/origin/' . $branch) => [[], $exists ? 0 : 1]];
+  }
+
+  /**
+   * Answer the listing of the branches of 'origin'.
+   *
+   * @param list<string> $branches
+   *   The branches, in the order git lists them.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git result.
+   */
+  protected static function gitBranches(array $branches): array {
+    return [self::git('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [$branches, 0]];
+  }
+
+  /**
+   * Answer whether the tested commit is on each branch of 'origin'.
+   *
+   * @param array<string, int> $branches
+   *   The exit code of 'git merge-base --is-ancestor', keyed by branch.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git results.
+   */
+  protected static function gitAncestors(array $branches): array {
+    $results = [];
+
+    foreach ($branches as $branch => $exit_code) {
+      $results[self::git('merge-base', '--is-ancestor', self::COMMIT, 'refs/remotes/origin/' . $branch)] = [[], $exit_code];
+    }
+
+    return $results;
+  }
+
+}
