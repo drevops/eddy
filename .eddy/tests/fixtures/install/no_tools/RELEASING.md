@@ -12,7 +12,7 @@
  3. Confirm that the `Deploy` run passes. The `Deploy to Remote` step shows "Tag pushed to" after the tag reaches the destination.
 -4. On the **Releases** page, click **Edit** on the draft release. Select the tag you pushed, set the title to the version and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
 -
--   The draft holds the changes of the default branch, so keep it for that branch. For a release from another major branch, click **Draft a new release** instead. Select the tag, set the title, click **Generate release notes** and edit the notes.
+-   The draft holds the changes of the default branch, so keep it for that branch. For a release from another major branch, click **Draft a new release** instead. Select the tag, set the title, click **Generate release notes** and edit the notes. Then publish the release in step 5 without clicking **Save draft**. On each push to the default branch, Release Drafter updates the newest draft and replaces its tag, title and notes.
 +4. On the **Releases** page, click **Draft a new release**. Select the tag you pushed, set the title to the version, click **Generate release notes** and edit the notes. For a tag with a suffix, select **Set as a pre-release**.
  5. Click **Publish release**.
  6. On Drupal.org, open the project's page and add a release for the tag.
