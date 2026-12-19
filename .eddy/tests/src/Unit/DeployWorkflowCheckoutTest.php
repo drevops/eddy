@@ -18,6 +18,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Naming the tested commit is safe only while the job is gated on a push from
  * this repository. The deployment key is in scope for whatever is checked out.
  *
+ * Scorecard reports a checkout "ref" that names the event context, whatever
+ * the job condition, so the checkout reads the commit from the job "env".
+ *
  * Neither half can be executed locally, so both are read out of the workflow.
  */
 #[Group('p0')]
@@ -37,7 +40,7 @@ final class DeployWorkflowCheckoutTest extends UnitTestCase {
   public static function dataProviderCheckoutInput(): \Iterator {
     yield 'ref' => [
       'ref',
-      '${{ github.event.workflow_run.head_sha }}',
+      '${{ env.HEAD_SHA }}',
       sprintf('The "%s" step must check out the commit that triggered the run, otherwise the deployment publishes default-branch code.', self::STEP),
     ];
 
@@ -69,6 +72,40 @@ final class DeployWorkflowCheckoutTest extends UnitTestCase {
     }
 
     $this->assertSame([], $unnamed, sprintf('The deploy job checks out without naming a ref in: %s', implode(', ', $unnamed)));
+  }
+
+  public function testJobEnvironmentHoldsTestedCommit(): void {
+    $this->assertSame('${{ github.event.workflow_run.head_sha }}', self::deployChild(self::deployChild(self::deployJob(), 'env'), 'HEAD_SHA'), 'The deploy job must set HEAD_SHA to the commit that the "Test" run tested, which the checkout and the deploy step both read.');
+  }
+
+  #[DataProvider('dataProviderCheckoutRefAvoidsEventContext')]
+  public function testCheckoutRefAvoidsEventContext(string $context): void {
+    $refs = [];
+
+    foreach (self::deploySteps() as $step) {
+      $uses = self::deployChild($step, 'uses');
+
+      if (!is_string($uses)) {
+        continue;
+      }
+
+      if (!str_starts_with($uses, self::CHECKOUT_ACTION)) {
+        continue;
+      }
+
+      $ref = self::deployChild(self::deployChild($step, 'with'), 'ref');
+
+      if (is_string($ref) && str_contains($ref, $context)) {
+        $refs[] = $ref;
+      }
+    }
+
+    $this->assertSame([], $refs, sprintf('A checkout "ref" of the deploy job names "%s", which OpenSSF Scorecard reports as an untrusted code checkout. Read the value through the job "env" instead.', $context));
+  }
+
+  public static function dataProviderCheckoutRefAvoidsEventContext(): \Iterator {
+    yield 'workflow_run' => ['github.event.workflow_run'];
+    yield 'pull_request' => ['github.event.pull_request'];
   }
 
   #[DataProvider('dataProviderJobIsGated')]
