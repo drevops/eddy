@@ -27,18 +27,16 @@ GitHub names each status check after its job's label, so update your rules when 
 
 ## The Scorecard score
 
-With [Audit](audit.mdx) on, OpenSSF Scorecard rates your ruleset in its [Branch-Protection](https://github.com/ossf/scorecard/blob/main/docs/checks.md#branch-protection) check. The installer's `default-branch` ruleset scores 3 out of 10, and code scanning shows that score as an open alert of high severity. The Code-Review check of Scorecard scores 0 while your pull requests merge without an approval.
+With [Audit](audit.mdx) on, OpenSSF Scorecard rates your ruleset in its [Branch-Protection](https://github.com/ossf/scorecard/blob/main/docs/checks.md#branch-protection) check. Scorecard scores in tiers and counts a tier only after every lower tier is complete. The installer's `default-branch` ruleset sets every rule that works on a project with 1 developer:
 
-Scorecard scores in tiers and counts a tier only after every lower tier is complete. The `default-branch` ruleset completes the first tier, with no deletion and no force push. The second tier needs 3 settings together:
+- No deletion and no force push, which complete the first tier
+- **Require branches to be up to date before merging**, so GitHub blocks a merge until the branch holds the latest commit of its base branch
+- **Require a pull request before merging**, with **Require review from Code Owners** and 0 required approvals
 
-- **Require a pull request before merging**, with at least 1 required approval
-- **Require approval of the most recent reviewable push**
-- **Require branches to be up to date before merging**, under **Require status checks to pass**
+The code owner review applies only to the paths that a `.github/CODEOWNERS` file assigns, and the installer removes that file from a new project. When you add the file and name yourself, your own pull requests to those paths merge only through the bypass of the admin role.
 
-With all 3, the score goes up to 8, because the required checks then count for the third tier. Each setting has a cost:
+The ruleset scores 3 out of 10, and code scanning shows that score as an open alert of high severity. The second tier also needs at least 1 required approval and **Require approval of the most recent reviewable push**. Both need a reviewer other than the author, so the Code-Review check of Scorecard scores 0 too.
 
-- An approval comes from someone other than the author. On a project with 1 maintainer, each of their pull requests merges only through the bypass that the ruleset gives the admin role.
-- [Renovate automerge](../updating/renovate.mdx#automerge) waits for an approval. Install Renovate's [`renovate-approve`](https://github.com/apps/renovate-approve) app to approve Renovate's pull requests.
-- GitHub blocks a merge until the branch holds the latest commit of its base branch. Each merge then runs CI again on every other open pull request to that base branch after its update.
+On a project with 2 or more developers, turn on both settings in the `default-branch` ruleset under **Settings > Rules > Rulesets**. The score then goes up to 8, because the required checks count for the third tier. [Renovate automerge](../updating/renovate.mdx#automerge) then waits for an approval, so install Renovate's [`renovate-approve`](https://github.com/apps/renovate-approve) app to approve Renovate's pull requests. The installer's `github` command keeps both settings when it updates the ruleset.
 
-To raise the score, turn on the 3 settings in the `default-branch` ruleset under **Settings > Rules > Rulesets**. The installer's `github` command keeps them when it updates the ruleset. To keep the ruleset as it is, dismiss the alert under **Security > Code scanning** as **Won't fix**.
+On a project with 1 developer, dismiss the alert under **Security > Code scanning** as **Won't fix**.

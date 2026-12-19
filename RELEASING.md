@@ -327,10 +327,10 @@ The release flow relies on these settings of `drevops/eddy`:
 | Private vulnerability reporting | On                                                             |
 | Dependabot alerts               | On                                                             |
 | Default workflow token          | Read-only                                                      |
-| `main` ruleset                  | Pull requests and required checks, with no deletion and no force push |
+| `main` ruleset                  | Pull requests with a code owner review, required checks on an up-to-date branch, no deletion and no force push |
 | `tags` ruleset                  | Only the maintain and admin roles create, move or delete a tag |
 
-The `main` ruleset requires no approval, so you can merge your own pull requests and Renovate merges its updates on its own. OpenSSF Scorecard rates it 3 out of 10 in its Branch-Protection check. [The Scorecard score](https://eddy.drevops.com/continuous-integration/branch-protection#the-scorecard-score) lists the settings that raise the score and what each costs.
+The `main` ruleset requires no approval other than the code owner review of the paths in `.github/CODEOWNERS`. Your own pull requests to those paths, and Renovate's updates of the workflows, merge through the bypass of the maintain role or after your approval. OpenSSF Scorecard rates the ruleset 3 out of 10 in its Branch-Protection check, since a higher score needs a second reviewer (see [The Scorecard score](https://eddy.drevops.com/continuous-integration/branch-protection#the-scorecard-score)).
 
 Scaffold's `install.sh github` command applies the security settings and both rulesets. It reads a token with **Administration: write** from `SCAFFOLD_GITHUB_TOKEN`. Its labels and general settings are Scaffold's, so leave them out. Preview the changes with `--dry-run`:
 
@@ -342,4 +342,4 @@ To apply the changes, run the command again without `--dry-run`.
 
 The settings of the tooling mirror, `drevops/eddy-tooling`, are in [Mirror settings](https://eddy.drevops.com/contributing/tooling-releases#mirror-settings).
 
-<!-- cspell:ignore goss intoto EAAB gpgv keyserver openpgp SBOM subkey subkeys -->
+<!-- cspell:ignore CODEOWNERS goss intoto EAAB gpgv keyserver openpgp SBOM subkey subkeys -->
