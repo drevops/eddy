@@ -94,7 +94,9 @@ final class GeneratedProjectTest extends ToolingTestCase {
     $this->processRun('make', ['test'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('OK (' . $tests . ' tests,');
-    $this->assertProcessAnyOutputContains($bundled . '.test.js');
+    // Jest prints no file names here, so the suite count shows that the
+    // bundled extension's test ran with the extension's own.
+    $this->assertProcessAnyOutputContains('Test Suites: 2 passed, 2 total');
 
     $cobertura = self::$sut . '/.logs/coverage/phpunit/cobertura.xml';
     $this->assertFileContainsString($cobertura, $bundled_hook_file, 'The hook file of the bundled extension counts toward coverage.');
