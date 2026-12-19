@@ -13,14 +13,14 @@
  * 'scripts/.eddy-tooling-version' allows. Without a constraint there, the
  * newest stable release installs, and the file records '~X.Y.Z' of that
  * release, so later runs keep its minor version. A project's
- * 'composer.dev.json' can
- * declare patches for the package in 'extra.patches'. The constraint and the
- * patches are written to the 'vendor/eddy-tooling.json' manifest, together
- * with a checksum of each local patch file. Composer runs from the
- * project root, so local patch paths resolve against it. The install is
- * skipped while the manifest is unchanged, its constraint isn't '*', and every
- * command of the installed package is in 'vendor/bin'. An install prints the
- * version that Composer installed.
+ * 'composer.dev.json' can declare patches for the package in 'extra.patches'.
+ * The constraint and the patches are written to the 'vendor/eddy-tooling.json'
+ * manifest, together with a checksum of each local patch file. A remote patch
+ * needs a 'sha256' key in its definition, which composer-patches checks the
+ * download against. Composer runs from the project root, so local patch paths
+ * resolve against it. The install is skipped while the manifest is unchanged,
+ * its constraint isn't '*', and every command of the installed package is in
+ * 'vendor/bin'. An install prints the version that Composer installed.
  *
  * The package helpers are not available before the package is installed, so
  * this script carries its own output functions.
@@ -198,7 +198,8 @@ function installed_version(): ?string {
  * Build the Composer manifest that installs the package.
  *
  * @return array{require: array<string, string>, repositories?: list<array<string, string>>, config?: array<string, mixed>, extra?: array<string, mixed>}|null
- *   The manifest, or NULL when 'composer.dev.json' exists but can't be read.
+ *   The manifest, or NULL when 'composer.dev.json' exists but can't be read,
+ *   or declares a remote patch for the package without a checksum.
  */
 function manifest(): ?array {
   $constraint = trim((string) @file_get_contents(VERSION_FILE));
@@ -219,6 +220,14 @@ function manifest(): ?array {
   $patches = json_value($dev, 'extra', 'patches', PACKAGE);
 
   if (is_array($patches) && $patches !== []) {
+    $unpinned = unpinned_patches($patches);
+
+    if ($unpinned !== []) {
+      fail(sprintf('Declare each remote patch for %s in %s as a definition with a "sha256" key that holds its checksum: %s.', PACKAGE, DEV_MANIFEST, implode(', ', $unpinned)));
+
+      return NULL;
+    }
+
     $manifest['require']['cweagans/composer-patches'] = '^2';
     $manifest['config'] = ['allow-plugins' => ['cweagans/composer-patches' => TRUE]];
     $manifest['extra'] = ['patches' => [PACKAGE => $patches]];
@@ -250,17 +259,9 @@ function patch_checksums(array $patches): array {
   $checksums = [];
 
   foreach ($patches as $patch) {
-    $path = is_array($patch) ? ($patch['url'] ?? NULL) : $patch;
+    $path = patch_path($patch);
 
-    if (!is_string($path)) {
-      continue;
-    }
-
-    if (str_contains($path, '://')) {
-      continue;
-    }
-
-    if (!is_file($path)) {
+    if ($path === NULL || is_remote($path) || !is_file($path)) {
       continue;
     }
 
@@ -268,6 +269,71 @@ function patch_checksums(array $patches): array {
   }
 
   return $checksums;
+}
+
+/**
+ * List the remote patches that have no valid checksum.
+ *
+ * The composer-patches plugin rejects a downloaded patch whose SHA-256
+ * checksum differs from the 'sha256' key of its definition, so that key pins a
+ * remote patch to the content that was reviewed. A patch in the compact
+ * format, a map of descriptions to paths, can't hold the key.
+ *
+ * @param array<mixed> $patches
+ *   The patches for the package in either composer-patches format.
+ *
+ * @return list<string>
+ *   The URL of each remote patch without a 'sha256' key of 64 lowercase
+ *   hexadecimal characters.
+ */
+function unpinned_patches(array $patches): array {
+  $unpinned = [];
+
+  foreach ($patches as $patch) {
+    $path = patch_path($patch);
+
+    if ($path === NULL || !is_remote($path)) {
+      continue;
+    }
+
+    $sha256 = is_array($patch) ? ($patch['sha256'] ?? NULL) : NULL;
+
+    if (is_string($sha256) && preg_match('/^[0-9a-f]{64}\z/', $sha256) === 1) {
+      continue;
+    }
+
+    $unpinned[] = $path;
+  }
+
+  return $unpinned;
+}
+
+/**
+ * Read the path of a patch in either composer-patches format.
+ *
+ * @param mixed $patch
+ *   A path, or a definition with a 'url' key.
+ *
+ * @return string|null
+ *   The path or URL, or NULL when the patch has none.
+ */
+function patch_path(mixed $patch): ?string {
+  $path = is_array($patch) ? ($patch['url'] ?? NULL) : $patch;
+
+  return is_string($path) ? $path : NULL;
+}
+
+/**
+ * Check whether a patch path is a URL rather than a local file.
+ *
+ * @param string $path
+ *   The patch path.
+ *
+ * @return bool
+ *   TRUE when the path holds a URL scheme.
+ */
+function is_remote(string $path): bool {
+  return str_contains($path, '://');
 }
 
 /**

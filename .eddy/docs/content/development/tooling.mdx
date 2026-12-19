@@ -238,6 +238,25 @@ The installer applies these patches with [`cweagans/composer-patches`](https://g
 
 - Declare the patch in `composer.dev.json` only. A patch for the package in your extension's `composer.json` never reaches the tooling.
 - Write a local patch path relative to the project root.
+- Give each remote patch a `sha256` key in the definition format that follows. The installer stops when a remote patch has no `sha256` key.
+
+The `sha256` key pins a remote patch to the content you reviewed. The author of a pull request can change its `.diff` URL after you declare it, and the patched tooling runs in the deploy job. Composer stops the install when the download doesn't match the checksum. Declare a remote patch like this:
+
+```json
+"extra": {
+    "patches": {
+        "drevops/eddy-tooling": [
+            {
+                "description": "Describe the change",
+                "url": "https://example.com/eddy-tooling-change.patch",
+                "sha256": "PATCH_SHA256"
+            }
+        ]
+    }
+}
+```
+
+Replace `PATCH_SHA256` with the checksum that `sha256sum` prints for the patch file. A local patch needs no `sha256` key: the installer reinstalls the package when the file changes.
 
 The site build leaves out the package and its patch declarations, so it never applies these patches. The patch files still reach `build/patches` with the rest of the `patches` directory.
 

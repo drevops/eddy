@@ -123,7 +123,6 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $local_patches = [
       'Fix the build' => 'patches/eddy-tooling-fix.patch',
-      'Fix the deploy' => 'https://example.com/eddy-tooling-deploy.patch',
       'Fix the start' => 'patches/eddy-tooling-missing.patch',
     ];
 
@@ -146,7 +145,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
     $patch_definitions = [
       ['description' => 'Fix the build', 'url' => 'patches/eddy-tooling-fix.patch'],
-      ['description' => 'Fix the deploy', 'url' => 'https://example.com/eddy-tooling-deploy.patch'],
+      ['description' => 'Fix the deploy', 'url' => 'https://example.com/eddy-tooling-deploy.patch', 'sha256' => hash('sha256', 'deploy')],
       ['description' => 'Fix the start'],
     ];
 
@@ -305,6 +304,27 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'file removed' => [NULL, TRUE];
   }
 
+  #[DataProvider('dataProviderRemotePatchChecksumChange')]
+  public function testRemotePatchChecksumChange(string $sha256, bool $expected_reinstall): void {
+    $patch = ['description' => 'Fix', 'url' => 'https://example.com/fix.patch', 'sha256' => hash('sha256', 'fix')];
+    self::writeDevManifest(['extra' => ['patches' => ['drevops/eddy-tooling' => [$patch]]]]);
+    $this->mockComposer();
+    $this->runMain(0);
+
+    $patch['sha256'] = $sha256;
+    self::writeDevManifest(['extra' => ['patches' => ['drevops/eddy-tooling' => [$patch]]]]);
+
+    $output = $this->runMain(0);
+
+    $this->assertSame($expected_reinstall, str_contains($output, '[INFO] Installing drevops/eddy-tooling ~1.0.0.'));
+    $this->assertCount($expected_reinstall ? 2 : 1, $this->commands);
+  }
+
+  public static function dataProviderRemotePatchChecksumChange(): \Iterator {
+    yield 'checksum changed' => [hash('sha256', 'fixed again'), TRUE];
+    yield 'same checksum' => [hash('sha256', 'fix'), FALSE];
+  }
+
   #[DataProvider('dataProviderRemovesPreviousInstall')]
   public function testRemovesPreviousInstall(bool $symlinked): void {
 
@@ -411,6 +431,47 @@ final class ToolingInstallerTest extends UnitTestCase {
   public static function dataProviderUnreadableDevManifest(): \Iterator {
     yield 'invalid JSON' => ['{'];
     yield 'not an object' => ['"text"'];
+  }
+
+  /**
+   * @param array<mixed> $patches
+   *   The patches for the package in 'composer.dev.json'.
+   */
+  #[DataProvider('dataProviderUnpinnedRemotePatch')]
+  public function testUnpinnedRemotePatch(array $patches, string $expected_urls): void {
+    self::writeDevManifest(['extra' => ['patches' => ['drevops/eddy-tooling' => $patches]]]);
+
+    $this->mockPassthruNever(self::NAMESPACE);
+
+    $output = $this->runMain(1);
+
+    $this->assertStringContainsString('[FAIL] Declare each remote patch for drevops/eddy-tooling in composer.dev.json as a definition with a "sha256" key that holds its checksum: ' . $expected_urls . '.', $output);
+    $this->assertStringNotContainsString('[INFO] Installing', $output);
+    $this->assertFileDoesNotExist('vendor/eddy-tooling.json');
+  }
+
+  public static function dataProviderUnpinnedRemotePatch(): \Iterator {
+    $url = 'https://example.com/fix.patch';
+
+    yield 'compact format' => [['Fix' => $url], $url];
+    yield 'definition without a checksum' => [[['description' => 'Fix', 'url' => $url]], $url];
+    yield 'empty checksum' => [[['description' => 'Fix', 'url' => $url, 'sha256' => '']], $url];
+    yield 'checksum that is not a string' => [[['description' => 'Fix', 'url' => $url, 'sha256' => 1]], $url];
+    yield 'uppercase checksum' => [[['description' => 'Fix', 'url' => $url, 'sha256' => strtoupper(hash('sha256', 'fix'))]], $url];
+    yield 'short checksum' => [[['description' => 'Fix', 'url' => $url, 'sha256' => substr(hash('sha256', 'fix'), 0, 63)]], $url];
+    yield 'checksum with a trailing newline' => [[['description' => 'Fix', 'url' => $url, 'sha256' => hash('sha256', 'fix') . "\n"]], $url];
+    yield 'checksum of another algorithm' => [[['description' => 'Fix', 'url' => $url, 'sha256' => hash('sha512', 'fix')]], $url];
+    yield 'file URL' => [['Fix' => 'file:///patches/fix.patch'], 'file:///patches/fix.patch'];
+
+    yield 'every unpinned patch is listed, pinned and local ones are not' => [
+      [
+        ['description' => 'Fix the build', 'url' => 'patches/fix.patch'],
+        ['description' => 'Fix the deploy', 'url' => 'https://example.com/deploy.patch'],
+        ['description' => 'Fix the start', 'url' => 'https://example.com/start.patch', 'sha256' => hash('sha256', 'start')],
+        ['description' => 'Fix the stop', 'url' => 'https://example.com/stop.patch'],
+      ],
+      'https://example.com/deploy.patch, https://example.com/stop.patch',
+    ];
   }
 
   #[DataProvider('dataProviderRecordsNewestRelease')]
