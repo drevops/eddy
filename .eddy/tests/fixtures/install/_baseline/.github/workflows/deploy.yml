@@ -86,26 +86,31 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # This workflow comes from the default branch, but the tooling comes from
+      # the tested commit. An 'eddy-deploy' that ignores DEPLOY_REF would push
+      # every branch and tag to DEPLOY_BRANCH, so the job stops before it.
+      - name: Check the tooling
+        if: ${{ env.DEPLOY_REMOTE != '' }}
+        run: |
+          if ! grep -q DEPLOY_REF vendor/drevops/eddy-tooling/src/eddy-deploy; then
+            echo "::error::The eddy-deploy of this commit's tooling ignores DEPLOY_REF. Update the scaffold of its branch, so its next push deploys. For a tag, tag a commit that holds the update, or push the tag yourself."
+            echo "See https://eddy.drevops.com/deployment#tags-that-dont-deploy"
+            exit 1
+          fi
+
       - name: Install SSH key
         if: ${{ env.DEPLOY_REMOTE != '' }}
         uses: shimataro/ssh-key-action@__HASH__ # __VERSION__
         with:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          # 'eddy-deploy' pins the host keys and turns on strict checking.
+          # The action requires a value. 'unnecessary' adds no entry, since
+          # 'eddy-deploy' writes the known hosts file that the push checks the
+          # remote against, from its pinned keys and DEPLOY_SSH_KNOWN_HOSTS.
           known_hosts: unnecessary
 
       - name: Deploy to Remote
         if: ${{ env.DEPLOY_REMOTE != '' }}
-        run: |
-          # The tested commit installs its own tooling release, which lacks the
-          # command on a branch whose scaffold predates it.
-          if [ ! -x vendor/bin/eddy-deploy-ref ]; then
-            echo "::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, so the next push of the branch deploys. For a tag, tag a commit that holds the update, or push the tag yourself."
-            echo "See https://eddy.drevops.com/deployment#tags-that-dont-deploy"
-            exit 1
-          fi
-
-          vendor/bin/eddy-deploy-ref
+        run: vendor/bin/eddy-deploy
         env:
           # Optional repository variable that renames the destination branch of
           # the default branch. Every other branch deploys to its own name.
