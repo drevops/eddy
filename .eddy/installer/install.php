@@ -3796,8 +3796,9 @@ function github_secret_names(\Closure $request, string $path, string $permission
  * A tag push starts a deployment, so only the maintain and admin roles can
  * create, move or delete a tag.
  *
- * @return array{body: array, rule_types: list<string>, actor_ids: list<int>}
- *   The ruleset body, and the rule types and role IDs it manages.
+ * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>}
+ *   The ruleset body, and the rule types, role IDs and rule parameters it
+ *   manages.
  */
 function github_tag_ruleset(): array {
   return [
@@ -3811,6 +3812,7 @@ function github_tag_ruleset(): array {
     ],
     'rule_types' => ['creation', 'update', 'deletion'],
     'actor_ids' => [GITHUB_ROLE_MAINTAIN, GITHUB_ROLE_ADMIN],
+    'managed_parameters' => [],
   ];
 }
 
@@ -3820,26 +3822,43 @@ function github_tag_ruleset(): array {
  * It protects the default branch and every major branch, such as '2.x', the
  * same way, since any of them can be the default branch.
  *
+ * A project can have 1 developer, so the pull request rule requires no
+ * approval other than a code owner's review of the paths that a CODEOWNERS
+ * file assigns. An update keeps the other parameters of an existing pull
+ * request rule, such as its required approvals.
+ *
  * @param list<string> $checks
  *   The required checks. Without any, the ruleset keeps the checks it has.
  * @param bool $major_branches
  *   Whether the ruleset covers the major branches too. A project whose
  *   workflows run only on the default branch covers that branch alone.
  *
- * @return array{body: array, rule_types: list<string>, actor_ids: list<int>}
- *   The ruleset body, and the rule types and role IDs it manages.
+ * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>}
+ *   The ruleset body, and the rule types, role IDs and rule parameters it
+ *   manages.
  */
 function github_branch_ruleset(array $checks, bool $major_branches = TRUE): array {
   $major_refs = $major_branches ? array_map(static fn(string $pattern): string => 'refs/heads/' . $pattern, GITHUB_MAJOR_BRANCH_PATTERNS) : [];
   $refs = ['~DEFAULT_BRANCH', ...$major_refs];
-  $rules = [['type' => 'deletion'], ['type' => 'non_fast_forward']];
-  $rule_types = ['deletion', 'non_fast_forward'];
+  $pull_request = [
+    'required_approving_review_count' => 0,
+    'dismiss_stale_reviews_on_push' => FALSE,
+    'require_code_owner_review' => TRUE,
+    'require_last_push_approval' => FALSE,
+    'required_review_thread_resolution' => FALSE,
+  ];
+  $rules = [
+    ['type' => 'deletion'],
+    ['type' => 'non_fast_forward'],
+    ['type' => 'pull_request', 'parameters' => $pull_request],
+  ];
+  $rule_types = ['deletion', 'non_fast_forward', 'pull_request'];
 
   if ($checks !== []) {
     $rules[] = [
       'type' => 'required_status_checks',
       'parameters' => [
-        'strict_required_status_checks_policy' => FALSE,
+        'strict_required_status_checks_policy' => TRUE,
         'do_not_enforce_on_create' => FALSE,
         'required_status_checks' => array_map(static fn(string $check): array => [
           'context' => $check,
@@ -3861,6 +3880,7 @@ function github_branch_ruleset(array $checks, bool $major_branches = TRUE): arra
     ],
     'rule_types' => $rule_types,
     'actor_ids' => [GITHUB_ROLE_ADMIN],
+    'managed_parameters' => ['pull_request' => ['require_code_owner_review']],
   ];
 }
 
@@ -3882,14 +3902,15 @@ function github_role_actor(int $id): array {
  *
  * The ruleset is found by its name, so a ruleset of another name stays as it
  * is. An update keeps the rules and bypass actors that the ruleset doesn't
- * manage, and an existing requirement that a branch is up to date with its
- * base before it merges.
+ * manage. For a rule type in 'managed_parameters', it also keeps the
+ * parameters of the existing rule outside that list, such as the required
+ * approvals of a pull request rule.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
  * @param string $repository
  *   The repository, as 'owner/name'.
- * @param array{body: array, rule_types: list<string>, actor_ids: list<int>} $ruleset
+ * @param array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>} $ruleset
  *   The ruleset, as 'github_branch_ruleset()' defines it.
  *
  * @return string
@@ -3920,13 +3941,14 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
 
   $existing = (array) github_expect($request('GET', $path . '/' . $id), 'Administration: read');
   $existing_rules = github_items($existing['rules'] ?? []);
-  $existing_checks = array_column($existing_rules, 'parameters', 'type')['required_status_checks'] ?? [];
+  $existing_parameters = array_column($existing_rules, 'parameters', 'type');
 
-  if (is_array($existing_checks) && ($existing_checks['strict_required_status_checks_policy'] ?? FALSE) === TRUE) {
-    foreach ($body['rules'] as $index => $rule) {
-      if ($rule['type'] === 'required_status_checks') {
-        $body['rules'][$index]['parameters']['strict_required_status_checks_policy'] = TRUE;
-      }
+  foreach ($body['rules'] as $index => $rule) {
+    $managed = $ruleset['managed_parameters'][$rule['type']] ?? NULL;
+    $kept = $existing_parameters[$rule['type']] ?? NULL;
+
+    if ($managed !== NULL && is_array($kept)) {
+      $body['rules'][$index]['parameters'] = array_replace($rule['parameters'], $kept, array_intersect_key($rule['parameters'], array_flip($managed)));
     }
   }
 
