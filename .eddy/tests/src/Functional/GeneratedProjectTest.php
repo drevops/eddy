@@ -21,7 +21,7 @@ final class GeneratedProjectTest extends ToolingTestCase {
   use ComposerHomeTrait;
 
   #[DataProvider('dataProviderGeneratedProject')]
-  public function testGeneratedProject(string $type, string $bundled_dir, string $bundled_type, string $bundled, int $tests): void {
+  public function testGeneratedProject(string $type, string $bundled_dir, string $bundled_type, string $bundled, string $bundled_hook_file, string $bundled_test, int $tests): void {
     $this->processRun('php', [self::$sut . '/.eddy/installer/install.php'], [], [
       'INSTALL_NAME' => 'Force Crystal',
       'INSTALL_MACHINE_NAME' => 'force_crystal',
@@ -37,8 +37,9 @@ final class GeneratedProjectTest extends ToolingTestCase {
     $this->assertProcessSuccessful();
     $this->assertFileContainsString(self::$sut . '/force_crystal.info.yml', 'type: ' . $type);
 
-    // The fixture holds the bundled extensions, a Kernel test that uses them
-    // and a provision script that enables the one that ships.
+    // The fixture holds the bundled extensions, a Kernel test that uses them,
+    // a Unit and a Jest test inside the one that ships and a provision script
+    // that enables it.
     File::copy(self::fixturesDir() . '/bundled/' . $type, self::$sut);
 
     $this->installTooling();
@@ -93,15 +94,21 @@ final class GeneratedProjectTest extends ToolingTestCase {
     $this->processRun('make', ['test'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('OK (' . $tests . ' tests,');
+    $this->assertProcessAnyOutputContains($bundled . '.test.js');
+
+    $cobertura = self::$sut . '/.logs/coverage/phpunit/cobertura.xml';
+    $this->assertFileContainsString($cobertura, $bundled_hook_file, 'The hook file of the bundled extension counts toward coverage.');
+    $this->assertFileNotContainsString($cobertura, $bundled_test, 'The tests of the bundled extension are left out of coverage.');
   }
 
   public static function dataProviderGeneratedProject(): \Iterator {
-    // The 3 tests are the Unit and the FunctionalJavascript tests, and the
-    // Kernel test of the bundled modules.
-    yield 'theme bundling modules' => ['theme', 'modules', 'module', 'force_crystal_companion', 3];
-    // The 19 tests are the 7 Unit, the 9 Kernel, the Functional and the
-    // FunctionalJavascript tests, and the Kernel test of the bundled themes.
-    yield 'module bundling themes' => ['module', 'themes', 'theme', 'force_crystal_admin', 19];
+    // The 4 tests are the Unit and the FunctionalJavascript tests, the Kernel
+    // test of the bundled modules and the Unit test in a bundled module.
+    yield 'theme bundling modules' => ['theme', 'modules', 'module', 'force_crystal_companion', 'force_crystal_companion.module', 'ForceCrystalCompanionUnitTest.php', 4];
+    // The 20 tests are the 7 Unit, the 9 Kernel, the Functional and the
+    // FunctionalJavascript tests, the Kernel test of the bundled themes and
+    // the Unit test in a bundled theme.
+    yield 'module bundling themes' => ['module', 'themes', 'theme', 'force_crystal_admin', 'force_crystal_admin.theme', 'ForceCrystalAdminUnitTest.php', 20];
   }
 
   /**

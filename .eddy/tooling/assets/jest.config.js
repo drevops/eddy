@@ -1,17 +1,33 @@
 const fs = require('fs');
 const path = require('path');
 
-// Discover the js/ directory of each custom extension.
+// Discover the js/ directory of each custom extension and of each extension
+// that it bundles in its modules/ or themes/ directory.
 const dirs = ['web/modules/custom', 'web/themes/custom'];
+const bundledDirs = ['modules', 'themes'];
 const roots = [];
+
+const addJsDir = (extensionDir) => {
+  const jsDir = path.join(extensionDir, 'js');
+  if (fs.existsSync(jsDir)) {
+    roots.push(jsDir);
+  }
+};
 
 dirs.forEach((dir) => {
   if (fs.existsSync(dir)) {
     fs.readdirSync(dir).forEach((name) => {
-      const jsDir = path.resolve(dir, name, 'js');
-      if (fs.existsSync(jsDir)) {
-        roots.push(jsDir);
-      }
+      const extensionDir = path.resolve(dir, name);
+      addJsDir(extensionDir);
+
+      bundledDirs.forEach((bundledDir) => {
+        const parentDir = path.join(extensionDir, bundledDir);
+        if (fs.existsSync(parentDir) && fs.statSync(parentDir).isDirectory()) {
+          fs.readdirSync(parentDir).forEach((bundledName) => {
+            addJsDir(path.join(parentDir, bundledName));
+          });
+        }
+      });
     });
   }
 });
