@@ -487,7 +487,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $process->wait();
 
     $this->assertFalse($process->isSuccessful(), 'A commit whose tooling lacks the command must fail the step.');
-    $this->assertSame("::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, then re-run its Test run. See https://eddy.drevops.com/deployment#tags-that-dont-deploy\n", $process->getOutput());
+    $this->assertSame("::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, so the next push of the branch deploys. For a tag, tag a commit that holds the update, or push the tag yourself. See https://eddy.drevops.com/deployment#tags-that-dont-deploy\n", $process->getOutput());
     $this->assertNull(self::readDeployment());
   }
 
