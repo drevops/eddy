@@ -94,15 +94,13 @@ final class ReleaseDrafterConfigTest extends UnitTestCase {
   /**
    * Data provider for testChangeTemplateUsesNoRemovedVariables().
    *
-   * @return array<string, array{string}>
+   * @return \Iterator<string, array{string}>
    *   The change template settings.
    */
-  public static function dataProviderChangeTemplateUsesNoRemovedVariables(): array {
-    return [
-      'change-template' => ['change-template'],
-      'pr-template' => ['pr-template'],
-      'commit-template' => ['commit-template'],
-    ];
+  public static function dataProviderChangeTemplateUsesNoRemovedVariables(): \Iterator {
+    yield 'change-template' => ['change-template'];
+    yield 'pr-template' => ['pr-template'];
+    yield 'commit-template' => ['commit-template'];
   }
 
   /**
