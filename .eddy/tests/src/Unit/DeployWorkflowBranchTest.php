@@ -24,6 +24,10 @@ use Symfony\Component\Process\Process;
  * Runs finish out of order and can be re-run, and deploying an older commit
  * would rewind the remote branch.
  *
+ * DEPLOY_BRANCH renames the destination of the default branch only. When it
+ * names another branch on 'origin', the runs of the default branch and of
+ * that branch fail, since both would push to the same destination branch.
+ *
  * The branch can also move after the checkout, so the step fetches it again
  * before the comparison. The checkout keeps no credentials, so the fetch sends
  * the token itself.
@@ -174,6 +178,54 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'expected' => ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::LIGHTWEIGHT_TAG],
     ];
 
+    yield 'repository variable naming the default branch' => [
+      'deploy_branch' => self::DEFAULT_BRANCH,
+      'head_branch' => self::DEFAULT_BRANCH,
+      'head_commit' => 'tip',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => self::DEFAULT_BRANCH, 'DEPLOY_TAG' => ''],
+    ];
+
+    yield 'repository variable naming the default branch leaves a major branch push alone' => [
+      'deploy_branch' => self::DEFAULT_BRANCH,
+      'head_branch' => self::MAJOR_BRANCH,
+      'head_commit' => 'major',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => self::MAJOR_BRANCH, 'DEPLOY_TAG' => ''],
+    ];
+
+    yield 'repository variable naming a major branch leaves another branch push alone' => [
+      'deploy_branch' => self::MAJOR_BRANCH,
+      'head_branch' => self::FEATURE_BRANCH,
+      'head_commit' => 'tip',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => self::FEATURE_BRANCH, 'DEPLOY_TAG' => ''],
+    ];
+
+    yield 'repository variable naming a major branch leaves a tag push alone' => [
+      'deploy_branch' => self::MAJOR_BRANCH,
+      'head_branch' => self::MAJOR_BRANCH_TAG,
+      'head_commit' => 'major',
+      'after_checkout' => 'none',
+      'expected' => ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::MAJOR_BRANCH_TAG],
+    ];
+
+    yield 'repository variable naming a major branch skips a default branch that moved' => [
+      'deploy_branch' => self::MAJOR_BRANCH,
+      'head_branch' => self::DEFAULT_BRANCH,
+      'head_commit' => 'tagged',
+      'after_checkout' => 'none',
+      'expected' => NULL,
+    ];
+
+    yield 'repository variable naming a major branch deleted after the checkout' => [
+      'deploy_branch' => self::MAJOR_BRANCH,
+      'head_branch' => self::DEFAULT_BRANCH,
+      'head_commit' => 'tip',
+      'after_checkout' => 'delete-major',
+      'expected' => ['DEPLOY_BRANCH' => self::MAJOR_BRANCH, 'DEPLOY_TAG' => ''],
+    ];
+
     yield 'branch moved past the commit' => [
       'deploy_branch' => '',
       'head_branch' => self::FEATURE_BRANCH,
@@ -298,6 +350,48 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
    */
   protected static function offBranchError(string $tag, string $default_branch): string {
     return sprintf("::error::Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $tag, $default_branch);
+  }
+
+  #[DataProvider('dataProviderDeployBranchCollision')]
+  public function testDeployBranchCollision(string $deploy_branch, string $head_branch, string $head_commit): void {
+    $repository = self::createRepository();
+
+    $process = self::startStep($repository, [
+      'DEPLOY_BRANCH' => $deploy_branch,
+      'HEAD_BRANCH' => $head_branch,
+      'HEAD_SHA' => self::resolveCommit($repository, $head_commit),
+    ]);
+    $process->wait();
+
+    $this->assertFalse($process->isSuccessful(), 'A DEPLOY_BRANCH that names a branch of the repository must fail the runs that would push to it.');
+    $this->assertSame(sprintf("::error::DEPLOY_BRANCH sends the default branch '%s' to '%s', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there. Set DEPLOY_BRANCH to a name that no branch of this repository has, or remove it.\n", self::DEFAULT_BRANCH, $deploy_branch), $process->getOutput());
+    $this->assertNull(self::readDeployment());
+  }
+
+  public static function dataProviderDeployBranchCollision(): \Iterator {
+    yield 'default branch push to a major branch' => [
+      'deploy_branch' => self::MAJOR_BRANCH,
+      'head_branch' => self::DEFAULT_BRANCH,
+      'head_commit' => 'tip',
+    ];
+
+    yield 'push of the major branch that the variable names' => [
+      'deploy_branch' => self::MAJOR_BRANCH,
+      'head_branch' => self::MAJOR_BRANCH,
+      'head_commit' => 'major',
+    ];
+
+    yield 'default branch push to another branch' => [
+      'deploy_branch' => self::OTHER_BRANCH,
+      'head_branch' => self::DEFAULT_BRANCH,
+      'head_commit' => 'tip',
+    ];
+
+    yield 'push of another branch that the variable names' => [
+      'deploy_branch' => self::OTHER_BRANCH,
+      'head_branch' => self::OTHER_BRANCH,
+      'head_commit' => 'other',
+    ];
   }
 
   public function testSkippedRunReportsNotice(): void {
@@ -506,8 +600,9 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
    * @param string $branch
    *   Name of the branch.
    * @param string $change
-   *   'none', 'advance' to add a commit, 'delete', or 'rewind' to reset the
-   *   branch to its parent commit.
+   *   'none', 'advance' to add a commit, 'delete', 'rewind' to reset the
+   *   branch to its parent commit, or 'delete-major' to delete the major
+   *   branch instead.
    */
   protected static function changeOrigin(string $branch, string $change): void {
     $origin = self::originDir();
@@ -518,6 +613,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'advance' => ['update-ref', $ref, self::gitRun($origin, ['commit-tree', $ref . '^{tree}', '-p', $ref, '-m', 'Third commit'])],
       'delete' => ['update-ref', '-d', $ref],
       'rewind' => ['update-ref', $ref, $ref . '~1'],
+      'delete-major' => ['update-ref', '-d', 'refs/heads/' . self::MAJOR_BRANCH],
       default => self::fail(sprintf('Unknown change "%s".', $change)),
     };
 

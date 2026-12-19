@@ -182,6 +182,7 @@ In 5.x, deployment works like this:
 
 - Only a push to your repository deploys. A pull request's test run never does.
 - A tag deploys only the tag and leaves your branches alone. `DEPLOY_BRANCH` applies to branch pushes only.
+- `DEPLOY_BRANCH` renames the destination of the default branch only. When it names another branch of your repository, such as `1.x` beside `main`, the deployments of both branches fail.
 - A branch push deploys only while its commit is still the tip of the branch. An older commit is skipped with a notice, so it never replaces a newer one.
 - Deployments of the same branch run 1 at a time, so 2 of them can't push out of order.
 - The first deployment of a branch creates it.
@@ -191,6 +192,7 @@ In 5.x, deployment works like this:
 What to do:
 
 - If your release process relied on a tag push to update a branch, push the branch as well.
+- If `DEPLOY_BRANCH` names a branch of your repository, delete that branch or rename `DEPLOY_BRANCH` before you merge.
 - GitHub starts no test run for a push of more than 3 tags, or for a tag that a workflow creates with `GITHUB_TOKEN`. Those tags don't deploy. Push tags 3 at a time at most, and deploy a tag that missed its deployment as [Tags that don't deploy](../deployment/README.mdx#tags-that-dont-deploy) describes.
 - On a release from 4.15.0 to 4.18.0, add a `DEPLOY_PROCEED` repository variable set to `1` and delete the `DEPLOY_PROCEED` secret before you start. Until you merge, the upgrade pull request still deploys the 4.x way described in this section. GitHub runs a `workflow_run` workflow, such as `Deploy`, from the copy on your default branch, so the 4.x `deploy.yml` runs until then. It reads only the secret, so without the secret it doesn't push. After you merge, the 5.x `deploy.yml` reads the variable.
 - On a release from 4.15.0 to 4.18.0, each pull request that deployed left a branch of the same name in your Drupal.org repository. After you've merged, delete those branches with `git push <remote> --delete <branch>`, where `<remote>` is your Drupal.org repository. Keep the branch that `DEPLOY_BRANCH` names and the branches you release from, such as `1.x`.

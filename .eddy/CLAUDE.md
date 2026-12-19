@@ -174,7 +174,7 @@ A major branch builds, tests and deploys the same way as the default branch: `de
 
 `draft-release-notes.yml` runs its job on the default branch only, whatever its filter matches: Release Drafter updates 1 draft from whichever branch pushes. Its `release-drafter` concurrency group sits on the job, so a skipped run of another branch takes no slot in the queue.
 
-`deploy.yml` passes `DEPLOY_BRANCH` only for the default branch. Every other branch deploys to the branch of its own name, so 2 deployed branches never force-push to 1 destination branch.
+`deploy.yml` passes `DEPLOY_BRANCH` only for the default branch. Every other branch deploys to the branch of its own name, so 2 deployed branches never force-push to 1 destination branch. When `DEPLOY_BRANCH` names a branch of the repository other than the default branch, the runs of the default branch and of that branch fail. The step can't read the push filter of `test.yml`, so any branch on `origin` with that name counts. `DeployWorkflowBranchTest` covers both runs.
 
 The update skill runs `install.php` in a scratch directory, where the lookup finds no committed `test.yml`. So it passes `INSTALL_BRANCHES` itself: the `push` branches of the project's `test.yml` in their order, without the major branches, with `[0-9]+.x` before the first `!` exclusion. So every update moves the project onto the template's filter, and its exclusions and the branches listed after them keep working. A branch filter that a release adds to those 3 files then names the project's branches.
 
