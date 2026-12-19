@@ -459,6 +459,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'checksum that is not a string' => [[['description' => 'Fix', 'url' => $url, 'sha256' => 1]], $url];
     yield 'uppercase checksum' => [[['description' => 'Fix', 'url' => $url, 'sha256' => strtoupper(hash('sha256', 'fix'))]], $url];
     yield 'short checksum' => [[['description' => 'Fix', 'url' => $url, 'sha256' => substr(hash('sha256', 'fix'), 0, 63)]], $url];
+    yield 'checksum with a trailing newline' => [[['description' => 'Fix', 'url' => $url, 'sha256' => hash('sha256', 'fix') . "\n"]], $url];
     yield 'checksum of another algorithm' => [[['description' => 'Fix', 'url' => $url, 'sha256' => hash('sha512', 'fix')]], $url];
     yield 'file URL' => [['Fix' => 'file:///patches/fix.patch'], 'file:///patches/fix.patch'];
 
