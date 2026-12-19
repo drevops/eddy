@@ -475,8 +475,20 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     yield 'token' => ['GITHUB_TOKEN', '${{ secrets.GITHUB_TOKEN }}', 'since its fetch needs credentials on a private repository'];
   }
 
-  public function testStepRunsCommand(): void {
-    $this->assertSame('vendor/bin/eddy-deploy-ref', self::stepScript(), sprintf('The "%s" step must leave the deployment rules to the tooling command.', self::STEP));
+  public function testMissingCommandFails(): void {
+    $repository = self::createRepository();
+    File::remove($repository . '/vendor/bin/eddy-deploy-ref');
+
+    $process = self::startStep($repository, [
+      'DEPLOY_BRANCH' => '',
+      'DEPLOY_REF' => self::FEATURE_BRANCH,
+      'DEPLOY_COMMIT' => self::resolveCommit($repository, 'tip'),
+    ]);
+    $process->wait();
+
+    $this->assertFalse($process->isSuccessful(), 'A commit whose tooling lacks the command must fail the step.');
+    $this->assertSame("::error::The tooling of this commit has no eddy-deploy-ref. Update the scaffold of its branch, then re-run its Test run. See https://eddy.drevops.com/deployment#tags-that-dont-deploy\n", $process->getOutput());
+    $this->assertNull(self::readDeployment());
   }
 
   public function testStepTakesEveryValueFromEnvironment(): void {
