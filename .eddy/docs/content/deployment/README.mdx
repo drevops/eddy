@@ -34,7 +34,7 @@ Set `DEPLOY_BRANCH` to a name that no other branch of your repository has. With 
 
 ### Deploy by hand
 
-`vendor/bin/eddy-deploy` applies the same rules when you run it yourself, with the `DEPLOY_*` values set in your shell. It deploys the branch you're on, or the tag in `DEPLOY_TAG`. It reads the default branch from `origin/HEAD`. Push your branch before you deploy, because the run fails in these cases:
+`vendor/bin/eddy-deploy` applies the same rules when you run it yourself, with the `DEPLOY_*` values set in your shell. It deploys the branch you're on, or the tag in `DEPLOY_TAG`. It asks `origin` for its default branch. Push your branch before you deploy, because the run fails in these cases:
 
 - The branch has commits that aren't on `origin`.
 - The branch is behind `origin`. Pull it first, so the deployment can't rewind the destination.

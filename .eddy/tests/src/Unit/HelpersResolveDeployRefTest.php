@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\origin_default_branch')]
 #[CoversFunction('DrevOps\Eddy\Tooling\fetch_origin_branches')]
 #[CoversFunction('DrevOps\Eddy\Tooling\origin_on_github')]
+#[CoversFunction('DrevOps\Eddy\Tooling\github_server_url')]
 #[CoversFunction('DrevOps\Eddy\Tooling\fail_annotated')]
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
@@ -41,7 +42,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
   /**
    * The variables that the fetch authenticates with.
    */
-  protected const array AUTH_VARIABLES = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'];
+  protected const array AUTH_VARIABLES = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0', 'GIT_CONFIG_KEY_3', 'GIT_CONFIG_VALUE_3'];
 
   protected function setUp(): void {
     parent::setUp();
@@ -241,8 +242,11 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
    * @param array{0: list<string>, 1: int} $result
    */
   #[DataProvider('dataProviderOriginDefaultBranch')]
-  public function testOriginDefaultBranch(array $result, ?string $expected): void {
-    $this->mockProcOpenOutputs([self::git('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => $result]);
+  public function testOriginDefaultBranch(array $result, ?string $expected, int $refresh_exit_code = 0): void {
+    $this->mockProcOpenOutputs([
+      self::git('remote', 'set-head', 'origin', '--auto') => [[], $refresh_exit_code],
+      self::git('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => $result,
+    ]);
 
     if ($expected !== NULL) {
       $this->assertSame($expected, origin_default_branch());
@@ -263,6 +267,8 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     yield 'no origin HEAD' => [[[], 1], NULL];
     yield 'another remote' => [[['upstream/main'], 0], NULL];
     yield 'empty branch' => [[['origin/'], 0], NULL];
+    // An unreachable origin keeps the 'origin/HEAD' of the clone.
+    yield 'refresh fails' => [[['origin/main'], 0], 'main', 128];
   }
 
   public function testFailAnnotatedOutsideGithubActions(): void {
@@ -304,14 +310,18 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     $this->assertSame($expected_fetch_env, $seen, 'The fetch must authenticate with the token alone.');
     $this->assertSame($expected_count_after, getenv('GIT_CONFIG_COUNT'), 'The token must be gone after the fetch.');
     $this->assertFalse(getenv('GIT_CONFIG_VALUE_0'), 'The token must be gone after the fetch.');
+    $this->assertFalse(getenv('GIT_CONFIG_VALUE_3'), 'The token must be gone after the fetch.');
   }
 
   public static function dataProviderFetchAuthenticates(): \Iterator {
     $header = 'AUTHORIZATION: basic ' . base64_encode('x-access-token:ghs_token');
-    $unset = ['GIT_CONFIG_COUNT' => FALSE, 'GIT_CONFIG_KEY_0' => FALSE, 'GIT_CONFIG_VALUE_0' => FALSE];
+    $key = 'http.https://github.com/.extraheader';
+    $unset = ['GIT_CONFIG_COUNT' => FALSE, 'GIT_CONFIG_KEY_0' => FALSE, 'GIT_CONFIG_VALUE_0' => FALSE, 'GIT_CONFIG_KEY_3' => FALSE, 'GIT_CONFIG_VALUE_3' => FALSE];
 
-    yield 'token' => ['ghs_token', NULL, ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'http.extraheader', 'GIT_CONFIG_VALUE_0' => $header], FALSE];
-    yield 'token over existing configuration' => ['ghs_token', '3', ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'http.extraheader', 'GIT_CONFIG_VALUE_0' => $header], '3'];
+    yield 'token' => ['ghs_token', NULL, array_merge($unset, ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => $key, 'GIT_CONFIG_VALUE_0' => $header]), FALSE];
+    // The entries of the environment stay, and the header follows them.
+    yield 'token after existing configuration' => ['ghs_token', '3', array_merge($unset, ['GIT_CONFIG_COUNT' => '4', 'GIT_CONFIG_KEY_3' => $key, 'GIT_CONFIG_VALUE_3' => $header]), '3'];
+    yield 'token after a count that is not a number' => ['ghs_token', 'x', array_merge($unset, ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => $key, 'GIT_CONFIG_VALUE_0' => $header]), 'x'];
     yield 'no token' => ['', NULL, $unset, FALSE];
     yield 'no token keeps existing configuration' => ['', '3', ['GIT_CONFIG_COUNT' => '3'] + $unset, '3'];
   }

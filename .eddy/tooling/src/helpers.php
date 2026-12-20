@@ -288,11 +288,15 @@ function fetch_origin_branches(string $github_token): void {
   }
 
   // Git reads the header from the environment, so the token stays out of
-  // every command line and is gone before a later push.
+  // every command line and is gone before a later push. The entry follows the
+  // existing ones, so the URL rewrites that the origin check saw still apply.
+  // Its URL scope keeps the header off every other host.
+  $count = (string) getenv('GIT_CONFIG_COUNT');
+  $index = ctype_digit($count) ? (int) $count : 0;
   $auth = $github_token === '' ? [] : [
-    'GIT_CONFIG_COUNT' => '1',
-    'GIT_CONFIG_KEY_0' => 'http.extraheader',
-    'GIT_CONFIG_VALUE_0' => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . $github_token),
+    'GIT_CONFIG_COUNT' => (string) ($index + 1),
+    'GIT_CONFIG_KEY_' . $index => 'http.' . github_server_url() . '.extraheader',
+    'GIT_CONFIG_VALUE_' . $index => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . $github_token),
   ];
 
   $saved = [];
@@ -310,6 +314,17 @@ function fetch_origin_branches(string $github_token): void {
 }
 
 /**
+ * Get the URL of the GitHub server, ending in a '/'.
+ *
+ * @return string
+ *   GITHUB_SERVER_URL in GitHub Actions, and 'https://github.com/'
+ *   everywhere else.
+ */
+function github_server_url(): string {
+  return rtrim(getenv_default('GITHUB_SERVER_URL', 'https://github.com'), '/') . '/';
+}
+
+/**
  * Check that every URL of 'origin' names a repository on the GitHub server.
  *
  * The GitHub server is GITHUB_SERVER_URL in GitHub Actions, and
@@ -320,7 +335,7 @@ function fetch_origin_branches(string $github_token): void {
  *   server URL and a '/'.
  */
 function origin_on_github(): bool {
-  $server = rtrim(getenv_default('GITHUB_SERVER_URL', 'https://github.com'), '/') . '/';
+  $server = github_server_url();
   $fetch = git_output(['remote', 'get-url', '--all', 'origin']);
   $push = git_output(['remote', 'get-url', '--push', '--all', 'origin']);
 
@@ -373,6 +388,10 @@ function local_deploy_ref(string $tag): array {
  *   The default branch.
  */
 function origin_default_branch(): string {
+  // A clone keeps the 'origin/HEAD' of its creation, which goes stale when
+  // the repository changes its default branch. A failed refresh keeps it.
+  git_output(['remote', 'set-head', 'origin', '--auto']);
+
   $head = (string) git_output(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
 
   if (!str_starts_with($head, 'origin/') || $head === 'origin/') {

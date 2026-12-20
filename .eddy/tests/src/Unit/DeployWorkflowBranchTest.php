@@ -479,6 +479,59 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     yield 'origin on another host' => [FALSE];
   }
 
+  public function testFetchKeepsUrlRewrites(): void {
+    $repository = self::createRepository();
+    $token = 'ghs_token';
+
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+
+    if ($server === FALSE) {
+      $this->fail('Unable to listen on a local port.');
+    }
+
+    $address = stream_socket_get_name($server, FALSE);
+
+    if ($address === FALSE) {
+      $this->fail('Unable to read the address of the local port.');
+    }
+
+    // 'origin' names a host that doesn't resolve, and a rewrite of the
+    // environment sends it to the local server, which stands in for GitHub.
+    self::gitRun($repository, ['remote', 'set-url', 'origin', 'http://mirror.invalid/repository.git']);
+
+    $process = self::startStep($repository, [
+      'DEPLOY_BRANCH' => '',
+      'DEPLOY_REF' => self::FEATURE_BRANCH,
+      'DEPLOY_COMMIT' => self::resolveCommit($repository, 'tip'),
+      'GITHUB_TOKEN' => $token,
+      'GITHUB_SERVER_URL' => 'http://' . $address,
+      'GIT_CONFIG_COUNT' => '1',
+      'GIT_CONFIG_KEY_0' => sprintf('url.http://%s/.insteadOf', $address),
+      'GIT_CONFIG_VALUE_0' => 'http://mirror.invalid/',
+      'NO_PROXY' => '*',
+      'no_proxy' => '*',
+    ]);
+
+    $headers = self::readRequestHeaders($server);
+    $process->wait();
+
+    $this->assertSame('basic ' . base64_encode('x-access-token:' . $token), $headers['authorization'] ?? NULL, 'The fetch must keep the rewrite that the origin check saw, and send the token to the server it leads to.');
+  }
+
+  public function testRunByHandFollowsDefaultBranchOfOrigin(): void {
+    $repository = self::createRepository();
+
+    // The clone recorded 'main' as the default branch, which 'origin' changes.
+    self::gitRun(self::originDir(), ['symbolic-ref', 'HEAD', 'refs/heads/' . self::OTHER_BRANCH]);
+    self::gitRun($repository, ['checkout', '--quiet', '-b', self::OTHER_BRANCH, 'origin/' . self::OTHER_BRANCH]);
+
+    $process = self::startStep($repository, ['DEPLOY_BRANCH' => 'custom', 'DEPLOY_REF' => '', 'DEPLOY_COMMIT' => '', 'DEPLOY_DEFAULT_BRANCH' => '']);
+    $process->wait();
+
+    $this->assertTrue($process->isSuccessful(), sprintf("The run by hand failed:\n%s", $process->getOutput()));
+    $this->assertSame(['DEPLOY_BRANCH' => 'custom', 'DEPLOY_TAG' => ''], self::readDeployment(), 'DEPLOY_BRANCH must rename the destination of the default branch that origin has now.');
+  }
+
   #[DataProvider('dataProviderStepPassesValue')]
   public function testStepPassesValue(string $variable, string $expected, string $reason): void {
     $value = self::deployChild(self::deployChild(self::deployStep(self::STEP), 'env'), $variable);

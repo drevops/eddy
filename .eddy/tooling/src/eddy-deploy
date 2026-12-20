@@ -34,7 +34,7 @@
  * - DEPLOY_REF - the branch or tag that the CI run tested.
  * - DEPLOY_COMMIT - the full SHA of the commit that the CI run tested.
  * - DEPLOY_DEFAULT_BRANCH - the default branch of the repository. Defaults to
- *   the branch that 'origin/HEAD' points at.
+ *   the default branch of 'origin'.
  * - GITHUB_TOKEN - the token that the fetch from 'origin' authenticates with.
  */
 
@@ -115,12 +115,12 @@ else {
   ['ref' => $deploy_ref, 'commit' => $deploy_commit] = local_deploy_ref($deploy_tag);
 }
 
-$default_branch = getenv_default('DEPLOY_DEFAULT_BRANCH', '');
-$default_branch = $default_branch !== '' ? $default_branch : origin_default_branch();
-
 TASK('Fetching the branches of origin.');
 fetch_origin_branches($github_token);
 PASS('Fetched the branches of origin.');
+
+$default_branch = getenv_default('DEPLOY_DEFAULT_BRANCH', '');
+$default_branch = $default_branch !== '' ? $default_branch : origin_default_branch();
 
 $target = resolve_deploy_ref($deploy_ref, $deploy_commit, $default_branch, $deploy_branch, $is_ci_run);
 $deploy_branch = $target['branch'];

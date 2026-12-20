@@ -216,6 +216,7 @@ final class DeployTest extends UnitTestCase {
     }
 
     $this->mockProcOpenOutputs($origin_head + [
+      self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 0],
       self::gitKey('symbolic-ref', '--quiet', '--short', 'HEAD') => [['develop'], 0],
       self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
       self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
@@ -223,8 +224,10 @@ final class DeployTest extends UnitTestCase {
       self::gitKey('show-ref', '--verify', '--quiet', 'refs/remotes/origin/1.x') => [[], 1],
     ]);
 
+    // The default branch is read after the fetch, which refreshes 'origin'.
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+
     if ($expected_error !== NULL) {
-      $this->mockPassthruNever();
       $this->mockQuit(1);
 
       $output = $this->runCommand('eddy-deploy', 1);
@@ -234,7 +237,6 @@ final class DeployTest extends UnitTestCase {
       return;
     }
 
-    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
     $this->mockQuit(0);
 
     $output = $this->runCommand('eddy-deploy', 0);
@@ -361,11 +363,11 @@ final class DeployTest extends UnitTestCase {
    * @param array<string, array{0: list<string>, 1: int}> $git
    */
   #[DataProvider('dataProviderDeployRefMissingValue')]
-  public function testDeployRefMissingValue(string $variable, array $git, string $expected_error): void {
+  public function testDeployRefMissingValue(string $variable, array $git, string $expected_error, bool $fetches = FALSE): void {
     $this->setRefEnvironment('https://example.com/project.git', 'main');
     self::envUnset($variable);
     $this->mockProcOpenOutputs($git);
-    $this->mockPassthruNever();
+    $this->mockPassthruMultiple($fetches ? [['cmd' => self::FETCH]] : []);
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-deploy', 1);
@@ -378,7 +380,7 @@ final class DeployTest extends UnitTestCase {
     // A CI run that passes an empty ref must not deploy as a run by hand.
     yield 'ref' => ['DEPLOY_REF', [], 'Missing required value for DEPLOY_REF.'];
     yield 'commit' => ['DEPLOY_COMMIT', [], 'Missing required value for DEPLOY_COMMIT.'];
-    yield 'default branch, with no origin HEAD to read it from' => ['DEPLOY_DEFAULT_BRANCH', [self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => [[], 1]], 'Unable to determine the default branch of origin.'];
+    yield 'default branch, with no origin HEAD to read it from' => ['DEPLOY_DEFAULT_BRANCH', [self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 1], self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => [[], 1]], 'Unable to determine the default branch of origin.', TRUE];
   }
 
   /**
@@ -448,7 +450,10 @@ final class DeployTest extends UnitTestCase {
    *   The git results.
    */
   protected static function localGit(): array {
-    return [self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => [['origin/main'], 0]];
+    return [
+      self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 0],
+      self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => [['origin/main'], 0],
+    ];
   }
 
   #[DataProvider('dataProviderDeployPushFailure')]
