@@ -282,6 +282,11 @@ function fail_annotated(string $message, string ...$notes): void {
  *   fetch with the credentials git already has.
  */
 function fetch_origin_branches(string $github_token): void {
+  if ($github_token !== '' && !origin_on_github()) {
+    NOTE('GITHUB_TOKEN is not sent, since origin is not a repository on GitHub.');
+    $github_token = '';
+  }
+
   // Git reads the header from the environment, so the token stays out of
   // every command line and is gone before a later push.
   $auth = $github_token === '' ? [] : [
@@ -302,6 +307,34 @@ function fetch_origin_branches(string $github_token): void {
   foreach ($saved as $name => $value) {
     putenv($value === FALSE ? $name : $name . '=' . $value);
   }
+}
+
+/**
+ * Check that every URL of 'origin' names a repository on the GitHub server.
+ *
+ * The GitHub server is GITHUB_SERVER_URL in GitHub Actions, and
+ * 'https://github.com' everywhere else.
+ *
+ * @return bool
+ *   TRUE when 'origin' has URLs and every fetch and push URL starts with the
+ *   server URL and a '/'.
+ */
+function origin_on_github(): bool {
+  $server = rtrim(getenv_default('GITHUB_SERVER_URL', 'https://github.com'), '/') . '/';
+  $fetch = git_output(['remote', 'get-url', '--all', 'origin']);
+  $push = git_output(['remote', 'get-url', '--push', '--all', 'origin']);
+
+  if ($fetch === NULL || $push === NULL) {
+    return FALSE;
+  }
+
+  foreach (array_merge(split_lines($fetch), split_lines($push)) as $url) {
+    if (!str_starts_with($url, $server)) {
+      return FALSE;
+    }
+  }
+
+  return TRUE;
 }
 
 /**

@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\local_deploy_ref')]
 #[CoversFunction('DrevOps\Eddy\Tooling\origin_default_branch')]
 #[CoversFunction('DrevOps\Eddy\Tooling\fetch_origin_branches')]
+#[CoversFunction('DrevOps\Eddy\Tooling\origin_on_github')]
 #[CoversFunction('DrevOps\Eddy\Tooling\fail_annotated')]
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
@@ -282,6 +283,9 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
       self::envSet('GIT_CONFIG_COUNT', $existing_count);
     }
 
+    self::envUnset('GITHUB_SERVER_URL');
+    $this->mockProcOpenOutputs(self::gitOriginUrls(['https://github.com/acme/project.git'], ['https://github.com/acme/project.git']));
+
     $seen = [];
     $this->mockFunction('passthru', function (string $command, ?int &$result_code = NULL) use (&$seen): ?bool {
       $this->assertSame('{ ' . self::FETCH . '; } 2>&1', $command);
@@ -312,6 +316,52 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     yield 'no token keeps existing configuration' => ['', '3', ['GIT_CONFIG_COUNT' => '3'] + $unset, '3'];
   }
 
+  /**
+   * @param list<string>|null $fetch_urls
+   * @param list<string>|null $push_urls
+   */
+  #[DataProvider('dataProviderFetchSendsTokenToGithubOnly')]
+  public function testFetchSendsTokenToGithubOnly(?string $server, ?array $fetch_urls, ?array $push_urls, bool $expected_sent): void {
+    if ($server === NULL) {
+      self::envUnset('GITHUB_SERVER_URL');
+    }
+    else {
+      self::envSet('GITHUB_SERVER_URL', $server);
+    }
+
+    $this->mockProcOpenOutputs(self::gitOriginUrls($fetch_urls, $push_urls));
+
+    $sent = NULL;
+    $this->mockFunction('passthru', function (string $command, ?int &$result_code = NULL) use (&$sent): ?bool {
+      $sent = getenv('GIT_CONFIG_VALUE_0') !== FALSE;
+      $result_code = 0;
+
+      return NULL;
+    });
+
+    $output = $this->capture(static fn() => fetch_origin_branches('ghs_token'));
+
+    $this->assertSame($expected_sent, $sent, 'The token must reach only a repository on the GitHub server.');
+    $this->assertSame($expected_sent ? '' : "       GITHUB_TOKEN is not sent, since origin is not a repository on GitHub.\n", $output);
+  }
+
+  public static function dataProviderFetchSendsTokenToGithubOnly(): \Iterator {
+    $github = ['https://github.com/acme/project.git'];
+
+    yield 'GitHub' => [NULL, $github, $github, TRUE];
+    yield 'GitHub server of the runner' => ['https://git.example.com/', ['https://git.example.com/acme/project.git'], ['https://git.example.com/acme/project.git'], TRUE];
+    yield 'GitHub with several URLs' => [NULL, ['https://github.com/acme/project.git', 'https://github.com/acme/mirror.git'], $github, TRUE];
+    yield 'another host' => [NULL, ['https://gitlab.com/acme/project.git'], ['https://gitlab.com/acme/project.git'], FALSE];
+    yield 'host that starts like GitHub' => [NULL, ['https://github.com.example.com/acme/project.git'], ['https://github.com.example.com/acme/project.git'], FALSE];
+    yield 'plain HTTP' => [NULL, ['http://github.com/acme/project.git'], ['http://github.com/acme/project.git'], FALSE];
+    yield 'SSH' => [NULL, ['git@github.com:acme/project.git'], ['git@github.com:acme/project.git'], FALSE];
+    yield 'push URL elsewhere' => [NULL, $github, ['https://gitlab.com/acme/project.git'], FALSE];
+    yield 'second fetch URL elsewhere' => [NULL, ['https://github.com/acme/project.git', 'https://gitlab.com/acme/project.git'], $github, FALSE];
+    yield 'server of the runner, origin on github.com' => ['https://git.example.com', $github, $github, FALSE];
+    yield 'no origin' => [NULL, NULL, NULL, FALSE];
+    yield 'no push URL' => [NULL, $github, NULL, FALSE];
+  }
+
   public function testFetchFailureFails(): void {
     $this->mockPassthru(['cmd' => self::FETCH, 'output' => 'fatal: unable to access', 'result_code' => 128]);
     $this->mockQuit(128);
@@ -326,6 +376,24 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
    */
   protected static function git(string ...$arguments): string {
     return implode(' ', ['git', ...$arguments]);
+  }
+
+  /**
+   * Answer the queries for the fetch and push URLs of 'origin'.
+   *
+   * @param list<string>|null $fetch
+   *   The fetch URLs, or NULL when 'origin' is missing.
+   * @param list<string>|null $push
+   *   The push URLs, or NULL when git fails to list them.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git results.
+   */
+  protected static function gitOriginUrls(?array $fetch, ?array $push): array {
+    return [
+      self::git('remote', 'get-url', '--all', 'origin') => $fetch === NULL ? [[], 2] : [$fetch, 0],
+      self::git('remote', 'get-url', '--push', '--all', 'origin') => $push === NULL ? [[], 2] : [$push, 0],
+    ];
   }
 
   /**

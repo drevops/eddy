@@ -429,7 +429,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $this->assertNull(self::readDeployment());
   }
 
-  public function testFetchSendsToken(): void {
+  #[DataProvider('dataProviderFetchSendsToken')]
+  public function testFetchSendsToken(bool $origin_on_server): void {
     $repository = self::createRepository();
     // The token is long enough for 'base64' to wrap the encoded credentials.
     $token = 'ghs_' . str_repeat('0123456789', 10);
@@ -453,6 +454,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'DEPLOY_REF' => self::FEATURE_BRANCH,
       'DEPLOY_COMMIT' => self::resolveCommit($repository, 'tip'),
       'GITHUB_TOKEN' => $token,
+      // The local server stands in for the GitHub server of the runner.
+      'GITHUB_SERVER_URL' => $origin_on_server ? 'http://' . $address : 'https://github.com',
       // A proxy set on the host would otherwise receive the request.
       'NO_PROXY' => '*',
       'no_proxy' => '*',
@@ -461,7 +464,19 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $headers = self::readRequestHeaders($server);
     $process->wait();
 
-    $this->assertSame('basic ' . base64_encode('x-access-token:' . $token), $headers['authorization'] ?? NULL, 'The fetch must authenticate with the token, otherwise it fails on a private repository.');
+    if ($origin_on_server) {
+      $this->assertSame('basic ' . base64_encode('x-access-token:' . $token), $headers['authorization'] ?? NULL, 'The fetch must authenticate with the token, otherwise it fails on a private repository.');
+
+      return;
+    }
+
+    $this->assertArrayNotHasKey('authorization', $headers, 'The token must not reach an origin that is not on the GitHub server.');
+    $this->assertStringContainsString('GITHUB_TOKEN is not sent, since origin is not a repository on GitHub.', $process->getOutput());
+  }
+
+  public static function dataProviderFetchSendsToken(): \Iterator {
+    yield 'origin on the GitHub server' => [TRUE];
+    yield 'origin on another host' => [FALSE];
   }
 
   #[DataProvider('dataProviderStepPassesValue')]
