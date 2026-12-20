@@ -954,7 +954,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   /**
-   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>} $ruleset
+   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>} $ruleset
    * @param array<int, array<string, mixed>> $list
    * @param array<string, mixed>|null $existing
    * @param array<int, array{string, array|null}> $expected_writes
@@ -978,7 +978,7 @@ final class InstallGithubTest extends UnitTestCase {
     $branch = github_branch_ruleset(['Lint', 'Test']);
     $tags = github_tag_ruleset();
     $listed = [['id' => 3, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Organization'], ['id' => 4, 'name' => 'tags', 'target' => 'branch', 'source_type' => 'Repository'], ['id' => 9, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Repository']];
-    $foreign_rule = ['type' => 'pull_request', 'parameters' => ['required_approving_review_count' => 1]];
+    $foreign_rule = ['type' => 'required_linear_history'];
     $foreign_actor = ['actor_id' => 11, 'actor_type' => 'Team', 'bypass_mode' => 'always'];
     $current = ['id' => 9, 'source' => 'acme/widgets', 'created_at' => 'x'] + $branch['body'];
 
@@ -1007,6 +1007,29 @@ final class InstallGithubTest extends UnitTestCase {
       'updated default-branch with 2 required checks: Lint; Test',
       [['PUT repos/acme/widgets/rulesets/9', $branch['body']]],
     ];
+    $lenient = $branch['body'];
+    $lenient['rules'][3]['parameters']['strict_required_status_checks_policy'] = FALSE;
+    yield 'up to date requirement turned on' => [$branch, $listed, ['rules' => $lenient['rules']] + $current, 'updated default-branch with 2 required checks: Lint; Test', [['PUT repos/acme/widgets/rulesets/9', $branch['body']]]];
+    $reviewed = ['required_approving_review_count' => 1, 'dismiss_stale_reviews_on_push' => TRUE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => TRUE, 'required_review_thread_resolution' => TRUE, 'allowed_merge_methods' => ['squash']];
+    $reviewed_rules = $branch['body']['rules'];
+    $reviewed_rules[2]['parameters'] = $reviewed;
+    yield 'pull request parameters kept' => [$branch, $listed, ['rules' => $reviewed_rules] + $current, 'unchanged', []];
+    $unowned_rules = $reviewed_rules;
+    $unowned_rules[2]['parameters']['require_code_owner_review'] = FALSE;
+    yield 'code owner review turned on with other pull request parameters kept' => [
+      $branch,
+      $listed,
+      ['rules' => $unowned_rules] + $current,
+      'updated default-branch with 2 required checks: Lint; Test',
+      [['PUT repos/acme/widgets/rulesets/9', array_replace($branch['body'], ['rules' => $reviewed_rules])]],
+    ];
+    yield 'pull request rule added' => [
+      $branch,
+      $listed,
+      ['rules' => [$branch['body']['rules'][0], $branch['body']['rules'][1], $branch['body']['rules'][3]]] + $current,
+      'updated default-branch with 2 required checks: Lint; Test',
+      [['PUT repos/acme/widgets/rulesets/9', $branch['body']]],
+    ];
     $no_checks = github_branch_ruleset([]);
     $old_checks = ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old']]]];
     yield 'checks kept without new ones' => [
@@ -1021,8 +1044,12 @@ final class InstallGithubTest extends UnitTestCase {
   public function testBranchRulesetChecks(): void {
     $ruleset = github_branch_ruleset(['Lint']);
 
-    $this->assertSame(['deletion', 'non_fast_forward', 'required_status_checks'], $ruleset['rule_types']);
-    $this->assertSame([['context' => 'Lint', 'integration_id' => 15368]], $ruleset['body']['rules'][2]['parameters']['required_status_checks']);
+    $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'], $ruleset['rule_types']);
+    $this->assertSame([['context' => 'Lint', 'integration_id' => 15368]], $ruleset['body']['rules'][3]['parameters']['required_status_checks']);
+    $this->assertTrue($ruleset['body']['rules'][3]['parameters']['strict_required_status_checks_policy']);
+    $this->assertSame(['required_approving_review_count' => 0, 'dismiss_stale_reviews_on_push' => FALSE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => FALSE, 'required_review_thread_resolution' => FALSE], $ruleset['body']['rules'][2]['parameters']);
+    $this->assertSame(['pull_request' => ['require_code_owner_review']], $ruleset['managed_parameters']);
+    $this->assertSame([], github_tag_ruleset()['managed_parameters']);
     $this->assertSame(['~DEFAULT_BRANCH', 'refs/heads/[0-9].x', 'refs/heads/[0-9][0-9].x', 'refs/heads/[0-9][0-9][0-9].x'], $ruleset['body']['conditions']['ref_name']['include']);
     $this->assertSame([5], $ruleset['actor_ids']);
     $this->assertSame([2, 5], github_tag_ruleset()['actor_ids']);
