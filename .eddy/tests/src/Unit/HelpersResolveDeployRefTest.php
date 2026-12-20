@@ -6,6 +6,8 @@ namespace DrevOps\Eddy\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\fail_annotated;
 use function DrevOps\Eddy\Tooling\fetch_origin_branches;
+use function DrevOps\Eddy\Tooling\local_deploy_ref;
+use function DrevOps\Eddy\Tooling\origin_default_branch;
 use function DrevOps\Eddy\Tooling\resolve_deploy_ref;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,13 +15,16 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Tests what a CI run of a branch or tag deploys, from the answers of git.
+ * Tests what a run of a branch or tag deploys, from the answers of git.
  *
  * Every git query and command is mocked, so each rule runs in isolation.
  * DeployWorkflowBranchTest runs the same rules against real repositories.
  */
 #[CoversFunction('DrevOps\Eddy\Tooling\resolve_deploy_ref')]
 #[CoversFunction('DrevOps\Eddy\Tooling\resolve_deploy_tag')]
+#[CoversFunction('DrevOps\Eddy\Tooling\check_deploy_tip')]
+#[CoversFunction('DrevOps\Eddy\Tooling\local_deploy_ref')]
+#[CoversFunction('DrevOps\Eddy\Tooling\origin_default_branch')]
 #[CoversFunction('DrevOps\Eddy\Tooling\fetch_origin_branches')]
 #[CoversFunction('DrevOps\Eddy\Tooling\fail_annotated')]
 #[RunTestsInSeparateProcesses]
@@ -57,11 +62,13 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
 
     $target = NULL;
     $output = $this->capture(function () use ($ref, $default_destination, &$target): void {
-      $target = resolve_deploy_ref($ref, self::COMMIT, 'main', $default_destination);
+      $target = resolve_deploy_ref($ref, self::COMMIT, 'main', $default_destination, TRUE);
     });
 
     $this->assertSame(['branch' => $expected_branch, 'tag' => ''], $target);
-    $this->assertSame(sprintf("[ OK ] Commit %s is the tip of %s, which deploys to branch %s.\n", self::COMMIT, $ref, $expected_branch), $output);
+    // A rename that skips this branch is reported before the result.
+    $note = $default_destination !== '' && $ref !== 'main' ? sprintf("       DEPLOY_BRANCH renames the destination of the default branch only, so %s deploys to its own name.\n", $ref) : '';
+    $this->assertSame($note . sprintf("[ OK ] Commit %s is the tip of %s, which deploys to branch %s.\n", self::COMMIT, $ref, $expected_branch), $output);
   }
 
   public static function dataProviderBranchDeploys(): \Iterator {
@@ -84,7 +91,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
 
     $target = NULL;
     $output = $this->capture(function () use ($tag, $default_destination, &$target): void {
-      $target = resolve_deploy_ref($tag, self::COMMIT, 'main', $default_destination);
+      $target = resolve_deploy_ref($tag, self::COMMIT, 'main', $default_destination, TRUE);
     });
 
     $this->assertSame(['branch' => '', 'tag' => $tag], $target);
@@ -108,7 +115,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     $this->mockProcOpenOutputs(self::gitTagsAt([$tag]) + $git);
     $this->mockQuit(1);
 
-    $output = $this->capture(static fn(): array => resolve_deploy_ref($tag, self::COMMIT, 'main', ''), 1);
+    $output = $this->capture(static fn(): array => resolve_deploy_ref($tag, self::COMMIT, 'main', '', TRUE), 1);
 
     $this->assertSame('::error::' . $expected_error . "\n[FAIL] " . $expected_error . "\n", $output);
   }
@@ -132,7 +139,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     $this->mockProcOpenOutputs($git);
     $this->mockQuit(0);
 
-    $output = $this->capture(static fn(): array => resolve_deploy_ref($ref, self::COMMIT, 'main', ''), 0);
+    $output = $this->capture(static fn(): array => resolve_deploy_ref($ref, self::COMMIT, 'main', '', TRUE), 0);
 
     $message = sprintf('Skip deployment because %s is no longer the tip of %s.', self::COMMIT, $ref);
     $this->assertSame('::notice::' . $message . "\n[ OK ] " . $message . "\n", $output);
@@ -150,7 +157,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     $this->mockProcOpenOutputs(self::gitTagsAt([]) + self::gitTip($ref, self::COMMIT) + self::gitBranchExists('1.x', TRUE));
     $this->mockQuit(1);
 
-    $output = $this->capture(static fn(): array => resolve_deploy_ref($ref, self::COMMIT, 'main', '1.x'), 1);
+    $output = $this->capture(static fn(): array => resolve_deploy_ref($ref, self::COMMIT, 'main', '1.x', TRUE), 1);
 
     $error = "DEPLOY_BRANCH sends the default branch 'main' to '1.x', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there.";
     $this->assertSame('::error::' . $error . "\n[FAIL] " . $error . "\n       Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it.\n", $output);
@@ -159,6 +166,102 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
   public static function dataProviderBranchCollides(): \Iterator {
     yield 'default branch' => ['main'];
     yield 'branch that DEPLOY_BRANCH names' => ['1.x'];
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderLocalTip')]
+  public function testLocalTip(array $git, ?string $expected_error): void {
+    $this->mockProcOpenOutputs(self::gitTagsAt([]) + $git);
+
+    if ($expected_error === NULL) {
+      $target = NULL;
+      $this->capture(function () use (&$target): void {
+        $target = resolve_deploy_ref('main', self::COMMIT, 'main', '', FALSE);
+      });
+
+      $this->assertSame(['branch' => 'main', 'tag' => ''], $target);
+
+      return;
+    }
+
+    $this->mockQuit(1);
+
+    $output = $this->capture(static fn(): array => resolve_deploy_ref('main', self::COMMIT, 'main', '', FALSE), 1);
+
+    $this->assertSame('::error::' . $expected_error . "\n[FAIL] " . $expected_error . "\n", $output);
+  }
+
+  public static function dataProviderLocalTip(): \Iterator {
+    $ancestor = self::git('merge-base', '--is-ancestor', self::COMMIT, 'refs/remotes/origin/main');
+
+    yield 'pushed' => [self::gitTip('main', self::COMMIT), NULL];
+    yield 'commits not pushed' => [self::gitTip('main', self::OTHER_COMMIT) + [$ancestor => [[], 1]], "Branch 'main' has commits that are not on origin. Push them, then deploy again."];
+    yield 'behind origin' => [self::gitTip('main', self::OTHER_COMMIT) + [$ancestor => [[], 0]], "Branch 'main' is behind origin. Pull it, then deploy again."];
+    yield 'not on origin' => [self::gitTip('main', NULL), "Branch 'main' is not on origin. Push it, then deploy again."];
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   * @param array{ref: string, commit: string}|null $expected
+   */
+  #[DataProvider('dataProviderLocalDeployRef')]
+  public function testLocalDeployRef(string $tag, array $git, ?array $expected, ?string $expected_error): void {
+    $this->mockProcOpenOutputs($git);
+
+    if ($expected_error !== NULL) {
+      $this->mockQuit(1);
+
+      $output = $this->capture(static fn(): array => local_deploy_ref($tag), 1);
+
+      $this->assertStringContainsString('[FAIL] ' . $expected_error, $output);
+
+      return;
+    }
+
+    $this->assertSame($expected, local_deploy_ref($tag));
+  }
+
+  public static function dataProviderLocalDeployRef(): \Iterator {
+    $head = self::git('symbolic-ref', '--quiet', '--short', 'HEAD');
+    $commit = self::git('rev-parse', 'HEAD');
+    $tag = self::git('rev-parse', '--verify', '--quiet', 'refs/tags/1.2.3^{commit}');
+    $detached = 'Unable to determine the branch to deploy because HEAD is detached. Check out a branch, or set DEPLOY_REF and DEPLOY_COMMIT.';
+
+    yield 'branch' => ['', [$head => [['feature/x'], 0], $commit => [[self::COMMIT], 0]], ['ref' => 'feature/x', 'commit' => self::COMMIT], NULL];
+    yield 'detached HEAD' => ['', [$head => [[], 128]], NULL, $detached];
+    yield 'empty branch name' => ['', [$head => [[''], 0]], NULL, $detached];
+    yield 'tag' => ['1.2.3', [$tag => [[self::COMMIT], 0]], ['ref' => '1.2.3', 'commit' => self::COMMIT], NULL];
+    yield 'missing tag' => ['1.2.3', [$tag => [[], 1]], NULL, "Tag '1.2.3' does not exist."];
+  }
+
+  /**
+   * @param array{0: list<string>, 1: int} $result
+   */
+  #[DataProvider('dataProviderOriginDefaultBranch')]
+  public function testOriginDefaultBranch(array $result, ?string $expected): void {
+    $this->mockProcOpenOutputs([self::git('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => $result]);
+
+    if ($expected !== NULL) {
+      $this->assertSame($expected, origin_default_branch());
+
+      return;
+    }
+
+    $this->mockQuit(1);
+
+    $output = $this->capture(static fn(): string => origin_default_branch(), 1);
+
+    $this->assertStringContainsString('[FAIL] Unable to determine the default branch of origin. Set DEPLOY_DEFAULT_BRANCH, or run "git remote set-head origin --auto".', $output);
+  }
+
+  public static function dataProviderOriginDefaultBranch(): \Iterator {
+    yield 'main' => [[['origin/main'], 0], 'main'];
+    yield 'branch below a directory' => [[['origin/release/5.x'], 0], 'release/5.x'];
+    yield 'no origin HEAD' => [[[], 1], NULL];
+    yield 'another remote' => [[['upstream/main'], 0], NULL];
+    yield 'empty branch' => [[['origin/'], 0], NULL];
   }
 
   public function testFailAnnotatedOutsideGithubActions(): void {

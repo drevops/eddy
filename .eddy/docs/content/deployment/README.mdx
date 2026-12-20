@@ -32,6 +32,14 @@ To send the default branch to a destination branch of another name, set the `DEP
 
 Set `DEPLOY_BRANCH` to a name that no other branch of your repository has. With `DEPLOY_BRANCH` set to `1.x` and a `1.x` branch beside `main`, both branches would deploy to `1.x`, and the later deployment would replace the other's code. So the deployments of `main` and of `1.x` both fail with an error that names the collision. To fix it, delete the `1.x` branch or rename `DEPLOY_BRANCH`.
 
+### Deploy by hand
+
+`vendor/bin/eddy-deploy` applies the same rules when you run it yourself, with the `DEPLOY_*` values set in your shell. It deploys the branch you're on, or the tag in `DEPLOY_TAG`. It reads the default branch from `origin/HEAD`. Push your branch before you deploy, because the run fails in these cases:
+
+- The branch has commits that aren't on `origin`.
+- The branch is behind `origin`. Pull it first, so the deployment can't rewind the destination.
+- The branch isn't on `origin`.
+
 ### Tags that don't deploy
 
 CI deploys a tag only after the tag's own `Test` run passes. That keeps a tag that fails its tests off Drupal.org, where a tag can't be moved or deleted after a release uses it. CI leaves a tag off the destination in these cases:

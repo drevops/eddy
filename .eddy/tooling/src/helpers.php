@@ -305,48 +305,88 @@ function fetch_origin_branches(string $github_token): void {
 }
 
 /**
- * Decide what a CI run of a branch or tag deploys.
+ * Read the branch or tag that a run by hand deploys, and its commit.
  *
- * A tag on the tested commit deploys as that tag alone. It must be a version
- * on the default branch or on a major branch, or the run fails. A branch
- * deploys to its own name while the tested commit is still its tip on
- * 'origin', and the run exits without deploying otherwise. The destination
- * branch of the default branch can be renamed, and the run fails when the
- * new name is another branch of 'origin'.
+ * @param string $tag
+ *   The tag to deploy, or an empty string to deploy the current branch.
+ *
+ * @return array{ref: string, commit: string}
+ *   The branch or tag, and the full SHA of its commit.
+ */
+function local_deploy_ref(string $tag): array {
+  if ($tag !== '') {
+    $commit = git_output(['rev-parse', '--verify', '--quiet', 'refs/tags/' . $tag . '^{commit}']);
+
+    if ($commit === NULL) {
+      fail_annotated(sprintf("Tag '%s' does not exist.", $tag));
+    }
+
+    return ['ref' => $tag, 'commit' => (string) $commit];
+  }
+
+  $branch = git_output(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+
+  if ($branch === NULL || $branch === '') {
+    fail_annotated('Unable to determine the branch to deploy because HEAD is detached. Check out a branch, or set DEPLOY_REF and DEPLOY_COMMIT.');
+  }
+
+  return ['ref' => (string) $branch, 'commit' => (string) git_output(['rev-parse', 'HEAD'])];
+}
+
+/**
+ * Read the default branch of 'origin' from the branch 'origin/HEAD' names.
+ *
+ * @return string
+ *   The default branch.
+ */
+function origin_default_branch(): string {
+  $head = (string) git_output(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+
+  if (!str_starts_with($head, 'origin/') || $head === 'origin/') {
+    fail_annotated('Unable to determine the default branch of origin. Set DEPLOY_DEFAULT_BRANCH, or run "git remote set-head origin --auto".');
+  }
+
+  return substr($head, strlen('origin/'));
+}
+
+/**
+ * Decide what a run of a branch or tag deploys.
+ *
+ * A tag on the commit deploys as that tag alone. It must be a version on the
+ * default branch or on a major branch, or the run fails. A branch deploys to
+ * its own name while the commit is its tip on 'origin'. The destination branch
+ * of the default branch can be renamed, and the run fails when the new name
+ * is another branch of 'origin'.
  *
  * Reads the remote-tracking refs of 'origin', so fetch them first.
  *
  * @param string $ref
- *   The branch or tag that the run tested.
+ *   The branch or tag to deploy.
  * @param string $commit
- *   The full SHA of the commit that the run tested.
+ *   The full SHA of the commit to deploy.
  * @param string $default_branch
  *   The default branch of the repository.
  * @param string $default_destination
  *   The destination branch of the default branch, or an empty string for the
  *   default branch itself.
+ * @param bool $is_ci_run
+ *   TRUE when a CI run tested the commit, so a branch that moved past it
+ *   skips the deployment. FALSE for a run by hand, which fails instead.
  *
  * @return array{branch: string, tag: string}
  *   The destination branch, or the tag to push, with the other one empty.
  */
-function resolve_deploy_ref(string $ref, string $commit, string $default_branch, string $default_destination): array {
+function resolve_deploy_ref(string $ref, string $commit, string $default_branch, string $default_destination, bool $is_ci_run): array {
   // A tag push reports the tag name as the ref. A branch can share a name with
   // an unrelated tag, so the ref counts as a tag only when that tag points at
-  // the tested commit.
+  // the commit.
   if (in_array($ref, split_lines(git_output(['tag', '--points-at', $commit]) ?? ''), TRUE)) {
     // Pushing the tagged commit to a branch rewinds the branch when the tag is
     // behind its tip, so only the tag is deployed.
     return ['branch' => '', 'tag' => resolve_deploy_tag($ref, $commit, $default_branch)];
   }
 
-  // Runs finish out of order and can be re-run, so deploying a commit that is
-  // no longer the branch tip would rewind the remote branch.
-  if (git_output(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $ref]) !== $commit) {
-    $message = sprintf('Skip deployment because %s is no longer the tip of %s.', $commit, $ref);
-    github_annotation('notice', $message);
-    PASS('%s', $message);
-    quit(0);
-  }
+  check_deploy_tip($ref, $commit, $is_ci_run);
 
   // Several branches deploy, so a shared destination branch would let each one
   // replace the others' code. The runs of the default branch and of the branch
@@ -361,10 +401,54 @@ function resolve_deploy_ref(string $ref, string $commit, string $default_branch,
     );
   }
 
+  if ($default_destination !== '' && $ref !== $default_branch) {
+    NOTE('DEPLOY_BRANCH renames the destination of the default branch only, so %s deploys to its own name.', $ref);
+  }
+
   $branch = $ref === $default_branch && $default_destination !== '' ? $default_destination : $ref;
   PASS('Commit %s is the tip of %s, which deploys to branch %s.', $commit, $ref, $branch);
 
   return ['branch' => $branch, 'tag' => ''];
+}
+
+/**
+ * Check that a commit is the tip of its branch on 'origin'.
+ *
+ * Deploying any other commit would rewind the remote branch or ship commits
+ * that 'origin' lacks. A CI run skips the deployment, since its runs finish
+ * out of order and a newer run deploys the tip. A run by hand fails.
+ *
+ * @param string $branch
+ *   The branch.
+ * @param string $commit
+ *   The full SHA of the commit to deploy.
+ * @param bool $is_ci_run
+ *   TRUE when a CI run tested the commit.
+ */
+function check_deploy_tip(string $branch, string $commit, bool $is_ci_run): void {
+  $remote_branch = 'refs/remotes/origin/' . $branch;
+  $tip = git_output(['rev-parse', '--verify', '--quiet', $remote_branch]);
+
+  if ($tip === $commit) {
+    return;
+  }
+
+  if ($is_ci_run) {
+    $message = sprintf('Skip deployment because %s is no longer the tip of %s.', $commit, $branch);
+    github_annotation('notice', $message);
+    PASS('%s', $message);
+    quit(0);
+  }
+
+  if ($tip === NULL) {
+    fail_annotated(sprintf("Branch '%s' is not on origin. Push it, then deploy again.", $branch));
+  }
+
+  if (git_output(['merge-base', '--is-ancestor', $commit, $remote_branch]) !== NULL) {
+    fail_annotated(sprintf("Branch '%s' is behind origin. Pull it, then deploy again.", $branch));
+  }
+
+  fail_annotated(sprintf("Branch '%s' has commits that are not on origin. Push them, then deploy again.", $branch));
 }
 
 /**

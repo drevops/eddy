@@ -35,7 +35,9 @@ use Symfony\Component\Process\Process;
  * The step's shell is read out of the workflow and executed in a clone of a
  * purpose-built repository, where it runs the tooling's 'eddy-deploy'. The
  * push goes to a local bare repository, so these assertions cover the refs
- * that reach the destination.
+ * that reach the destination. The same repositories also take runs by hand,
+ * which pass no CI values, so 'eddy-deploy' reads them from the clone and
+ * fails on a commit that isn't the tip of its branch on 'origin'.
  */
 #[Group('p0')]
 final class DeployWorkflowBranchTest extends UnitTestCase {
@@ -516,6 +518,48 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     $this->assertGreaterThan(array_search('Install the tooling', $names, TRUE), array_search(self::CHECK_STEP, $names, TRUE), sprintf('The "%s" step must run after the tooling is installed.', self::CHECK_STEP));
   }
 
+  /**
+   * @param array<string, string>|null $expected
+   */
+  #[DataProvider('dataProviderRunByHand')]
+  public function testRunByHand(string $change, string $deploy_tag, ?array $expected, ?string $expected_error): void {
+    $repository = self::createRepository();
+
+    match ($change) {
+      'none' => NULL,
+      'commit' => self::gitRun($repository, ['-c', 'user.name=Test User', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '--quiet', '--message', 'Local commit']),
+      'advance' => self::changeOrigin(self::DEFAULT_BRANCH, 'advance'),
+      'local-branch' => self::gitRun($repository, ['checkout', '--quiet', '-b', 'local-only']),
+      default => $this->fail(sprintf('Unknown change "%s".', $change)),
+    };
+
+    // A run by hand passes none of the values of a CI run, so 'eddy-deploy'
+    // reads the branch, the commit and the default branch from the clone.
+    $process = self::startStep($repository, ['DEPLOY_BRANCH' => '', 'DEPLOY_REF' => '', 'DEPLOY_COMMIT' => '', 'DEPLOY_DEFAULT_BRANCH' => '', 'DEPLOY_TAG' => $deploy_tag]);
+    $process->wait();
+
+    if ($expected_error !== NULL) {
+      $this->assertFalse($process->isSuccessful(), 'A run by hand must fail on a commit that may not deploy.');
+      $this->assertStringContainsString('[FAIL] ' . $expected_error . "\n", $process->getOutput());
+      $this->assertNull(self::readDeployment());
+
+      return;
+    }
+
+    $this->assertTrue($process->isSuccessful(), sprintf("The run by hand failed:\n%s", $process->getOutput()));
+    $this->assertSame($expected, self::readDeployment());
+  }
+
+  public static function dataProviderRunByHand(): \Iterator {
+    yield 'branch with every commit pushed' => ['none', '', ['DEPLOY_BRANCH' => self::DEFAULT_BRANCH, 'DEPLOY_TAG' => ''], NULL];
+    yield 'version tag' => ['none', self::LIGHTWEIGHT_TAG, ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::LIGHTWEIGHT_TAG], NULL];
+    yield 'commit not pushed' => ['commit', '', NULL, sprintf("Branch '%s' has commits that are not on origin. Push them, then deploy again.", self::DEFAULT_BRANCH)];
+    yield 'branch behind origin' => ['advance', '', NULL, sprintf("Branch '%s' is behind origin. Pull it, then deploy again.", self::DEFAULT_BRANCH)];
+    yield 'branch not on origin' => ['local-branch', '', NULL, "Branch 'local-only' is not on origin. Push it, then deploy again."];
+    yield 'tag that is not a version' => ['none', self::NON_VERSION_TAG, NULL, sprintf("Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", self::NON_VERSION_TAG)];
+    yield 'missing tag' => ['none', '9.9.9', NULL, "Tag '9.9.9' does not exist."];
+  }
+
   public function testStepTakesEveryValueFromEnvironment(): void {
     $this->assertStringNotContainsString('${{', self::stepScript(), sprintf('The "%s" step must read every value through `env:` so that its shell can be executed as it stands.', self::STEP));
   }
@@ -536,8 +580,11 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     File::dump($script, self::stepScript());
 
     // The workflow checks out the tested commit, which 'eddy-deploy' pushes as
-    // a branch. A commit missing from the clone leaves the clone as it is.
-    (new Process(['git', 'checkout', '--quiet', '--detach', $environment['DEPLOY_COMMIT'] ?? ''], $repository, self::gitEnvironment()))->run();
+    // a branch. A commit missing from the clone leaves the clone as it is, and
+    // so does a run by hand, which passes no commit.
+    if (($environment['DEPLOY_COMMIT'] ?? '') !== '') {
+      (new Process(['git', 'checkout', '--quiet', '--detach', $environment['DEPLOY_COMMIT']], $repository, self::gitEnvironment()))->run();
+    }
 
     // The values that the job and the runner provide, with deployment turned
     // on. Each is set, so a value of the host's environment can't leak in.

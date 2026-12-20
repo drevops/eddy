@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
@@ -18,6 +19,8 @@ use Symfony\Component\Process\Process;
  */
 #[Group('p0')]
 final class DeploySshAgentTest extends UnitTestCase {
+
+  use GitTrait;
 
   /**
    * The home directory of the script, relative to its working directory.
@@ -94,6 +97,11 @@ final class DeploySshAgentTest extends UnitTestCase {
    *   The fingerprint of the key to load.
    */
   protected static function runDeploy(string $fingerprint): Process {
+    // The script checks the branch against 'origin' before it loads the key.
+    self::gitInit(self::$tmp, ['--quiet', '--initial-branch=main']);
+    self::gitRun(self::$tmp, ['commit', '--quiet', '--allow-empty', '--message', 'Commit']);
+    self::gitCreateOrigin(self::$tmp, self::$tmp . '/origin.git');
+
     $process = new Process([PHP_BINARY, self::toolingDir() . '/src/eddy-deploy'], self::$tmp, [
       // OpenSSH 10.1 and later create the agent socket under the home
       // directory, so a relative one keeps the socket path within its limit.

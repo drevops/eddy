@@ -38,7 +38,7 @@ The installer runs Composer only when the constraint, the patches for the packag
 | `eddy-lint-spell`    | Check the project's spelling with the CSpell that `eddy-assemble` installs into `build/node_modules`. |
 | `eddy-phpstan-baseline` | Write every error that PHPStan reports to `phpstan-baseline.neon` in the project root, in the format that Drupal.org GitLab CI reads. |
 | `eddy-eject`         | Copy configuration files of this package into the project root, to change them there. See [Tool defaults](#tool-defaults). |
-| `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org. With `DEPLOY_REF`, first decide whether the branch or tag that a CI run tested deploys, and where to. Used in CI. |
+| `eddy-deploy`        | Mirror the extension to a remote git repository, such as Drupal.org, after checking that the branch or tag may deploy. Used in CI. |
 | `eddy-browser-start` | Start the WebDriver backend used by FunctionalJavascript tests. Auto-discovers a free port from 4444 and writes `.env`. |
 | `eddy-browser-stop`  | Stop the WebDriver backend.                                                                                             |
 | `eddy-info`          | Print a summary of the environment, or a single field such as `site-url`, for the wrappers to consume.                  |
