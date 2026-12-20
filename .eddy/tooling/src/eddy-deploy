@@ -252,9 +252,10 @@ if ($deploy_tag !== '') {
 }
 else {
   TASK('Pushing code to branch %s.', $deploy_branch);
-  // Git cannot infer a new remote ref's type from a detached HEAD, so the
+  // The checked commit is pushed rather than HEAD, which can name another
+  // commit. Git cannot infer a new remote ref's type from a commit, so the
   // destination is a full refname.
-  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg('HEAD:refs/heads/' . $deploy_branch)), $push_failure, $deploy_remote);
+  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg($deploy_commit . ':refs/heads/' . $deploy_branch)), $push_failure, $deploy_remote);
   PASS('Code pushed to %s:%s.', $deploy_remote, $deploy_branch);
 }
 

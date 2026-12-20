@@ -40,6 +40,17 @@ final class DeployRemoteTest extends UnitTestCase {
     $this->assertStringContainsString('Code pushed to', $output);
   }
 
+  public function testBranchDeploymentPushesCheckedCommit(): void {
+    $clone = self::createClone();
+    $remote = self::createRemote();
+    // HEAD names an older commit than the one the run checks and deploys.
+    self::gitRun($clone, ['checkout', '--quiet', '--detach', 'refs/tags/' . self::RELEASE_TAG . '^{commit}']);
+
+    self::runDeploy($clone, $remote, ['DEPLOY_REF' => 'main', 'DEPLOY_COMMIT' => self::commit($clone, 'tip')]);
+
+    $this->assertSame(self::commit($clone, 'tip'), self::remoteCommit($remote, 'refs/heads/main'), 'The deployment must push the commit it checked, not HEAD.');
+  }
+
   public function testTagDeployment(): void {
     $clone = self::createClone();
     $remote = self::createRemote();

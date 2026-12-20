@@ -97,7 +97,7 @@ final class DeployTest extends UnitTestCase {
     $passthru_responses[] = ['cmd' => sprintf('git remote add deployremote %s', escapeshellarg($deploy_remote))];
 
     $effective_branch = $deploy_branch !== '' ? $deploy_branch : 'main';
-    $passthru_responses[] = ['cmd' => sprintf('git push --force deployremote %s', escapeshellarg('HEAD:refs/heads/' . $effective_branch))];
+    $passthru_responses[] = ['cmd' => sprintf('git push --force deployremote %s', escapeshellarg(self::COMMIT . ':refs/heads/' . $effective_branch))];
 
     // A push of tags would be an unexpected call.
     $this->mockPassthruMultiple($passthru_responses);
@@ -334,14 +334,14 @@ final class DeployTest extends UnitTestCase {
       'ref' => 'main',
       'deploy_branch' => '1.x',
       'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main') => [[self::COMMIT], 0], self::gitKey('show-ref', '--verify', '--quiet', 'refs/remotes/origin/1.x') => [[], 1]],
-      'expected_push' => 'HEAD:refs/heads/1.x',
+      'expected_push' => self::COMMIT . ':refs/heads/1.x',
       'expected_output' => 'Remote branch : 1.x',
     ];
     yield 'other branch keeps its name' => [
       'ref' => 'feature/x',
       'deploy_branch' => '1.x',
       'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/feature/x') => [[self::COMMIT], 0]],
-      'expected_push' => 'HEAD:refs/heads/feature/x',
+      'expected_push' => self::COMMIT . ':refs/heads/feature/x',
       'expected_output' => 'Remote branch : feature/x',
     ];
   }
@@ -472,7 +472,7 @@ final class DeployTest extends UnitTestCase {
       $this->mockLocalBranch('main', '1.x');
     }
 
-    $refspec = $deploy_tag !== '' ? 'refs/tags/' . $deploy_tag : 'HEAD:refs/heads/1.x';
+    $refspec = $deploy_tag !== '' ? 'refs/tags/' . $deploy_tag : self::COMMIT . ':refs/heads/1.x';
 
     $this->mockPassthruMultiple([
       ['cmd' => 'git config --global push.default matching'],
