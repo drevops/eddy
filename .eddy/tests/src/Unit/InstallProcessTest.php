@@ -1157,6 +1157,40 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
+   * The 'export-ignore' entries of files a new project lacks sit under 1 note.
+   */
+  public function testProcessGroupsGitattributesGuards(): void {
+    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE, [], NULL, FALSE);
+
+    $note = "# Files that a new project doesn't have, such as a tool configuration that\n";
+    $gitattributes = File::read(self::$sut . '/.gitattributes');
+    $this->assertSame(1, substr_count($gitattributes, $note), '.gitattributes holds the note of the guard entries once.');
+
+    [$present, $guards] = explode($note, $gitattributes);
+    $entries = static function (string $content): array {
+      preg_match_all('/^(\S+) +export-ignore$/m', $content, $matches);
+
+      return $matches[1];
+    };
+
+    foreach ($entries($present) as $entry) {
+      $this->assertFileExists(self::$sut . '/' . $entry, 'An entry above the note names a file the project lacks: ' . $entry);
+    }
+
+    $guard_entries = $entries($guards);
+
+    foreach ($guard_entries as $entry) {
+      $this->assertFileDoesNotExist(self::$sut . '/' . $entry, 'An entry under the note names a file the project has: ' . $entry);
+    }
+
+    $assets = array_map(basename(...), File::scandir(self::rootDir() . '/.eddy/tooling/assets'));
+    $expected = [...$assets, '.skip_npm_build', 'THREAT-MODEL.md', 'patches', 'phpstan-baseline.neon'];
+    sort($expected);
+    sort($guard_entries);
+    $this->assertSame($expected, $guard_entries, 'The guard entries cover every file of the tooling and the files a project adds.');
+  }
+
+  /**
    * A project gets its own release guide and security policy, not Eddy's.
    */
   public function testProcessRendersProjectGuides(): void {
