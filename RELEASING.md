@@ -327,12 +327,13 @@ The release flow relies on these settings of `drevops/eddy`:
 | Private vulnerability reporting | On                                                             |
 | Dependabot alerts               | On                                                             |
 | Default workflow token          | Read-only                                                      |
-| `main` ruleset                  | Pull requests with a code owner review, required checks on an up-to-date branch, no deletion and no force push |
+| `main` ruleset                  | Required checks on an up-to-date branch, code scanning results, no deletion and no force push |
+| `code-owner-review` ruleset     | Pull requests to `main` with a code owner review, which the Renovate app bypasses |
 | `tags` ruleset                  | Only the maintain and admin roles create, move or delete a tag |
 
-The `main` ruleset requires no approval other than the code owner review of the paths in `.github/CODEOWNERS`. Your own pull requests to those paths, and Renovate's updates of the workflows, merge through the bypass of the maintain role or after your approval. OpenSSF Scorecard rates the ruleset 4 out of 10 in its Branch-Protection check, since a higher score needs a second reviewer (see [The Scorecard score](https://eddy.drevops.com/continuous-integration/branch-protection#the-scorecard-score)).
+The `code-owner-review` ruleset requires no approval other than the code owner review of the paths in `.github/CODEOWNERS`. Your own pull requests to those paths merge through the bypass of the maintain role or after your approval. The Renovate app bypasses the `code-owner-review` ruleset, so Renovate's pull requests merge on passing checks with no review. Its bypass covers pull requests only, so Renovate can't push to `main`. Keep the 2 rulesets apart: a bypass skips every rule of its ruleset, so a Renovate bypass on the `main` ruleset would also skip the required checks. OpenSSF Scorecard rates the rulesets 4 out of 10 in its Branch-Protection check, since a higher score needs a second reviewer (see [The Scorecard score](https://eddy.drevops.com/continuous-integration/branch-protection#the-scorecard-score)). Its Code-Review check leaves out the pull requests of bots.
 
-Scaffold's `install.sh github` command applies the security settings and both rulesets. It reads a token with **Administration: write** from `SCAFFOLD_GITHUB_TOKEN`. Its labels and general settings are Scaffold's, so leave them out. Preview the changes with `--dry-run`:
+Scaffold's `install.sh github` command applies the security settings and the `main` and `tags` rulesets. Set the `code-owner-review` ruleset by hand, in **Settings > Rules > Rulesets**. It reads a token with **Administration: write** from `SCAFFOLD_GITHUB_TOKEN`. Its labels and general settings are Scaffold's, so leave them out. Preview the changes with `--dry-run`:
 
 ```bash
 curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github --github-owner=drevops --github-repo=eddy --no-github-labels --no-github-settings --dry-run

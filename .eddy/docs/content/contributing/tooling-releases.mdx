@@ -114,7 +114,7 @@ The following table lists what each control stops:
 | Someone other than the App creates a tag on the mirror | The mirror's `tags` ruleset lets only the `DrevOps Eddy Publisher` App create, move or delete a tag. |
 | A commit on the mirror's `main` that no `drevops/eddy` commit holds gets released | The build job releases a mirror commit only when its tree matches `.eddy/tooling/` of the `drevops/eddy` commit the run starts from. |
 | A workflow pushed to the mirror releases with the mirror's own token | GitHub Actions is turned off on the mirror. |
-| A change to `.eddy/tooling/` or a workflow reaches the mirror without a review | `.github/CODEOWNERS` requires a code owner's review of `.eddy/tooling/` and `.github/workflows/`, and the `main` ruleset of `drevops/eddy` requires a pull request. |
+| A change to `.eddy/tooling/` or a workflow reaches the mirror without a review | `.github/CODEOWNERS` requires a code owner's review of `.eddy/tooling/` and `.github/workflows/`, and the `code-owner-review` ruleset of `drevops/eddy` requires a pull request. Renovate's updates of versions and checksums skip the review through the Renovate app's bypass. |
 | A workflow run on another branch of `drevops/eddy` reads the App key | The `tooling-mirror-main` and `tooling-release` environments accept `main` only. The `tooling-mirror-branch` environment accepts the branches whose name contains `eddy-tooling`, and its required reviewer approves every run before the job gets the App token. |
 | A release goes out without your approval | The create-release job runs in the `tooling-release` environment, whose required reviewer approves every release. |
 | A published release changes afterward | Immutable releases lock the tag and the assets. |
