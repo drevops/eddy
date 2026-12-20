@@ -488,7 +488,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
   public static function dataProviderStepPassesValue(): \Iterator {
     yield 'tested ref' => ['DEPLOY_REF', '${{ github.event.workflow_run.head_branch }}', 'the branch or tag that the run tested'];
-    yield 'tested commit' => ['DEPLOY_COMMIT', '${{ github.event.workflow_run.head_sha }}', 'since a workflow_run checkout names the commit explicitly'];
+    yield 'tested commit' => ['DEPLOY_COMMIT', '${{ env.HEAD_SHA }}', 'the commit that the job checks out'];
     yield 'default branch' => ['DEPLOY_DEFAULT_BRANCH', '${{ github.event.repository.default_branch }}', 'which a deployed tag can be on'];
     yield 'destination of the default branch' => ['DEPLOY_BRANCH', '${{ vars.DEPLOY_BRANCH }}', 'the repository variable that renames it'];
     yield 'token' => ['GITHUB_TOKEN', '${{ secrets.GITHUB_TOKEN }}', 'since its fetch needs credentials on a private repository'];
