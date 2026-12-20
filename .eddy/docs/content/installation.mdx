@@ -237,7 +237,7 @@ The installer rewrites the template in its directory. It makes these changes:
 - Deletes Eddy's own files: `.eddy/`, Eddy's `RELEASING.md` and `SECURITY.md`, `LICENSE.txt`, `logo.svg`, `.github/CODEOWNERS` and the `.github/workflows/eddy-*.yml` workflows. It keeps `scripts/eddy-tooling`, which installs the commands that your project runs and writes your own `scripts/.eddy-tooling-version` on its first run.
 
   Drupal.org adds `LICENSE.txt` to every release it packages and [asks projects not to commit one](https://www.drupal.org/node/1663716). GitHub reads a license only from a license file, so the README's license badge states GPL-2.0-or-later itself.
-- Uncomments the `export-ignore` lines of `.gitattributes`. The release archives that Drupal.org packages then leave out the development files, such as `.github`, `scripts` and `tests`.
+- Uncomments the `export-ignore` lines of `.gitattributes`. The release archives that Drupal.org packages then leave out the development files, such as `.github`, `scripts` and `tests`. The lines under the second comment name files that a new project doesn't have, such as a tool configuration that you [override](development/tooling.mdx#override-a-tools-configuration). Keep those lines: each one leaves its file out of the archives after you add the file.
 - Sets the branches that the workflows run on, from the first of these that applies:
 
   1. The branches in `INSTALL_BRANCHES`, such as `1.x,2.x` or `main,[0-9]+.x`
