@@ -1,4 +1,4 @@
-@@ -8,59 +8,59 @@
+@@ -8,60 +8,60 @@
  
  ## Development Commands
  
@@ -14,6 +14,7 @@
 -- **PHPStan**: `ahoy lint`, and `ahoy phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 -- **Rector**: `ahoy lint` (dry-run) / `ahoy lint-fix` - never `vendor/bin/rector`.
 -- **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
+-- **Composer Normalize**: `ahoy lint` / `ahoy lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
 -- **SDC Devel**: `ahoy lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
 -- **ESLint / Stylelint**: `ahoy lint` / `ahoy lint-fix` - never `npx eslint` or `npx stylelint`.
 -- **CSpell**: `ahoy lint` - never `npx cspell`.
@@ -24,6 +25,7 @@
 +- **PHPStan**: `make lint`, and `make phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 +- **Rector**: `make lint` (dry-run) / `make lint-fix` - never `vendor/bin/rector`.
 +- **Twig CS Fixer**: `make lint` / `make lint-fix` - never `vendor/bin/twig-cs-fixer`.
++- **Composer Normalize**: `make lint` / `make lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
 +- **SDC Devel**: `make lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
 +- **ESLint / Stylelint**: `make lint` / `make lint-fix` - never `npx eslint` or `npx stylelint`.
 +- **CSpell**: `make lint` - never `npx cspell`.
@@ -92,7 +94,7 @@
  
  ## Project Structure
  
-@@ -99,17 +99,17 @@
+@@ -100,17 +100,17 @@
  
  ## Development Workflow
  
@@ -115,7 +117,7 @@
  
  - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
-@@ -147,7 +147,7 @@
+@@ -149,7 +149,7 @@
  
  The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
  

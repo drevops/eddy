@@ -7,7 +7,7 @@
  
  ### Drupal versions
  
-@@ -213,75 +213,6 @@
+@@ -214,75 +214,6 @@
  ahoy test
  ```
  
@@ -83,7 +83,7 @@
  ## Submit a change
  
  To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/force_crystal/force_crystal/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
-@@ -297,7 +228,6 @@
+@@ -298,7 +229,6 @@
     The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
  
  CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.

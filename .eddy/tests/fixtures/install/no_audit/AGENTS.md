@@ -1,4 +1,4 @@
-@@ -127,7 +127,6 @@
+@@ -129,7 +129,6 @@
    - Drupal 11 on PHP 8.3-8.5
    - Drupal 12 on PHP 8.5
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch and the major branches. Version tags deploy through the `release` environment, with required reviewers, and the default branch and the `.x` branches through `canary`. Both environments hold the `DEPLOY_*` secrets and allow only the default branch and the major branches, so pull request jobs can't read them

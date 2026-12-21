@@ -1,4 +1,4 @@
-@@ -96,44 +96,10 @@
+@@ -100,44 +100,10 @@
    test:
      usage: Run all tests.
      cmd: |
@@ -43,7 +43,7 @@
    test-javascript:
      usage: Run JavaScript unit tests.
      aliases: [test-js]
-@@ -142,20 +108,11 @@
+@@ -146,20 +112,11 @@
        [ ! -d node_modules ] || npm test
        popd >/dev/null || exit 1
  

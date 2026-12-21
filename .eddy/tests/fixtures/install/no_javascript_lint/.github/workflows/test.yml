@@ -1,6 +1,6 @@
-@@ -109,14 +109,6 @@
-         run: vendor/bin/twig-cs-fixer
-         continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
+@@ -114,14 +114,6 @@
+         run: composer normalize --dry-run ../composer.json
+         continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
  
 -      - name: Lint code with NodeJS linters
 -        if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}

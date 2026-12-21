@@ -1,4 +1,4 @@
-@@ -298,7 +298,6 @@
+@@ -299,7 +299,6 @@
  
  CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.
  The `Test` checks run the PHPUnit tests on that site.

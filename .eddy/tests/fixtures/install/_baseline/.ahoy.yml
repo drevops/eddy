@@ -65,6 +65,8 @@ commands:
       vendor/bin/rector --clear-cache --dry-run
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer
+      ahoy title "Running Composer Normalize"
+      composer normalize --dry-run ../composer.json
       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
       [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-css)
       popd >/dev/null || exit 1
@@ -81,6 +83,8 @@ commands:
       vendor/bin/phpcbf
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer --no-cache --fix
+      ahoy title "Running Composer Normalize"
+      composer normalize ../composer.json
       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix-js)
       [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-fix-css)
       popd >/dev/null || exit 1

@@ -160,6 +160,8 @@ lint:
 	pushd "build" >/dev/null || exit 1 && vendor/bin/rector --clear-cache --dry-run && popd >/dev/null || exit 1
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer && popd >/dev/null || exit 1
+	$(call title,Running Composer Normalize)
+	pushd "build" >/dev/null || exit 1 && composer normalize --dry-run ../composer.json && popd >/dev/null || exit 1
 	$(call title,Running ESLint)
 	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-js) && popd >/dev/null || exit 1
 	$(call title,Running Stylelint)
@@ -174,6 +176,8 @@ lint-fix:
 	pushd "build" >/dev/null || exit 1 && vendor/bin/phpcbf && popd >/dev/null || exit 1
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer --no-cache --fix && popd >/dev/null || exit 1
+	$(call title,Running Composer Normalize)
+	pushd "build" >/dev/null || exit 1 && composer normalize ../composer.json && popd >/dev/null || exit 1
 	$(call title,Running ESLint)
 	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-fix-js) && popd >/dev/null || exit 1
 	$(call title,Running Stylelint)

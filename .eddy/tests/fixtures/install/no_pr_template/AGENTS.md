@@ -1,4 +1,4 @@
-@@ -130,7 +130,6 @@
+@@ -132,7 +132,6 @@
  - **Audit**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
  - **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)
  - **Pull request assignment**: `.github/workflows/assign-author.yml` assigns each pull request without an assignee to its author

@@ -7,7 +7,7 @@
  
  ## Development Commands
  
-@@ -65,9 +65,8 @@
+@@ -66,9 +66,8 @@
  ## Project Structure
  
  **Key Directories:**
@@ -19,7 +19,7 @@
  - `build/` - Assembled Drupal codebase (symlinked extension)
  - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
  - `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and records the newest release there when the file is missing. The command wrappers and CI run it before the tooling commands
-@@ -75,10 +74,10 @@
+@@ -76,10 +75,10 @@
  
  ## Architecture
  
@@ -34,7 +34,7 @@
  
  ## Environment Variables
  
-@@ -100,7 +99,7 @@
+@@ -101,7 +100,7 @@
  ## Development Workflow
  
  1. Build environment: `ahoy build`
@@ -43,7 +43,7 @@
  3. Check standards: `ahoy lint`
  4. Run tests: `ahoy test`
  5. Access site at the URL that `ahoy info` reports
-@@ -137,7 +136,7 @@
+@@ -139,7 +138,7 @@
  ## Important Notes
  
  - The `build/` directory contains the assembled Drupal site

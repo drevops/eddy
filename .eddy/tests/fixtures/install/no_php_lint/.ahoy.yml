@@ -1,4 +1,4 @@
-@@ -57,14 +57,6 @@
+@@ -57,16 +57,6 @@
      usage: Check coding standards for violations.
      cmd: |
        pushd "build" >/dev/null || exit 1
@@ -10,10 +10,12 @@
 -      vendor/bin/rector --clear-cache --dry-run
 -      ahoy title "Running Twig CS Fixer"
 -      vendor/bin/twig-cs-fixer
+-      ahoy title "Running Composer Normalize"
+-      composer normalize --dry-run ../composer.json
        [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
        [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-css)
        popd >/dev/null || exit 1
-@@ -75,12 +67,6 @@
+@@ -77,14 +67,6 @@
      usage: Fix violations in coding standards.
      cmd: |
        pushd "build" >/dev/null || exit 1
@@ -23,10 +25,12 @@
 -      vendor/bin/phpcbf
 -      ahoy title "Running Twig CS Fixer"
 -      vendor/bin/twig-cs-fixer --no-cache --fix
+-      ahoy title "Running Composer Normalize"
+-      composer normalize ../composer.json
        [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix-js)
        [ ! -d node_modules ] || (ahoy title "Running Stylelint" && npm run lint-fix-css)
        popd >/dev/null || exit 1
-@@ -88,10 +74,6 @@
+@@ -92,10 +74,6 @@
    lint-sdc:
      usage: Validate Single Directory Components on the provisioned site.
      cmd: vendor/bin/eddy-lint-sdc

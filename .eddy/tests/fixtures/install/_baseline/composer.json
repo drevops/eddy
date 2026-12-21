@@ -1,8 +1,8 @@
 {
     "name": "drupal/force_crystal",
     "description": "Provides force_crystal functionality.",
-    "type": "drupal-module",
     "license": "GPL-2.0-or-later",
+    "type": "drupal-module",
     "authors": [
         {
             "name": "Your Name",
