@@ -18,7 +18,7 @@ What this skill does:
 6. **Tooling and post-update tasks** - refresh the tooling version, then do what the release notes ask of a project that updates.
 7. **README and project page** - bring the README into the release's structure, then write the Drupal.org project page from it.
 8. **Build, lint, test** - build and check everything passes.
-9. **Check the GitHub repository** - compare the required checks, the deployment environments and the secrets with the updated workflows.
+9. **Check the GitHub repository** - run the dry run of the installer's `github` command, and act on its plan.
 10. **Commit** - commit the update, then open a pull request or leave it to the user.
 
 ## 1. Prepare
@@ -162,31 +162,36 @@ ahoy test                      # or make test
 
 ## 9. Check the GitHub repository
 
-A release can rename or drop a CI job, deploy through environments the repository lacks, or read a value from a variable in place of a secret. Those settings live on GitHub, so compare them with the updated project. `<owner>/<name>` is the `INSTALL_GITHUB_REPOSITORY` of step 3. When `gh` isn't installed or logged in, tell the user to compare them under **Settings > Rules**, **Settings > Branches**, **Settings > Environments** and **Settings > Secrets and variables > Actions**.
+A release can rename or drop a CI job, deploy through environments the repository lacks, or read a value from a variable in place of a secret. Those settings live on GitHub. The dry run of the installer's [`github` command](https://eddy.drevops.com/installation#preview-the-changes) compares them with the updated project: it reads the repository, changes nothing and prints 1 line per difference. `<owner>/<name>` is the `INSTALL_GITHUB_REPOSITORY` of step 3.
 
-```bash
-gh api --paginate repos/<owner>/<name>/rules/branches/<default_branch> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'   # checks the rulesets require
-gh api --paginate repos/<owner>/<name>/rules/branches/<default_branch> --jq '.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[].tool'   # code scanning tools the rulesets require
-gh api repos/<owner>/<name>/branches/<default_branch>/protection/required_status_checks --jq '.contexts[]'   # checks the branch protection requires: a 404 means none, or a login that can't read it
-gh api --paginate repos/<owner>/<name>/environments --jq '.environments[].name'   # the deployment environments
-gh api --paginate repos/<owner>/<name>/actions/secrets --jq '.secrets[].name'     # the repository secrets
-```
+1. Confirm that the `--help` of step 2 lists `--dry-run`. An installer without the option ignores it and applies every setting, so never run the following command with that installer. Go to the last paragraph of this step instead.
+2. Run the dry run with the copy of step 2, from the project root. It reads the project's updated workflow files, so run it after step 5. It changes nothing, so it needs no confirmation from the user. `<token>` is the value of `EDDY_GITHUB_TOKEN` when the user has set it, or the output of `gh auth token`.
 
-A 404 for the branch protection reads the same as no branch protection, so when the login isn't an admin of the repository, ask the user to check **Settings > Branches**.
+   ```bash
+   EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_LABELS_PRUNE=false php .artifacts/tmp/eddy-update/install.php github --dry-run > .artifacts/eddy-github-plan.txt
+   ```
 
-The workflows report a check for each job of `.github/workflows/test.yml` and `.github/workflows/audit.yml` that runs on a pull request. Its name is the job's `name`, with the values of each `matrix.include` entry in place of its `${{ matrix.* }}` expressions. Work out the names twice: from the updated files, and from the default branch's copies, which `git show <default_branch>:.github/workflows/test.yml` prints.
+   Exit code 0 means the repository matches the project: tell the user, and go to step 10. Exit code 1 means the dry run failed: pass on its error, and go to the last paragraph of this step. Exit code 2 means `.artifacts/eddy-github-plan.txt` holds a difference.
 
-- A required check that a job of the default branch's copies reports, and no job of the updated files reports, blocks every pull request, the update's too. Tell the user to remove it now, and name the ruleset or the branch protection that requires it. A required check that neither reports comes from elsewhere, such as a GitHub App: leave it.
-- A check that nothing requires: tell the user to require it after the update merges, because a pull request opened before the merge never reports it. Once it's required, each pull request opened before the merge reports the check only after its next push, such as a merge of the default branch into it. The installer manages the ruleset named `default-branch`: its [`github` command](https://eddy.drevops.com/installation#configure-an-existing-project) with `INSTALL_GITHUB_SETTINGS=branch_ruleset`, run on the default branch after the merge, replaces that ruleset's checks with the workflow checks. The command drops every other check, and on a private repository it leaves out the `audit.yml` check. Suggest it only when every check that `default-branch` requires is one the command keeps. Otherwise, tell the user to add the new checks by hand.
-- No `CodeQL` among the code scanning tools, on a public repository whose updated `.github/workflows/audit.yml` runs `github/codeql-action/analyze`: tell the user to require CodeQL results after the update merges. Until then, the rule blocks every pull request, because CodeQL analyzes none of them. The `github` command of the bullet above adds the rule. When it doesn't suit the project, tell the user to open the `default-branch` ruleset under **Settings > Rules > Rulesets** and turn on **Require code scanning results** for CodeQL, with **High or higher** security alerts and **Errors** alerts.
-- An environment that `.github/workflows/deploy.yml` names and the repository lacks, or a `DEPLOY_` secret in the repository: the installer's `github` command creates `release` and `canary` and names the secrets to move. It changes the repository, so ask the user first. It needs a token in `EDDY_GITHUB_TOKEN` with the permissions that [the installation guide](https://eddy.drevops.com/installation#before-you-begin) lists. With the user's agreement, run the copy of step 2 from the project root:
+3. Act on each line of the plan:
 
-  ```bash
-  EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_SETTINGS=release_environment php .artifacts/tmp/eddy-update/install.php github
-  ```
+   - `RULESET default-branch REMOVE required_status_check <check>`, when the default branch's copy of `.github/workflows/test.yml` or `.github/workflows/audit.yml` reports the check: the update renames or drops its job, so the check blocks every pull request, the update's too. Tell the user to remove it from the ruleset now.
+   - Any other `RULESET`, `SETTING` or `LABEL` line: the command applies it. A required check or a code scanning tool that the update adds is reported only by pull requests opened after the merge, so these wait until the update merges.
+   - `ENVIRONMENT` lines: `deploy.yml` deploys through `release` and `canary` from the merge on, so the environments are needed before it. The command changes the repository, so ask the user first. With their agreement, run the copy of step 2 from the project root:
 
-  Pass its `Deploy secrets` line on to the user. GitHub never returns a secret's value, so the user sets each secret again from its original value. Tell them to delete the repository copies only after the update merges, because the default branch deploys with them until then. Without the user's agreement, tell them the environments to create and the secrets to move.
-- A `DEPLOY_PROCEED` secret while `deploy.yml` reads `vars.DEPLOY_PROCEED`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret after the update merges.
+     ```bash
+     EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_SETTINGS=release_environment php .artifacts/tmp/eddy-update/install.php github
+     ```
+
+     Without their agreement, tell them the environments to create.
+   - `SECRET <name> MOVE repository -> release,canary` and `SECRET <name> ADD <environments>`: GitHub never returns a secret's value, so the user sets each secret in the environments from its original value. Tell them to delete the repository copies only after the update merges, because the default branch deploys with them until then.
+   - `SECRET DEPLOY_PROCEED MOVE secret -> variable`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret after the update merges.
+   - `UNMANAGED` lines: the command leaves these alone, but they cover the same branches or deploy secrets, such as an older ruleset of a major branch. Name each one to the user, who decides whether it stays.
+   - `UNREADABLE` lines: the token can't read the setting. Ask the user to check it under **Settings**.
+
+4. Put the plan in the pull request description of step 10, with the actions of the preceding list that wait for the merge. After the merge, the user runs the `github` command without `--dry-run` on the default branch, as [the installation guide](https://eddy.drevops.com/installation#configure-an-existing-project) shows.
+
+Without a dry run, tell the user to compare the settings by hand under **Settings > Rules**, **Settings > Branches**, **Settings > Environments** and **Settings > Secrets and variables > Actions**. They're checking that the required checks match the jobs of the updated `test.yml` and `audit.yml`, and that `release` and `canary` exist and hold the `DEPLOY_` secrets.
 
 ## 10. Commit and open the PR
 
