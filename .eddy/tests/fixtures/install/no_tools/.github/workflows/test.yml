@@ -103,16 +103,16 @@
 -          WEBDRIVER_BACKEND: selenium
 -
 -      - name: Upload browser output as an artifact
--        uses: actions/upload-artifact@__HASH__ # __VERSION__
 -        if: ${{ always() && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+-        uses: actions/upload-artifact@__HASH__ # __VERSION__
 -        with:
 -          name: Artifacts (${{ matrix.name }})
 -          path: .logs/browser_output
 -          include-hidden-files: true
 -
 -      - name: Upload coverage report as an artifact
--        uses: actions/upload-artifact@__HASH__ # __VERSION__
 -        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+-        uses: actions/upload-artifact@__HASH__ # __VERSION__
 -        with:
 -          name: ${{ github.job }}-code-coverage-report-${{ matrix.name }}
 -          path: ./.logs/coverage
@@ -120,8 +120,8 @@
 -          if-no-files-found: error
 -
 -      - name: Upload coverage report to Codecov
--        uses: codecov/codecov-action@__HASH__ # __VERSION__
 -        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' }}
+-        uses: codecov/codecov-action@__HASH__ # __VERSION__
 -        with:
 -          directory: ./.logs/coverage
 -          fail_ci_if_error: true

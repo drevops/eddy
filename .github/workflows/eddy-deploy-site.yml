@@ -67,12 +67,12 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: npm ci --ignore-scripts
         working-directory: .eddy/docs
+        run: npm ci --ignore-scripts
 
       - name: Build site
-        run: npm run build
         working-directory: .eddy/docs
+        run: npm run build
 
       # A push to 'main' deploys the dev site as the 'main' alias, and a pull
       # request deploys a preview. Fork pull requests get no secrets, so they
@@ -91,10 +91,10 @@ jobs:
           enable-commit-comment: false
           enable-commit-status: false
           enable-github-deployment: false
+        timeout-minutes: 5
         env:
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        timeout-minutes: 5
 
   eddy-deploy-site-prod:
     name: Deploy prod site
@@ -136,18 +136,18 @@ jobs:
 
       # A tag push takes the tag, and a manual run the version input.
       - name: Check version
+        run: .eddy/ci/check-release-tag.sh
         env:
           INPUT_VERSION: ${{ inputs.version }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: .eddy/ci/check-release-tag.sh
 
       - name: Install dependencies
-        run: npm ci --ignore-scripts
         working-directory: .eddy/docs
+        run: npm ci --ignore-scripts
 
       - name: Build site
-        run: npm run build
         working-directory: .eddy/docs
+        run: npm run build
         env:
           DOCS_URL: ${{ steps.pages.outputs.origin }}
           DOCS_BASE_URL: ${{ steps.pages.outputs.base_path }}/

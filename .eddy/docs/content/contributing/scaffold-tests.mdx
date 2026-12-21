@@ -176,6 +176,19 @@ The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to
 - `eddy-test-embed` verifies the Prompty release that the `@embed-start` marker of `install.php` names, by its attestation and its GPG signature. Then it checks the embedded code against that release, and checks that a changed copy fails.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
 - `eddy-test-ci-scripts` runs ShellCheck and the bats suite on the scripts in `.eddy/ci/`.
-- `eddy-test-workflows` lints the workflows with yamllint and actionlint, and checks them for security issues with Zizmor.
+- `eddy-test-workflows` lints the workflows with yamllint, actionlint and ESLint. It also checks them for security issues with Zizmor.
+
+### Step key order
+
+Every step in `.github/workflows/` lists the keys it uses in this order: `name`, `id`, `if`, `uses`, `with`, `shell`, `working-directory`, `run`, `timeout-minutes`, `continue-on-error` and `env`. The [`yml/sort-keys`](https://ota-meshi.github.io/eslint-plugin-yml/rules/sort-keys.html) rule checks it, with its settings in `.eddy/tests/eslint.config.mjs`. The rule checks only the keys of steps, and skips a key that the order doesn't list.
+
+To check the order, install the dependencies once, then run the check:
+
+```bash
+npm --prefix .eddy/tests ci
+npm --prefix .eddy/tests run lint-workflows
+```
+
+To sort the keys, run `npm --prefix .eddy/tests run lint-workflows-fix`. The fix moves the blank line after a multiline `run` together with the key, so check the blank lines between the steps it changed.
 
 {/* cspell:ignore ignorecontent */}

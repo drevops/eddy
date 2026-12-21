@@ -96,16 +96,6 @@ jobs:
 
       - name: Deploy to Remote
         if: ${{ env.DEPLOY_REMOTE != '' }}
-        env:
-          # Optional repository variable that renames the destination branch of
-          # the default branch. Every other branch deploys to its own name.
-          DEPLOY_BRANCH: ${{ vars.DEPLOY_BRANCH }}
-          # Optional repository variable with the host keys of a remote other
-          # than Drupal.org and GitHub.
-          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # The checkout keeps no credentials, and a private repository needs
           # them to fetch.
@@ -170,3 +160,13 @@ jobs:
           fi
 
           DEPLOY_BRANCH="${DEPLOY_BRANCH:-${HEAD_BRANCH}}" vendor/bin/eddy-deploy
+        env:
+          # Optional repository variable that renames the destination branch of
+          # the default branch. Every other branch deploys to its own name.
+          DEPLOY_BRANCH: ${{ vars.DEPLOY_BRANCH }}
+          # Optional repository variable with the host keys of a remote other
+          # than Drupal.org and GitHub.
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

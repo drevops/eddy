@@ -84,6 +84,7 @@ jobs:
 
       - name: Push '.eddy/tooling/' to 'drevops/eddy-tooling'
         id: push
+        run: .eddy/ci/push-tooling-mirror.sh
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
@@ -91,7 +92,6 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
           REPO_SRC: ${{ github.repository }}
-        run: .eddy/ci/push-tooling-mirror.sh
 
   eddy-mirror-tooling-build-archive:
     name: Build and attest archive
@@ -130,8 +130,6 @@ jobs:
       # only when its tree matches '.eddy/tooling/' of the dispatched commit.
       - name: Check mirror commit
         id: mirror
-        env:
-          MIRROR_SHA: ${{ needs.eddy-mirror-tooling-push-branch.outputs.sha }}
         run: |
           git fetch --quiet --no-tags --depth 1 "${MIRROR_URL}" "${MIRROR_SHA}"
           mirror_tree="$(git rev-parse "${MIRROR_SHA}^{tree}")"
@@ -142,6 +140,8 @@ jobs:
           fi
           echo "sha=${MIRROR_SHA}" >> "${GITHUB_OUTPUT}"
           echo "MIRROR_SHA=${MIRROR_SHA}" >> "${GITHUB_ENV}"
+        env:
+          MIRROR_SHA: ${{ needs.eddy-mirror-tooling-push-branch.outputs.sha }}
 
       - name: Build archive
         run: |
@@ -162,18 +162,18 @@ jobs:
 
       # Scorecard reads provenance from release assets only.
       - name: Add attestation bundle
+        run: cp "${BUNDLE_PATH}" ".release/eddy-tooling-${RELEASE_VERSION}.intoto.jsonl"
         env:
           BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
-        run: cp "${BUNDLE_PATH}" ".release/eddy-tooling-${RELEASE_VERSION}.intoto.jsonl"
 
       - name: Verify attestations
         working-directory: .release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
             gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
           done
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       # The reviewer of the create-release job reads what it releases from here.
       - name: Summarize release
@@ -235,13 +235,13 @@ jobs:
 
       - name: Verify release assets
         working-directory: .release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum --check SHA256SUMS
           for asset in "${RELEASE_ARCHIVE}" SHA256SUMS; do
             gh attestation verify "${asset}" --bundle "eddy-tooling-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-mirror-tooling.yml" --source-ref refs/heads/main
           done
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Create App token
         id: app-token
@@ -254,10 +254,10 @@ jobs:
           permission-contents: write
 
       - name: Create the GitHub release
+        run: .eddy/ci/create-tooling-release.sh
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ env.MIRROR_REPO }}
-        run: .eddy/ci/create-tooling-release.sh
 
   eddy-mirror-tooling-verify-github-release:
     name: Verify GitHub release
