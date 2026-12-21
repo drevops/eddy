@@ -47,7 +47,6 @@ const PARTS = [
   'tools',
   'json',
   'download',
-  'npm',
   'content',
   'paths',
   'filesystem',

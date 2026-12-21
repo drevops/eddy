@@ -106,7 +106,7 @@ final class InstallerBuildTest extends UnitTestCase {
   public function testMainBuilds(): void {
     $output = $this->capture(fn() => $this->assertSame(0, main(['build.php'], $this->dir)));
 
-    $this->assertSame('Built install.php from 24 parts.' . "\n", $output);
+    $this->assertSame('Built install.php from 23 parts.' . "\n", $output);
     $this->assertSame(File::read(self::installerPath()), File::read($this->dir . '/install.php'));
   }
 

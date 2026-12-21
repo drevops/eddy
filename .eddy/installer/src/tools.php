@@ -238,3 +238,31 @@ function tool_specs(): array {
     ],
   ];
 }
+
+/**
+ * Remove the npm steps when no selected tool runs on npm.
+ *
+ * Without any tool from 'npm_tools()' nothing runs npm, so the '#;< DEV_NPM'
+ * blocks go, and the 'DEBUG' note in 'AGENTS.md' stops naming npm.
+ *
+ * @param array<string> $tools_remove
+ *   The machine names of the tools to remove.
+ */
+function remove_npm(array $tools_remove): void {
+  if (array_diff(npm_tools(), $tools_remove) !== []) {
+    return;
+  }
+
+  remove_tokens_with_content('DEV_NPM');
+  replace_string_content('(Composer, npm, Drush)', '(Composer, Drush)');
+}
+
+/**
+ * List the tools that run on npm.
+ *
+ * @return list<string>
+ *   The machine names of the tools.
+ */
+function npm_tools(): array {
+  return ['eslint', 'stylelint', 'cspell', 'jest'];
+}
