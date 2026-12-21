@@ -1027,7 +1027,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, $installer_path, self::stubInstall())));
 
     self::assertDownloadOutput($output, TRUE);
-    $this->assertContains('your_extension.info.yml', self::stubInstallRun(self::$sut)['entries'], 'The install runs on the extracted template.');
+    $this->assertContains('your_extension.info.yml', self::stubInstallEntries(self::$sut), 'The install runs on the extracted template.');
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path), "The installer stays for 'Remove this script' to remove.");
   }
 
@@ -1047,7 +1047,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
 
     self::assertDownloadOutput($output, FALSE);
-    $this->assertContains('your_extension.info.yml', self::stubInstallRun(self::$sut)['entries']);
+    $this->assertContains('your_extension.info.yml', self::stubInstallEntries(self::$sut));
   }
 
   public function testInstallFromArchiveChecksumMismatch(): void {
@@ -1312,7 +1312,7 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   /**
-   * Build an install that records the directory it ran on into 'run.json'.
+   * Build an install that records the entries it ran on into 'run.json'.
    *
    * @param int $exit_code
    *   The exit code of the install.
@@ -1323,27 +1323,26 @@ final class InstallHelpersTest extends UnitTestCase {
   protected static function stubInstall(int $exit_code = 0): \Closure {
     return static function () use ($exit_code): int {
       $entries = array_values(array_diff(scandir((string) getcwd()) ?: [], ['.', '..']));
-      File::dump('run.json', (string) json_encode(['cwd' => getcwd(), 'entries' => $entries]));
+      File::dump('run.json', (string) json_encode($entries));
 
       return $exit_code;
     };
   }
 
   /**
-   * Read how the install from 'stubInstall()' ran.
+   * Read the entries that the install from 'stubInstall()' ran on.
    *
    * @param string $dir
    *   The directory the install ran in.
    *
    * @return array<mixed>
-   *   The working directory and the entries it held, keyed 'cwd' and
-   *   'entries'.
+   *   The names of the entries.
    */
-  protected static function stubInstallRun(string $dir): array {
-    $run = json_decode(File::read($dir . '/run.json'), TRUE);
-    self::assertIsArray($run);
+  protected static function stubInstallEntries(string $dir): array {
+    $entries = json_decode(File::read($dir . '/run.json'), TRUE);
+    self::assertIsArray($entries);
 
-    return $run;
+    return $entries;
   }
 
   /**
