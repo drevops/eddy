@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
+use function github_command;
 use function main;
 
 /**
@@ -134,6 +135,68 @@ final class InstallMainTest extends UnitTestCase {
     $output = $this->capture(fn() => $this->assertSame(1, main(['install.php', 'github'])));
 
     $this->assertStringContainsString('Immutable releases: failed', $output);
+  }
+
+  /**
+   * @param array<string, array{int, mixed}> $responses
+   */
+  #[DataProvider('dataProviderGithubCommandDryRun')]
+  public function testGithubCommandDryRun(array $responses, int $expected_code, string $expected_output, string $expected_progress): void {
+    $url = $this->githubApiStart($responses + [
+      'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => '1.x']]],
+      'GET repos/acme/widgets/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'read']],
+    ]);
+    self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'general,security']);
+    $progress = '';
+
+    $output = $this->capture(function () use ($expected_code, &$progress): void {
+      $this->assertSame($expected_code, github_command(['--dry-run'], static function (string $chunk) use (&$progress): void {
+        $progress .= $chunk;
+      }));
+    });
+
+    $this->assertSame($expected_output, $output, 'Only the plan lines go to stdout.');
+    $this->assertStringContainsString('Eddy - GitHub repository dry run', $progress);
+    $this->assertStringContainsString($expected_progress, $progress);
+    $this->assertStringNotContainsString('Create the repository', $progress, 'A dry run creates nothing, so it asks nothing about creating.');
+    $this->assertSame([], array_filter(array_column($this->githubApiRequests(), 'key'), static fn(string $key): bool => !str_starts_with($key, 'GET ')), 'A dry run sends no write.');
+  }
+
+  public static function dataProviderGithubCommandDryRun(): \Iterator {
+    $enabled = ['status' => 'enabled'];
+    $state = ['private' => FALSE, 'default_branch' => '1.x', 'allow_merge_commit' => FALSE, 'allow_squash_merge' => TRUE, 'allow_rebase_merge' => TRUE, 'squash_merge_commit_title' => 'PR_TITLE', 'squash_merge_commit_message' => 'BLANK', 'allow_auto_merge' => TRUE, 'allow_update_branch' => TRUE, 'delete_branch_on_merge' => TRUE, 'has_issues' => TRUE, 'has_wiki' => FALSE, 'has_projects' => FALSE, 'has_discussions' => FALSE, 'security_and_analysis' => ['secret_scanning' => $enabled, 'secret_scanning_push_protection' => $enabled]];
+    $security = [
+      'GET repos/acme/widgets/vulnerability-alerts' => [204, NULL],
+      'GET repos/acme/widgets/private-vulnerability-reporting' => [200, ['enabled' => TRUE]],
+    ];
+
+    yield 'matches' => [['GET repos/acme/widgets' => [200, $state]] + $security, 0, '', 'The repository matches the project'];
+    yield 'differs' => [
+      ['GET repos/acme/widgets' => [200, ['has_wiki' => TRUE] + $state], 'GET repos/acme/widgets/vulnerability-alerts' => [404, ['message' => 'Vulnerability alerts are disabled.']]] + $security,
+      2,
+      "SETTING has_wiki SET true -> false\nSETTING vulnerability_alerts SET false -> true\n",
+      'The plan holds differences',
+    ];
+    yield 'unreadable' => [['GET repos/acme/widgets' => [200, $state], 'GET repos/acme/widgets/private-vulnerability-reporting' => [403, ['message' => 'Resource not accessible by personal access token']]] + $security, 2, "UNREADABLE private_vulnerability_reporting (token lacks Administration: read)\n", 'The plan holds differences'];
+    yield 'missing repository' => [[], 1, '', 'so it has no settings to compare'];
+  }
+
+  /**
+   * @param list<string> $arguments
+   */
+  #[DataProvider('dataProviderGithubCommandArguments')]
+  public function testGithubCommandArguments(array $arguments, string $expected): void {
+    self::envSet('EDDY_GITHUB_TOKEN', 'secret');
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage($expected);
+
+    main(['install.php', 'github', ...$arguments]);
+  }
+
+  public static function dataProviderGithubCommandArguments(): \Iterator {
+    yield 'misspelled option' => [['--dryrun'], 'The github command takes only --dry-run, not --dryrun.'];
+    yield 'option and others' => [['--dry-run', 'now', '-n'], 'The github command takes only --dry-run, not now and -n.'];
   }
 
   public function testGithubCommandWithoutToken(): void {

@@ -42,6 +42,10 @@ use function github_labels;
 use function github_lines_failed;
 use function github_list;
 use function github_major_branches_checked;
+use function github_plan;
+use function github_plan_holds_changes;
+use function github_plan_value;
+use function github_read_only;
 use function github_redirect;
 use function github_release_environment_body;
 use function github_repository_error;
@@ -50,6 +54,7 @@ use function github_request;
 use function github_required_checks;
 use function github_response;
 use function github_role_actor;
+use function github_ruleset_changes;
 use function github_settings;
 use function github_settings_hints;
 use function github_settings_options;
@@ -1773,6 +1778,447 @@ final class InstallGithubTest extends UnitTestCase {
 
     $this->assertCount(101, github_list($request, 'repos/acme/widgets/labels', 'Issues: read'));
     $this->assertSame([['name' => 'main']], github_list($request, 'repos/acme/widgets/environments/release/deployment-branch-policies', 'Actions: read', 'branch_policies'));
+  }
+
+  #[DataProvider('dataProviderPlanValue')]
+  public function testPlanValue(mixed $value, string $expected): void {
+    $this->assertSame($expected, github_plan_value($value));
+  }
+
+  public static function dataProviderPlanValue(): \Iterator {
+    yield 'true' => [TRUE, 'true'];
+    yield 'false' => [FALSE, 'false'];
+    yield 'null' => [NULL, 'null'];
+    yield 'integer' => [5, '5'];
+    yield 'word' => ['PR_TITLE', 'PR_TITLE'];
+    yield 'pattern' => ['[0-9].x', '[0-9].x'];
+    yield 'path' => ['codecov/patch', 'codecov/patch'];
+    yield 'space' => ['DO NOT MERGE', '"DO NOT MERGE"'];
+    yield 'empty' => ['', '""'];
+    yield 'equals sign' => ['a=b', '"a=b"'];
+    yield 'quote' => ['say "hi"', '"say \"hi\""'];
+    yield 'map' => [['type' => 'User', 'id' => 42], '{"type":"User","id":42}'];
+  }
+
+  /**
+   * @param list<string> $lines
+   */
+  #[DataProvider('dataProviderPlanHoldsChanges')]
+  public function testPlanHoldsChanges(array $lines, bool $expected): void {
+    $this->assertSame($expected, github_plan_holds_changes($lines));
+  }
+
+  public static function dataProviderPlanHoldsChanges(): \Iterator {
+    yield 'empty' => [[], FALSE];
+    yield 'kept items' => [['LABEL bug KEEP', 'LABEL "DO NOT TOUCH" KEEP', 'RULESET default-branch KEEP required_status_check codecov/patch', 'SECRET DEPLOY_SSH_KEY KEEP repository'], FALSE];
+    yield 'unmanaged' => [['UNMANAGED ruleset 2.x target=branch source=Repository'], FALSE];
+    yield 'skipped' => [['SKIPPED secret_scanning (needs a public repository)'], FALSE];
+    yield 'set' => [['LABEL bug KEEP', 'SETTING allow_merge_commit SET true -> false'], TRUE];
+    yield 'unreadable' => [['UNREADABLE immutable_releases (token lacks Administration: read)'], TRUE];
+    yield 'move' => [['SECRET DEPLOY_SSH_KEY MOVE repository -> release,canary'], TRUE];
+    yield 'name that holds KEEP' => [['LABEL "KEEP it" ADD color=000000 description=""'], TRUE];
+    yield 'name KEEP' => [['LABEL KEEP ADD color=000000 description=""'], TRUE];
+  }
+
+  public function testReadOnly(): void {
+    $request = github_read_only($this->fakeRequest(['GET repos/acme/widgets' => [200, ['name' => 'widgets']]]));
+
+    $this->assertSame(['status' => 200, 'body' => ['name' => 'widgets'], 'message' => ''], $request('GET', 'repos/acme/widgets'));
+
+    foreach (['POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
+      $this->assertSame(['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''], $request($method, 'repos/acme/widgets', ['name' => 'other']));
+    }
+
+    $this->assertSame(['GET repos/acme/widgets'], array_column($this->requests, 0), 'Only the read reaches the request function.');
+  }
+
+  /**
+   * @param list<list<string>> $expected
+   */
+  #[DataProvider('dataProviderRulesetChanges')]
+  public function testRulesetChanges(array $current, array $body, array $expected): void {
+    $this->assertSame($expected, github_ruleset_changes($current, $body));
+  }
+
+  public static function dataProviderRulesetChanges(): \Iterator {
+    self::loadInstaller();
+
+    $check = static fn(string $context, ?int $integration = GITHUB_ACTIONS_APP_ID): array => array_filter(['context' => $context, 'integration_id' => $integration], static fn(mixed $value): bool => $value !== NULL);
+    $ruleset = static fn(array $checks, array $tools = [], array $overrides = []): array => array_replace(github_branch_ruleset($checks, TRUE, $tools)['body'], $overrides);
+    $with_checks = static function (array $body, array $checks): array {
+      foreach ($body['rules'] as $index => $rule) {
+        if ($rule['type'] === 'required_status_checks') {
+          $body['rules'][$index]['parameters']['required_status_checks'] = $checks;
+        }
+      }
+
+      return $body;
+    };
+    $base = $ruleset(['Lint', 'Test']);
+
+    yield 'same' => [$base, $base, []];
+    yield 'checks in another order' => [$with_checks($base, [$check('Test'), $check('Lint')]), $base, []];
+    yield 'enforcement' => [['enforcement' => 'evaluate'] + $base, $base, [['SET', 'enforcement', 'evaluate', '->', 'active']]];
+    yield 'enforcement of a new ruleset' => [[], ['enforcement' => 'active', 'rules' => []], []];
+    yield 'refs' => [
+      $ruleset(['Lint', 'Test'], [], ['conditions' => ['ref_name' => ['include' => ['~DEFAULT_BRANCH', 'refs/heads/1.x'], 'exclude' => []]]]),
+      $base,
+      [
+        ['ADD', 'ref_name.include', 'refs/heads/[0-9].x'],
+        ['ADD', 'ref_name.include', 'refs/heads/[0-9][0-9].x'],
+        ['ADD', 'ref_name.include', 'refs/heads/[0-9][0-9][0-9].x'],
+        ['REMOVE', 'ref_name.include', 'refs/heads/1.x'],
+      ],
+    ];
+    yield 'strict policy and checks' => [
+      (static function () use ($base, $check, $with_checks): array {
+        $body = $with_checks($base, [$check('Lint'), $check('Old'), $check('codecov/patch', 254)]);
+        $body['rules'][3]['parameters']['strict_required_status_checks_policy'] = FALSE;
+
+        return $body;
+      })(),
+      $with_checks($base, [$check('Lint'), $check('Test'), $check('codecov/patch', 254)]),
+      [
+        ['SET', 'required_status_checks.strict_required_status_checks_policy', 'false', '->', 'true'],
+        ['ADD', 'required_status_check', 'Test'],
+        ['REMOVE', 'required_status_check', 'Old'],
+      ],
+    ];
+    yield 'check bound to another integration' => [
+      $with_checks($base, [$check('Lint', NULL), $check('Test')]),
+      $base,
+      [['SET', 'required_status_check', 'Lint', 'integration_id', 'null', '->', (string) GITHUB_ACTIONS_APP_ID]],
+    ];
+    yield 'pull request rule added' => [
+      ['rules' => array_values(array_filter($base['rules'], static fn(array $rule): bool => $rule['type'] !== 'pull_request'))] + $base,
+      $base,
+      [['ADD', 'rule', 'pull_request', 'required_approving_review_count=0', 'dismiss_stale_reviews_on_push=false', 'require_code_owner_review=true', 'require_last_push_approval=false', 'required_review_thread_resolution=false']],
+    ];
+    yield 'rule removed' => [$ruleset(['Lint', 'Test'], ['CodeQL']), $base, [['REMOVE', 'rule', 'code_scanning']]];
+    yield 'code scanning rule added' => [
+      $base,
+      $ruleset(['Lint', 'Test'], ['CodeQL']),
+      [['ADD', 'rule', 'code_scanning'], ['ADD', 'code_scanning_tool', 'CodeQL']],
+    ];
+    yield 'code scanning threshold' => [
+      (static function () use ($ruleset): array {
+        $body = $ruleset(['Lint', 'Test'], ['CodeQL']);
+        $body['rules'][4]['parameters']['code_scanning_tools'][0]['alerts_threshold'] = 'none';
+
+        return $body;
+      })(),
+      $ruleset(['Lint', 'Test'], ['CodeQL']),
+      [['SET', 'code_scanning_tool', 'CodeQL', 'alerts_threshold', 'none', '->', 'errors']],
+    ];
+    yield 'bypass actors' => [
+      ['bypass_actors' => [['actor_id' => 5, 'actor_type' => 'RepositoryRole', 'bypass_mode' => 'pull_request'], ['actor_id' => 9, 'actor_type' => 'Team', 'bypass_mode' => 'always']]] + $base,
+      $base,
+      [['SET', 'bypass_actor', 'RepositoryRole:5', 'bypass_mode', 'pull_request', '->', 'always'], ['REMOVE', 'bypass_actor', 'Team:9']],
+    ];
+    yield 'new ruleset' => [
+      [],
+      github_tag_ruleset()['body'],
+      [
+        ['ADD', 'ref_name.include', '~ALL'],
+        ['ADD', 'rule', 'creation'],
+        ['ADD', 'rule', 'update'],
+        ['ADD', 'rule', 'deletion'],
+        ['ADD', 'bypass_actor', 'RepositoryRole:2'],
+        ['ADD', 'bypass_actor', 'RepositoryRole:5'],
+      ],
+    ];
+  }
+
+  /**
+   * @param array<string, array{int, mixed}> $responses
+   * @param array<string, mixed> $settings
+   * @param list<string> $expected
+   * @param array<string, string> $files
+   */
+  #[DataProvider('dataProviderPlan')]
+  public function testPlan(array $responses, array $settings, array $expected, array $files = []): void {
+    chdir(self::$sut);
+
+    foreach ($files as $file => $content) {
+      File::dump(self::$sut . '/' . $file, $content);
+    }
+
+    $request = $this->fakeRequest($responses + self::plannedResponses());
+
+    $lines = github_plan($settings + ['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => array_keys(github_settings_options()), 'labels_prune' => FALSE], $request);
+
+    $this->assertSame($expected, $lines);
+    $this->assertSame([], array_filter(array_column($this->requests, 0), static fn(string $key): bool => !str_starts_with($key, 'GET ')), 'A dry run sends no write.');
+  }
+
+  public static function dataProviderPlan(): \Iterator {
+    self::loadInstaller();
+
+    $path = 'repos/acme/widgets';
+    $custom = '{"protected_branches":false,"custom_branch_policies":true}';
+    $names = static fn(array $names): array => array_map(static fn(string $name): array => ['name' => $name], $names);
+    $labels = [];
+
+    foreach (github_labels() as $name => [$color, $description]) {
+      $labels[$name] = ['name' => $name, 'color' => $color, 'description' => $description];
+    }
+
+    yield 'repository matches' => [[], [], []];
+
+    yield 'general settings' => [
+      ['GET ' . $path => [200, ['allow_merge_commit' => TRUE, 'squash_merge_commit_title' => 'COMMIT_OR_PR_TITLE'] + self::configuredState()]],
+      ['settings' => ['general']],
+      ['SETTING allow_merge_commit SET true -> false', 'SETTING squash_merge_commit_title SET COMMIT_OR_PR_TITLE -> PR_TITLE'],
+    ];
+
+    $changed = $labels;
+    unset($changed['URGENT']);
+    $changed['Needs review']['color'] = 'FFFFFF';
+    $changed['bug'] = ['name' => 'bug', 'color' => 'd73a4a', 'description' => "Something isn't working"];
+
+    yield 'labels' => [
+      ['GET ' . $path . '/labels?per_page=100&page=1' => [200, array_values($changed)]],
+      ['settings' => ['labels']],
+      ['LABEL "Needs review" SET color FFFFFF -> 5319E7', 'LABEL URGENT ADD color=D93F0B description="Pull request needs to be urgently reviewed"', 'LABEL bug KEEP'],
+    ];
+    yield 'labels pruned' => [
+      ['GET ' . $path . '/labels?per_page=100&page=1' => [200, [...array_values($labels), ['name' => 'bug', 'color' => 'd73a4a', 'description' => '']]]],
+      ['settings' => ['labels'], 'labels_prune' => TRUE],
+      ['LABEL bug REMOVE'],
+    ];
+
+    yield 'security settings' => [
+      [
+        'GET ' . $path => [200, ['security_and_analysis' => ['secret_scanning' => ['status' => 'disabled']]] + self::configuredState()],
+        'GET ' . $path . '/vulnerability-alerts' => [404, ['message' => 'Vulnerability alerts are disabled.']],
+        'GET ' . $path . '/private-vulnerability-reporting' => [200, ['enabled' => FALSE]],
+        'GET ' . $path . '/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'write']],
+      ],
+      ['settings' => ['security']],
+      [
+        'SETTING secret_scanning SET disabled -> enabled',
+        'SETTING secret_scanning_push_protection SET null -> enabled',
+        'SETTING vulnerability_alerts SET false -> true',
+        'SETTING private_vulnerability_reporting SET false -> true',
+        'SETTING default_workflow_permissions SET write -> read',
+      ],
+    ];
+    yield 'security settings of a private repository' => [
+      ['GET ' . $path => [200, ['private' => TRUE] + self::configuredState()]],
+      ['settings' => ['security']],
+      ['SKIPPED secret_scanning (needs a public repository)', 'SKIPPED private_vulnerability_reporting (needs a public repository)'],
+    ];
+
+    yield 'immutable releases' => [
+      ['GET ' . $path . '/immutable-releases' => [200, ['enabled' => FALSE, 'enforced_by_owner' => FALSE]]],
+      ['settings' => ['immutable_releases']],
+      ['SETTING immutable_releases SET false -> true'],
+    ];
+    yield 'unreadable setting' => [
+      ['GET ' . $path . '/immutable-releases' => [403, ['message' => 'Resource not accessible by personal access token']]],
+      ['settings' => ['immutable_releases', 'general']],
+      ['UNREADABLE immutable_releases (token lacks Administration: read)'],
+    ];
+    yield 'rate limited' => [
+      ['GET ' . $path . '/actions/permissions/workflow' => [403, ['message' => 'API rate limit exceeded']]],
+      ['settings' => ['security']],
+      ['UNREADABLE workflow_token (rate limited (HTTP 403 API rate limit exceeded), so run the setup again later)'],
+    ];
+
+    $branch_policies = [
+      'ENVIRONMENT release ADD deployment_branch_policy [0-9].x',
+      'ENVIRONMENT release ADD deployment_branch_policy [0-9][0-9].x',
+      'ENVIRONMENT release ADD deployment_branch_policy [0-9][0-9][0-9].x',
+    ];
+
+    yield 'missing environments' => [
+      [
+        'GET ' . $path . '/environments/release' => [404, ['message' => 'Not Found']],
+        'GET ' . $path . '/environments/canary' => [404, ['message' => 'Not Found']],
+        'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => 0, 'environments' => []]],
+        'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_SSH_KEY', 'DEPLOY_PROCEED'])]],
+      ],
+      ['settings' => ['release_environment']],
+      [
+        'ENVIRONMENT release ADD',
+        'ENVIRONMENT release SET deployment_branch_policy null -> ' . $custom,
+        'ENVIRONMENT release SET prevent_self_review null -> false',
+        'ENVIRONMENT release SET reviewers null -> [{"type":"User","id":42}]',
+        'ENVIRONMENT release SET can_admins_bypass null -> false',
+        ...$branch_policies,
+        'ENVIRONMENT canary ADD',
+        'ENVIRONMENT canary SET deployment_branch_policy null -> ' . $custom,
+        ...str_replace('release', 'canary', $branch_policies),
+        'SECRET DEPLOY_PROCEED MOVE secret -> variable',
+        'SECRET DEPLOY_SSH_KEY MOVE repository -> release,canary',
+        'SECRET DEPLOY_REMOTE ADD release,canary',
+        'SECRET DEPLOY_USER_NAME ADD release,canary',
+        'SECRET DEPLOY_USER_EMAIL ADD release,canary',
+      ],
+    ];
+    yield 'environments with other branches and secrets' => [
+      [
+        'GET ' . $path . '/environments/canary' => [200, ['deployment_branch_policy' => ['protected_branches' => TRUE, 'custom_branch_policies' => FALSE], 'protection_rules' => [], 'can_admins_bypass' => TRUE]],
+        'GET ' . $path . '/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['id' => 7, 'name' => '2.x', 'type' => 'branch'], ['id' => 8, 'name' => 'v*', 'type' => 'tag'], ['name' => '[0-9].x', 'type' => 'branch'], ['name' => '[0-9][0-9].x', 'type' => 'branch'], ['name' => '[0-9][0-9][0-9].x', 'type' => 'branch']]]],
+        'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['environments' => $names(['release', 'canary', 'production', 'github-pages'])]],
+        'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_SSH_KEY', 'CODECOV_TOKEN'])]],
+        'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_REMOTE', 'DEPLOY_USER_NAME', 'DEPLOY_USER_EMAIL'])]],
+        'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_REMOTE', 'DEPLOY_USER_NAME'])]],
+        'GET ' . $path . '/environments/production/secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_SSH_KEY', 'DEPLOY_REMOTE'])]],
+        'GET ' . $path . '/environments/github-pages/secrets?per_page=100&page=1' => [200, ['secrets' => []]],
+        'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_USER_NAME', 'NPM_TOKEN'])]],
+      ],
+      ['settings' => ['release_environment']],
+      [
+        'ENVIRONMENT release REMOVE deployment_branch_policy 2.x',
+        'ENVIRONMENT release REMOVE deployment_tag_policy v*',
+        'ENVIRONMENT canary SET deployment_branch_policy {"protected_branches":true,"custom_branch_policies":false} -> ' . $custom,
+        'SECRET DEPLOY_SSH_KEY MOVE repository -> release,canary',
+        'SECRET DEPLOY_USER_EMAIL ADD canary',
+        'UNMANAGED environment production secrets=DEPLOY_SSH_KEY,DEPLOY_REMOTE',
+        'UNMANAGED secret DEPLOY_USER_NAME source=organization',
+      ],
+    ];
+    yield 'unreadable secrets' => [
+      [
+        'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [404, ['message' => 'Not Found']],
+        'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
+      ],
+      ['settings' => ['release_environment']],
+      ['UNREADABLE deploy_secrets (HTTP 404 Not Found)', 'UNREADABLE organization_secrets (token lacks Secrets: read)'],
+    ];
+
+    $workflow = ['.github/workflows/test.yml' => "on:\n  pull_request:\njobs:\n  lint:\n    name: Lint\n"];
+    $default_branch = github_branch_ruleset(['Lint'])['body'];
+    $default_branch['rules'] = [
+      ['type' => 'deletion'],
+      ['type' => 'non_fast_forward'],
+      ['type' => 'required_status_checks', 'parameters' => ['strict_required_status_checks_policy' => FALSE, 'do_not_enforce_on_create' => FALSE, 'required_status_checks' => [['context' => 'codecov/patch', 'integration_id' => 254]]]],
+    ];
+
+    yield 'default branch ruleset of an earlier release' => [
+      [
+        'GET ' . $path . '/rulesets/2' => [200, $default_branch],
+        'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, [
+          ['id' => 1, 'name' => 'tags', 'target' => 'tag', 'source_type' => 'Repository'],
+          ['id' => 2, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Repository'],
+          ['id' => 3, 'name' => '2.x', 'target' => 'branch', 'source_type' => 'Repository'],
+          ['id' => 4, 'name' => 'tags', 'target' => 'tag', 'source_type' => 'Organization'],
+        ]],
+        'GET ' . $path . '/branches?protected=true&per_page=100&page=1' => [200, $names(['1.x', '2.x', 'feature/x'])],
+        'GET ' . $path . '/branches/1.x/protection' => [404, ['message' => 'Not Found']],
+        'GET ' . $path . '/branches/2.x/protection' => [200, ['url' => 'https://api.github.com/repos/acme/widgets/branches/2.x/protection']],
+      ],
+      ['settings' => ['tag_ruleset', 'branch_ruleset']],
+      [
+        'RULESET default-branch KEEP required_status_check codecov/patch',
+        'RULESET default-branch ADD rule pull_request required_approving_review_count=0 dismiss_stale_reviews_on_push=false require_code_owner_review=true require_last_push_approval=false required_review_thread_resolution=false',
+        'RULESET default-branch SET required_status_checks.strict_required_status_checks_policy false -> true',
+        'RULESET default-branch ADD required_status_check Lint',
+        'UNMANAGED ruleset 2.x target=branch source=Repository',
+        'UNMANAGED ruleset tags target=tag source=Organization',
+        'UNREADABLE branch_protection 1.x (HTTP 404 Not Found)',
+        'UNMANAGED branch_protection 2.x',
+      ],
+      $workflow,
+    ];
+
+    $approvals = github_branch_ruleset([])['body'];
+    $approvals['rules'][2]['parameters']['required_approving_review_count'] = 1;
+    $approvals['rules'][] = ['type' => 'required_linear_history'];
+    $approvals['bypass_actors'][] = ['actor_id' => 9, 'actor_type' => 'Team', 'bypass_mode' => 'always'];
+
+    yield 'kept parts of the default branch ruleset' => [
+      [
+        'GET ' . $path => [200, ['permissions' => ['admin' => TRUE]] + self::configuredState()],
+        'GET ' . $path . '/rulesets/2' => [200, $approvals],
+        'GET ' . $path . '/branches?protected=true&per_page=100&page=1' => [200, $names(['1.x'])],
+        'GET ' . $path . '/branches/1.x/protection' => [404, ['message' => 'Branch not protected']],
+      ],
+      ['settings' => ['branch_ruleset']],
+      [
+        'RULESET default-branch KEEP pull_request.required_approving_review_count 1',
+        'RULESET default-branch KEEP rule required_linear_history',
+        'RULESET default-branch KEEP bypass_actor Team:9',
+      ],
+    ];
+
+    $reordered = github_branch_ruleset([])['body'];
+    $reordered['rules'] = array_reverse($reordered['rules']);
+
+    yield 'default branch ruleset in another order' => [
+      ['GET ' . $path . '/rulesets/2' => [200, $reordered]],
+      ['settings' => ['branch_ruleset']],
+      ['RULESET default-branch SET order'],
+    ];
+    yield 'missing tag ruleset' => [
+      [
+        'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, []],
+        'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, []],
+      ],
+      ['settings' => ['tag_ruleset']],
+      [
+        'RULESET tags ADD target=tag enforcement=active',
+        'RULESET tags ADD ref_name.include ~ALL',
+        'RULESET tags ADD rule creation',
+        'RULESET tags ADD rule update',
+        'RULESET tags ADD rule deletion',
+        'RULESET tags ADD bypass_actor RepositoryRole:2',
+        'RULESET tags ADD bypass_actor RepositoryRole:5',
+      ],
+    ];
+    yield 'unreadable rulesets' => [
+      [
+        'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
+        'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
+      ],
+      ['settings' => ['tag_ruleset']],
+      ['UNREADABLE tag_ruleset (token lacks Administration: read)', 'UNREADABLE rulesets (token lacks Administration: read)'],
+    ];
+  }
+
+  #[DataProvider('dataProviderPlanUnavailable')]
+  public function testPlanUnavailable(array $responses, string $expected): void {
+    chdir(self::$sut);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage($expected);
+
+    github_plan(['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => ['general'], 'labels_prune' => FALSE], $this->fakeRequest($responses + self::plannedResponses()));
+  }
+
+  public static function dataProviderPlanUnavailable(): \Iterator {
+    yield 'missing' => [['GET repos/acme/widgets' => [404, ['message' => 'Not Found']]], "GitHub repository acme/widgets does not exist, holds no commits, or the token can't access it, so it has no settings to compare."];
+    yield 'empty' => [['GET repos/acme/widgets/branches?per_page=1' => [200, []]], 'so it has no settings to compare.'];
+    yield 'unreadable' => [['GET repos/acme/widgets' => [401, ['message' => 'Bad credentials']]], 'HTTP 401 Bad credentials'];
+  }
+
+  public function testPlanChecksOrigin(): void {
+    chdir(self::$sut);
+    self::gitInit(self::$sut);
+    self::gitRun(self::$sut, ['remote', 'add', 'origin', 'git@github.com:acme/other.git']);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage("does not match the 'origin' remote git@github.com:acme/other.git.");
+
+    github_plan(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest(self::plannedResponses()));
+  }
+
+  /**
+   * Responses of a repository that has every setting applied, with the reads
+   * that only a dry run sends.
+   *
+   * @return array<string, array{int, mixed}>
+   *   The responses.
+   */
+  protected static function plannedResponses(): array {
+    $path = 'repos/acme/widgets';
+
+    return [
+      'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag', 'source_type' => 'Repository'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Repository']]],
+      'GET ' . $path . '/branches?protected=true&per_page=100&page=1' => [200, []],
+      'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
+    ] + self::configuredResponses();
   }
 
 }
