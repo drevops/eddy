@@ -941,7 +941,9 @@ final class InstallProcessTest extends UnitTestCase {
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
 
-    if (preg_match('/^## Submit a change\n(.*?)\n## /ms', $contributing, $matches) !== 1) {
+    $this->assertStringNotContainsString('## Repository settings', $contributing, 'CONTRIBUTING.md keeps the repository settings, which only the documentation describes.');
+
+    if (preg_match('/^## Submit a change\n(.*?)(?=\n## |\z)/ms', $contributing, $matches) !== 1) {
       $this->fail('CONTRIBUTING.md has no "Submit a change" section.');
     }
 
@@ -957,6 +959,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame($expect_jest, str_contains($section, 'The `Test` checks run the Jest tests.'), 'CONTRIBUTING.md Jest check note presence mismatch.');
     $this->assertSame($expect_pr_template, str_contains($section, 'The pull request template starts the description with `Closes #`.'), 'CONTRIBUTING.md pull request template note presence mismatch.');
     $this->assertSame($expect_audit, str_contains($section, '`Audit code with CodeQL and Semgrep` check'), 'CONTRIBUTING.md Audit check note presence mismatch.');
+    $this->assertSame($expect_audit, str_contains($section, 'It uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab.'), 'CONTRIBUTING.md Audit upload note presence mismatch.');
     $this->assertStringNotContainsString('#;', $section, 'CONTRIBUTING.md keeps a marker line.');
   }
 

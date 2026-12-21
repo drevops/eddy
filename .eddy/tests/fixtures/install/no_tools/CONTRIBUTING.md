@@ -225,7 +225,7 @@
  ## Submit a change
  
  To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/force_crystal/force_crystal/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
-@@ -292,18 +220,12 @@
+@@ -292,14 +220,8 @@
  
  1. Fork the repository, or create a branch in it if you have write access.
  2. Make the change and add its tests.
@@ -239,15 +239,5 @@
 -The `Test` checks run the Jest tests.
 -The `Lint` checks run the coding standards tools.
  A maintainer merges the pull request after every check passes and the review is done.
- 
--The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check.
 -
- ## Repository settings
- 
- Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
-@@ -329,5 +251,3 @@
- ```
- 
- [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
--
--The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.
+-The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check. It uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.

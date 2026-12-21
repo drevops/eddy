@@ -21,7 +21,7 @@ A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc
 Make sure you have the following:
 
 - The maintain or admin role on the repository. The `tags` ruleset lets only those roles create a version tag.
-- The repository settings in [Repository settings](CONTRIBUTING.md#repository-settings).
+- The repository settings that [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) applies.
 - Deployment set up, as [Deployment secrets and variables](#deployment-secrets-and-variables) describes. Without the `DEPLOY_REMOTE` secret, the `Deploy` run skips the push.
 <!-- #;< DEV_AGENTS -->
 - A README that describes the release. If the extension changed since the last release, ask Claude Code to "update the README" and merge the result before you tag, so the project page in step 7 copies the README of the tag.
