@@ -25,11 +25,11 @@ jobs:
     # A version tag deploys through the 'release' environment, so it waits for
     # its required reviewers. The default branch and the '.x' branches deploy
     # through 'canary', which has none. Both environments hold the deploy
-    # secrets and allow only the default branch, so a pull request job can't
-    # read them. A 'workflow_run' job always has the default branch as its
-    # ref, so the expression picks the environment from the tested ref. A
-    # version tag with a suffix holds a '-', so a tag such as '__VERSION__'
-    # still takes 'release'.
+    # secrets and allow only the default branch and the major branches, so a
+    # pull request job can't read them. A 'workflow_run' job always has the
+    # default branch as its ref, so the expression picks the environment from
+    # the tested ref. A version tag with a suffix holds a '-', so a tag such
+    # as '__VERSION__' still takes 'release'.
     environment: >-
       ${{ github.event.workflow_run.head_branch != github.event.repository.default_branch
       && !(endsWith(github.event.workflow_run.head_branch, '.x') && !contains(github.event.workflow_run.head_branch, '-'))
