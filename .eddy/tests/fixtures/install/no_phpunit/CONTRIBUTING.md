@@ -82,4 +82,4 @@
 -php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
  ```
  
- ## Repository settings
+ ## Submit a change
