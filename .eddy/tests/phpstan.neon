@@ -6,7 +6,8 @@ parameters:
     - src
     - ../assets/record-claude.php
     - ../assets/update-assets.php
-    - ../installer/install.php
+    - ../installer/build.php
+    - ../installer/src
     - ../installer/verify-release.php
     - ../tooling/src/eddy-assemble
     - ../tooling/src/eddy-browser-start
@@ -24,9 +25,6 @@ parameters:
     - ../tooling/src/eddy-start
     - ../tooling/src/eddy-stop
     - ../../scripts/eddy-tooling
-
-  scanFiles:
-    - ../installer/install.php
 
   excludePaths:
     - vendor/*

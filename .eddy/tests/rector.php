@@ -24,7 +24,8 @@ return RectorConfig::configure()
     __DIR__ . '/src/**',
     __DIR__ . '/../assets/record-claude.php',
     __DIR__ . '/../assets/update-assets.php',
-    __DIR__ . '/../installer/install.php',
+    __DIR__ . '/../installer/build.php',
+    __DIR__ . '/../installer/src',
     __DIR__ . '/../installer/verify-release.php',
     __DIR__ . '/../tooling/src/eddy-assemble',
     __DIR__ . '/../tooling/src/eddy-browser-start',
@@ -63,8 +64,8 @@ return RectorConfig::configure()
     // tests that assert only through function stubs as performing none.
     AddDoesNotPerformAssertionToNonAssertingTestRector::class,
     // The embedded Prompty class must match its release byte for byte, so
-    // the rule that rewrites it stays off for 'install.php'.
-    ClassPropertyAssignToConstructorPromotionRector::class => [__DIR__ . '/../installer/install.php'],
+    // the rule that rewrites it stays off for its part of the installer.
+    ClassPropertyAssignToConstructorPromotionRector::class => [__DIR__ . '/../installer/src/prompty.php'],
     '*/vendor/*',
     '*/node_modules/*',
   ])
