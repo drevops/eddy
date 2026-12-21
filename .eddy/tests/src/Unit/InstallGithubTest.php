@@ -26,6 +26,7 @@ use function github_apply_vulnerability_reporting;
 use function github_apply_workflow_token;
 use function github_branch_ruleset;
 use function github_canary_environment_body;
+use function github_code_scanning_tools;
 use function github_committed;
 use function github_configure;
 use function github_default_repository;
@@ -53,6 +54,7 @@ use function github_settings;
 use function github_settings_hints;
 use function github_settings_options;
 use function github_tag_ruleset;
+use function github_workflow_checks;
 use function workflow_branches_match;
 use function workflow_check_names;
 use function workflow_has_pull_request_trigger;
@@ -313,6 +315,68 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
 
     $this->assertSame([], github_required_checks(FALSE, 'main'));
+    $this->assertSame([], github_code_scanning_tools(FALSE, 'main'));
+  }
+
+  public function testCodeScanningTools(): void {
+    chdir(self::rootDir());
+
+    $this->assertSame(['CodeQL'], github_code_scanning_tools(FALSE, 'main'));
+    $this->assertSame([], github_code_scanning_tools(TRUE, 'main'));
+    $this->assertSame([], github_workflow_checks('.github/workflows/audit.yml', TRUE, 'main'));
+    // The audit workflow runs on pull requests to 'main' only.
+    $this->assertSame([], github_code_scanning_tools(FALSE, '1.x'));
+  }
+
+  /**
+   * @param array<string, string> $workflows
+   * @param array<int, string> $expected
+   */
+  #[DataProvider('dataProviderCodeScanningToolsWorkflows')]
+  public function testCodeScanningToolsWorkflows(array $workflows, array $expected): void {
+    chdir(self::$sut);
+
+    foreach ($workflows as $file => $content) {
+      File::dump(self::$sut . '/.github/workflows/' . $file, $content);
+    }
+
+    $this->assertSame($expected, github_code_scanning_tools(FALSE, 'main'));
+  }
+
+  public static function dataProviderCodeScanningToolsWorkflows(): \Iterator {
+    $on = "on:\n  pull_request:\n";
+    $job = "jobs:\n  audit:\n    name: Audit\n    steps:\n";
+    $analyze = "      - name: Analyze\n        uses: github/codeql-action/analyze@0123456789abcdef # v4\n";
+
+    yield 'audit with CodeQL' => [['audit.yml' => $on . $job . $analyze], ['CodeQL']];
+    yield 'audit with CodeQL as a list item' => [['audit.yml' => $on . $job . "      - uses: 'github/codeql-action/analyze@v4'\n"], ['CodeQL']];
+    yield 'audit without CodeQL' => [['audit.yml' => $on . $job . "      - uses: github/codeql-action/upload-sarif@v4\n"], []];
+    yield 'audit with CodeQL commented out' => [['audit.yml' => $on . $job . "      # uses: github/codeql-action/analyze@v4\n"], []];
+    yield 'audit not on pull requests' => [['audit.yml' => "on:\n  push:\n" . $job . $analyze], []];
+    yield 'audit on pull requests to another branch' => [['audit.yml' => $on . "    branches:\n      - develop\n" . $job . $analyze], []];
+    yield 'audit job skipped on pull requests' => [['audit.yml' => $on . "jobs:\n  audit:\n    name: Audit\n    if: github.event_name != 'pull_request'\n    steps:\n" . $analyze], []];
+    yield 'test with CodeQL' => [['test.yml' => $on . $job . $analyze], ['CodeQL']];
+    yield 'other workflow with CodeQL' => [['codeql.yml' => $on . $job . $analyze], []];
+    yield 'CodeQL in a job skipped on pull requests next to a reported job' => [
+      ['audit.yml' => $on . $job . "      - uses: semgrep/semgrep@v1\n  codeql:\n    name: CodeQL\n    if: github.event_name != 'pull_request'\n    steps:\n" . $analyze],
+      [],
+    ];
+    yield 'CodeQL in the second reported job' => [['audit.yml' => $on . $job . "      - uses: semgrep/semgrep@v1\n  codeql:\n    name: CodeQL\n    steps:\n" . $analyze], ['CodeQL']];
+    yield 'CodeQL step skipped on pull requests' => [['audit.yml' => $on . $job . "      - if: github.event_name != 'pull_request'\n        uses: github/codeql-action/analyze@v4\n"], []];
+    yield 'CodeQL step skipped on pull requests after its action' => [['audit.yml' => $on . $job . $analyze . "        if: \"github.event_name != 'pull_request'\"\n"], []];
+    yield 'CodeQL step after a step skipped on pull requests' => [['audit.yml' => $on . $job . "      - if: github.event_name != 'pull_request'\n        run: echo\n" . $analyze], ['CodeQL']];
+    yield 'CodeQL step after a step with a nested list' => [['audit.yml' => $on . $job . "      - uses: github/codeql-action/init@v4\n        with:\n          config: |\n            paths:\n              - js\n" . $analyze], ['CodeQL']];
+    yield 'CodeQL in steps at the indentation of the steps key' => [['audit.yml' => $on . "jobs:\n  audit:\n    name: Audit\n    steps:\n    - uses: github/codeql-action/analyze@v4\n"], ['CodeQL']];
+    yield 'CodeQL outside the steps' => [['audit.yml' => $on . $job . "      - run: echo\n    env:\n      uses: github/codeql-action/analyze@v4\n"], []];
+    yield 'CodeQL after the jobs' => [['audit.yml' => $on . $job . "      - run: echo\nenv:\n  uses: github/codeql-action/analyze@v4\n"], []];
+  }
+
+  public function testCodeScanningToolsPrivate(): void {
+    chdir(self::$sut);
+    File::dump(self::$sut . '/.github/workflows/test.yml', "on:\n  pull_request:\njobs:\n  test:\n    name: Test\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
+
+    $this->assertSame(['CodeQL'], github_code_scanning_tools(FALSE, 'main'));
+    $this->assertSame([], github_code_scanning_tools(TRUE, 'main'));
   }
 
   /**
@@ -955,7 +1019,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   /**
-   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>} $ruleset
+   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
    * @param array<int, array<string, mixed>> $list
    * @param array<string, mixed>|null $existing
    * @param array<int, array{string, array|null}> $expected_writes
@@ -1064,6 +1128,52 @@ final class InstallGithubTest extends UnitTestCase {
       'updated default-branch with 2 required checks: Lint; Test, keeping other checks: Deploy preview',
       [['PUT repos/acme/widgets/rulesets/9', array_replace($branch['body'], ['rules' => $with_unbound])]],
     ];
+
+    $scanning = github_branch_ruleset(['Lint', 'Test'], TRUE, ['CodeQL']);
+    $scanning_current = ['id' => 9, 'source' => 'acme/widgets', 'created_at' => 'x'] + $scanning['body'];
+    $scanning_message = 'updated default-branch with 2 required checks: Lint; Test and code scanning results from CodeQL';
+    $codeql = ['tool' => 'CodeQL', 'security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors'];
+    $codeql_lenient = ['tool' => 'CodeQL', 'security_alerts_threshold' => 'critical', 'alerts_threshold' => 'none'];
+    $semgrep = ['tool' => 'Semgrep OSS', 'security_alerts_threshold' => 'high', 'alerts_threshold' => 'warnings'];
+    $scanning_rule = static fn(array $tools): array => ['type' => 'code_scanning', 'parameters' => ['code_scanning_tools' => $tools]];
+    $scanning_rules = static fn(array $tools): array => [...array_slice($scanning['body']['rules'], 0, 4), $scanning_rule($tools)];
+
+    yield 'created with code scanning' => [
+      $scanning,
+      [],
+      NULL,
+      'created default-branch with 2 required checks: Lint; Test and code scanning results from CodeQL',
+      [['POST repos/acme/widgets/rulesets', $scanning['body']]],
+    ];
+    yield 'code scanning unchanged' => [$scanning, $listed, $scanning_current, 'unchanged', []];
+    yield 'code scanning rule added' => [$scanning, $listed, $current, $scanning_message, [['PUT repos/acme/widgets/rulesets/9', $scanning['body']]]];
+    yield 'code scanning thresholds kept' => [$scanning, $listed, ['rules' => $scanning_rules([$codeql_lenient])] + $scanning_current, 'unchanged', []];
+    yield 'code scanning tool added to the tools kept' => [
+      $scanning,
+      $listed,
+      ['rules' => $scanning_rules([$semgrep])] + $scanning_current,
+      $scanning_message,
+      [['PUT repos/acme/widgets/rulesets/9', array_replace($scanning['body'], ['rules' => $scanning_rules([$semgrep, $codeql])])]],
+    ];
+    yield 'code scanning tools of an invalid rule replaced' => [
+      $scanning,
+      $listed,
+      ['rules' => [...array_slice($scanning['body']['rules'], 0, 4), ['type' => 'code_scanning', 'parameters' => ['code_scanning_tools' => 'invalid']]]] + $scanning_current,
+      $scanning_message,
+      [['PUT repos/acme/widgets/rulesets/9', $scanning['body']]],
+    ];
+    yield 'code scanning rule kept without tools' => [$branch, $listed, ['rules' => [...$branch['body']['rules'], $scanning_rule([$codeql])]] + $current, 'unchanged', []];
+    $scanning_stale = $scanning_rules([$codeql]);
+    $scanning_stale[3]['parameters']['required_status_checks'] = [['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID], ...$codecov];
+    $scanning_with_codecov = $scanning_rules([$codeql]);
+    $scanning_with_codecov[3]['parameters']['required_status_checks'] = [...$scanning_with_codecov[3]['parameters']['required_status_checks'], ...$codecov];
+    yield 'code scanning with checks of other integrations kept' => [
+      $scanning,
+      $listed,
+      ['rules' => $scanning_stale] + $scanning_current,
+      'updated default-branch with 2 required checks: Lint; Test, keeping other checks: codecov/project; codecov/patch and code scanning results from CodeQL',
+      [['PUT repos/acme/widgets/rulesets/9', array_replace($scanning['body'], ['rules' => $scanning_with_codecov])]],
+    ];
   }
 
   /**
@@ -1099,27 +1209,33 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertTrue($ruleset['body']['rules'][3]['parameters']['strict_required_status_checks_policy']);
     $this->assertSame(['required_approving_review_count' => 0, 'dismiss_stale_reviews_on_push' => FALSE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => FALSE, 'required_review_thread_resolution' => FALSE], $ruleset['body']['rules'][2]['parameters']);
     $this->assertSame(['pull_request' => ['require_code_owner_review']], $ruleset['managed_parameters']);
+    $this->assertSame(['code_scanning' => ['code_scanning_tools', 'tool']], $ruleset['merged_lists']);
     $this->assertSame([], github_tag_ruleset()['managed_parameters']);
+    $this->assertSame([], github_tag_ruleset()['merged_lists']);
+    $this->assertNotContains('code_scanning', array_column($ruleset['body']['rules'], 'type'));
     $this->assertSame(['~DEFAULT_BRANCH', 'refs/heads/[0-9].x', 'refs/heads/[0-9][0-9].x', 'refs/heads/[0-9][0-9][0-9].x'], $ruleset['body']['conditions']['ref_name']['include']);
     $this->assertSame([5], $ruleset['actor_ids']);
     $this->assertSame([2, 5], github_tag_ruleset()['actor_ids']);
   }
 
+  public function testBranchRulesetCodeScanning(): void {
+    $ruleset = github_branch_ruleset(['Lint'], TRUE, ['CodeQL']);
+
+    $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning'], $ruleset['rule_types']);
+    $this->assertSame(['type' => 'code_scanning', 'parameters' => ['code_scanning_tools' => [['tool' => 'CodeQL', 'security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors']]]], $ruleset['body']['rules'][4]);
+
+    $without_checks = github_branch_ruleset([], TRUE, ['CodeQL']);
+    $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'code_scanning'], $without_checks['rule_types']);
+  }
+
   /**
-   * Responses of a repository that has every setting applied.
+   * State of a repository that has every setting applied.
    *
-   * @return array<string, array{int, mixed}>
-   *   The responses.
+   * @return array<string, mixed>
+   *   The repository, as GitHub returns it.
    */
-  protected static function configuredResponses(): array {
-    $path = 'repos/acme/widgets';
-    $labels = [];
-
-    foreach (github_labels() as $name => [$color, $description]) {
-      $labels[] = ['name' => $name, 'color' => $color, 'description' => $description];
-    }
-
-    $state = [
+  protected static function configuredState(): array {
+    return [
       'private' => FALSE,
       'default_branch' => '1.x',
       'allow_merge_commit' => FALSE,
@@ -1136,9 +1252,24 @@ final class InstallGithubTest extends UnitTestCase {
       'has_discussions' => FALSE,
       'security_and_analysis' => ['secret_scanning' => ['status' => 'enabled'], 'secret_scanning_push_protection' => ['status' => 'enabled']],
     ];
+  }
+
+  /**
+   * Responses of a repository that has every setting applied.
+   *
+   * @return array<string, array{int, mixed}>
+   *   The responses.
+   */
+  protected static function configuredResponses(): array {
+    $path = 'repos/acme/widgets';
+    $labels = [];
+
+    foreach (github_labels() as $name => [$color, $description]) {
+      $labels[] = ['name' => $name, 'color' => $color, 'description' => $description];
+    }
 
     return [
-      'GET ' . $path => [200, $state],
+      'GET ' . $path => [200, self::configuredState()],
       'GET ' . $path . '/branches?per_page=1' => [200, [['name' => '1.x']]],
       'GET user' => [200, ['login' => 'jane', 'id' => 42]],
       'GET ' . $path . '/labels?per_page=100&page=1' => [200, $labels],
@@ -1289,6 +1420,24 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectExceptionMessage("GitHub repository acme/other does not match the 'origin' remote git@github.com:acme/widgets.git.");
 
     github_configure(['repository' => 'acme/other', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest([]));
+  }
+
+  /**
+   * @param array<int, string> $expected_rules
+   */
+  #[DataProvider('dataProviderConfigureCodeScanning')]
+  public function testConfigureCodeScanning(bool $private, string $expected, array $expected_rules): void {
+    chdir(self::$sut);
+    File::dump(self::$sut . '/.github/workflows/audit.yml', "on:\n  pull_request:\njobs:\n  audit:\n    name: Audit code\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
+    $request = $this->fakeRequest(['GET repos/acme/widgets' => [200, ['private' => $private] + self::configuredState()], 'PUT repos/acme/widgets/rulesets/2' => [200, []]] + self::configuredResponses());
+
+    $this->assertSame([$expected], github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE], $request));
+    $this->assertSame($expected_rules, array_column($this->writes()[0][1]['rules'] ?? [], 'type'));
+  }
+
+  public static function dataProviderConfigureCodeScanning(): \Iterator {
+    yield 'public' => [FALSE, 'Default branch ruleset: updated default-branch with 1 required checks: Audit code and code scanning results from CodeQL', ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning']];
+    yield 'private' => [TRUE, 'Default branch ruleset: unchanged', []];
   }
 
   /**
