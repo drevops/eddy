@@ -34,13 +34,14 @@ The following table lists the commands of the suite:
 | A single group               | `composer --working-dir=.eddy/tests test -- --group=p0`           |
 | A single class               | `composer --working-dir=.eddy/tests test -- --filter=InstallTest` |
 | With coverage                | `composer --working-dir=.eddy/tests test-coverage -- --group=p0`  |
+| Build the installer          | `composer --working-dir=.eddy/tests build-installer`              |
 | Coding standards             | `composer --working-dir=.eddy/tests lint`                         |
 | Fix standards                | `composer --working-dir=.eddy/tests lint-fix`                     |
 | Regenerate the demos         | `composer --working-dir=.eddy/tests update-assets`                |
 | Record the Claude Code demos | `composer --working-dir=.eddy/tests record-claude`                |
 | Regenerate the fixtures      | `composer update-snapshots`, from `.eddy/tests`                   |
 
-`lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
+The tests load the installer's dependencies and run its build, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
 
 To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matches classes by name. The suite has 2 `AssembleTest` classes and 2 `ToolingInstallerTest` classes: a unit class in `p0` and a functional class in `p5`. For example, the following command runs the functional `AssembleTest`:
 
@@ -170,10 +171,9 @@ To regenerate the fixtures:
 
 ## Continuous integration
 
-The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 5 jobs:
+The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 4 jobs:
 
-- `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
-- `eddy-test-embed` verifies the Prompty release that the `@embed-start` marker of `install.php` names, by its attestation and its GPG signature. Then it checks the embedded code against that release, and checks that a changed copy fails.
+- `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite, the installer and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
 - `eddy-test-ci-scripts` runs ShellCheck and the bats suite on the scripts in `.eddy/ci/`.
 - `eddy-test-workflows` lints the workflows with yamllint, actionlint and ESLint. It also checks them for security issues with Zizmor.

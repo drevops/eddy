@@ -108,7 +108,7 @@ The command runs the installer of the latest Eddy release, which downloads that 
 
 </details>
 
-To start from a download instead, expand the [latest release](https://github.com/drevops/eddy/releases/latest) into a new directory and run `php .eddy/installer/install.php` from its root.
+To start from a copy of the template instead, such as a repository created with **Use this template**, run `curl -fsSL https://eddy.drevops.com/install > install.php && php install.php` from the root of the copy.
 
 ➡️ [Installation](https://eddy.drevops.com/installation) walks through every step, from the download to the first deployment to Drupal.org.
 

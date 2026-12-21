@@ -41,7 +41,7 @@ With a GitHub token, the installer can create the repository, commit your projec
 
 :::tip Starting from GitHub's Use this template
 
-You can also click **Use this template** on GitHub, clone the new repository and run `php .eddy/installer/install.php` in the root of the clone. The README badges then point at that repository.
+You can also click **Use this template** on GitHub, clone the new repository and run `curl -fsSL https://eddy.drevops.com/install > install.php && php install.php` in the root of the clone. The installer rewrites the clone in place, and the README badges then point at that repository.
 
 :::
 
@@ -92,7 +92,7 @@ The installer asks the following questions:
 | Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
 | Keep AI agent files            | `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. They tell AI coding agents, such as Claude Code, how to build, check and [update](updating/README.mdx) your extension. | Yes                            |
 | Configure the GitHub repository | Asked only when `EDDY_GITHUB_TOKEN` is set. Whether the installer creates or configures your GitHub repository. Its own questions follow it, as [Configure the GitHub repository](#configure-the-github-repository) describes. | No |
-| Remove this script             | Whether the installer deletes itself when it's done. No keeps it as `.eddy/installer/install.php`.                                                                    | Yes                            |
+| Remove this script             | Whether the installer deletes itself when it's done. No keeps it as `install.php` in the project root.                                                                 | Yes                            |
 | Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation before any file of the template changes.                               | Yes                            |
 
 :::tip Skip the prompts
@@ -182,17 +182,19 @@ GitHub Actions signs each attestation and ties the file to the commit and the wo
 
 The attestation check trusts the `drevops/eddy` repository, so anyone who controls the repository or the maintainer's account can rebuild the attestation. The GPG check fetches the key from keys.openpgp.org by its fingerprint, so a change to the repository can't replace the key. Record the fingerprint on your first download and compare it on every later one.
 
-`install.php` embeds the [Prompty](https://github.com/AlexSkrypnyk/prompty) prompt library as minified code that's too long to review in a diff. On every pull request, CI compares that code with the signed Prompty release that its `// @embed-start` marker names. The check fails when 1 byte differs.
+`install.php` bundles the [Prompty](https://github.com/AlexSkrypnyk/prompty) prompt library at the commit that `.eddy/installer/composer.lock` of the release pins. A change to that pin goes through the same repository that the attestation check trusts.
 
 </details>
 
 ### Install from a download
 
-To install a release of your choice, download its source code from its release page, such as the [latest release](https://github.com/drevops/eddy/releases/latest). For the current code, use **Code > Download ZIP** on GitHub. Expand the download into a new directory, and run the installer from its root. It rewrites the files of the download in place:
+To install a release of your choice, download the `install.php` attached to its release page, such as the [latest release](https://github.com/drevops/eddy/releases/latest), into a new, empty directory. Run it there, and it downloads and installs the template of that release:
 
 ```bash
-php .eddy/installer/install.php
+php install.php
 ```
+
+The source code archives of a release and **Code > Download ZIP** hold no installer. To install such a copy of the template, put the release's `install.php` in the root of the copy and run it there. It rewrites the files of the copy in place.
 
 ### Install the development version
 

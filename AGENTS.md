@@ -5,7 +5,7 @@ This file provides guidance to AI agents when working with code in this reposito
 ## Overview
 
 <!-- #;< META -->
-This is a Drupal extension scaffold template for creating contributed modules or themes. `.eddy/installer/install.php` turns the example extension below into yours.
+This is a Drupal extension scaffold template for creating contributed modules or themes. The installer at `https://eddy.drevops.com/install` turns the example extension below into yours.
 
 <!-- #;> META -->
 Your Extension (`your_extension`) is a Drupal module. The project provides a complete development environment with CI configuration, testing setup, and deployment automation for publishing to Drupal.org.
@@ -285,7 +285,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 ## Development Workflow
 
 <!-- #;< META -->
-Run `php .eddy/installer/install.php` once, from the root of a fresh copy of the template, to turn it into your extension. The script deletes itself when it finishes, unless you answer no to "Remove this script". Then:
+Run `curl -fsSL https://eddy.drevops.com/install > install.php && php install.php` once, from the root of a fresh copy of the template, to turn it into your extension. The script deletes itself when it finishes, unless you answer no to "Remove this script". Then:
 
 <!-- #;> META -->
 <!-- #;< DEV_COMMAND_WRAPPER -->
