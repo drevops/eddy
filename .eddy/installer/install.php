@@ -2388,7 +2388,7 @@ function git_root_is_cwd(): bool {
  * and prints the plan lines of 'github_plan()' on stdout, so the questions
  * and the progress go to the progress output.
  *
- * @param list<string> $arguments
+ * @param array<string> $arguments
  *   The arguments after 'github'.
  * @param resource|\Closure|null $progress
  *   Where a dry run draws the questions and the progress. Defaults to STDERR.
@@ -2462,9 +2462,7 @@ function github_command(array $arguments = [], mixed $progress = NULL): int {
     return 0;
   }
 
-  foreach ($lines as $line) {
-    print $line . "\n";
-  }
+  print implode('', array_map(static fn(string $line): string => $line . "\n", $lines));
 
   return github_plan_holds_changes($lines) ? 2 : 0;
 }
@@ -3135,7 +3133,9 @@ function github_plan(array $settings, ?\Closure $request = NULL): array {
  *   with 'GITHUB_DRY_RUN' without sending it.
  */
 function github_read_only(\Closure $request): \Closure {
-  return static fn(string $method, string $path, ?array $body = NULL): array => $method === 'GET' ? $request($method, $path, $body) : ['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''];
+  $unsent = ['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''];
+
+  return static fn(string $method, string $path, ?array $body = NULL): array => $method === 'GET' ? $request($method, $path, $body) : $unsent;
 }
 
 /**
@@ -3309,7 +3309,9 @@ function github_plan_line(string $kind, string $name, string $action, string ...
  *   The line, such as 'SETTING allow_merge_commit SET true -> false'.
  */
 function github_plan_set(string $kind, string $name, string $field, mixed $old, mixed $new): string {
-  return github_plan_line($kind, $name, 'SET', ...[...($field === '' ? [] : [$field]), github_plan_value($old), '->', github_plan_value($new)]);
+  $tokens = [...($field === '' ? [] : [$field]), github_plan_value($old), '->', github_plan_value($new)];
+
+  return github_plan_line($kind, $name, 'SET', ...$tokens);
 }
 
 /**
@@ -3506,7 +3508,7 @@ function github_sections(\Closure $request, string $repository, array $state, ar
   $sections = [];
   // A dry run creates no environment, so the deploy secrets are compared with
   // the environments that the environment settings would create.
-  $planned_environments = $plan === NULL ? [] : [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT];
+  $planned_environments = $plan instanceof \Closure ? [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT] : [];
   $plan ??= github_no_plan(...);
 
   if (isset($selected['general'])) {
@@ -3923,7 +3925,6 @@ function github_apply_secret_scanning(\Closure $request, string $repository, arr
  *   Sends a request, as 'github_request()' does.
  * @param string $repository
  *   The repository, as 'owner/name'.
- *
  * @param \Closure|null $plan
  *   Receives a plan line for the difference. Defaults to none.
  *
@@ -3989,7 +3990,6 @@ function github_apply_vulnerability_reporting(\Closure $request, string $reposit
  *   Sends a request, as 'github_request()' does.
  * @param string $repository
  *   The repository, as 'owner/name'.
- *
  * @param \Closure|null $plan
  *   Receives a plan line for the difference. Defaults to none.
  *
@@ -4021,7 +4021,6 @@ function github_apply_workflow_token(\Closure $request, string $repository, ?\Cl
  *   Sends a request, as 'github_request()' does.
  * @param string $repository
  *   The repository, as 'owner/name'.
- *
  * @param \Closure|null $plan
  *   Receives a plan line for the difference. Defaults to none.
  *
@@ -4150,7 +4149,9 @@ function github_apply_environment(\Closure $request, string $repository, string 
   }
 
   if ($update !== NULL) {
-    $current = ['deployment_branch_policy' => $environment['deployment_branch_policy'] ?? NULL, ...github_environment_rules($environment), 'can_admins_bypass' => $environment['can_admins_bypass'] ?? NULL];
+    $current = github_environment_rules($environment);
+    $current['deployment_branch_policy'] = $environment['deployment_branch_policy'] ?? NULL;
+    $current['can_admins_bypass'] = $environment['can_admins_bypass'] ?? NULL;
 
     foreach ($update as $key => $value) {
       if (github_normalize($current[$key] ?? NULL) !== github_normalize($value)) {
@@ -4719,7 +4720,8 @@ function github_ruleset_changes(array $current, array $body): array {
   $changes = [];
 
   if (array_key_exists('enforcement', $current) && $current['enforcement'] !== ($body['enforcement'] ?? NULL)) {
-    $changes[] = ['SET', 'enforcement', github_plan_value($current['enforcement']), '->', github_plan_value($body['enforcement'] ?? NULL)];
+    $enforcement = github_plan_value($current['enforcement']);
+    $changes[] = ['SET', 'enforcement', $enforcement, '->', github_plan_value($body['enforcement'] ?? NULL)];
   }
 
   foreach (['include', 'exclude'] as $list) {
@@ -4746,7 +4748,8 @@ function github_ruleset_changes(array $current, array $body): array {
     // A new rule names its scalar parameters on its own line.
     if ($added) {
       $scalars = array_filter($new_parameters, static fn(mixed $value): bool => !is_array($value));
-      $changes[] = ['ADD', 'rule', github_plan_value((string) $type), ...array_map(static fn(string $key, mixed $value): string => $key . '=' . github_plan_value($value), array_keys($scalars), $scalars)];
+      $assignments = array_map(static fn(string $key, mixed $value): string => $key . '=' . github_plan_value($value), array_keys($scalars), $scalars);
+      $changes[] = ['ADD', 'rule', github_plan_value((string) $type), ...$assignments];
     }
 
     foreach (array_keys($new_parameters + $old_parameters) as $parameter) {
@@ -4779,7 +4782,10 @@ function github_ruleset_changes(array $current, array $body): array {
     return array_combine(array_map(github_plan_actor(...), $items), $items);
   };
 
-  return [...$changes, ...github_plan_list_changes('bypass_actor', $actors($current['bypass_actors'] ?? []), $actors($body['bypass_actors'] ?? []))];
+  $old_actors = $actors($current['bypass_actors'] ?? []);
+  $new_actors = $actors($body['bypass_actors'] ?? []);
+
+  return [...$changes, ...github_plan_list_changes('bypass_actor', $old_actors, $new_actors)];
 }
 
 /**
@@ -4807,9 +4813,13 @@ function github_plan_list_changes(string $item, array $old, array $new): array {
     }
 
     foreach (array_keys($value + $old[$id]) as $field) {
-      if (github_normalize($old[$id][$field] ?? NULL) !== github_normalize($value[$field] ?? NULL)) {
-        $changes[] = ['SET', $item, github_plan_value((string) $id), (string) $field, github_plan_value($old[$id][$field] ?? NULL), '->', github_plan_value($value[$field] ?? NULL)];
+      if (github_normalize($old[$id][$field] ?? NULL) === github_normalize($value[$field] ?? NULL)) {
+        continue;
       }
+
+      $old_value = github_plan_value($old[$id][$field] ?? NULL);
+      $new_value = github_plan_value($value[$field] ?? NULL);
+      $changes[] = ['SET', $item, github_plan_value((string) $id), (string) $field, $old_value, '->', $new_value];
     }
   }
 

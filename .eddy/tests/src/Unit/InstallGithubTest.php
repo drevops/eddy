@@ -1844,7 +1844,7 @@ final class InstallGithubTest extends UnitTestCase {
     self::loadInstaller();
 
     $check = static fn(string $context, ?int $integration = GITHUB_ACTIONS_APP_ID): array => array_filter(['context' => $context, 'integration_id' => $integration], static fn(mixed $value): bool => $value !== NULL);
-    $ruleset = static fn(array $checks, array $tools = [], array $overrides = []): array => array_replace(github_branch_ruleset($checks, TRUE, $tools)['body'], $overrides);
+    $scanning = github_branch_ruleset(['Lint', 'Test'], TRUE, ['CodeQL'])['body'];
     $with_checks = static function (array $body, array $checks): array {
       foreach ($body['rules'] as $index => $rule) {
         if ($rule['type'] === 'required_status_checks') {
@@ -1854,14 +1854,14 @@ final class InstallGithubTest extends UnitTestCase {
 
       return $body;
     };
-    $base = $ruleset(['Lint', 'Test']);
+    $base = github_branch_ruleset(['Lint', 'Test'])['body'];
 
     yield 'same' => [$base, $base, []];
     yield 'checks in another order' => [$with_checks($base, [$check('Test'), $check('Lint')]), $base, []];
     yield 'enforcement' => [['enforcement' => 'evaluate'] + $base, $base, [['SET', 'enforcement', 'evaluate', '->', 'active']]];
     yield 'enforcement of a new ruleset' => [[], ['enforcement' => 'active', 'rules' => []], []];
     yield 'refs' => [
-      $ruleset(['Lint', 'Test'], [], ['conditions' => ['ref_name' => ['include' => ['~DEFAULT_BRANCH', 'refs/heads/1.x'], 'exclude' => []]]]),
+      array_replace($base, ['conditions' => ['ref_name' => ['include' => ['~DEFAULT_BRANCH', 'refs/heads/1.x'], 'exclude' => []]]]),
       $base,
       [
         ['ADD', 'ref_name.include', 'refs/heads/[0-9].x'],
@@ -1894,20 +1894,20 @@ final class InstallGithubTest extends UnitTestCase {
       $base,
       [['ADD', 'rule', 'pull_request', 'required_approving_review_count=0', 'dismiss_stale_reviews_on_push=false', 'require_code_owner_review=true', 'require_last_push_approval=false', 'required_review_thread_resolution=false']],
     ];
-    yield 'rule removed' => [$ruleset(['Lint', 'Test'], ['CodeQL']), $base, [['REMOVE', 'rule', 'code_scanning']]];
+    yield 'rule removed' => [$scanning, $base, [['REMOVE', 'rule', 'code_scanning']]];
     yield 'code scanning rule added' => [
       $base,
-      $ruleset(['Lint', 'Test'], ['CodeQL']),
+      $scanning,
       [['ADD', 'rule', 'code_scanning'], ['ADD', 'code_scanning_tool', 'CodeQL']],
     ];
     yield 'code scanning threshold' => [
-      (static function () use ($ruleset): array {
-        $body = $ruleset(['Lint', 'Test'], ['CodeQL']);
+      (static function () use ($scanning): array {
+        $body = $scanning;
         $body['rules'][4]['parameters']['code_scanning_tools'][0]['alerts_threshold'] = 'none';
 
         return $body;
       })(),
-      $ruleset(['Lint', 'Test'], ['CodeQL']),
+      $scanning,
       [['SET', 'code_scanning_tool', 'CodeQL', 'alerts_threshold', 'none', '->', 'errors']],
     ];
     yield 'bypass actors' => [
@@ -1931,12 +1931,12 @@ final class InstallGithubTest extends UnitTestCase {
 
   /**
    * @param array<string, array{int, mixed}> $responses
-   * @param array<string, mixed> $settings
+   * @param list<string> $selected
    * @param list<string> $expected
    * @param array<string, string> $files
    */
   #[DataProvider('dataProviderPlan')]
-  public function testPlan(array $responses, array $settings, array $expected, array $files = []): void {
+  public function testPlan(array $responses, array $selected, bool $prune, array $expected, array $files = []): void {
     chdir(self::$sut);
 
     foreach ($files as $file => $content) {
@@ -1945,7 +1945,7 @@ final class InstallGithubTest extends UnitTestCase {
 
     $request = $this->fakeRequest($responses + self::plannedResponses());
 
-    $lines = github_plan($settings + ['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => array_keys(github_settings_options()), 'labels_prune' => FALSE], $request);
+    $lines = github_plan(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => $selected, 'labels_prune' => $prune], $request);
 
     $this->assertSame($expected, $lines);
     $this->assertSame([], array_filter(array_column($this->requests, 0), static fn(string $key): bool => !str_starts_with($key, 'GET ')), 'A dry run sends no write.');
@@ -1963,11 +1963,12 @@ final class InstallGithubTest extends UnitTestCase {
       $labels[$name] = ['name' => $name, 'color' => $color, 'description' => $description];
     }
 
-    yield 'repository matches' => [[], [], []];
+    yield 'repository matches' => [[], array_keys(github_settings_options()), FALSE, []];
 
     yield 'general settings' => [
       ['GET ' . $path => [200, ['allow_merge_commit' => TRUE, 'squash_merge_commit_title' => 'COMMIT_OR_PR_TITLE'] + self::configuredState()]],
-      ['settings' => ['general']],
+      ['general'],
+      FALSE,
       ['SETTING allow_merge_commit SET true -> false', 'SETTING squash_merge_commit_title SET COMMIT_OR_PR_TITLE -> PR_TITLE'],
     ];
 
@@ -1978,12 +1979,14 @@ final class InstallGithubTest extends UnitTestCase {
 
     yield 'labels' => [
       ['GET ' . $path . '/labels?per_page=100&page=1' => [200, array_values($changed)]],
-      ['settings' => ['labels']],
+      ['labels'],
+      FALSE,
       ['LABEL "Needs review" SET color FFFFFF -> 5319E7', 'LABEL URGENT ADD color=D93F0B description="Pull request needs to be urgently reviewed"', 'LABEL bug KEEP'],
     ];
     yield 'labels pruned' => [
       ['GET ' . $path . '/labels?per_page=100&page=1' => [200, [...array_values($labels), ['name' => 'bug', 'color' => 'd73a4a', 'description' => '']]]],
-      ['settings' => ['labels'], 'labels_prune' => TRUE],
+      ['labels'],
+      TRUE,
       ['LABEL bug REMOVE'],
     ];
 
@@ -1994,7 +1997,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/private-vulnerability-reporting' => [200, ['enabled' => FALSE]],
         'GET ' . $path . '/actions/permissions/workflow' => [200, ['default_workflow_permissions' => 'write']],
       ],
-      ['settings' => ['security']],
+      ['security'],
+      FALSE,
       [
         'SETTING secret_scanning SET disabled -> enabled',
         'SETTING secret_scanning_push_protection SET null -> enabled',
@@ -2005,23 +2009,27 @@ final class InstallGithubTest extends UnitTestCase {
     ];
     yield 'security settings of a private repository' => [
       ['GET ' . $path => [200, ['private' => TRUE] + self::configuredState()]],
-      ['settings' => ['security']],
+      ['security'],
+      FALSE,
       ['SKIPPED secret_scanning (needs a public repository)', 'SKIPPED private_vulnerability_reporting (needs a public repository)'],
     ];
 
     yield 'immutable releases' => [
       ['GET ' . $path . '/immutable-releases' => [200, ['enabled' => FALSE, 'enforced_by_owner' => FALSE]]],
-      ['settings' => ['immutable_releases']],
+      ['immutable_releases'],
+      FALSE,
       ['SETTING immutable_releases SET false -> true'],
     ];
     yield 'unreadable setting' => [
       ['GET ' . $path . '/immutable-releases' => [403, ['message' => 'Resource not accessible by personal access token']]],
-      ['settings' => ['immutable_releases', 'general']],
+      ['immutable_releases', 'general'],
+      FALSE,
       ['UNREADABLE immutable_releases (token lacks Administration: read)'],
     ];
     yield 'rate limited' => [
       ['GET ' . $path . '/actions/permissions/workflow' => [403, ['message' => 'API rate limit exceeded']]],
-      ['settings' => ['security']],
+      ['security'],
+      FALSE,
       ['UNREADABLE workflow_token (rate limited (HTTP 403 API rate limit exceeded), so run the setup again later)'],
     ];
 
@@ -2038,7 +2046,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => 0, 'environments' => []]],
         'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_SSH_KEY', 'DEPLOY_PROCEED'])]],
       ],
-      ['settings' => ['release_environment']],
+      ['release_environment'],
+      FALSE,
       [
         'ENVIRONMENT release ADD',
         'ENVIRONMENT release SET deployment_branch_policy null -> ' . $custom,
@@ -2068,7 +2077,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/environments/github-pages/secrets?per_page=100&page=1' => [200, ['secrets' => []]],
         'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => [200, ['secrets' => $names(['DEPLOY_USER_NAME', 'NPM_TOKEN'])]],
       ],
-      ['settings' => ['release_environment']],
+      ['release_environment'],
+      FALSE,
       [
         'ENVIRONMENT release REMOVE deployment_branch_policy 2.x',
         'ENVIRONMENT release REMOVE deployment_tag_policy v*',
@@ -2084,7 +2094,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [404, ['message' => 'Not Found']],
         'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
       ],
-      ['settings' => ['release_environment']],
+      ['release_environment'],
+      FALSE,
       ['UNREADABLE deploy_secrets (HTTP 404 Not Found)', 'UNREADABLE organization_secrets (token lacks Secrets: read)'],
     ];
 
@@ -2109,7 +2120,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/branches/1.x/protection' => [404, ['message' => 'Not Found']],
         'GET ' . $path . '/branches/2.x/protection' => [200, ['url' => 'https://api.github.com/repos/acme/widgets/branches/2.x/protection']],
       ],
-      ['settings' => ['tag_ruleset', 'branch_ruleset']],
+      ['tag_ruleset', 'branch_ruleset'],
+      FALSE,
       [
         'RULESET default-branch KEEP required_status_check codecov/patch',
         'RULESET default-branch ADD rule pull_request required_approving_review_count=0 dismiss_stale_reviews_on_push=false require_code_owner_review=true require_last_push_approval=false required_review_thread_resolution=false',
@@ -2135,7 +2147,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/branches?protected=true&per_page=100&page=1' => [200, $names(['1.x'])],
         'GET ' . $path . '/branches/1.x/protection' => [404, ['message' => 'Branch not protected']],
       ],
-      ['settings' => ['branch_ruleset']],
+      ['branch_ruleset'],
+      FALSE,
       [
         'RULESET default-branch KEEP pull_request.required_approving_review_count 1',
         'RULESET default-branch KEEP rule required_linear_history',
@@ -2148,7 +2161,8 @@ final class InstallGithubTest extends UnitTestCase {
 
     yield 'default branch ruleset in another order' => [
       ['GET ' . $path . '/rulesets/2' => [200, $reordered]],
-      ['settings' => ['branch_ruleset']],
+      ['branch_ruleset'],
+      FALSE,
       ['RULESET default-branch SET order'],
     ];
     yield 'missing tag ruleset' => [
@@ -2156,7 +2170,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, []],
         'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, []],
       ],
-      ['settings' => ['tag_ruleset']],
+      ['tag_ruleset'],
+      FALSE,
       [
         'RULESET tags ADD target=tag enforcement=active',
         'RULESET tags ADD ref_name.include ~ALL',
@@ -2172,7 +2187,8 @@ final class InstallGithubTest extends UnitTestCase {
         'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
         'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
       ],
-      ['settings' => ['tag_ruleset']],
+      ['tag_ruleset'],
+      FALSE,
       ['UNREADABLE tag_ruleset (token lacks Administration: read)', 'UNREADABLE rulesets (token lacks Administration: read)'],
     ];
   }

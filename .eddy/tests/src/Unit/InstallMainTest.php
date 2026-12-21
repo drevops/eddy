@@ -159,7 +159,7 @@ final class InstallMainTest extends UnitTestCase {
     $this->assertStringContainsString('Eddy - GitHub repository dry run', $progress);
     $this->assertStringContainsString($expected_progress, $progress);
     $this->assertStringNotContainsString('Create the repository', $progress, 'A dry run creates nothing, so it asks nothing about creating.');
-    $this->assertSame([], array_filter(array_column($this->githubApiRequests(), 'key'), static fn(string $key): bool => !str_starts_with($key, 'GET ')), 'A dry run sends no write.');
+    $this->assertSame([], array_filter(array_column($this->githubApiRequests(), 'key'), static fn(mixed $key): bool => !is_string($key) || !str_starts_with($key, 'GET ')), 'A dry run sends no write.');
   }
 
   public static function dataProviderGithubCommandDryRun(): \Iterator {
