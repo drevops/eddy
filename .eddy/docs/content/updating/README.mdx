@@ -38,7 +38,7 @@ The skill updates your project in these steps:
 2. It answers the installer's questions from your project's files, such as the Drupal majors from `.github/workflows/test.yml`, and renders the release in a scratch directory.
 3. It copies the render over your project on a new branch.
 4. It goes through every changed file and keeps your line or takes the release's, from the diff, the release's copy and the file's git history. It always takes `scripts/eddy-tooling` from the release, so a change of yours there belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
-5. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It tells you what to change in your GitHub repository settings.
+5. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It runs the [dry run of the installer's `github` command](../installation.mdx#preview-the-changes) and tells you what to change in your GitHub repository settings.
 6. It builds, lints and tests the result, and commits it as `Updated scaffold to <version>.`
 7. It opens a pull request with `/open-pr` when your Claude Code has that command. Otherwise, it asks you to push the branch and open one.
 
@@ -82,6 +82,7 @@ To update without Claude Code:
     Fix what the lint and the tests report in your code, such as syntax newer than the PHP version that PHPCS checks. Bring back a change you noted in step 5 only when no code change can replace it: [eject the tooling's copy](../development/tooling.mdx#override-a-tools-configuration), reapply that change and repeat steps 9-11.
 12. Commit with the message `Updated scaffold to <version>.`, which names the release for the next update, and push to your GitHub repository. Confirm that every CI job passes.
 13. Merge the new branch into your main branch. Confirm that the deployment job works.
+14. Run the [dry run of the installer's `github` command](../installation.mdx#preview-the-changes). When it exits with code 2, act on its plan and [run the command](../installation.mdx#configure-an-existing-project) without `--dry-run` to apply the settings.
 
 To add or drop a Drupal major by hand:
 

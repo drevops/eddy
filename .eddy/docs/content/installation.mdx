@@ -325,6 +325,50 @@ curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-insta
 
 The command asks the [GitHub questions](#the-github-questions) and leaves your project files untouched. Run it again after you add a Drupal major or a workflow job, so the default branch ruleset requires the new checks.
 
+### Preview the changes
+
+A dry run lists what the `github` command would change and changes nothing on GitHub. It reads the settings you select and skips the **Create the repository** question. A token with read access for each permission in [Before you begin](#before-you-begin) is enough.
+
+To save the plan of the dry run to `github-plan.txt`, run the following commands in the project's root directory:
+
+```bash
+curl -fsSL https://eddy.drevops.com/install > eddy-install.php
+php eddy-install.php github --dry-run > github-plan.txt
+rm eddy-install.php
+```
+
+The questions and the progress go to stderr, and the plan goes to stdout. Each line of the plan names 1 item:
+
+```text
+SETTING allow_merge_commit SET true -> false
+RULESET default-branch KEEP required_status_check codecov/patch
+RULESET default-branch SET required_status_checks.strict_required_status_checks_policy false -> true
+ENVIRONMENT canary ADD deployment_branch_policy [0-9].x
+SECRET DEPLOY_SSH_KEY MOVE repository -> release,canary
+UNMANAGED ruleset 2.x target=branch source=Repository
+UNREADABLE branch_protection 2.x (HTTP 404 Not Found)
+```
+
+A line starts with what it's about, then the name of the item, then the action. A name or a value that holds a space is written as JSON, in double quotes. The following table lists the lines:
+
+| Line | What it means |
+|---|---|
+| `SETTING <key> SET <old> -> <new>` | The command changes a general or security setting, such as `allow_merge_commit` or `vulnerability_alerts` |
+| `LABEL <name> ADD`, `SET` or `REMOVE` | The command creates, updates or deletes the label |
+| `ENVIRONMENT <name> ADD`, `SET` or `REMOVE` | The command creates the environment, changes its protection or edits its deployment branch rules |
+| `RULESET <name> ADD`, `SET` or `REMOVE` | The command creates the ruleset or changes its refs, rules, required checks, code scanning tools or bypass actors |
+| `SECRET <name> MOVE` or `ADD` | You move the deploy secret or add it to the environments it names. The command reads only secret names, so it can't do this for you |
+| `<kind> <name> KEEP ...` | The command keeps the item as it is, such as the `codecov/patch` check, a label outside the list or a stricter pull request setting |
+| `UNMANAGED <kind> <name> ...` | The command leaves the item alone, though it covers the same branches or secrets. The item is a ruleset of another name, classic branch protection, another environment with a deploy secret or an organization deploy secret |
+| `UNREADABLE <setting> (<reason>)` | The token can't read the setting. GitHub answers 404 to a token without administrator access that reads branch protection or secrets, so the dry run reports the 404 |
+| `SKIPPED <setting> (<reason>)` | The command skips the setting, such as secret scanning on a private repository |
+
+The dry run exits with code 0 when the plan holds only `KEEP`, `UNMANAGED` and `SKIPPED` lines. It exits with code 2 when the plan holds any other line, and with code 1 when it fails, such as for a repository that doesn't exist.
+
+The dry run sends no write, so it can't detect a plan that lacks environments. On a private repository without such a plan, the command without `--dry-run` skips the environments that the dry run lists as `ENVIRONMENT release ADD` and `ENVIRONMENT canary ADD`.
+
+An installer from an earlier release ignores `--dry-run` and applies the settings. Before you run the command, confirm that `php eddy-install.php --help` lists `--dry-run`.
+
 To configure a repository on GitHub Enterprise Server, set `INSTALL_GITHUB_API_URL` to its API URL, such as `https://github.example.com/api/v3`. Set `INSTALL_GITHUB_URL` to its address.
 
 ## Fill in the README
