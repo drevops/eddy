@@ -86,18 +86,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # This workflow comes from the default branch, but the tooling comes from
-      # the tested commit. An 'eddy-deploy' that ignores DEPLOY_REF would push
-      # every branch and tag to DEPLOY_BRANCH, so the job stops before it.
-      - name: Check the tooling
-        if: ${{ env.DEPLOY_REMOTE != '' }}
-        run: |
-          if ! grep -q DEPLOY_REF vendor/drevops/eddy-tooling/src/eddy-deploy; then
-            echo "::error::The eddy-deploy of this commit's tooling ignores DEPLOY_REF. Update the scaffold of its branch, so its next push deploys. For a tag, tag a commit that holds the update, or push the tag yourself."
-            echo "See https://eddy.drevops.com/deployment#tags-that-dont-deploy"
-            exit 1
-          fi
-
       - name: Install SSH key
         if: ${{ env.DEPLOY_REMOTE != '' }}
         uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3 # v2.8.1

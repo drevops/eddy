@@ -47,8 +47,6 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
   protected const string STEP = 'Deploy to Remote';
 
-  protected const string CHECK_STEP = 'Check the tooling';
-
   protected const string DEFAULT_BRANCH = 'main';
 
   protected const string FEATURE_BRANCH = 'feature/x';
@@ -545,45 +543,6 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     yield 'default branch' => ['DEPLOY_DEFAULT_BRANCH', '${{ github.event.repository.default_branch }}', 'which a deployed tag can be on'];
     yield 'destination of the default branch' => ['DEPLOY_BRANCH', '${{ vars.DEPLOY_BRANCH }}', 'the repository variable that renames it'];
     yield 'token' => ['GITHUB_TOKEN', '${{ secrets.GITHUB_TOKEN }}', 'since its fetch needs credentials on a private repository'];
-  }
-
-  #[DataProvider('dataProviderToolingCheck')]
-  public function testToolingCheck(?string $eddy_deploy, bool $expected_pass): void {
-    $project = self::$tmp . '/project';
-    File::mkdir($project);
-
-    if ($eddy_deploy !== NULL) {
-      File::dump($project . '/vendor/drevops/eddy-tooling/src/eddy-deploy', $eddy_deploy);
-    }
-
-    $script = self::$tmp . '/check.sh';
-    File::dump($script, self::stepScript(self::CHECK_STEP));
-
-    $process = new Process(['bash', '-e', $script], $project);
-    $process->run();
-
-    if ($expected_pass) {
-      $this->assertTrue($process->isSuccessful(), sprintf("The \"%s\" step must pass with tooling that reads DEPLOY_REF:\n%s", self::CHECK_STEP, $process->getOutput()));
-      $this->assertSame('', $process->getOutput());
-
-      return;
-    }
-
-    $this->assertFalse($process->isSuccessful(), sprintf('The "%s" step must stop a deployment whose eddy-deploy ignores DEPLOY_REF.', self::CHECK_STEP));
-    $this->assertSame("::error::The eddy-deploy of this commit's tooling ignores DEPLOY_REF. Update the scaffold of its branch, so its next push deploys. For a tag, tag a commit that holds the update, or push the tag yourself.\nSee https://eddy.drevops.com/deployment#tags-that-dont-deploy\n", $process->getOutput());
-  }
-
-  public static function dataProviderToolingCheck(): \Iterator {
-    yield 'tooling of the working tree' => [File::read(self::toolingDir() . '/src/eddy-deploy'), TRUE];
-    yield 'tooling that ignores DEPLOY_REF' => ["<?php\n\$deploy_branch = getenv_default('DEPLOY_BRANCH', '');\n", FALSE];
-    yield 'no tooling' => [NULL, FALSE];
-  }
-
-  public function testToolingCheckComesBeforeKey(): void {
-    $names = array_map(static fn(mixed $step): mixed => self::deployChild($step, 'name'), self::deploySteps());
-
-    $this->assertLessThan(array_search('Install SSH key', $names, TRUE), array_search(self::CHECK_STEP, $names, TRUE), sprintf('The "%s" step must run before the SSH key reaches the runner.', self::CHECK_STEP));
-    $this->assertGreaterThan(array_search('Install the tooling', $names, TRUE), array_search(self::CHECK_STEP, $names, TRUE), sprintf('The "%s" step must run after the tooling is installed.', self::CHECK_STEP));
   }
 
   /**
