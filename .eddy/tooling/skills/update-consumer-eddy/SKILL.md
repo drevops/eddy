@@ -165,10 +165,10 @@ ahoy test                      # or make test
 A release can rename or drop a CI job, deploy through environments the repository lacks, or read a value from a variable in place of a secret. Those settings live on GitHub. The dry run of the installer's [`github` command](https://eddy.drevops.com/installation#preview-the-changes) compares them with the updated project: it reads the repository, changes nothing and prints 1 line per difference. `<owner>/<name>` is the `INSTALL_GITHUB_REPOSITORY` of step 3.
 
 1. Confirm that the `--help` of step 2 lists `--dry-run`. An installer without the option ignores it and applies every setting, so never run the following command with that installer. Go to the last paragraph of this step instead.
-2. Run the dry run with the copy of step 2, from the project root. It reads the project's updated workflow files, so run it after step 5. It changes nothing, so it needs no confirmation from the user. `<token>` is the value of `EDDY_GITHUB_TOKEN` when the user has set it, or the output of `gh auth token`.
+2. Run the dry run with the copy of step 2, from the project root. It reads the project's updated workflow files, so run it after step 5. It changes nothing, so it needs no confirmation from the user. The command takes `EDDY_GITHUB_TOKEN` when the user has set it, and the token of `gh` otherwise. It passes the token through the environment, so never print the token or write it into a command.
 
    ```bash
-   EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_LABELS_PRUNE=false php .artifacts/tmp/eddy-update/install.php github --dry-run > .artifacts/eddy-github-plan.txt
+   EDDY_GITHUB_TOKEN="${EDDY_GITHUB_TOKEN:-$(gh auth token)}" INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_LABELS_PRUNE=false php .artifacts/tmp/eddy-update/install.php github --dry-run > .artifacts/eddy-github-plan.txt
    ```
 
    Exit code 0 means the repository matches the project: tell the user, and go to step 10. Exit code 1 means the dry run failed: pass on its error, and go to the last paragraph of this step. Exit code 2 means `.artifacts/eddy-github-plan.txt` holds a difference.
@@ -180,7 +180,7 @@ A release can rename or drop a CI job, deploy through environments the repositor
    - `ENVIRONMENT` lines: `deploy.yml` deploys through `release` and `canary` from the merge on, so the environments are needed before it. The command changes the repository, so ask the user first. With their agreement, run the copy of step 2 from the project root:
 
      ```bash
-     EDDY_GITHUB_TOKEN=<token> INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_SETTINGS=release_environment php .artifacts/tmp/eddy-update/install.php github
+     EDDY_GITHUB_TOKEN="${EDDY_GITHUB_TOKEN:-$(gh auth token)}" INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_SETTINGS=release_environment php .artifacts/tmp/eddy-update/install.php github
      ```
 
      Without their agreement, tell them the environments to create.
