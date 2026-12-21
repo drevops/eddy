@@ -18,4 +18,4 @@
 -          WEBDRIVER_BACKEND: selenium
  
        - name: Upload browser output as an artifact
-         uses: actions/upload-artifact@__HASH__ # __VERSION__
+         if: ${{ always() && env.CI_IS_PHPUNIT_RUNNER == 'true' }}

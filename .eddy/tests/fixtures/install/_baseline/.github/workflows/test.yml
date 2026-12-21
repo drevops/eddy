@@ -200,10 +200,6 @@ jobs:
           persist-credentials: false
 
       - name: Upgrade sqlite3
-        env:
-          SQLITE_RELEASE_YEAR: 2024
-          SQLITE_VERSION: 3450300
-          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
         run: |
           wget "https://www.sqlite.org/${SQLITE_RELEASE_YEAR}/sqlite-autoconf-${SQLITE_VERSION}.tar.gz" -O /tmp/sqlite.tar.gz
           echo "${SQLITE_SHA256}  /tmp/sqlite.tar.gz" | sha256sum -c -
@@ -212,6 +208,10 @@ jobs:
           ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
           make && sudo make install
           sudo ldconfig
+        env:
+          SQLITE_RELEASE_YEAR: 2024
+          SQLITE_VERSION: 3450300
+          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
 
       - name: Setup PHP
         uses: shivammathur/setup-php@__HASH__ # __VERSION__
@@ -286,16 +286,16 @@ jobs:
           WEBDRIVER_BACKEND: selenium
 
       - name: Upload browser output as an artifact
-        uses: actions/upload-artifact@__HASH__ # __VERSION__
         if: ${{ always() && env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+        uses: actions/upload-artifact@__HASH__ # __VERSION__
         with:
           name: Artifacts (${{ matrix.name }})
           path: .logs/browser_output
           include-hidden-files: true
 
       - name: Upload coverage report as an artifact
-        uses: actions/upload-artifact@__HASH__ # __VERSION__
         if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+        uses: actions/upload-artifact@__HASH__ # __VERSION__
         with:
           name: ${{ github.job }}-code-coverage-report-${{ matrix.name }}
           path: ./.logs/coverage
@@ -303,8 +303,8 @@ jobs:
           if-no-files-found: error
 
       - name: Upload coverage report to Codecov
-        uses: codecov/codecov-action@__HASH__ # __VERSION__
         if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' }}
+        uses: codecov/codecov-action@__HASH__ # __VERSION__
         with:
           directory: ./.logs/coverage
           fail_ci_if_error: true
