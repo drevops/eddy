@@ -579,7 +579,7 @@ final class DocumentationTest extends UnitTestCase {
    *   The variable names, such as 'INSTALL_NAME'.
    */
   protected static function installPromptVariables(): array {
-    $install = File::read(self::installerPath());
+    $install = self::installerSource();
 
     preg_match("/env_prefix: '(\w+)'/", $install, $matches);
     $prefix = $matches[1] ?? '';
@@ -603,7 +603,7 @@ final class DocumentationTest extends UnitTestCase {
    *   'install.php' reads with 'getenv()'.
    */
   protected static function installVariables(): array {
-    $install = File::read(self::installerPath());
+    $install = self::installerSource();
 
     preg_match_all("/getenv\('(INSTALL_\w+)'\)/", $install, $matches);
 

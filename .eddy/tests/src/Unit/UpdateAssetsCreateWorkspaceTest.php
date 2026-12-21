@@ -25,6 +25,7 @@ final class UpdateAssetsCreateWorkspaceTest extends UnitTestCase {
   }
 
   public function testCreateWorkspace(): void {
+    File::dump(self::$sut . '/.eddy/installer/build/install.php', '<?php // Built installer.');
     $this->mockArchive('', TRUE);
     $workspace_dir = '';
 
@@ -33,7 +34,7 @@ final class UpdateAssetsCreateWorkspaceTest extends UnitTestCase {
     });
 
     $this->assertStringStartsWith(self::$tmp . '/eddy-assets-', $workspace_dir);
-    $this->assertFileExists($workspace_dir . '/.eddy/installer/install.php');
+    $this->assertSame('<?php // Built installer.', File::read($workspace_dir . '/install.php'), 'The workspace runs the installer that the project built.');
     $this->assertStringContainsString('Exporting current branch to workspace...', $output);
   }
 
@@ -52,6 +53,15 @@ final class UpdateAssetsCreateWorkspaceTest extends UnitTestCase {
     yield 'no output' => [NULL, 'Failed to export git archive: unknown error'];
   }
 
+  public function testCreateWorkspaceWithoutBuiltInstaller(): void {
+    $this->mockArchive('', TRUE);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('%s/.eddy/installer/build/install.php is missing. Build it with "composer --working-dir=.eddy/tests build-installer".', self::$sut));
+
+    $this->capture(fn(): string => create_workspace(self::$sut));
+  }
+
   protected function mockArchive(?string $output, bool $exports): void {
     $pattern = sprintf("/^cd %s && git archive HEAD \\| tar -x -C '([^']+)' 2>&1$/", preg_quote(escapeshellarg(self::$sut), '/'));
 
@@ -60,7 +70,7 @@ final class UpdateAssetsCreateWorkspaceTest extends UnitTestCase {
       $this->assertMatchesRegularExpression($pattern, $command);
 
       if ($exports && preg_match($pattern, $command, $matches) === 1) {
-        File::dump($matches[1] . '/.eddy/installer/install.php', '<?php');
+        File::dump($matches[1] . '/your_extension.info.yml', 'name: Your Extension');
       }
 
       return $output;

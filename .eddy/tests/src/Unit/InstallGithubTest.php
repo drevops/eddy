@@ -1701,13 +1701,10 @@ final class InstallGithubTest extends UnitTestCase {
 
   public function testInstallerPath(): void {
     chdir(dirname(self::installerPath()));
-    $this->assertSame(['install.php'], github_installer_path());
+    $this->assertSame(['installer.php'], github_installer_path());
 
     chdir(self::$sut);
     $this->assertSame([], github_installer_path());
-
-    self::envSet('INSTALL_BOOTSTRAP', 'install.php');
-    $this->assertSame(['install.php'], github_installer_path(), 'The downloaded installer that ran this one is left out too.');
   }
 
   public function testConfigureMissingWithoutVisibility(): void {

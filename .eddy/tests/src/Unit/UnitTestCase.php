@@ -126,8 +126,39 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
     return dirname(__DIR__, 4);
   }
 
+  /**
+   * The entry script of the installer source, which loads 'src/'.
+   */
   protected static function installerPath(): string {
-    return self::rootDir() . '/.eddy/installer/install.php';
+    return self::rootDir() . '/.eddy/installer/installer.php';
+  }
+
+  /**
+   * The code of the installer: the entry script, then each file of 'src/'.
+   */
+  protected static function installerSource(): string {
+    $source = File::read(self::installerPath());
+
+    foreach (glob(self::rootDir() . '/.eddy/installer/src/*.php') ?: [] as $file) {
+      $source .= File::read($file);
+    }
+
+    return $source;
+  }
+
+  /**
+   * The installer that Box builds, which a release ships.
+   *
+   * 'composer build-installer' builds it, as the CI jobs that run it do.
+   */
+  protected static function builtInstallerPath(): string {
+    $path = self::rootDir() . '/.eddy/installer/build/install.php';
+
+    if (!File::exists($path)) {
+      throw new \RuntimeException(sprintf('%s is missing. Build it with "composer --working-dir=.eddy/tests build-installer".', $path));
+    }
+
+    return $path;
   }
 
   protected static function toolingDir(): string {

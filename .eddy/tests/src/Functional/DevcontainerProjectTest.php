@@ -34,7 +34,10 @@ final class DevcontainerProjectTest extends ToolingTestCase {
 
   #[DataProvider('dataProviderDevcontainerProject')]
   public function testDevcontainerProject(string $drupal_version, string $php_version): void {
-    $this->processRun('php', [self::$sut . '/.eddy/installer/install.php'], [], [
+    // A copy of the template holds no installer, so the built one runs from
+    // the root of the copy.
+    File::copy(self::builtInstallerPath(), self::$sut . '/install.php');
+    $this->processRun('php', [self::$sut . '/install.php'], [], [
       'INSTALL_NAME' => 'Force Crystal',
       'INSTALL_MACHINE_NAME' => 'force_crystal',
       'INSTALL_TYPE' => 'module',

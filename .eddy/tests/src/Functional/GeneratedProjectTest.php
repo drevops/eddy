@@ -22,7 +22,10 @@ final class GeneratedProjectTest extends ToolingTestCase {
 
   #[DataProvider('dataProviderGeneratedProject')]
   public function testGeneratedProject(string $type, string $bundled_dir, string $bundled_type, string $bundled, string $bundled_hook_file, string $bundled_test, int $tests): void {
-    $this->processRun('php', [self::$sut . '/.eddy/installer/install.php'], [], [
+    // A copy of the template holds no installer, so the built one runs from
+    // the root of the copy.
+    File::copy(self::builtInstallerPath(), self::$sut . '/install.php');
+    $this->processRun('php', [self::$sut . '/install.php'], [], [
       'INSTALL_NAME' => 'Force Crystal',
       'INSTALL_MACHINE_NAME' => 'force_crystal',
       'INSTALL_TYPE' => $type,

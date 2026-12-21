@@ -156,6 +156,9 @@ function directory_entries(string $dir, string $installer): array {
  *   The directory.
  * @param string $installer
  *   The path of the running installer.
+ * @param \Closure|null $install
+ *   The install of the downloaded template, which returns its exit code.
+ *   Defaults to 'install_project()'.
  *
  * @return int
  *   The exit code: 1 when the download fails or does not match its checksum,
@@ -165,7 +168,9 @@ function directory_entries(string $dir, string $installer): array {
  *   When the download or the install fails with an error that the flow does
  *   not draw.
  */
-function install_from_archive(string $dir, string $installer): int {
+function install_from_archive(string $dir, string $installer, ?\Closure $install = NULL): int {
+  $install ??= static fn(): int => install_project(TRUE);
+
   $version = template_version(TEMPLATE_VERSION);
   [$archive, $sha256] = template_archive($version, TEMPLATE_ARCHIVE_URL, TEMPLATE_ARCHIVE_SHA256);
 
@@ -191,7 +196,7 @@ function install_from_archive(string $dir, string $installer): int {
   // run that fails at any point restores it.
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
-    $exit_code = install_project(TRUE);
+    $exit_code = $install();
   }
   catch (\Exception $exception) {
     restore_directory($dir, $entries, $installer, $installer_content);

@@ -69,7 +69,6 @@ use function renovate_file_pattern_matches;
 use function renovate_match_string_dep_names;
 use function replace_string_content;
 use function restore_directory;
-use function run_installer;
 use function scaffold_paths;
 use function scope_renovate_regex_managers;
 use function set_renovate_automerge;
@@ -212,7 +211,7 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public static function dataProviderPrintHelpUsage(): \Iterator {
-    yield 'template installer' => [NULL, '.eddy/installer/install.php'];
+    yield 'default name' => [NULL, 'install.php'];
     yield 'downloaded installer' => ['install.php', 'install.php'];
     yield 'installer under another name' => ['eddy.php', 'eddy.php'];
   }
@@ -226,19 +225,20 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testMainVersion(): void {
     $output = $this->capture(fn(): int => main(['install.php', '--version']));
 
-    // The checkout's copy has no version until an archive expands it.
+    // Code that runs from 'src/' keeps the placeholder that Box replaces.
     $this->assertSame('development' . "\n", $output);
   }
 
   public function testMainDownloadsIntoEmptyDirectory(): void {
-    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller()]));
+    $archive = self::$tmp . '/missing.tar.gz';
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', $archive);
     File::mkdir(self::$sut . '/.git');
     chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php', '--first'])));
+    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php'])));
 
-    self::assertDownloadOutput($output, TRUE);
-    $this->assertSame(['--first'], self::stubInstallerRun(self::$sut)['args']);
+    $this->assertStringContainsString('Downloading Eddy development', $output);
+    $this->assertStringContainsString(self::withoutLayout('Unable to download the template from ' . $archive), self::withoutLayout($output));
   }
 
   /**
@@ -755,63 +755,36 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'pre-release tag' => ['5.0.0-alpha1', '5.0.0-alpha1'];
     yield 'commit after a tag' => ['5.0.0-3-g1a2b3c4', '5.0.0-3-g1a2b3c4'];
     yield 'build metadata' => ['5.0.0+build.1', '5.0.0+build.1'];
-    yield 'unexpanded placeholder' => ['$Format:%(describe:tags=true)$', NULL];
+    yield 'placeholder of the source' => ['@eddy-version@', NULL];
+    yield 'development build' => ['development', NULL];
     yield 'no tag to describe' => ['', NULL];
     yield 'whitespace' => ['5.0.0 ', NULL];
     yield 'slash' => ['release/5.0.0', NULL];
   }
 
   /**
-   * 'git archive' expands the version placeholder and nothing else.
+   * Each Box replacement names a placeholder that the source holds once.
+   *
+   * A release build sets the values, so a placeholder that the source spells
+   * differently ships unreplaced.
    */
-  #[DataProvider('dataProviderTemplateVersionArchive')]
-  public function testTemplateVersionArchive(?string $tag, int $commits_after_tag, string $expected_pattern): void {
-    $root = self::rootDir();
-    File::copy(self::installerPath(), self::$sut . '/.eddy/installer/install.php');
-    File::copy($root . '/.gitattributes', self::$sut . '/.gitattributes');
-
-    self::gitInit(self::$sut);
-    self::gitRun(self::$sut, ['add', '--all']);
-    self::gitRun(self::$sut, ['commit', '--message', 'Release']);
-
-    if ($tag !== NULL) {
-      self::gitRun(self::$sut, ['tag', $tag]);
-    }
-
-    for ($i = 0; $i < $commits_after_tag; $i++) {
-      self::gitRun(self::$sut, ['commit', '--allow-empty', '--message', 'Change']);
-    }
-
-    self::gitRun(self::$sut, ['archive', '--output=archive.tar', 'HEAD', '.eddy/installer/install.php']);
-    $process = new Process(['tar', '-xOf', 'archive.tar', '.eddy/installer/install.php'], self::$sut);
-    $process->mustRun();
-    $archived = $process->getOutput();
+  public function testBoxReplacementsNamePlaceholders(): void {
+    $box = json_decode(File::read(self::rootDir() . '/.eddy/installer/box.json'), TRUE);
+    $this->assertIsArray($box);
+    $this->assertSame(['eddy-version' => 'development', 'eddy-template-archive-url' => '', 'eddy-template-archive-sha256' => ''], $box['replacements'] ?? NULL);
 
     $source = File::read(self::installerPath());
-    $pattern = "/^const TEMPLATE_VERSION = '(.*)';$/m";
 
-    if (preg_match($pattern, $source, $source_match) !== 1) {
-      $this->fail('The source holds no version constant.');
+    foreach (glob(self::rootDir() . '/.eddy/installer/src/*.php') ?: [] as $file) {
+      $source .= File::read($file);
     }
 
-    if (preg_match($pattern, $archived, $archived_match) !== 1) {
-      $this->fail('The archive holds no version constant.');
+    foreach (array_keys($box['replacements']) as $placeholder) {
+      $this->assertSame(1, substr_count($source, '@' . $placeholder . '@'), sprintf('The installer source holds @%s@ once.', $placeholder));
     }
 
-    $this->assertMatchesRegularExpression($expected_pattern, $archived_match[1]);
-    $this->assertSame(str_replace($source_match[0], $archived_match[0], $source), $archived, 'The archive changes only the version constant.');
-    $this->assertSame($archived_match[1] === '' ? NULL : $archived_match[1], template_version($archived_match[1]));
-
-    File::dump(self::$sut . '/archived/install.php', $archived);
-    $version = new Process([PHP_BINARY, 'install.php', '--version'], self::$sut . '/archived', ['SCRIPT_RUN_SKIP' => FALSE]);
-    $version->mustRun();
-    $this->assertSame(($archived_match[1] === '' ? 'development' : $archived_match[1]) . "\n", $version->getOutput());
-  }
-
-  public static function dataProviderTemplateVersionArchive(): \Iterator {
-    yield 'tagged commit' => ['1.2.3', 0, '/^1\.2\.3$/'];
-    yield 'commit after a tag' => ['1.2.3', 2, '/^1\.2\.3-2-g[0-9a-f]+$/'];
-    yield 'untagged commit' => [NULL, 0, '/^$/'];
+    $this->assertNull(template_version('development'), 'The default version of a build reads as no version.');
+    $this->assertSame([template_archive_url(NULL), NULL], template_archive(NULL, '', ''), 'The default archive of a build is the GitHub archive.');
   }
 
   #[DataProvider('dataProviderTemplateArchiveUrl')]
@@ -849,15 +822,16 @@ final class InstallHelpersTest extends UnitTestCase {
   public static function dataProviderTemplateArchive(): \Iterator {
     $url = 'https://github.com/drevops/eddy/releases/download/5.0.0/eddy-5.0.0.tar.gz';
     $sha256 = str_repeat('a', 64);
-    $no_url = '__EDDY_TEMPLATE_ARCHIVE_URL__';
-    $no_sha256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
+    $no_url = '@eddy-template-archive-url@';
+    $no_sha256 = '@eddy-template-archive-sha256@';
 
     yield 'stamped archive' => [[], '5.0.0', $url, $sha256, [$url, $sha256]];
     yield 'stamped archive with an uppercase checksum' => [[], '5.0.0', $url, strtoupper($sha256), [$url, $sha256]];
     yield 'stamped archive with a malformed checksum' => [[], '5.0.0', $url, 'abc', NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "abc".'];
-    yield 'stamped archive without a checksum' => [[], '5.0.0', $url, $no_sha256, NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "__EDDY_TEMPLATE_ARCHIVE_SHA256__".'];
+    yield 'stamped archive without a checksum' => [[], '5.0.0', $url, $no_sha256, NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "@eddy-template-archive-sha256@".'];
     yield 'release version without a stamped archive' => [[], '5.0.0', $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/5.0.0.tar.gz', NULL]];
     yield 'development version' => [[], NULL, $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/main.tar.gz', NULL]];
+    yield 'development build' => [[], NULL, '', '', ['https://github.com/drevops/eddy/archive/main.tar.gz', NULL]];
     yield 'override' => [['INSTALL_TEMPLATE_ARCHIVE' => '/archive.tar.gz'], '5.0.0', $url, $sha256, ['/archive.tar.gz', NULL]];
     yield 'override with a checksum' => [['INSTALL_TEMPLATE_ARCHIVE' => '/archive.tar.gz', 'INSTALL_TEMPLATE_ARCHIVE_SHA256' => strtoupper($sha256)], NULL, $no_url, $no_sha256, ['/archive.tar.gz', $sha256]];
     yield 'override with a malformed checksum' => [['INSTALL_TEMPLATE_ARCHIVE' => '/archive.tar.gz', 'INSTALL_TEMPLATE_ARCHIVE_SHA256' => 'abc'], NULL, $no_url, $no_sha256, NULL, 'INSTALL_TEMPLATE_ARCHIVE_SHA256 is not a SHA-256 checksum: "abc".'];
@@ -1043,73 +1017,52 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'hidden entries' => [['.claude/settings.json' => '{}'], ['.claude/settings.local.json' => '{"local": true}'], ['.claude/settings.json' => '{}', '.claude/settings.local.json' => '{"local": true}']];
   }
 
-  #[DataProvider('dataProviderRunInstaller')]
-  public function testRunInstaller(int $exit_code): void {
-    File::dump(self::$sut . '/.eddy/installer/install.php', self::stubInstaller($exit_code));
-    self::envSet('INSTALL_NAME', 'Force Crystal');
-
-    $this->assertSame($exit_code, run_installer(self::$sut, ['--first', 'second']));
-    $this->assertSame(['args' => ['--first', 'second'], 'cwd' => self::locationsRealpath(self::$sut), 'name' => 'Force Crystal', 'downloaded' => '1'], self::stubInstallerRun(self::$sut));
-    $this->assertFalse(getenv('INSTALL_DOWNLOADED'), 'The variable for the installer of the template is left set.');
-  }
-
-  public static function dataProviderRunInstaller(): \Iterator {
-    yield 'success' => [0];
-    yield 'failure' => [3];
-  }
-
-  public function testRunInstallerMissing(): void {
-    $this->expectException(\Exception::class);
-    $this->expectExceptionMessage(sprintf('The template in %s holds no .eddy/installer/install.php.', self::$sut));
-
-    run_installer(self::$sut, []);
-  }
-
   #[DataProvider('dataProviderInstallFromArchive')]
-  public function testInstallFromArchive(string $installer, bool $expected_removed): void {
-    $archive = self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller()]);
-    self::envSet('INSTALL_TEMPLATE_ARCHIVE', $archive);
+  public function testInstallFromArchive(string $installer): void {
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['your_extension.info.yml' => 'name: Your Extension']));
     $installer_path = self::$sut . '/' . $installer;
     File::dump($installer_path, '<?php // Downloaded installer.');
+    chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, $installer_path, ['--first'])));
+    $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, $installer_path, self::stubInstall())));
 
     self::assertDownloadOutput($output, TRUE);
-    $this->assertSame(['--first'], self::stubInstallerRun(self::$sut)['args']);
-    $this->assertSame(self::stubInstaller(), File::read(self::$sut . '/.eddy/installer/install.php'));
-    $this->assertSame(!$expected_removed, File::exists($installer_path));
+    $this->assertContains('your_extension.info.yml', self::stubInstallRun(self::$sut)['entries'], 'The install runs on the extracted template.');
+    $this->assertSame('<?php // Downloaded installer.', File::read($installer_path), "The installer stays for 'Remove this script' to remove.");
   }
 
   public static function dataProviderInstallFromArchive(): \Iterator {
-    yield 'saved as install.php' => ['install.php', TRUE];
-    yield 'saved under another name' => ['installer.php', TRUE];
-    yield 'outside the directory' => ['../elsewhere/install.php', FALSE];
+    yield 'saved as install.php' => ['install.php'];
+    yield 'saved under another name' => ['installer.php'];
+    yield 'outside the directory' => ['../elsewhere/install.php'];
   }
 
   public function testInstallFromArchiveChecksum(): void {
-    $archive = self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller()]);
+    $archive = self::templateArchive(['your_extension.info.yml' => 'name: Your Extension']);
     self::envSet('INSTALL_TEMPLATE_ARCHIVE', $archive);
     self::envSet('INSTALL_TEMPLATE_ARCHIVE_SHA256', hash_file('sha256', $archive) ?: '');
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+    chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/installer.php', ['--first'])));
+    $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
 
     self::assertDownloadOutput($output, FALSE);
-    $this->assertSame(['--first'], self::stubInstallerRun(self::$sut)['args']);
+    $this->assertContains('your_extension.info.yml', self::stubInstallRun(self::$sut)['entries']);
   }
 
   public function testInstallFromArchiveChecksumMismatch(): void {
-    $archive = self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller()]);
+    $archive = self::templateArchive(['your_extension.info.yml' => 'name: Your Extension']);
     self::envSet('INSTALL_TEMPLATE_ARCHIVE', $archive);
     self::envSet('INSTALL_TEMPLATE_ARCHIVE_SHA256', str_repeat('a', 64));
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+    chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', [])));
+    $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
 
     $message = sprintf('The template from %s does not match its SHA-256 checksum: expected %s, got %s.', $archive, str_repeat('a', 64), hash_file('sha256', $archive));
     $this->assertStringContainsString(self::withoutLayout($message), self::withoutLayout($output));
     $this->assertStringContainsString('Failed.', $output);
-    $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut));
+    $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut), 'A template that fails its checksum is never installed.');
   }
 
   /**
@@ -1118,7 +1071,6 @@ final class InstallHelpersTest extends UnitTestCase {
   #[DataProvider('dataProviderInstallFromArchiveFailure')]
   public function testInstallFromArchiveFailure(string $installer, array $expected_entries): void {
     self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive([
-      '.eddy/installer/install.php' => self::stubInstaller(3),
       'your_extension.info.yml' => 'name: Your Extension',
       'src/Example.php' => '<?php',
       '.github/workflows/test.yml' => 'name: Test',
@@ -1130,8 +1082,16 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$sut . '/SHA256SUMS.asc', 'Signature.');
     File::dump(self::$sut . '/.git/HEAD', 'ref: refs/heads/main');
     File::dump(self::$sut . '/.claude/settings.local.json', '{}');
+    chdir(self::$sut);
 
-    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, [])));
+    // The install overwrites the installer, as a rewrite of every file would.
+    $install = static function () use ($installer_path): int {
+      File::dump($installer_path, 'Rewritten.');
+
+      return 3;
+    };
+
+    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, $install)));
 
     $this->assertSame($expected_entries, array_values(array_diff(scandir(self::$sut) ?: [], ['.', '..'])), 'A failed installation removes the entries the download added.');
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path), 'A failed installation writes the installer back.');
@@ -1145,44 +1105,51 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testInstallFromArchiveFailureOutsideDirectory(): void {
-    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller(3), 'your_extension.info.yml' => 'name: Your Extension']));
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['your_extension.info.yml' => 'name: Your Extension']));
     $installer_path = self::$tmp . '/elsewhere/install.php';
     File::dump($installer_path, '<?php // Downloaded installer.');
+    chdir(self::$sut);
 
-    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, [])));
+    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, self::stubInstall(3))));
 
     $this->assertSame(['.', '..'], scandir(self::$sut), 'A failed installation leaves the directory empty.');
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path));
   }
 
-  public function testInstallFromArchiveWithoutInstaller(): void {
+  public function testInstallFromArchiveInstallException(): void {
     self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['your_extension.info.yml' => 'name: Your Extension', 'src/Example.php' => '<?php']));
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
+    chdir(self::$sut);
+
+    $install = static function (): int {
+      throw new \Exception('The install failed.');
+    };
 
     try {
-      $this->capture(fn(): int => install_from_archive(self::$sut, self::$sut . '/installer.php', []));
+      $this->capture(fn(): int => install_from_archive(self::$sut, self::$sut . '/installer.php', $install));
       $this->fail('No exception was thrown.');
     }
     catch (\Exception $exception) {
-      $this->assertSame(sprintf('The template in %s holds no .eddy/installer/install.php.', self::$sut), $exception->getMessage());
+      $this->assertSame('The install failed.', $exception->getMessage());
     }
 
-    $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut), 'A template without an installer is removed.');
+    $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut), 'An install that throws leaves nothing of the template.');
     $this->assertSame('<?php // Downloaded installer.', File::read(self::$sut . '/installer.php'));
   }
 
   public function testInstallFromArchiveMoveFailure(): void {
     // 'm.txt' is a directory here, so the file of the same name from the
     // template fails to move after 'a.txt' has moved.
-    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller(), 'a.txt' => 'a', 'm.txt' => 'm', 'z.txt' => 'z']));
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['a.txt' => 'a', 'm.txt' => 'm', 'z.txt' => 'z']));
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
     File::dump(self::$sut . '/m.txt/kept.txt', 'kept');
+    chdir(self::$sut);
 
-    // The entrypoint of 'install.php' turns warnings into exceptions.
+    // The entrypoint of the installer turns warnings into exceptions.
     set_error_handler(handle_error(...));
 
     try {
-      $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', [])));
+      $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
     }
     finally {
       restore_error_handler();
@@ -1260,18 +1227,19 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderInstallFromArchiveRemovesChecksumFiles')]
   public function testInstallFromArchiveRemovesChecksumFiles(array $checksum_files): void {
-    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['.eddy/installer/install.php' => self::stubInstaller()]));
+    self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['your_extension.info.yml' => 'name: Your Extension']));
     File::dump(self::$sut . '/install.php', '<?php // Downloaded installer.');
 
     foreach ($checksum_files as $file) {
       File::dump(self::$sut . '/' . $file, 'Checksums.');
     }
 
-    $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/install.php', [])));
+    chdir(self::$sut);
+
+    $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/install.php', self::stubInstall())));
 
     $this->assertFileDoesNotExist(self::$sut . '/SHA256SUMS');
     $this->assertFileDoesNotExist(self::$sut . '/SHA256SUMS.asc');
-    $this->assertFileDoesNotExist(self::$sut . '/install.php');
   }
 
   public static function dataProviderInstallFromArchiveRemovesChecksumFiles(): \Iterator {
@@ -1344,30 +1312,34 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   /**
-   * Build an installer that records how it ran into 'run.json'.
+   * Build an install that records the directory it ran on into 'run.json'.
    *
    * @param int $exit_code
-   *   The exit code of the installer.
+   *   The exit code of the install.
    *
-   * @return string
-   *   The PHP code of the installer.
+   * @return \Closure
+   *   The install, for 'install_from_archive()'.
    */
-  protected static function stubInstaller(int $exit_code = 0): string {
-    return sprintf('<?php file_put_contents("run.json", json_encode(["args" => array_slice($argv, 1), "cwd" => getcwd(), "name" => getenv("INSTALL_NAME"), "downloaded" => getenv("INSTALL_DOWNLOADED")])); exit(%d);', $exit_code);
+  protected static function stubInstall(int $exit_code = 0): \Closure {
+    return static function () use ($exit_code): int {
+      $entries = array_values(array_diff(scandir((string) getcwd()) ?: [], ['.', '..']));
+      File::dump('run.json', (string) json_encode(['cwd' => getcwd(), 'entries' => $entries]));
+
+      return $exit_code;
+    };
   }
 
   /**
-   * Read how the installer from 'stubInstaller()' ran.
+   * Read how the install from 'stubInstall()' ran.
    *
    * @param string $dir
-   *   The directory the installer ran in.
+   *   The directory the install ran in.
    *
    * @return array<mixed>
-   *   The arguments, the working directory and the 'INSTALL_NAME' and
-   *   'INSTALL_DOWNLOADED' values, keyed 'args', 'cwd', 'name' and
-   *   'downloaded'.
+   *   The working directory and the entries it held, keyed 'cwd' and
+   *   'entries'.
    */
-  protected static function stubInstallerRun(string $dir): array {
+  protected static function stubInstallRun(string $dir): array {
     $run = json_decode(File::read($dir . '/run.json'), TRUE);
     self::assertIsArray($run);
 
@@ -2514,9 +2486,7 @@ final class InstallHelpersTest extends UnitTestCase {
     foreach (explode("\n", File::read(self::rootDir() . '/.gitattributes')) as $line) {
       // A pattern without a leading '/' also matches nested paths of the same
       // name, which 'scaffold_paths()' leaves in the template.
-      // A '/**' pattern ignores the content of a directory, so a later line can
-      // keep a path inside it in the archive.
-      if (preg_match('#^/(\S+?)(?:/\*\*)?\s+export-ignore$#', $line, $matches) === 1) {
+      if (preg_match('#^/(\S+?)\s+export-ignore$#', $line, $matches) === 1) {
         $ignored[] = $matches[1];
       }
     }
