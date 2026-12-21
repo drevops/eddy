@@ -1158,7 +1158,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     $this->assertDoesNotMatchRegularExpression('/^#\s*\S+\s+export-ignore$/m', $gitattributes, '.gitattributes ships an export-ignore line that has no uncomment_line() call.');
     $this->assertMatchesRegularExpression('/^Makefile +export-ignore$/m', $gitattributes, '.gitattributes misses the Makefile entry.');
-    $this->assertMatchesRegularExpression('/^LICENSE +export-ignore$/m', $gitattributes, '.gitattributes misses the LICENSE entry, so a Drupal.org release holds a second licence file.');
+    $this->assertMatchesRegularExpression('/^\/LICENSE +export-ignore$/m', $gitattributes, '.gitattributes misses the root-anchored LICENSE entry, so a release holds a second licence file or drops the licence of a bundled extension.');
     $this->assertMatchesRegularExpression('/^THREAT-MODEL\.md +export-ignore$/m', $gitattributes, '.gitattributes misses the THREAT-MODEL.md entry.');
   }
 
