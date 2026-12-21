@@ -317,7 +317,6 @@ function read(string $file): string {
     throw new \RuntimeException(sprintf("%s can't be read.", $file));
   }
   // @codeCoverageIgnoreEnd
-
   return str_replace("\r\n", "\n", $content);
 }
 

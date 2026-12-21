@@ -112,7 +112,7 @@ final class InstallerBuildTest extends UnitTestCase {
 
   #[Group('posix')]
   public function testMainWritesExecutableFile(): void {
-    $this->capture(fn() => main(['build.php'], $this->dir));
+    $this->capture(fn(): int => main(['build.php'], $this->dir));
 
     $this->assertSame(0755, fileperms($this->dir . '/install.php') & 0777);
   }
@@ -150,7 +150,7 @@ final class InstallerBuildTest extends UnitTestCase {
   }
 
   public static function dataProviderMainFails(): \Iterator {
-    $none = self::cw(fn(string $src) => NULL);
+    $none = self::cw(fn(string $src): null => NULL);
     $missing = self::cw(fn(string $src) => File::remove($src . '/main.php'));
 
     yield 'unknown argument' => [['build.php', '--force'], $none, 'Error: Unknown argument "--force". Pass no argument to build, or --check to check the build.'];
