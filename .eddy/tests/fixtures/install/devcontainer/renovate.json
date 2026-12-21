@@ -2,8 +2,8 @@
      },
      "pinDigests": true,
      "branchPrefix": "deps/",
--    "enabledManagers": ["github-actions"],
-+    "enabledManagers": ["github-actions", "devcontainer"],
+-    "enabledManagers": ["github-actions", "custom.regex"],
++    "enabledManagers": ["github-actions", "devcontainer", "custom.regex"],
      "packageRules": [
          {
              "matchUpdateTypes": ["major"],

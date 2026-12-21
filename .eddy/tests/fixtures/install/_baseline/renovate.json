@@ -10,7 +10,7 @@
     },
     "pinDigests": true,
     "branchPrefix": "deps/",
-    "enabledManagers": ["github-actions"],
+    "enabledManagers": ["github-actions", "custom.regex"],
     "packageRules": [
         {
             "matchUpdateTypes": ["major"],
@@ -30,6 +30,13 @@
             "groupName": "deploy workflow actions",
             "groupSlug": "deploy",
             "automerge": false
+        }
+    ],
+    "customManagers": [
+        {
+            "customType": "regex",
+            "managerFilePatterns": ["/^\\.github/workflows/audit\\.yml$/"],
+            "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>docker)\\s+depName=(?<depName>\\S+)\\s*\\n(?:\\s*#.*\\n)*?\\s*[A-Z_]+_IMAGE:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[0-9a-f]{64})"]
         }
     ]
 }
