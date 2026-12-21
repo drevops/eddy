@@ -935,7 +935,11 @@ final class InstallProcessTest extends UnitTestCase {
     process('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE, [], 'owner/my_extension');
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
-    $this->assertSame(1, preg_match('/^## Submit a change\n(.*?)\n## /ms', $contributing, $matches), 'CONTRIBUTING.md has no "Submit a change" section.');
+
+    if (preg_match('/^## Submit a change\n(.*?)\n## /ms', $contributing, $matches) !== 1) {
+      $this->fail('CONTRIBUTING.md has no "Submit a change" section.');
+    }
+
     $section = $matches[1];
 
     $this->assertStringContainsString('[issue queue](https://github.com/owner/my_extension/issues)', $section);
