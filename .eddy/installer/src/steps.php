@@ -355,7 +355,7 @@ function install_extension(array $settings): string {
   process_extension_type_text($settings['type']);
 
   // The running installer stays until 'install_cleanup()' removes it.
-  process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository(), __FILE__);
+  process_internal($settings['name'], $settings['machine_name'], $settings['type'], $settings['repository'] ?? origin_github_repository(), installer_file());
 
   replace_devcontainer_name(DEVCONTAINER_NAME_TOKEN, $settings['name']);
 
@@ -400,7 +400,7 @@ function install_cleanup(array $settings): string {
 
   if ($settings['remove_self']) {
     // @codeCoverageIgnoreStart
-    remove_installer(__FILE__);
+    remove_installer(installer_file());
     $removed[] = 'this installer';
     // @codeCoverageIgnoreEnd
   }

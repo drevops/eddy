@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use AlexSkrypnyk\Prompty\Prompty;
+
 /**
  * Main functionality.
  *
@@ -18,7 +20,7 @@ declare(strict_types=1);
  */
 function main(array $argv): int {
   if (array_intersect(['help', '--help', '-h', '-?'], $argv)) {
-    print_help($argv[0] ?? TEMPLATE_INSTALLER);
+    print_help($argv[0] ?? 'install.php');
 
     return 0;
   }
@@ -35,10 +37,10 @@ function main(array $argv): int {
 
   $dir = (string) getcwd();
 
-  $entries = directory_entries($dir, __FILE__);
+  $entries = directory_entries($dir, installer_file());
 
   if ($entries === []) {
-    return install_from_archive($dir, __FILE__, array_slice($argv, 1));
+    return install_from_archive($dir, installer_file());
   }
 
   // The prompts rewrite the template in place, so a directory without it gets
@@ -54,6 +56,19 @@ function main(array $argv): int {
     throw new \Exception(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer from the root of a copy of the template, or in an empty directory to download the template there.', join_list($listed)));
   }
 
+  return install_project();
+}
+
+/**
+ * Ask the questions and install the template in the current directory.
+ *
+ * @param bool $downloaded
+ *   Whether the installer downloaded the template, and so has drawn the intro.
+ *
+ * @return int
+ *   The exit code.
+ */
+function install_project(bool $downloaded = FALSE): int {
   $branches = parse_branch_list((string) getenv('INSTALL_BRANCHES'));
   $repository = parse_github_repository((string) getenv('INSTALL_GITHUB_REPOSITORY'));
 
@@ -145,8 +160,7 @@ function main(array $argv): int {
     $results = $flow
       ->note(static fn(array $answers): string => next_steps((array) $answers['command_wrapper'], github_committed()))
       ->run(
-        // An installer that downloaded the template has drawn the intro.
-        intro: getenv('INSTALL_DOWNLOADED') === '1' ? NULL : 'Eddy - Drupal extension scaffold',
+        intro: $downloaded ? NULL : 'Eddy - Drupal extension scaffold',
         outro: static fn(array $answers): string => sprintf('%s (%s) is ready.', $answers['name'], $answers['machine_name']),
         cancelled: 'Cancelled.',
         failed: 'Failed.',
@@ -166,4 +180,20 @@ function main(array $argv): int {
   }
 
   return $results === NULL ? 1 : 0;
+}
+
+/**
+ * Get the path of the running installer.
+ *
+ * In the built installer, '__FILE__' is a 'phar://' path inside the PHAR, so
+ * the PHAR names its own file. Code that runs from 'src/' names the entry
+ * script.
+ *
+ * @return string
+ *   The path of the installer.
+ */
+function installer_file(): string {
+  $phar = \Phar::running(FALSE);
+
+  return $phar !== '' ? $phar : dirname(__DIR__) . DIRECTORY_SEPARATOR . 'installer.php';
 }

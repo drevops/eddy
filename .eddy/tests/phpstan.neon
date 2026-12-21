@@ -6,7 +6,7 @@ parameters:
     - src
     - ../assets/record-claude.php
     - ../assets/update-assets.php
-    - ../installer/build.php
+    - ../installer/installer.php
     - ../installer/src
     - ../installer/verify-release.php
     - ../tooling/src/eddy-assemble
@@ -26,6 +26,9 @@ parameters:
     - ../tooling/src/eddy-stop
     - ../../scripts/eddy-tooling
 
+  scanFiles:
+    - ../installer/vendor/alexskrypnyk/prompty/Prompty.php
+
   excludePaths:
     - vendor/*
     - node_modules/*
@@ -34,7 +37,7 @@ parameters:
     -
       # Tests and data providers do not require parameter docblocks, so the
       # parameter type cannot be specified. The ignore has no 'paths', so it
-      # also covers the tooling scripts, their installer and 'install.php'.
+      # also covers the tooling scripts, their installer and the Eddy installer.
       message: '#.*no value type specified in iterable type array.#'
       reportUnmatched: false
     -

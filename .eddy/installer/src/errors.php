@@ -2,7 +2,7 @@
 
 /**
  * @file
- * The error handler and the entrypoint.
+ * The error handler of the installer.
  */
 
 declare(strict_types=1);
@@ -35,31 +35,3 @@ function handle_error(int $severity, string $message, string $file, int $line): 
 
   throw new \ErrorException($message, 0, $severity, $file, $line);
 }
-
-// Entrypoint.
-//
-// @codeCoverageIgnoreStart
-ini_set('display_errors', 1);
-
-if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-  die('This script can be only ran from the command line.');
-}
-
-// Allow to skip the script run.
-if (getenv('SCRIPT_RUN_SKIP') != 1) {
-  set_error_handler(handle_error(...));
-
-  try {
-    $argv = is_array($_SERVER['argv'] ?? NULL) ? array_filter($_SERVER['argv'], is_string(...)) : [];
-    exit(main($argv));
-  }
-  catch (\ErrorException $exception) {
-    print "\n" . 'RUNTIME ERROR: ' . $exception->getMessage() . "\n";
-    exit($exception->getCode() === 0 ? 1 : $exception->getCode());
-  }
-  catch (\Exception $exception) {
-    print "\n" . 'ERROR: ' . $exception->getMessage() . "\n";
-    exit($exception->getCode() == 0 ? 1 : $exception->getCode());
-  }
-}
-// @codeCoverageIgnoreEnd

@@ -1,81 +1,35 @@
-#!/usr/bin/env php
 <?php
 
 /**
  * @file
- * Install the template as a new Drupal extension, based on user input.
- *
- * It runs once per fresh copy of the template and deletes itself unless the
- * 'Remove this script' prompt is answered 'no'. In an empty directory, it
- * downloads the template of its own version first and runs the installer of
- * that template.
- *
- * Environment variables:
- * - SCRIPT_RUN_SKIP: Set to '1' to skip running of the script. Useful when
- *   unit-testing or requiring this file from other files.
- * - INSTALL_*: Set environment variables to pre-fill prompts
- *   (e.g. INSTALL_NAME, INSTALL_TYPE, INSTALL_DRUPAL_VERSION).
- * - INSTALL_BRANCHES: The branches the shipped workflows run on,
- *   comma-separated, as names or patterns. Defaults to the 'push' branches of
- *   the committed '.github/workflows/test.yml', or to '[0-9]+.x' after the
- *   default branch of 'origin' and the current branch that '[0-9]+.x' doesn't
- *   match.
- * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
- *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
- *   repository that the current directory is the root of, or to the machine
- *   name for both parts. It is also the answer to the 'GitHub repository'
- *   prompt.
- * - EDDY_GITHUB_TOKEN: The GitHub token of the repository setup. The
- *   'Configure the GitHub repository' prompt shows only when it is set.
- * - INSTALL_GITHUB_API_URL, INSTALL_GITHUB_URL: The GitHub REST API URL and
- *   the URL git pushes to. Default to GitHub.com.
- * - INSTALL_TEMPLATE_ARCHIVE: The '.tar.gz' archive that an installer in an
- *   empty directory downloads, as a URL or a path. Defaults to the archive in
- *   'TEMPLATE_ARCHIVE_URL', or to the GitHub archive of the version in
- *   'TEMPLATE_VERSION'.
- * - INSTALL_TEMPLATE_ARCHIVE_SHA256: The SHA-256 checksum that the archive in
- *   'INSTALL_TEMPLATE_ARCHIVE' must match.
- * - INSTALL_DOWNLOADED: Set to '1' by an installer that downloaded the
- *   template, for the installer of the template, which then draws no intro.
- * - INSTALL_BOOTSTRAP: Set by an installer that downloaded the template to its
- *   own path in the template directory, which a first commit leaves out.
- *
- * Usage, from the root of a copy of the template:
- * @code
- * php .eddy/installer/install.php
- * php .eddy/installer/install.php github
- * php .eddy/installer/install.php --help
- * php .eddy/installer/install.php --version
- * @endcode
+ * The constants of the installer.
  */
 
 declare(strict_types=1);
 
 /**
- * The template version, as 'git describe' output.
+ * The template version, which the build of the installer sets.
  *
- * '.gitattributes' marks this file 'export-subst', so 'git archive' expands
- * the placeholder to the tag of the archived commit, or to a commit after a
- * tag, such as '5.0.0-3-g1a2b3c4'. A copy that no archive produced keeps the
- * placeholder. Git expands every placeholder up to the next dollar sign, so
- * no other text in this file may start one.
+ * 'box.json' replaces the placeholder with 'development', and a release build
+ * with the version of its tag, such as '5.0.0'. Code that runs from 'src/'
+ * keeps the placeholder.
  */
-const TEMPLATE_VERSION = '$Format:%(describe:tags=true)$';
+const TEMPLATE_VERSION = '@eddy-version@';
 
 /**
  * The URL of the template archive of a release.
  *
- * The installer release workflow replaces the placeholder with the archive
- * that it publishes. A copy that no release stamped keeps it.
+ * A release build replaces the placeholder with the archive that the release
+ * publishes, and any other build with an empty string.
  */
-const TEMPLATE_ARCHIVE_URL = '__EDDY_TEMPLATE_ARCHIVE_URL__';
+const TEMPLATE_ARCHIVE_URL = '@eddy-template-archive-url@';
 
 /**
  * The SHA-256 checksum of the archive in 'TEMPLATE_ARCHIVE_URL'.
  *
- * The installer release workflow stamps it with the URL.
+ * A release build replaces the placeholder with the checksum of the archive.
  */
-const TEMPLATE_ARCHIVE_SHA256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
+const TEMPLATE_ARCHIVE_SHA256 = '@eddy-template-archive-sha256@';
 
 /**
  * The checksum files that a release publishes to verify the installer.
@@ -84,11 +38,6 @@ const TEMPLATE_ARCHIVE_SHA256 = '__EDDY_TEMPLATE_ARCHIVE_SHA256__';
  * count against an empty directory.
  */
 const RELEASE_CHECKSUM_FILES = ['SHA256SUMS', 'SHA256SUMS.asc'];
-
-/**
- * The path of the installer in a copy of the template, from its root.
- */
-const TEMPLATE_INSTALLER = '.eddy/installer/install.php';
 
 /**
  * The name that the dev container holds between 2 install steps.

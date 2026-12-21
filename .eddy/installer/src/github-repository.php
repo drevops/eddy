@@ -80,29 +80,21 @@ function github_repository_empty(\Closure $request, string $repository): bool {
 }
 
 /**
- * Read the paths of the installers within the current directory.
+ * Read the path of the running installer within the current directory.
  *
  * @return list<string>
  *   The path of the running installer relative to the current directory, when
- *   it runs from there, and the downloaded installer in 'INSTALL_BOOTSTRAP'
- *   that ran it.
+ *   it runs from there, or no path.
  */
 function github_installer_path(): array {
-  $file = realpath(__FILE__);
+  $file = realpath(installer_file());
   $cwd = realpath((string) getcwd());
-  $paths = [];
 
-  if ($file !== FALSE && $cwd !== FALSE && str_starts_with($file, $cwd . DIRECTORY_SEPARATOR)) {
-    $paths[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen($cwd) + 1));
+  if ($file === FALSE || $cwd === FALSE || !str_starts_with($file, $cwd . DIRECTORY_SEPARATOR)) {
+    return [];
   }
 
-  $bootstrap = trim((string) getenv('INSTALL_BOOTSTRAP'));
-
-  if ($bootstrap !== '') {
-    $paths[] = $bootstrap;
-  }
-
-  return array_values(array_unique($paths));
+  return [str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen($cwd) + 1))];
 }
 
 /**

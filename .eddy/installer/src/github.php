@@ -7,6 +7,9 @@
 
 declare(strict_types=1);
 
+use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyFlow;
+
 /**
  * Configure the GitHub repository of an existing project.
  *

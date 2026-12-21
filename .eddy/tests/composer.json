@@ -58,17 +58,18 @@
         "sort-packages": true
     },
     "scripts": {
-        "build-installer": "php ../installer/build.php",
+        "build-installer": [
+            "@composer --working-dir=../installer install",
+            "@composer --working-dir=../installer build"
+        ],
         "lint": [
-            "php ../installer/build.php --check",
             "phpcs",
             "phpstan",
             "rector --clear-cache --dry-run"
         ],
         "lint-fix": [
             "rector --clear-cache",
-            "phpcbf",
-            "@build-installer"
+            "phpcbf"
         ],
         "record-claude": [
             "Composer\\Config::disableProcessTimeout",

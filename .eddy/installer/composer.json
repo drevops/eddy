@@ -1,0 +1,71 @@
+{
+    "name": "drevops/eddy-installer",
+    "description": "Installer for Eddy.",
+    "license": "GPL-2.0-or-later",
+    "type": "project",
+    "homepage": "https://github.com/drevops/eddy",
+    "support": {
+        "issues": "https://github.com/drevops/eddy/issues",
+        "source": "https://github.com/drevops/eddy"
+    },
+    "require": {
+        "php": ">=8.3",
+        "ext-phar": "*",
+        "alexskrypnyk/prompty": "^1.6.2"
+    },
+    "require-dev": {
+        "bamarni/composer-bin-plugin": "^1.9.1"
+    },
+    "autoload": {
+        "files": [
+            "src/constants.php",
+            "src/content.php",
+            "src/download.php",
+            "src/errors.php",
+            "src/filesystem.php",
+            "src/github.php",
+            "src/github-plan.php",
+            "src/github-repository.php",
+            "src/github-rulesets.php",
+            "src/github-settings.php",
+            "src/internal.php",
+            "src/json.php",
+            "src/main.php",
+            "src/options.php",
+            "src/paths.php",
+            "src/render.php",
+            "src/renovate.php",
+            "src/repository.php",
+            "src/steps.php",
+            "src/tools.php",
+            "src/workflow-branches.php",
+            "src/workflows.php"
+        ]
+    },
+    "config": {
+        "allow-plugins": {
+            "bamarni/composer-bin-plugin": true
+        },
+        "bump-after-update": true,
+        "policy": {
+            "cooldown": {
+                "period": "3 days"
+            }
+        },
+        "process-timeout": 0,
+        "sort-packages": true
+    },
+    "extra": {
+        "bamarni-bin": {
+            "bin-links": true,
+            "forward-command": false
+        }
+    },
+    "scripts": {
+        "build": [
+            "@composer bin box install",
+            "box validate",
+            "box compile"
+        ]
+    }
+}

@@ -1,0 +1,38 @@
+{
+    "main": "installer.php",
+    "output": "build/install.php",
+    "alias": "eddy-installer.phar",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "directories": [
+        "src"
+    ],
+    "finder": [
+        {
+            "in": "vendor",
+            "name": "*.php",
+            "notName": [
+                "embed.php",
+                "starter.php"
+            ],
+            "exclude": [
+                "bin",
+                "composer",
+                "playground"
+            ]
+        }
+    ],
+    "banner": [
+        "@file",
+        "Eddy installer.",
+        "",
+        "Installs the Eddy Drupal extension scaffold. Run in your terminal:",
+        "curl -fsSL https://eddy.drevops.com/install > install.php && php install.php",
+        "",
+        "Built from https://github.com/drevops/eddy/tree/main/.eddy/installer"
+    ],
+    "replacements": {
+        "eddy-version": "development",
+        "eddy-template-archive-url": "",
+        "eddy-template-archive-sha256": ""
+    }
+}

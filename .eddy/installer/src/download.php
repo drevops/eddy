@@ -7,18 +7,20 @@
 
 declare(strict_types=1);
 
+use AlexSkrypnyk\Prompty\Prompty;
+
 /**
- * Read the template version from 'git describe' output.
+ * Read the template version that the build of the installer set.
  *
- * @param string $describe
- *   The output, such as '5.0.0' or '5.0.0-3-g1a2b3c4'.
+ * @param string $version
+ *   The version, such as '5.0.0' or '5.0.0-3-g1a2b3c4'.
  *
  * @return string|null
- *   The version, or NULL when the value is not 'git describe' output, such as
- *   an unexpanded placeholder or an empty string.
+ *   The version, or NULL for 'development', the placeholder of code that runs
+ *   from 'src/', or any other value that is not a version.
  */
-function template_version(string $describe): ?string {
-  return preg_match('/^[\w.+-]+$/', $describe) === 1 ? $describe : NULL;
+function template_version(string $version): ?string {
+  return $version !== 'development' && preg_match('/^[\w.+-]+$/', $version) === 1 ? $version : NULL;
 }
 
 /**
@@ -48,15 +50,16 @@ function template_archive_url(?string $version): string {
  * Resolve the template archive to download and its checksum.
  *
  * 'INSTALL_TEMPLATE_ARCHIVE' takes precedence, with the checksum from
- * 'INSTALL_TEMPLATE_ARCHIVE_SHA256'. Otherwise a stamped URL comes with its
- * stamped checksum, and the GitHub archive of the version comes with none.
+ * 'INSTALL_TEMPLATE_ARCHIVE_SHA256'. Otherwise the archive URL of a release
+ * build comes with its checksum, and the GitHub archive of the version comes
+ * with none.
  *
  * @param string|null $version
  *   The template version, or NULL for the default branch.
  * @param string $url
- *   The stamped archive URL, or its placeholder.
+ *   The archive URL of a release build, an empty string, or the placeholder.
  * @param string $sha256
- *   The stamped checksum, or its placeholder.
+ *   The checksum of a release build, an empty string, or the placeholder.
  *
  * @return array{string, string|null}
  *   The URL or the path of the archive, and its SHA-256 checksum, or NULL
@@ -76,8 +79,9 @@ function template_archive(?string $version, string $url, string $sha256): array 
     return [$override, $override_sha256];
   }
 
-  // An unstamped value keeps its '__' placeholder.
-  if (str_starts_with($url, '__')) {
+  // A build other than a release sets an empty string, and code that runs from
+  // 'src/' keeps the placeholder.
+  if ($url === '' || str_starts_with($url, '@')) {
     return [template_archive_url($version), NULL];
   }
 
@@ -143,27 +147,25 @@ function directory_entries(string $dir, string $installer): array {
 /**
  * Install the template of the installer's version into an empty directory.
  *
- * The installer of the downloaded template asks the questions, so the template
+ * A release build downloads the archive of its own release, so the template
  * and the code that rewrites it come from the same version. When the download
- * or the installer fails, or the installer is cancelled, the directory gets
- * back the entries and the installer it held before the download.
+ * or the install fails, or the install is cancelled, the directory gets back
+ * the entries and the installer it held before the download.
  *
  * @param string $dir
  *   The directory.
  * @param string $installer
  *   The path of the running installer.
- * @param array<int, string> $args
- *   The arguments for the installer of the template.
  *
  * @return int
  *   The exit code: 1 when the download fails or does not match its checksum,
- *   or the exit code of the installer of the template.
+ *   or the exit code of the install.
  *
  * @throws \Exception
- *   When the template holds no installer, or the download fails with an error
- *   that the download step does not draw.
+ *   When the download or the install fails with an error that the flow does
+ *   not draw.
  */
-function install_from_archive(string $dir, string $installer, array $args): int {
+function install_from_archive(string $dir, string $installer): int {
   $version = template_version(TEMPLATE_VERSION);
   [$archive, $sha256] = template_archive($version, TEMPLATE_ARCHIVE_URL, TEMPLATE_ARCHIVE_SHA256);
 
@@ -183,15 +185,13 @@ function install_from_archive(string $dir, string $installer, array $args): int 
 
   $entries = array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
   $is_installer_in_dir = realpath(dirname($installer)) === realpath($dir);
-  // The installer of the template rewrites every file in the directory, this
-  // copy included.
   $installer_content = $is_installer_in_dir ? (string) file_get_contents($installer) : NULL;
 
   // An empty directory takes the download path again on the next run, so a
   // run that fails at any point restores it.
   try {
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
-    $exit_code = run_installer($dir, $args, dirname((string) realpath($installer)) === realpath($dir) ? basename($installer) : '');
+    $exit_code = install_project(TRUE);
   }
   catch (\Exception $exception) {
     restore_directory($dir, $entries, $installer, $installer_content);
@@ -209,15 +209,12 @@ function install_from_archive(string $dir, string $installer, array $args): int 
     return $exit_code;
   }
 
-  // The checksums describe this installer, which goes with them.
+  // The checksums describe this installer, which 'Remove this script'
+  // removes.
   foreach (RELEASE_CHECKSUM_FILES as $file) {
     if (is_file($dir . DIRECTORY_SEPARATOR . $file)) {
       unlink($dir . DIRECTORY_SEPARATOR . $file);
     }
-  }
-
-  if ($is_installer_in_dir) {
-    unlink($installer);
   }
 
   write_release_notes($dir, $version);
@@ -386,57 +383,4 @@ function move_entries(string $src, string $dst): void {
       unlink($from);
     }
   }
-}
-
-/**
- * Run the installer of a template in its directory.
- *
- * The installer gets the terminal, the environment and the arguments of this
- * process, so it reads the same answers. 'INSTALL_DOWNLOADED' set to '1'
- * tells it that this process has drawn the intro.
- *
- * @param string $dir
- *   The template directory.
- * @param array<int, string> $args
- *   The arguments for the installer.
- * @param string $bootstrap
- *   The path of the downloaded installer that runs this one, relative to the
- *   template directory, or an empty string for none. 'INSTALL_BOOTSTRAP'
- *   carries it, so a first commit leaves it out.
- *
- * @return int
- *   The exit code of the installer.
- *
- * @throws \Exception
- *   When the directory holds no installer.
- */
-function run_installer(string $dir, array $args, string $bootstrap = ''): int {
-  if (!is_file($dir . DIRECTORY_SEPARATOR . TEMPLATE_INSTALLER)) {
-    throw new \Exception(sprintf('The template in %s holds no %s.', $dir, TEMPLATE_INSTALLER));
-  }
-
-  // An 'env' array for 'proc_open()' drops the variables set to an empty
-  // string, which are answers too, so the installer inherits the environment.
-  $downloaded = getenv('INSTALL_DOWNLOADED');
-  $previous_bootstrap = getenv('INSTALL_BOOTSTRAP');
-  putenv('INSTALL_DOWNLOADED=1');
-  putenv($bootstrap === '' ? 'INSTALL_BOOTSTRAP' : 'INSTALL_BOOTSTRAP=' . $bootstrap);
-
-  // 'echo' writes past the STDOUT and STDERR streams, which stay at position
-  // 0, and proc_open() moves the offset of a file to that position. A child
-  // writing to a redirected file would overwrite the output written so far.
-  @fseek(STDOUT, 0, SEEK_END);
-  @fseek(STDERR, 0, SEEK_END);
-
-  $process = proc_open([PHP_BINARY, TEMPLATE_INSTALLER, ...$args], [STDIN, STDOUT, STDERR], $pipes, $dir);
-  putenv($downloaded === FALSE ? 'INSTALL_DOWNLOADED' : 'INSTALL_DOWNLOADED=' . $downloaded);
-  putenv($previous_bootstrap === FALSE ? 'INSTALL_BOOTSTRAP' : 'INSTALL_BOOTSTRAP=' . $previous_bootstrap);
-
-  if ($process === FALSE) {
-    // @codeCoverageIgnoreStart
-    throw new \Exception('Unable to run the installer of the template.');
-    // @codeCoverageIgnoreEnd
-  }
-
-  return proc_close($process);
 }

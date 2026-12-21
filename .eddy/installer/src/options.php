@@ -257,7 +257,7 @@ function drupal_version_options(): array {
  * highest of these majors is the newest one with a stable release, which the
  * tooling's 'DRUPAL_STABLE_MAJOR' names as well.
  *
- * @return non-empty-array<int, string>
+ * @return non-empty-list<string>
  *   The majors to start checked.
  */
 function drupal_version_default(): array {
@@ -345,7 +345,7 @@ function extension_type_specs(): array {
  * @param string $script
  *   The path of the installer, as it was run.
  */
-function print_help(string $script = TEMPLATE_INSTALLER): void {
+function print_help(string $script = 'install.php'): void {
   $out = <<<EOF
 Eddy - project installation.
 ----------------------------
@@ -459,7 +459,7 @@ EOF;
 /**
  * Print the version of the template that the installer installs.
  *
- * A copy without a version, such as a clone's, prints 'development'.
+ * A build without a version, such as one from a clone, prints 'development'.
  */
 function print_version(): void {
   print (template_version(TEMPLATE_VERSION) ?? 'development') . "\n";

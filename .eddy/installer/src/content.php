@@ -253,10 +253,11 @@ function get_files(): array {
   $iterator = new \RecursiveIteratorIterator($filter);
 
   $files = [];
+  $installer = realpath(installer_file());
 
   /** @var \SplFileInfo $item */
   foreach ($iterator as $item) {
-    if ($item->isFile() && !is_binary_file($item->getPathname())) {
+    if ($item->isFile() && $item->getRealPath() !== $installer && !is_binary_file($item->getPathname())) {
       $files[] = $item->getPathname();
     }
   }
