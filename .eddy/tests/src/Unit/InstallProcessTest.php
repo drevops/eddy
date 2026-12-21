@@ -924,6 +924,42 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
+   * The 'CONTRIBUTING.md' submission steps follow the wrapper and tool
+   * selection.
+   *
+   * @param array<string> $command_wrapper
+   * @param array<string> $tools_remove
+   */
+  #[DataProvider('dataProviderProcessRendersContributingSubmitSection')]
+  public function testProcessRendersContributingSubmitSection(array $command_wrapper, array $tools_remove, string $expected_check_step, bool $expect_pr_template, bool $expect_audit): void {
+    process('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE, [], 'owner/my_extension');
+
+    $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
+    $this->assertSame(1, preg_match('/^## Submit a change\n(.*?)\n## /ms', $contributing, $matches), 'CONTRIBUTING.md has no "Submit a change" section.');
+    $section = $matches[1];
+
+    $this->assertStringContainsString('[issue queue](https://github.com/owner/my_extension/issues)', $section);
+    $this->assertStringContainsString('Every change comes with tests. A new feature adds tests that cover it, and a bug fix adds a test that fails without the fix.', $section);
+    $this->assertMatchesRegularExpression('/^' . preg_quote($expected_check_step, '/') . '$/m', $section, 'CONTRIBUTING.md check step mismatch.');
+    $this->assertMatchesRegularExpression('/^4\. Open a pull request against the default branch\.$/m', $section);
+    $this->assertStringContainsString('CI runs the `Test` workflow, `test.yml`, on the pull request.', $section);
+    $this->assertSame($expect_pr_template, str_contains($section, 'The pull request template starts the description with `Closes #`.'), 'CONTRIBUTING.md pull request template note presence mismatch.');
+    $this->assertSame($expect_audit, str_contains($section, '`Audit code with CodeQL and Semgrep` check'), 'CONTRIBUTING.md Audit check note presence mismatch.');
+    $this->assertStringNotContainsString('#;', $section, 'CONTRIBUTING.md keeps a marker line.');
+  }
+
+  public static function dataProviderProcessRendersContributingSubmitSection(): \Iterator {
+    $wrapper_step = static fn(string $lint, string $test): string => sprintf('3. Check the coding standards with %s, and run the tests with %s.', $lint, $test);
+
+    yield 'both wrappers' => [['ahoy', 'makefile'], [], $wrapper_step('`make lint` or `ahoy lint`', '`make test` or `ahoy test`'), TRUE, TRUE];
+    yield 'ahoy only' => [['ahoy'], [], $wrapper_step('`ahoy lint`', '`ahoy test`'), TRUE, TRUE];
+    yield 'makefile only' => [['makefile'], [], $wrapper_step('`make lint`', '`make test`'), TRUE, TRUE];
+    yield 'no wrappers' => [[], [], '3. Check the coding standards and run the tests with the commands in [Coding standards](#coding-standards) and [Testing](#testing).', TRUE, TRUE];
+    yield 'no pull request template' => [['ahoy'], ['pr_template'], $wrapper_step('`ahoy lint`', '`ahoy test`'), FALSE, TRUE];
+    yield 'no audit' => [['ahoy'], ['audit'], $wrapper_step('`ahoy lint`', '`ahoy test`'), TRUE, FALSE];
+  }
+
+  /**
    * The 'AGENTS.md' text that names the command wrappers follows the selection.
    *
    * @param array<string> $command_wrapper

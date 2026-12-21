@@ -1,6 +1,6 @@
 # Contributing
 
-This guide is for developers working on this extension. Follow it to build a local Drupal site with the extension, check the coding standards and run the tests.
+This guide is for developers working on this extension. Follow it to build a local Drupal site with the extension, check the coding standards, run the tests and submit a change.
 
 ## Local development
 
@@ -676,6 +676,33 @@ php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
 ```
 <!-- #;> DEV_PHPUNIT -->
+
+## Submit a change
+
+To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/YourNamespace/your_extension/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+
+Every change comes with tests. A new feature adds tests that cover it, and a bug fix adds a test that fails without the fix.
+
+To submit a change:
+
+1. Fork the repository, or create a branch in it if you have write access.
+2. Make the change and add its tests.
+<!-- #;< DEV_COMMAND_WRAPPER -->
+3. Check the coding standards with `make lint` or `ahoy lint`, and run the tests with `make test` or `ahoy test`.
+<!-- #;> DEV_COMMAND_WRAPPER -->
+<!-- #;< DEV_NO_COMMAND_WRAPPER -->
+3. Check the coding standards and run the tests with the commands in [Coding standards](#coding-standards) and [Testing](#testing).
+<!-- #;> DEV_NO_COMMAND_WRAPPER -->
+4. Open a pull request against the default branch.
+<!-- #;< DEV_PR_TEMPLATE -->
+   The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
+<!-- #;> DEV_PR_TEMPLATE -->
+
+CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Lint` checks run the coding standards tools, and its `Test` checks run the tests on each Drupal major that the extension supports. A maintainer merges the pull request after every check passes and the review is done.
+<!-- #;< DEV_AUDIT -->
+
+The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check.
+<!-- #;> DEV_AUDIT -->
 
 ## Repository settings
 
