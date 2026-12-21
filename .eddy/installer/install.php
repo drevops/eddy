@@ -3905,7 +3905,9 @@ function github_role_actor(int $id): array {
  * is. An update keeps the rules and bypass actors that the ruleset doesn't
  * manage. For a rule type in 'managed_parameters', it also keeps the
  * parameters of the existing rule outside that list, such as the required
- * approvals of a pull request rule.
+ * approvals of a pull request rule. It keeps the required checks that
+ * 'github_kept_checks()' finds outside the ruleset's integrations too, such
+ * as the 'codecov/patch' check of the Codecov app.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
@@ -3944,6 +3946,8 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   $existing_rules = github_items($existing['rules'] ?? []);
   $existing_parameters = array_column($existing_rules, 'parameters', 'type');
 
+  $kept_checks = [];
+
   foreach ($body['rules'] as $index => $rule) {
     $managed = $ruleset['managed_parameters'][$rule['type']] ?? NULL;
     $kept = $existing_parameters[$rule['type']] ?? NULL;
@@ -3951,6 +3955,15 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
     if ($managed !== NULL && is_array($kept)) {
       $body['rules'][$index]['parameters'] = array_replace($rule['parameters'], $kept, array_intersect_key($rule['parameters'], array_flip($managed)));
     }
+
+    if ($rule['type'] === 'required_status_checks' && is_array($kept)) {
+      $kept_checks = github_kept_checks($rule['parameters']['required_status_checks'], github_items($kept['required_status_checks'] ?? []));
+      $body['rules'][$index]['parameters']['required_status_checks'] = [...$rule['parameters']['required_status_checks'], ...$kept_checks];
+    }
+  }
+
+  if ($kept_checks !== []) {
+    $details .= sprintf(', keeping other checks: %s', implode('; ', array_column($kept_checks, 'context')));
   }
 
   $kept_rules = array_filter($existing_rules, static fn(array $rule): bool => !in_array(github_field($rule, 'type'), $ruleset['rule_types'], TRUE));
@@ -3967,6 +3980,28 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   github_expect($request('PUT', $path . '/' . $id, $body), 'Administration: write');
 
   return 'updated ' . $details;
+}
+
+/**
+ * List the existing required checks that a ruleset doesn't manage.
+ *
+ * A ruleset manages the checks of the integrations its own checks are bound
+ * to. A check of another integration, or of none, stays, unless a managed
+ * check has the same context and replaces it.
+ *
+ * @param list<array<mixed>> $checks
+ *   The required checks of the ruleset.
+ * @param list<array<mixed>> $existing_checks
+ *   The required checks of the existing rule.
+ *
+ * @return list<array<mixed>>
+ *   The existing checks to keep, in their order.
+ */
+function github_kept_checks(array $checks, array $existing_checks): array {
+  $integrations = array_column($checks, 'integration_id');
+  $contexts = array_column($checks, 'context');
+
+  return array_values(array_filter($existing_checks, static fn(array $check): bool => !in_array($check['integration_id'] ?? NULL, $integrations, TRUE) && !in_array($check['context'] ?? NULL, $contexts, TRUE)));
 }
 
 /**

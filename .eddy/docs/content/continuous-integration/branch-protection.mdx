@@ -19,6 +19,8 @@ With a GitHub token, the installer creates a `default-branch` ruleset that requi
 
 When you keep [Audit](audit.mdx) on a public repository, also require `Audit code with CodeQL and Semgrep`. The installer's ruleset requires it there too.
 
+The installer's `github` command keeps the checks that you require from other apps, such as `codecov/patch` from Codecov.
+
 GitHub names each status check after its job's label, so update your rules when the jobs change:
 
 - When you relabel or [shard](configuration.mdx#distribute-tools-across-ci-runners) a job, make the same change in your rules.

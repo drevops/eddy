@@ -36,6 +36,7 @@ use function github_git_url;
 use function github_initial_branch;
 use function github_install_step;
 use function github_installer_path;
+use function github_kept_checks;
 use function github_labels;
 use function github_lines_failed;
 use function github_list;
@@ -1003,7 +1004,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'checks replaced' => [
       $branch,
       $listed,
-      ['rules' => [['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old']]]]]] + $current,
+      ['rules' => [['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID]]]]]] + $current,
       'updated default-branch with 2 required checks: Lint; Test',
       [['PUT repos/acme/widgets/rulesets/9', $branch['body']]],
     ];
@@ -1039,6 +1040,55 @@ final class InstallGithubTest extends UnitTestCase {
       'updated default-branch',
       [['PUT repos/acme/widgets/rulesets/9', array_replace($no_checks['body'], ['rules' => [...$no_checks['body']['rules'], $old_checks]])]],
     ];
+    $codecov = [['context' => 'codecov/project', 'integration_id' => 254], ['context' => 'codecov/patch', 'integration_id' => 254]];
+    $with_codecov = $branch['body']['rules'];
+    $with_codecov[3]['parameters']['required_status_checks'] = [...$with_codecov[3]['parameters']['required_status_checks'], ...$codecov];
+    $stale = $branch['body']['rules'];
+    $stale[3]['parameters']['required_status_checks'] = [['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID], ...$codecov];
+    yield 'checks of other integrations kept' => [
+      $branch,
+      $listed,
+      ['rules' => $stale] + $current,
+      'updated default-branch with 2 required checks: Lint; Test, keeping other checks: codecov/project; codecov/patch',
+      [['PUT repos/acme/widgets/rulesets/9', array_replace($branch['body'], ['rules' => $with_codecov])]],
+    ];
+    yield 'checks of other integrations already kept' => [$branch, $listed, ['rules' => $with_codecov] + $current, 'unchanged', []];
+    $unbound = $branch['body']['rules'];
+    $unbound[3]['parameters']['required_status_checks'] = [['context' => 'Test'], ['context' => 'Deploy preview']];
+    $with_unbound = $branch['body']['rules'];
+    $with_unbound[3]['parameters']['required_status_checks'][] = ['context' => 'Deploy preview'];
+    yield 'unbound check kept unless a workflow check replaces it' => [
+      $branch,
+      $listed,
+      ['rules' => $unbound] + $current,
+      'updated default-branch with 2 required checks: Lint; Test, keeping other checks: Deploy preview',
+      [['PUT repos/acme/widgets/rulesets/9', array_replace($branch['body'], ['rules' => $with_unbound])]],
+    ];
+  }
+
+  /**
+   * @param list<array<string, mixed>> $existing_checks
+   * @param list<array<string, mixed>> $expected
+   */
+  #[DataProvider('dataProviderKeptChecks')]
+  public function testKeptChecks(array $existing_checks, array $expected): void {
+    $checks = [['context' => 'Lint', 'integration_id' => GITHUB_ACTIONS_APP_ID], ['context' => 'Test', 'integration_id' => GITHUB_ACTIONS_APP_ID]];
+
+    $this->assertSame($expected, github_kept_checks($checks, $existing_checks));
+  }
+
+  public static function dataProviderKeptChecks(): \Iterator {
+    self::loadInstaller();
+
+    $codecov = ['context' => 'codecov/patch', 'integration_id' => 254];
+
+    yield 'none' => [[], []];
+    yield 'workflow checks' => [[['context' => 'Lint', 'integration_id' => GITHUB_ACTIONS_APP_ID], ['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID]], []];
+    yield 'other integration' => [[$codecov], [$codecov]];
+    yield 'other integration with a workflow check context' => [[['context' => 'Lint', 'integration_id' => 254], $codecov], [$codecov]];
+    yield 'no integration' => [[['context' => 'Preview']], [['context' => 'Preview']]];
+    yield 'no integration with a workflow check context' => [[['context' => 'Test'], ['context' => 'Preview']], [['context' => 'Preview']]];
+    yield 'order kept' => [[['context' => 'b', 'integration_id' => 1], ['context' => 'a', 'integration_id' => 2]], [['context' => 'b', 'integration_id' => 1], ['context' => 'a', 'integration_id' => 2]]];
   }
 
   public function testBranchRulesetChecks(): void {
