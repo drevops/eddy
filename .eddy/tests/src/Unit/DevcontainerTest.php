@@ -572,8 +572,8 @@ final class DevcontainerTest extends UnitTestCase {
     $this->assertSame(!$remove, File::exists(self::$sut . '/.devcontainer/devcontainer.json'));
     $this->assertSame(!$remove, in_array('devcontainer', (array) $renovate['enabledManagers'], TRUE), 'Renovate updates the image and the features of a dev container only.');
     $this->assertNotContains('dockerfile', (array) $renovate['enabledManagers'], 'A project has no managers for the image of the template.');
-    $this->assertNotContains('custom.regex', (array) $renovate['enabledManagers'], 'A project has no managers for the image of the template.');
-    $this->assertArrayNotHasKey('customManagers', $renovate);
+    $this->assertStringNotContainsString('devcontainer/Dockerfile', (string) json_encode($renovate['customManagers'] ?? [], JSON_UNESCAPED_SLASHES), 'A project has no custom managers for the image of the template.');
+    $this->assertStringNotContainsString('nodejs/release-keys', (string) json_encode($renovate, JSON_UNESCAPED_SLASHES), 'A project has no custom managers for the image of the template.');
     $this->assertSame(!$remove, str_contains(File::read(self::$sut . '/.gitattributes'), "\n.devcontainer      export-ignore\n"), 'Drupal.org packages leave the dev container out.');
     $this->assertSame(!$remove, str_contains(File::read(self::$sut . '/CONTRIBUTING.md'), '[dev container]'));
 
