@@ -1733,6 +1733,7 @@ function process_internal(string $extension_name, string $extension_machine_name
   uncomment_line('.gitattributes', '.skip_npm_build');
   uncomment_line('.gitattributes', '.stylelintrc.js');
   uncomment_line('.gitattributes', '.twig-cs-fixer.php');
+  uncomment_line('.gitattributes', 'LICENSE');
   uncomment_line('.gitattributes', 'Makefile');
   uncomment_line('.gitattributes', 'THREAT-MODEL.md');
   uncomment_line('.gitattributes', 'composer.dev.json');
@@ -5563,7 +5564,6 @@ function scaffold_paths(): array {
     '.eddy',
     '.github/CODEOWNERS',
     '.github/workflows/eddy-*.yml',
-    'LICENSE.txt',
     'RELEASING.md',
     'SECURITY.md',
     'logo.svg',

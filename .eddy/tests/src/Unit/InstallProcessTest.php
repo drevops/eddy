@@ -86,7 +86,10 @@ final class InstallProcessTest extends UnitTestCase {
     $readme = File::read(self::$sut . '/README.md');
     $this->assertStringContainsString($name, $readme);
     $this->assertStringContainsString('[Eddy](https://github.com/drevops/eddy)', $readme);
-    $this->assertStringNotContainsString('img.shields.io/github/license', $readme, 'The README badge reads the license from GitHub, which finds no license file in the project.');
+    $this->assertStringNotContainsString('img.shields.io/github/license', $readme, 'The README badge reads the license from GitHub, which reports GPL-2.0 rather than GPL-2.0-or-later.');
+
+    $license = File::read(self::$sut . '/LICENSE');
+    $this->assertStringStartsWith("        GNU GENERAL PUBLIC LICENSE\n           Version 2, June 1991\n", $license, 'The project ships the GPL-2.0 text that its composer.json declares.');
   }
 
   public static function dataProviderProcess(): \Iterator {
@@ -113,6 +116,7 @@ final class InstallProcessTest extends UnitTestCase {
       'js/my_extension.test.js',
       'README.md',
       'CONTRIBUTING.md',
+      'LICENSE',
       'RELEASING.md',
       'SECURITY.md',
       'scripts/eddy-tooling',
@@ -180,6 +184,7 @@ final class InstallProcessTest extends UnitTestCase {
         'js/my_theme.test.js',
         'README.md',
         'CONTRIBUTING.md',
+        'LICENSE',
         'RELEASING.md',
         'SECURITY.md',
         '.github/workflows',
@@ -1153,6 +1158,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     $this->assertDoesNotMatchRegularExpression('/^#\s*\S+\s+export-ignore$/m', $gitattributes, '.gitattributes ships an export-ignore line that has no uncomment_line() call.');
     $this->assertMatchesRegularExpression('/^Makefile +export-ignore$/m', $gitattributes, '.gitattributes misses the Makefile entry.');
+    $this->assertMatchesRegularExpression('/^LICENSE +export-ignore$/m', $gitattributes, '.gitattributes misses the LICENSE entry, so a Drupal.org release holds a second licence file.');
     $this->assertMatchesRegularExpression('/^THREAT-MODEL\.md +export-ignore$/m', $gitattributes, '.gitattributes misses the THREAT-MODEL.md entry.');
   }
 

@@ -192,7 +192,13 @@ The badges in `README.dist.md` name the GitHub repository as `YourNamespace/your
 
 The repository goes in after the generic replacements, which would rewrite an owner or a name spelled like a placeholder, such as `alexskrypnyk`. The update skill renders in a scratch directory inside the project's repository, which the root check rules out, so it passes `INSTALL_GITHUB_REPOSITORY` to the installer.
 
-The license badge names no repository: it states GPL-2.0-or-later. GitHub detects a license only from a license file, and a generated project has none, because Drupal.org adds `LICENSE.txt` to every release it packages and asks projects not to commit one. The deployment pushes the project's commits as they are, so it can't leave a committed license file out either.
+The license badge names no repository: it states GPL-2.0-or-later. GitHub detects the license from `LICENSE`, but reports the GPL-2.0 text as `GPL-2.0`, since "or later" isn't part of the text.
+
+## License file
+
+`LICENSE` holds the verbatim GPL-2.0 text, and it's both Eddy's license and the one every generated project keeps, to match the `GPL-2.0-or-later` of `composer.json` that Drupal.org requires. GitHub's license detection, OpenSSF Scorecard and the Best Practices `license_location` criterion read it. Keep the text verbatim: a preamble can stop GitHub from matching it.
+
+Drupal.org's packaging script builds a release with `git archive`, then deletes any `LICENSE.txt` and links in its own copy of the same GPL-2.0 text. So the file is named `LICENSE`, which the script leaves alone, and the project's `.gitattributes` marks it `export-ignore` through `uncomment_line()`, so a release holds only Drupal.org's `LICENSE.txt`. The line is commented out in the template, so Eddy's own archive keeps `LICENSE` for the installer to ship. `InstallProcessTest` fails while a project lacks the file or its `export-ignore` line.
 
 ## GitHub repository setup
 

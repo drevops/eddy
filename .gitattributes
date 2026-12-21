@@ -16,6 +16,7 @@
 # .gitattributes     export-ignore
 # .github            export-ignore
 # .gitignore         export-ignore
+# LICENSE            export-ignore
 #;< DEV_MAKEFILE
 # Makefile           export-ignore
 #;> DEV_MAKEFILE
@@ -83,7 +84,6 @@
 /.eddy/installer/install.php   -export-ignore export-subst text eol=lf
 /.github/CODEOWNERS            export-ignore
 /.github/workflows/eddy-*.yml  export-ignore
-/LICENSE.txt                   export-ignore
 /RELEASING.md                  export-ignore
 /SECURITY.md                   export-ignore
 /logo.svg                      export-ignore
