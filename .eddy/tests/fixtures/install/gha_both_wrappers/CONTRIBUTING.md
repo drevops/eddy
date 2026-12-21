@@ -62,7 +62,7 @@
  ahoy debug      # restart with XDebug enabled
  ahoy start      # restart without XDebug
  ```
-@@ -161,6 +191,11 @@
+@@ -162,6 +192,11 @@
  To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
  
  ```bash
@@ -74,7 +74,7 @@
  ahoy eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
  ahoy info               # List the committed files and the generated files
  ```
-@@ -168,6 +203,10 @@
+@@ -169,6 +204,10 @@
  To run every check:
  
  ```bash
@@ -85,7 +85,7 @@
  ahoy lint
  ```
  
-@@ -176,6 +215,10 @@
+@@ -177,6 +216,10 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -96,7 +96,7 @@
  ahoy lint-fix
  ```
  
-@@ -186,6 +229,10 @@
+@@ -187,6 +230,10 @@
  To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
  
  ```bash
@@ -107,7 +107,7 @@
  ahoy phpstan-baseline
  ```
  
-@@ -198,6 +245,10 @@
+@@ -199,6 +246,10 @@
  To validate the components:
  
  ```bash
@@ -118,7 +118,7 @@
  ahoy lint-sdc
  ```
  
-@@ -210,6 +261,10 @@
+@@ -211,6 +262,10 @@
  To run every test:
  
  ```bash
@@ -129,7 +129,7 @@
  ahoy test
  ```
  
-@@ -218,6 +273,13 @@
+@@ -219,6 +274,13 @@
  To run 1 test suite:
  
  ```bash
@@ -143,7 +143,7 @@
  ahoy test-unit                    # Run Unit tests
  ahoy test-kernel                  # Run Kernel tests
  ahoy test-functional              # Run Functional tests
-@@ -231,6 +293,13 @@
+@@ -232,6 +294,13 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -157,7 +157,7 @@
  ahoy start
  ahoy provision
  ahoy test-functional-javascript
-@@ -244,6 +313,14 @@
+@@ -245,6 +314,14 @@
  To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
  
  ```bash
@@ -172,7 +172,7 @@
  WEBSERVER_HOST=0.0.0.0 ahoy start
  ahoy provision
  WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
-@@ -262,6 +339,14 @@
+@@ -263,6 +340,14 @@
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
  
  ```bash
@@ -187,7 +187,7 @@
  ahoy test-unit web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php
  ahoy test-unit -- --group=wip
  ahoy test-unit -- --filter=MyUnitTest::testSomething
-@@ -292,7 +377,7 @@
+@@ -293,7 +378,7 @@
  
  1. Fork the repository, or create a branch in it if you have write access.
  2. Make the change and add its tests.
