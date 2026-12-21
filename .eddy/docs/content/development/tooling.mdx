@@ -23,7 +23,7 @@ scripts/eddy-tooling
 The installer reads the version constraint from `scripts/.eddy-tooling-version`, which holds 1 line:
 
 ```text
-~1.5.2
+~1.5.3
 ```
 
 A new project has no such file. The first run of the installer installs the newest stable release, writes that release's constraint to the file and prints the constraint it recorded. Commit the file. Until you do, every fresh checkout and CI run installs the newest release on its own. To hold your project on other releases, change the line and commit the file.
