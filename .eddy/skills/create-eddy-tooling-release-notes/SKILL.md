@@ -169,7 +169,7 @@ Write the file to `.artifacts/release-notes-tooling-<NEW_VERSION>.md` (for examp
 
 When every commit from Step 2 changed nothing projects see, the notes hold the heading, a single line such as `No changes to the commands; this release updates the package documentation.` and the footer.
 
-**When the release exists**, take the footer from its body in Step 1. The workflow's default notes start with the `Released from` line and run through the `gh attestation verify` code block. Copy those lines as they are below the install note, then the `**Full Changelog**` line, and leave out the `<!-- release-tooling:default-notes -->` marker.
+**When the release exists**, take the footer from its body in Step 1. The workflow's default notes start with the `Released from` line and run through the `gh attestation verify` code block. Copy those lines as they are below the install note, then the `**Full Changelog**` line, and leave out the `<!-- release-tooling:default-notes -->` marker. A body without a `Released from` line, such as an empty one, has no footer to copy: end the file with the install note and the `**Full Changelog**` line, and tell the maintainer the provenance lines are missing. Never write them from memory, since they name the run and the source commit of that release.
 
 Replace the release's body with the file. The maintainer doesn't approve it first:
 
@@ -183,7 +183,7 @@ A published release keeps its notes editable, so the edit changes nothing else. 
 gh release view <NEW_VERSION> -R drevops/eddy-tooling --json body --jq .body
 ```
 
-When the maintainer asks for changes later, rewrite the file and edit the release again.
+When the maintainer asks for changes later, the release no longer holds the marker, so Step 1 would pick the mirror's `main` as the upper bound. Take the release's version as the upper bound instead, rewrite the file and edit the release again.
 
 **When the release doesn't exist yet**, the file holds no workflow footer, since the source commit and the run aren't known. Tell the maintainer to run `Eddy - Mirror tooling` from the **Actions** tab with `NEW_VERSION`, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, and to run this skill again after it publishes. Don't start the workflow yourself: the release is the maintainer's call.
 
@@ -260,7 +260,7 @@ Before displaying the output, verify:
 - The install note matches the version: a fresh install for a patch, the next scaffold update for a minor or major.
 - Pull request and issue lookups used `--repo drevops/eddy`.
 - The `**Full Changelog**` URL targets `drevops/eddy-tooling`, and only a range that starts at a release tag has the line.
-- For a published release, the file ends with the workflow's footer from the release body, and holds no `<!-- release-tooling:default-notes -->` marker.
+- For a published release whose body holds the workflow's footer, the file ends with that footer. The file never holds the `<!-- release-tooling:default-notes -->` marker.
 - After the edit, the body of the release matches the file.
 
 ## Command rules - CRITICAL
