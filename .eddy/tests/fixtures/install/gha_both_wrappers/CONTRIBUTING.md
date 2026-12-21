@@ -172,18 +172,27 @@
  WEBSERVER_HOST=0.0.0.0 ahoy start
  ahoy provision
  WEBDRIVER_BACKEND=selenium ahoy test-functional-javascript
-@@ -260,6 +337,14 @@
- ### Running specific tests
- 
+@@ -262,6 +339,14 @@
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
-+
-+```bash
+ 
+ ```bash
 +make test-unit web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php
 +make test-unit -- --group=wip
 +make test-unit -- --filter=MyUnitTest::testSomething
 +```
 +
 +With `make`, put `--` before arguments that include an option, because `make` reads an option on its command line as its own. An argument can hold a space or name a `make` target, such as `test`, only as an option value joined with `=`: `--filter='my test'` or `--filter=test`. `make` keeps 1 value per option joined with `=`, so to repeat an option, separate it from each value with a space: `--group wip --group slow`.
- 
- ```bash
++
++```bash
  ahoy test-unit web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php
+ ahoy test-unit -- --group=wip
+ ahoy test-unit -- --filter=MyUnitTest::testSomething
+@@ -292,7 +377,7 @@
+ 
+ 1. Fork the repository, or create a branch in it if you have write access.
+ 2. Make the change and add its tests.
+-3. Check the coding standards with `ahoy lint`, and run the tests with `ahoy test`.
++3. Check the coding standards with `make lint` or `ahoy lint`, and run the tests with `make test` or `ahoy test`.
+ 4. Open a pull request against the default branch.
+    The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
+ 

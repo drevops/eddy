@@ -1,6 +1,6 @@
 # Contributing
 
-This guide is for developers working on this extension. Follow it to build a local Drupal site with the extension, check the coding standards and run the tests.
+This guide is for developers working on this extension. Follow it to build a local Drupal site with the extension, check the coding standards, run the tests and submit a change.
 
 ## Local development
 
@@ -281,6 +281,28 @@ php -d pcov.directory=.. vendor/bin/phpunit \
 php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
 ```
+
+## Submit a change
+
+To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/force_crystal/force_crystal/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+
+Every change comes with tests. A new feature adds tests that cover it, and a bug fix adds a test that fails without the fix.
+
+To submit a change:
+
+1. Fork the repository, or create a branch in it if you have write access.
+2. Make the change and add its tests.
+3. Check the coding standards with `ahoy lint`, and run the tests with `ahoy test`.
+4. Open a pull request against the default branch.
+   The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
+
+CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.
+The `Test` checks run the PHPUnit tests on that site.
+The `Test` checks run the Jest tests.
+The `Lint` checks run the coding standards tools.
+A maintainer merges the pull request after every check passes and the review is done.
+
+The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check.
 
 ## Repository settings
 

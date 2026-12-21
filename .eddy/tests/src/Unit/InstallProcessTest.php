@@ -929,6 +929,56 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
+   * The 'CONTRIBUTING.md' submission steps follow the wrapper and tool
+   * selection.
+   *
+   * @param array<string> $command_wrapper
+   * @param array<string> $tools_remove
+   */
+  #[DataProvider('dataProviderProcessRendersContributingSubmitSection')]
+  public function testProcessRendersContributingSubmitSection(array $command_wrapper, array $tools_remove, string $expected_check_step, bool $expect_pr_template, bool $expect_audit, bool $expect_lint, bool $expect_phpunit, bool $expect_jest): void {
+    process('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE, [], 'owner/my_extension');
+
+    $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
+
+    if (preg_match('/^## Submit a change\n(.*?)\n## /ms', $contributing, $matches) !== 1) {
+      $this->fail('CONTRIBUTING.md has no "Submit a change" section.');
+    }
+
+    $section = $matches[1];
+
+    $this->assertStringContainsString('[issue queue](https://github.com/owner/my_extension/issues)', $section);
+    $this->assertStringContainsString('Every change comes with tests. A new feature adds tests that cover it, and a bug fix adds a test that fails without the fix.', $section);
+    $this->assertMatchesRegularExpression('/^' . preg_quote($expected_check_step, '/') . '$/m', $section, 'CONTRIBUTING.md check step mismatch.');
+    $this->assertMatchesRegularExpression('/^4\. Open a pull request against the default branch\.$/m', $section);
+    $this->assertStringContainsString('CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.', $section);
+    $this->assertSame($expect_lint, str_contains($section, 'The `Lint` checks run the coding standards tools.'), 'CONTRIBUTING.md Lint check note presence mismatch.');
+    $this->assertSame($expect_phpunit, str_contains($section, 'The `Test` checks run the PHPUnit tests on that site.'), 'CONTRIBUTING.md PHPUnit check note presence mismatch.');
+    $this->assertSame($expect_jest, str_contains($section, 'The `Test` checks run the Jest tests.'), 'CONTRIBUTING.md Jest check note presence mismatch.');
+    $this->assertSame($expect_pr_template, str_contains($section, 'The pull request template starts the description with `Closes #`.'), 'CONTRIBUTING.md pull request template note presence mismatch.');
+    $this->assertSame($expect_audit, str_contains($section, '`Audit code with CodeQL and Semgrep` check'), 'CONTRIBUTING.md Audit check note presence mismatch.');
+    $this->assertStringNotContainsString('#;', $section, 'CONTRIBUTING.md keeps a marker line.');
+  }
+
+  public static function dataProviderProcessRendersContributingSubmitSection(): \Iterator {
+    $wrapper_step = static fn(string $lint, string $test): string => sprintf('3. Check the coding standards with %s, and run the tests with %s.', $lint, $test);
+
+    $ahoy_step = $wrapper_step('`ahoy lint`', '`ahoy test`');
+    $lint_tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'eslint', 'stylelint', 'cspell'];
+
+    yield 'both wrappers' => [['ahoy', 'makefile'], [], $wrapper_step('`make lint` or `ahoy lint`', '`make test` or `ahoy test`'), TRUE, TRUE, TRUE, TRUE, TRUE];
+    yield 'ahoy only' => [['ahoy'], [], $ahoy_step, TRUE, TRUE, TRUE, TRUE, TRUE];
+    yield 'makefile only' => [['makefile'], [], $wrapper_step('`make lint`', '`make test`'), TRUE, TRUE, TRUE, TRUE, TRUE];
+    yield 'no wrappers' => [[], [], '3. Check the coding standards and run the tests with the commands in [Coding standards](#coding-standards) and [Testing](#testing).', TRUE, TRUE, TRUE, TRUE, TRUE];
+    yield 'no pull request template' => [['ahoy'], ['pr_template'], $ahoy_step, FALSE, TRUE, TRUE, TRUE, TRUE];
+    yield 'no audit' => [['ahoy'], ['audit'], $ahoy_step, TRUE, FALSE, TRUE, TRUE, TRUE];
+    yield 'no lint tools' => [['ahoy'], $lint_tools, $ahoy_step, TRUE, TRUE, FALSE, TRUE, TRUE];
+    yield 'no phpunit' => [['ahoy'], ['phpunit'], $ahoy_step, TRUE, TRUE, TRUE, FALSE, TRUE];
+    yield 'no jest' => [['ahoy'], ['jest'], $ahoy_step, TRUE, TRUE, TRUE, TRUE, FALSE];
+    yield 'no tools' => [['ahoy'], [...$lint_tools, 'sdc_devel', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'], $ahoy_step, FALSE, FALSE, FALSE, FALSE, FALSE];
+  }
+
+  /**
    * The 'AGENTS.md' text that names the command wrappers follows the selection.
    *
    * @param array<string> $command_wrapper

@@ -159,7 +159,7 @@
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -262,10 +262,12 @@
+@@ -262,11 +262,13 @@
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
  
  ```bash
@@ -170,8 +170,18 @@
 +make test-unit -- --group=wip
 +make test-unit -- --filter=MyUnitTest::testSomething
  ```
-+
-+With `make`, put `--` before arguments that include an option, because `make` reads an option on its command line as its own. An argument can hold a space or name a `make` target, such as `test`, only as an option value joined with `=`: `--filter='my test'` or `--filter=test`. `make` keeps 1 value per option joined with `=`, so to repeat an option, separate it from each value with a space: `--group wip --group slow`.
  
++With `make`, put `--` before arguments that include an option, because `make` reads an option on its command line as its own. An argument can hold a space or name a `make` target, such as `test`, only as an option value joined with `=`: `--filter='my test'` or `--filter=test`. `make` keeps 1 value per option joined with `=`, so to repeat an option, separate it from each value with a space: `--group wip --group slow`.
++
  To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The site can run on another host or port, so export its URL before `cd build`:
+ 
+ ```bash
+@@ -292,7 +294,7 @@
+ 
+ 1. Fork the repository, or create a branch in it if you have write access.
+ 2. Make the change and add its tests.
+-3. Check the coding standards with `ahoy lint`, and run the tests with `ahoy test`.
++3. Check the coding standards with `make lint`, and run the tests with `make test`.
+ 4. Open a pull request against the default branch.
+    The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
  

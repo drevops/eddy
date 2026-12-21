@@ -236,7 +236,7 @@
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -257,17 +298,11 @@
+@@ -257,19 +298,13 @@
  
  The `ForceCrystalFunctionalJavascriptTestBase` base class points the WebDriver endpoint at that port, so extend it in every FunctionalJavascript test. A test that extends `WebDriverTestBase` directly uses the default endpoint from `phpunit.xml`, unless it exports its own `MINK_DRIVER_ARGS_WEBDRIVER`.
  
@@ -245,14 +245,25 @@
  ### Running specific tests
  
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
--
--```bash
+ 
+ ```bash
 -ahoy test-unit web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php
 -ahoy test-unit -- --group=wip
 -ahoy test-unit -- --filter=MyUnitTest::testSomething
 -```
 -
 -To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The site can run on another host or port, so export its URL before `cd build`:
- 
- ```bash
+-
+-```bash
  export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
+ webserver_host="$(vendor/bin/eddy-info webserver-host)"
+ if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
+@@ -292,7 +327,7 @@
+ 
+ 1. Fork the repository, or create a branch in it if you have write access.
+ 2. Make the change and add its tests.
+-3. Check the coding standards with `ahoy lint`, and run the tests with `ahoy test`.
++3. Check the coding standards and run the tests with the commands in [Coding standards](#coding-standards) and [Testing](#testing).
+ 4. Open a pull request against the default branch.
+    The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
+ 
