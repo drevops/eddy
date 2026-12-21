@@ -13,7 +13,7 @@
 [![Build, test and deploy](https://github.com/drevops/eddy/actions/workflows/test.yml/badge.svg)](https://github.com/drevops/eddy/actions/workflows/test.yml)
 [![codecov](https://codecov.io/gh/drevops/eddy/branch/main/graph/badge.svg)](https://app.codecov.io/gh/drevops/eddy/branch/main)
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/drevops/eddy)
-![LICENSE](https://img.shields.io/github/license/drevops/eddy)
+[![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-orange.svg)](LICENSE)
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/drevops/eddy/badge)](https://scorecard.dev/viewer/?uri=github.com/drevops/eddy)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17350/badge)](https://www.bestpractices.dev/projects/17350)

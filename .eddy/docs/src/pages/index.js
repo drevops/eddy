@@ -295,7 +295,7 @@ const Home = () => {
 
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Dive into the docs</h2>
-            <p className={styles.sectionLead}>Maintained since 2015, with more than 60 releases, and free under GPL-2.0.</p>
+            <p className={styles.sectionLead}>Maintained since 2015, with more than 60 releases, and free under GPL-2.0-or-later.</p>
             <div className={styles.docs} data-reveal="children">
               {DOCS.map((doc) => (
                 <Link key={doc.to} to={doc.to}>

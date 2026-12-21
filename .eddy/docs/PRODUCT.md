@@ -50,7 +50,7 @@ The site explains what Eddy gives an extension. It walks a maintainer from the i
 
 ## Evidence on Hand
 
-- Eddy has been maintained since 2015, has more than 60 releases and is free under GPL-2.0.
+- Eddy has been maintained since 2015, has more than 60 releases and is free under GPL-2.0-or-later.
 - 5 DrevOps modules start from Eddy: Testmode, Generated Content, Integration Report, Drupal Helpers and Deploy Steps.
 - Eddy deploys itself to `drevops/eddy_destination` as a working example.
 - `.eddy/assets` holds 4 recorded terminal demos: install, build, lint and test.
