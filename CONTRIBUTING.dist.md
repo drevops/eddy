@@ -698,7 +698,17 @@ To submit a change:
    The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
 <!-- #;> DEV_PR_TEMPLATE -->
 
-CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Lint` checks run the coding standards tools, and its `Test` checks run the tests on each Drupal major that the extension supports. A maintainer merges the pull request after every check passes and the review is done.
+CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.
+<!-- #;< DEV_PHPUNIT -->
+The `Test` checks run the PHPUnit tests on that site.
+<!-- #;> DEV_PHPUNIT -->
+<!-- #;< DEV_JEST -->
+The `Test` checks run the Jest tests.
+<!-- #;> DEV_JEST -->
+<!-- #;< DEV_LINT -->
+The `Lint` checks run the coding standards tools.
+<!-- #;> DEV_LINT -->
+A maintainer merges the pull request after every check passes and the review is done.
 <!-- #;< DEV_AUDIT -->
 
 The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check.
