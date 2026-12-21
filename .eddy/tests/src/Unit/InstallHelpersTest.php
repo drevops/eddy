@@ -1822,6 +1822,13 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'invalid regex' => ['/^(audit$/', 'audit', FALSE];
     yield 'glob' => ['.github/workflows/*.yml', '.github/workflows/audit.yml', TRUE];
     yield 'glob of another file' => ['*.json', '.github/workflows/audit.yml', FALSE];
+    yield 'glob star stays in a directory' => ['*.yml', '.github/workflows/audit.yml', FALSE];
+    yield 'glob globstar across directories' => ['.github/**/*.yml', '.github/workflows/audit.yml', TRUE];
+    yield 'glob globstar of no directory' => ['.github/**/*.yml', '.github/audit.yml', TRUE];
+    yield 'glob trailing globstar' => ['.github/**', '.github/workflows/audit.yml', TRUE];
+    yield 'glob question mark' => ['audit.y?l', 'audit.yml', TRUE];
+    yield 'glob question mark stays in a directory' => ['a?b', 'a/b', FALSE];
+    yield 'glob with a hash and a dot' => ['a#b.yml', 'a#bxyml', FALSE];
     yield 'single slash' => ['/', '/', TRUE];
   }
 

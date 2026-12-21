@@ -1438,7 +1438,6 @@ final class InstallProcessTest extends UnitTestCase {
     $comment_managers = array_values(array_filter((array) $config['customManagers'], static fn(mixed $custom): bool => is_array($custom) && !array_key_exists('datasourceTemplate', $custom)));
     self::assertCount(1, $comment_managers);
     $custom = $comment_managers[0];
-    self::assertIsArray($custom);
     $custom['managerFilePatterns'] = array_values(array_filter((array) $custom['managerFilePatterns'], static fn(mixed $pattern): bool => is_string($pattern) && str_contains($pattern, 'audit')));
     $custom['matchStrings'] = array_values(array_filter((array) $custom['matchStrings'], static fn(mixed $match_string): bool => is_string($match_string) && str_contains($match_string, '_IMAGE:')));
     $config['customManagers'] = [$custom];

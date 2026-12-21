@@ -1810,10 +1810,10 @@ function remove_renovate_eddy_managers(): void {
  *
  * Each regex entry of 'customManagers' keeps the match strings that match a
  * project file of its file patterns, and the file patterns of the files those
- * match strings match. An entry left without a file pattern goes. A 'custom.regex' package
- * rule loses the manager when no entry left reads any of its
- * 'matchDepNames'. With no regex entry left, the 'custom.regex' manager goes
- * through 'remove_renovate_manager()'.
+ * match strings match. An entry left without a file pattern goes. A
+ * 'custom.regex' package rule loses the manager when no entry left reads any
+ * of its 'matchDepNames'. With no regex entry left, the 'custom.regex'
+ * manager goes through 'remove_renovate_manager()'.
  *
  * Each list of scalars stays on 1 line, as the template writes it.
  */
@@ -1912,7 +1912,7 @@ function scope_renovate_regex_managers(): void {
     $rules = [];
 
     foreach ($updated['packageRules'] as $rule) {
-      if (is_array($rule) && is_array($rule['matchManagers'] ?? NULL) && in_array('custom.regex', $rule['matchManagers'], TRUE) && is_array($rule['matchDepNames'] ?? NULL) && array_intersect($rule['matchDepNames'], $dep_names) === []) {
+      if (is_array($rule) && is_array($rule['matchManagers'] ?? NULL) && in_array('custom.regex', $rule['matchManagers'], TRUE) && is_array($rule['matchDepNames'] ?? NULL) && array_intersect(array_filter($rule['matchDepNames'], is_string(...)), $dep_names) === []) {
         $rule['matchManagers'] = array_values(array_filter($rule['matchManagers'], static fn(mixed $manager): bool => $manager !== 'custom.regex'));
 
         if ($rule['matchManagers'] === []) {
@@ -1937,7 +1937,8 @@ function scope_renovate_regex_managers(): void {
  * Check whether a Renovate 'managerFilePatterns' entry matches a path.
  *
  * Renovate reads an entry between slashes, such as '/^audit\.yml$/', as a
- * regular expression and any other entry as a glob.
+ * regular expression and any other entry as a glob, where '**' crosses
+ * directories and '*' and '?' don't.
  *
  * @param string $pattern
  *   The entry.
@@ -1949,7 +1950,9 @@ function scope_renovate_regex_managers(): void {
  */
 function renovate_file_pattern_matches(string $pattern, string $path): bool {
   if (preg_match('#^/(.+)/([a-z]*)$#s', $pattern, $matches) !== 1) {
-    return fnmatch($pattern, $path);
+    $glob = strtr(preg_quote($pattern, '#'), ['\*\*/' => '(?:.*/)?', '\*\*' => '.*', '\*' => '[^/]*', '\?' => '[^/]']);
+
+    return preg_match('#^' . $glob . '$#', $path) === 1;
   }
 
   // PCRE has no 'g' flag and the other JavaScript flags have no counterpart.
