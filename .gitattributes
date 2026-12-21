@@ -81,7 +81,7 @@
 # archive keeps the installer, which a download runs.
 /.eddy/**                      export-ignore
 /.eddy/installer               -export-ignore
-/.eddy/installer/install.php   -export-ignore export-subst text eol=lf
+/.eddy/installer/install.php   -export-ignore export-subst text eol=lf linguist-generated
 /.github/CODEOWNERS            export-ignore
 /.github/workflows/eddy-*.yml  export-ignore
 /RELEASING.md                  export-ignore
