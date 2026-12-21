@@ -3199,8 +3199,9 @@ function github_sections(\Closure $request, string $repository, array $state, ar
   if (isset($selected['branch_ruleset'])) {
     $sections['Default branch ruleset'] = static function () use ($request, $repository, $private, $default_branch): string {
       $checks = github_required_checks($private, $default_branch);
+      $tools = github_code_scanning_tools($private, $default_branch);
 
-      return github_apply_ruleset($request, $repository, github_branch_ruleset($checks, github_major_branches_checked($private, $checks)));
+      return github_apply_ruleset($request, $repository, github_branch_ruleset($checks, github_major_branches_checked($private, $checks), $tools));
     };
   }
 
@@ -3981,9 +3982,9 @@ function github_secret_names(\Closure $request, string $path, string $permission
  * A tag push starts a deployment, so only the maintain and admin roles can
  * create, move or delete a tag.
  *
- * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>}
- *   The ruleset body, and the rule types, role IDs and rule parameters it
- *   manages.
+ * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>}
+ *   The ruleset body, and the rule types, role IDs, rule parameters and rule
+ *   lists it manages.
  */
 function github_tag_ruleset(): array {
   return [
@@ -3998,6 +3999,7 @@ function github_tag_ruleset(): array {
     'rule_types' => ['creation', 'update', 'deletion'],
     'actor_ids' => [GITHUB_ROLE_MAINTAIN, GITHUB_ROLE_ADMIN],
     'managed_parameters' => [],
+    'merged_lists' => [],
   ];
 }
 
@@ -4012,17 +4014,24 @@ function github_tag_ruleset(): array {
  * file assigns. An update keeps the other parameters of an existing pull
  * request rule, such as its required approvals.
  *
+ * The code scanning rule blocks a merge on a CodeQL error or a security alert
+ * of high severity or above. An update keeps the tools of an existing code
+ * scanning rule with their thresholds, and adds the missing ones.
+ *
  * @param list<string> $checks
  *   The required checks. Without any, the ruleset keeps the checks it has.
  * @param bool $major_branches
  *   Whether the ruleset covers the major branches too. A project whose
  *   workflows run only on the default branch covers that branch alone.
+ * @param list<string> $tools
+ *   The code scanning tools whose results are required. Without any, the
+ *   ruleset keeps the code scanning rule it has.
  *
- * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>}
- *   The ruleset body, and the rule types, role IDs and rule parameters it
- *   manages.
+ * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>}
+ *   The ruleset body, and the rule types, role IDs, rule parameters and rule
+ *   lists it manages.
  */
-function github_branch_ruleset(array $checks, bool $major_branches = TRUE): array {
+function github_branch_ruleset(array $checks, bool $major_branches = TRUE, array $tools = []): array {
   $major_refs = $major_branches ? array_map(static fn(string $pattern): string => 'refs/heads/' . $pattern, GITHUB_MAJOR_BRANCH_PATTERNS) : [];
   $refs = ['~DEFAULT_BRANCH', ...$major_refs];
   $pull_request = [
@@ -4054,6 +4063,20 @@ function github_branch_ruleset(array $checks, bool $major_branches = TRUE): arra
     $rule_types[] = 'required_status_checks';
   }
 
+  if ($tools !== []) {
+    $rules[] = [
+      'type' => 'code_scanning',
+      'parameters' => [
+        'code_scanning_tools' => array_map(static fn(string $tool): array => [
+          'tool' => $tool,
+          'security_alerts_threshold' => 'high_or_higher',
+          'alerts_threshold' => 'errors',
+        ], $tools),
+      ],
+    ];
+    $rule_types[] = 'code_scanning';
+  }
+
   return [
     'body' => [
       'name' => 'default-branch',
@@ -4066,6 +4089,7 @@ function github_branch_ruleset(array $checks, bool $major_branches = TRUE): arra
     'rule_types' => $rule_types,
     'actor_ids' => [GITHUB_ROLE_ADMIN],
     'managed_parameters' => ['pull_request' => ['require_code_owner_review']],
+    'merged_lists' => ['code_scanning' => ['code_scanning_tools', 'tool']],
   ];
 }
 
@@ -4091,13 +4115,15 @@ function github_role_actor(int $id): array {
  * parameters of the existing rule outside that list, such as the required
  * approvals of a pull request rule. It keeps the required checks that
  * 'github_kept_checks()' finds outside the ruleset's integrations too, such
- * as the 'codecov/patch' check of the Codecov app.
+ * as the 'codecov/patch' check of the Codecov app. For a rule type in
+ * 'merged_lists', it keeps the items of the existing list and adds the items
+ * whose key value it lacks.
  *
  * @param \Closure $request
  *   Sends a request, as 'github_request()' does.
  * @param string $repository
  *   The repository, as 'owner/name'.
- * @param array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>} $ruleset
+ * @param array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
  *   The ruleset, as 'github_branch_ruleset()' defines it.
  *
  * @return string
@@ -4117,13 +4143,16 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
     }
   }
 
-  $checks = array_column((array) (array_column($body['rules'], 'parameters', 'type')['required_status_checks']['required_status_checks'] ?? []), 'context');
+  $parameters = array_column($body['rules'], 'parameters', 'type');
+  $checks = array_column((array) ($parameters['required_status_checks']['required_status_checks'] ?? []), 'context');
+  $tools = array_column((array) ($parameters['code_scanning']['code_scanning_tools'] ?? []), 'tool');
   $details = $body['name'] . ($checks === [] ? '' : sprintf(' with %d required checks: %s', count($checks), implode('; ', $checks)));
+  $scanning = $tools === [] ? '' : sprintf(' and code scanning results from %s', implode(', ', $tools));
 
   if ($id === NULL) {
     github_expect($request('POST', $path, $body), 'Administration: write', [201]);
 
-    return 'created ' . $details;
+    return 'created ' . $details . $scanning;
   }
 
   $existing = (array) github_expect($request('GET', $path . '/' . $id), 'Administration: read');
@@ -4145,11 +4174,22 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
       $kept_checks = github_kept_checks($managed_checks, github_items($kept['required_status_checks'] ?? []));
       $body['rules'][$index]['parameters']['required_status_checks'] = [...$managed_checks, ...$kept_checks];
     }
+
+    [$list, $key] = $ruleset['merged_lists'][$rule['type']] ?? [NULL, NULL];
+
+    if ($list !== NULL && is_array($kept)) {
+      $kept_items = github_items($kept[$list] ?? []);
+      $kept_keys = array_map(static fn(array $item): string => github_field($item, $key), $kept_items);
+      $added = array_filter($rule['parameters'][$list], static fn(array $item): bool => !in_array($item[$key], $kept_keys, TRUE));
+      $body['rules'][$index]['parameters'][$list] = [...$kept_items, ...array_values($added)];
+    }
   }
 
   if ($kept_checks !== []) {
     $details .= sprintf(', keeping other checks: %s', implode('; ', array_map(static fn(array $check): string => github_field($check, 'context'), $kept_checks)));
   }
+
+  $details .= $scanning;
 
   $kept_rules = array_filter($existing_rules, static fn(array $rule): bool => !in_array(github_field($rule, 'type'), $ruleset['rule_types'], TRUE));
   $kept_actors = array_filter(github_items($existing['bypass_actors'] ?? []), static fn(array $actor): bool => github_field($actor, 'actor_type') !== 'RepositoryRole' || !in_array((int) github_field($actor, 'actor_id'), $ruleset['actor_ids'], TRUE));
@@ -4231,47 +4271,93 @@ function github_required_checks(bool $private, string $default_branch): array {
   $checks = [];
 
   foreach (GITHUB_REQUIRED_CHECK_WORKFLOWS as $file) {
-    // The code scanning upload on a private repository needs GitHub Advanced
-    // Security, so its job would fail and block every merge.
-    if (!is_file($file) || ($private && $file === '.github/workflows/audit.yml')) {
-      continue;
-    }
-
-    $content = (string) file_get_contents($file);
-
-    // A required check that never runs on a pull request to the default
-    // branch blocks every merge.
-    $included = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request'));
-    $ignored = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request', 'branches-ignore'));
-
-    if (!workflow_branches_match($included, $default_branch) || ($ignored !== [] && workflow_branches_match($ignored, $default_branch))) {
-      continue;
-    }
-
-    // A path filter skips the workflow on a pull request that changes no
-    // matching file, so its checks would never report there.
-    if (workflow_event_branches($content, 'pull_request', 'paths') !== [] || workflow_event_branches($content, 'pull_request', 'paths-ignore') !== []) {
-      continue;
-    }
-
-    // A trigger written as an inline mapping holds filters that this reader
-    // doesn't parse, so its checks can't be shown to run.
-    if (!in_array(workflow_event_value($content, 'pull_request'), ['', '{}', 'null', '~'], TRUE)) {
-      continue;
-    }
-
-    // A check reports on the head of a pull request only when the workflow
-    // runs on both its opening and every push to it.
-    $types = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request', 'types'));
-
-    if ($types !== [] && array_diff(['opened', 'synchronize'], $types) !== []) {
-      continue;
-    }
-
-    $checks = [...$checks, ...workflow_check_names($content)];
+    $checks = [...$checks, ...github_workflow_checks($file, $private, $default_branch)];
   }
 
   return array_values(array_unique($checks));
+}
+
+/**
+ * List the code scanning tools that the default branch ruleset requires.
+ *
+ * A workflow that reports required checks and runs the CodeQL analysis
+ * uploads CodeQL results on every pull request to the default branch.
+ *
+ * @param bool $private
+ *   Whether the repository is private.
+ * @param string $default_branch
+ *   The default branch, which the ruleset protects.
+ *
+ * @return list<string>
+ *   The tool names, as code scanning reports them.
+ */
+function github_code_scanning_tools(bool $private, string $default_branch): array {
+  foreach (GITHUB_REQUIRED_CHECK_WORKFLOWS as $file) {
+    if (github_workflow_checks($file, $private, $default_branch) === []) {
+      continue;
+    }
+
+    if (preg_match('#^\s*(?:-\s+)?uses:\s*[\'"]?github/codeql-action/analyze@#m', (string) file_get_contents($file)) === 1) {
+      return ['CodeQL'];
+    }
+  }
+
+  return [];
+}
+
+/**
+ * List the checks that a workflow reports on a pull request to a branch.
+ *
+ * @param string $file
+ *   The workflow file.
+ * @param bool $private
+ *   Whether the repository is private.
+ * @param string $branch
+ *   The branch that the pull request targets.
+ *
+ * @return list<string>
+ *   The check names, or an empty list when the workflow can't be shown to
+ *   report them on every such pull request.
+ */
+function github_workflow_checks(string $file, bool $private, string $branch): array {
+  // The code scanning upload on a private repository needs GitHub Advanced
+  // Security, so its job would fail and block every merge.
+  if (!is_file($file) || ($private && $file === '.github/workflows/audit.yml')) {
+    return [];
+  }
+
+  $content = (string) file_get_contents($file);
+
+  // A required check that never runs on a pull request to the branch blocks
+  // every merge.
+  $included = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request'));
+  $ignored = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request', 'branches-ignore'));
+
+  if (!workflow_branches_match($included, $branch) || ($ignored !== [] && workflow_branches_match($ignored, $branch))) {
+    return [];
+  }
+
+  // A path filter skips the workflow on a pull request that changes no
+  // matching file, so its checks would never report there.
+  if (workflow_event_branches($content, 'pull_request', 'paths') !== [] || workflow_event_branches($content, 'pull_request', 'paths-ignore') !== []) {
+    return [];
+  }
+
+  // A trigger written as an inline mapping holds filters that this reader
+  // doesn't parse, so its checks can't be shown to run.
+  if (!in_array(workflow_event_value($content, 'pull_request'), ['', '{}', 'null', '~'], TRUE)) {
+    return [];
+  }
+
+  // A check reports on the head of a pull request only when the workflow
+  // runs on both its opening and every push to it.
+  $types = array_map(workflow_scalar(...), workflow_event_branches($content, 'pull_request', 'types'));
+
+  if ($types !== [] && array_diff(['opened', 'synchronize'], $types) !== []) {
+    return [];
+  }
+
+  return workflow_check_names($content);
 }
 
 /**
