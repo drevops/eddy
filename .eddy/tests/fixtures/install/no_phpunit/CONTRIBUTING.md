@@ -7,12 +7,10 @@
  
  ### Drupal versions
  
-@@ -211,75 +211,6 @@
- 
- ```bash
+@@ -213,75 +213,6 @@
  ahoy test
--```
--
+ ```
+ 
 -The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests. It uses Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
 -
 -To run 1 test suite:
@@ -80,6 +78,16 @@
 -  web/modules/custom/force_crystal/tests/src/Unit/MyUnitTest.php
 -php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 -php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
- ```
- 
+-```
+-
  ## Submit a change
+ 
+ To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/force_crystal/force_crystal/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+@@ -297,7 +228,6 @@
+    The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
+ 
+ CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.
+-The `Test` checks run the PHPUnit tests on that site.
+ The `Test` checks run the Jest tests.
+ The `Lint` checks run the coding standards tools.
+ A maintainer merges the pull request after every check passes and the review is done.

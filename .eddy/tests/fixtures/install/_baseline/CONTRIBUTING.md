@@ -296,7 +296,11 @@ To submit a change:
 4. Open a pull request against the default branch.
    The pull request template starts the description with `Closes #`. Add the number of the issue that the change resolves.
 
-CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Lint` checks run the coding standards tools, and its `Test` checks run the tests on each Drupal major that the extension supports. A maintainer merges the pull request after every check passes and the review is done.
+CI runs the `Test` workflow, `test.yml`, on the pull request. Its `Test` checks build the site on each Drupal major that the extension supports.
+The `Test` checks run the PHPUnit tests on that site.
+The `Test` checks run the Jest tests.
+The `Lint` checks run the coding standards tools.
+A maintainer merges the pull request after every check passes and the review is done.
 
 The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check.
 
