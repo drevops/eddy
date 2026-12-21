@@ -4280,8 +4280,10 @@ function github_required_checks(bool $private, string $default_branch): array {
 /**
  * List the code scanning tools that the default branch ruleset requires.
  *
- * A workflow that reports required checks and runs the CodeQL analysis
- * uploads CodeQL results on every pull request to the default branch.
+ * A workflow that reports required checks and runs the CodeQL analysis in a
+ * job of those checks uploads CodeQL results on every pull request to the
+ * default branch. A private repository needs GitHub Advanced Security for the
+ * upload, so it requires no tool.
  *
  * @param bool $private
  *   Whether the repository is private.
@@ -4292,12 +4294,16 @@ function github_required_checks(bool $private, string $default_branch): array {
  *   The tool names, as code scanning reports them.
  */
 function github_code_scanning_tools(bool $private, string $default_branch): array {
+  if ($private) {
+    return [];
+  }
+
   foreach (GITHUB_REQUIRED_CHECK_WORKFLOWS as $file) {
     if (github_workflow_checks($file, $private, $default_branch) === []) {
       continue;
     }
 
-    if (preg_match('#^\s*(?:-\s+)?uses:\s*[\'"]?github/codeql-action/analyze@#m', (string) file_get_contents($file)) === 1) {
+    if (workflow_runs_action_on_pull_request((string) file_get_contents($file), 'github/codeql-action/analyze')) {
       return ['CodeQL'];
     }
   }
@@ -4571,7 +4577,7 @@ function workflow_check_names(string $content): array {
   foreach ($templates as $id => $template) {
     // GitHub names an unnamed matrix job after its matrix values, in a form
     // this reader doesn't render.
-    if (preg_match("/github\.event_name\s*!=\s*'pull_request'/", $conditions[$id]) === 1 || ($template === NULL && $matrices[$id] !== [])) {
+    if (workflow_condition_skips_pull_request($conditions[$id]) || ($template === NULL && $matrices[$id] !== [])) {
       continue;
     }
 
@@ -4585,6 +4591,154 @@ function workflow_check_names(string $content): array {
   }
 
   return array_values(array_unique($names));
+}
+
+/**
+ * Check whether an 'if' condition of a workflow rules out a pull request.
+ *
+ * @param string $condition
+ *   The condition, or an empty string for none.
+ *
+ * @return bool
+ *   Whether the condition compares the event name as not 'pull_request'.
+ */
+function workflow_condition_skips_pull_request(string $condition): bool {
+  return preg_match("/github\.event_name\s*!=\s*'pull_request'/", $condition) === 1;
+}
+
+/**
+ * Check whether a workflow runs an action on a pull request.
+ *
+ * The action counts only in a step of a job that reports a check on a pull
+ * request, as 'workflow_check_names()' reads it, and only when the step's own
+ * 'if' doesn't rule out a pull request.
+ *
+ * @param string $content
+ *   The workflow file.
+ * @param string $action
+ *   The action, as 'owner/repository/path' without a version.
+ *
+ * @return bool
+ *   Whether a pull request runs the action.
+ */
+function workflow_runs_action_on_pull_request(string $content, string $action): bool {
+  $head = preg_match('/^jobs:\s*$/m', $content, $matches, PREG_OFFSET_CAPTURE) === 1 ? substr($content, 0, $matches[0][1]) : $content;
+  $uses = '#^\s*(?:-\s+)?uses:\s*[\'"]?' . preg_quote($action, '#') . '@#m';
+  $if = '/^\s*(?:-\s+)?if:\s*(.*)$/m';
+
+  foreach (workflow_job_blocks($content) as $block) {
+    if (workflow_check_names($head . "jobs:\n" . $block) === []) {
+      continue;
+    }
+
+    foreach (workflow_steps($block) as $step) {
+      $condition = preg_match($if, $step, $matches) === 1 ? workflow_scalar($matches[1]) : '';
+
+      if (preg_match($uses, $step) === 1 && !workflow_condition_skips_pull_request($condition)) {
+        return TRUE;
+      }
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+ * Split the jobs of a workflow into blocks.
+ *
+ * @param string $content
+ *   The workflow file.
+ *
+ * @return array<string, string>
+ *   Map of each job ID to its lines, with their indentation and without
+ *   comment lines.
+ */
+function workflow_job_blocks(string $content): array {
+  $blocks = [];
+  $job = NULL;
+  $in_jobs = FALSE;
+
+  foreach (preg_split('/\R/', $content) ?: [] as $line) {
+    $trimmed = trim($line);
+
+    if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+      continue;
+    }
+
+    $indent = strlen($line) - strlen(ltrim($line));
+
+    if ($indent === 0) {
+      $in_jobs = $trimmed === 'jobs:';
+      $job = NULL;
+      continue;
+    }
+
+    if (!$in_jobs) {
+      continue;
+    }
+
+    if ($indent === 2 && preg_match('/^([A-Za-z0-9_-]+):$/', $trimmed, $matches) === 1) {
+      $job = $matches[1];
+      $blocks[$job] = '';
+    }
+
+    if ($job !== NULL) {
+      $blocks[$job] .= $line . "\n";
+    }
+  }
+
+  return $blocks;
+}
+
+/**
+ * Split the steps of a workflow job into blocks.
+ *
+ * @param string $block
+ *   The job, as 'workflow_job_blocks()' returns it.
+ *
+ * @return list<string>
+ *   The lines of each step.
+ */
+function workflow_steps(string $block): array {
+  $steps = [];
+  $steps_indent = NULL;
+  $step_indent = NULL;
+
+  foreach (preg_split('/\R/', $block) ?: [] as $line) {
+    $trimmed = trim($line);
+
+    if ($trimmed === '') {
+      continue;
+    }
+
+    $indent = strlen($line) - strlen(ltrim($line));
+
+    if ($trimmed === 'steps:') {
+      $steps_indent = $indent;
+      $step_indent = NULL;
+      continue;
+    }
+
+    $is_item = str_starts_with($trimmed, '- ');
+
+    // A key at the indentation of 'steps', or less, ends the list. A list
+    // can sit at that same indentation.
+    if ($steps_indent === NULL || $indent < $steps_indent || ($indent === $steps_indent && !$is_item)) {
+      $steps_indent = NULL;
+      continue;
+    }
+
+    if ($is_item && ($step_indent === NULL || $indent === $step_indent)) {
+      $step_indent = $indent;
+      $steps[] = '';
+    }
+
+    if ($steps !== []) {
+      $steps[array_key_last($steps)] .= $line . "\n";
+    }
+  }
+
+  return $steps;
 }
 
 /**

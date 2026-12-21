@@ -357,6 +357,26 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'audit job skipped on pull requests' => [['audit.yml' => $on . "jobs:\n  audit:\n    name: Audit\n    if: github.event_name != 'pull_request'\n    steps:\n" . $analyze], []];
     yield 'test with CodeQL' => [['test.yml' => $on . $job . $analyze], ['CodeQL']];
     yield 'other workflow with CodeQL' => [['codeql.yml' => $on . $job . $analyze], []];
+    yield 'CodeQL in a job skipped on pull requests next to a reported job' => [
+      ['audit.yml' => $on . $job . "      - uses: semgrep/semgrep@v1\n  codeql:\n    name: CodeQL\n    if: github.event_name != 'pull_request'\n    steps:\n" . $analyze],
+      [],
+    ];
+    yield 'CodeQL in the second reported job' => [['audit.yml' => $on . $job . "      - uses: semgrep/semgrep@v1\n  codeql:\n    name: CodeQL\n    steps:\n" . $analyze], ['CodeQL']];
+    yield 'CodeQL step skipped on pull requests' => [['audit.yml' => $on . $job . "      - if: github.event_name != 'pull_request'\n        uses: github/codeql-action/analyze@v4\n"], []];
+    yield 'CodeQL step skipped on pull requests after its action' => [['audit.yml' => $on . $job . $analyze . "        if: \"github.event_name != 'pull_request'\"\n"], []];
+    yield 'CodeQL step after a step skipped on pull requests' => [['audit.yml' => $on . $job . "      - if: github.event_name != 'pull_request'\n        run: echo\n" . $analyze], ['CodeQL']];
+    yield 'CodeQL step after a step with a nested list' => [['audit.yml' => $on . $job . "      - uses: github/codeql-action/init@v4\n        with:\n          config: |\n            paths:\n              - js\n" . $analyze], ['CodeQL']];
+    yield 'CodeQL in steps at the indentation of the steps key' => [['audit.yml' => $on . "jobs:\n  audit:\n    name: Audit\n    steps:\n    - uses: github/codeql-action/analyze@v4\n"], ['CodeQL']];
+    yield 'CodeQL outside the steps' => [['audit.yml' => $on . $job . "      - run: echo\n    env:\n      uses: github/codeql-action/analyze@v4\n"], []];
+    yield 'CodeQL after the jobs' => [['audit.yml' => $on . $job . "      - run: echo\nenv:\n  uses: github/codeql-action/analyze@v4\n"], []];
+  }
+
+  public function testCodeScanningToolsPrivate(): void {
+    chdir(self::$sut);
+    File::dump(self::$sut . '/.github/workflows/test.yml', "on:\n  pull_request:\njobs:\n  test:\n    name: Test\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
+
+    $this->assertSame(['CodeQL'], github_code_scanning_tools(FALSE, 'main'));
+    $this->assertSame([], github_code_scanning_tools(TRUE, 'main'));
   }
 
   /**
