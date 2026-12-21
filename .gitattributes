@@ -77,11 +77,8 @@
 #;> DEV_RECTOR
 
 #;< META
-# Template-only paths, which the installer removes from every project. The
-# archive keeps the installer, which a download runs.
-/.eddy/**                      export-ignore
-/.eddy/installer               -export-ignore
-/.eddy/installer/install.php   -export-ignore export-subst text eol=lf linguist-generated
+# Template-only paths, which the installer removes from every project.
+/.eddy                         export-ignore
 /.github/CODEOWNERS            export-ignore
 /.github/workflows/eddy-*.yml  export-ignore
 /RELEASING.md                  export-ignore

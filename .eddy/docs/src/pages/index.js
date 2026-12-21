@@ -29,7 +29,7 @@ const STATIONS = [
     step: 'Source',
     title: 'Install',
     text: 'Answer a few questions: name, module or theme, Drupal versions, tools and a command wrapper. The installer keeps only what you pick.',
-    command: 'php .eddy/installer/install.php',
+    command: 'php install.php',
     demo: { src: '/img/demos/install.svg', alt: 'The installer asking about the extension and rewriting the template to match' },
   },
   {
