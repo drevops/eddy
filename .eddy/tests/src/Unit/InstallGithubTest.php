@@ -1019,7 +1019,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   /**
-   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>} $ruleset
+   * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
    * @param array<int, array<string, mixed>> $list
    * @param array<string, mixed>|null $existing
    * @param array<int, array{string, array|null}> $expected_writes
@@ -1229,20 +1229,13 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   /**
-   * Responses of a repository that has every setting applied.
+   * State of a repository that has every setting applied.
    *
-   * @return array<string, array{int, mixed}>
-   *   The responses.
+   * @return array<string, mixed>
+   *   The repository, as GitHub returns it.
    */
-  protected static function configuredResponses(): array {
-    $path = 'repos/acme/widgets';
-    $labels = [];
-
-    foreach (github_labels() as $name => [$color, $description]) {
-      $labels[] = ['name' => $name, 'color' => $color, 'description' => $description];
-    }
-
-    $state = [
+  protected static function configuredState(): array {
+    return [
       'private' => FALSE,
       'default_branch' => '1.x',
       'allow_merge_commit' => FALSE,
@@ -1259,9 +1252,24 @@ final class InstallGithubTest extends UnitTestCase {
       'has_discussions' => FALSE,
       'security_and_analysis' => ['secret_scanning' => ['status' => 'enabled'], 'secret_scanning_push_protection' => ['status' => 'enabled']],
     ];
+  }
+
+  /**
+   * Responses of a repository that has every setting applied.
+   *
+   * @return array<string, array{int, mixed}>
+   *   The responses.
+   */
+  protected static function configuredResponses(): array {
+    $path = 'repos/acme/widgets';
+    $labels = [];
+
+    foreach (github_labels() as $name => [$color, $description]) {
+      $labels[] = ['name' => $name, 'color' => $color, 'description' => $description];
+    }
 
     return [
-      'GET ' . $path => [200, $state],
+      'GET ' . $path => [200, self::configuredState()],
       'GET ' . $path . '/branches?per_page=1' => [200, [['name' => '1.x']]],
       'GET user' => [200, ['login' => 'jane', 'id' => 42]],
       'GET ' . $path . '/labels?per_page=100&page=1' => [200, $labels],
@@ -1421,8 +1429,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testConfigureCodeScanning(bool $private, string $expected, array $expected_rules): void {
     chdir(self::$sut);
     File::dump(self::$sut . '/.github/workflows/audit.yml', "on:\n  pull_request:\njobs:\n  audit:\n    name: Audit code\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
-    $state = self::configuredResponses()['GET repos/acme/widgets'][1];
-    $request = $this->fakeRequest(['GET repos/acme/widgets' => [200, ['private' => $private] + $state], 'PUT repos/acme/widgets/rulesets/2' => [200, []]] + self::configuredResponses());
+    $request = $this->fakeRequest(['GET repos/acme/widgets' => [200, ['private' => $private] + self::configuredState()], 'PUT repos/acme/widgets/rulesets/2' => [200, []]] + self::configuredResponses());
 
     $this->assertSame([$expected], github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE], $request));
     $this->assertSame($expected_rules, array_column($this->writes()[0][1]['rules'] ?? [], 'type'));
