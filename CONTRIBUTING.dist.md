@@ -711,35 +711,5 @@ The `Lint` checks run the coding standards tools.
 A maintainer merges the pull request after every check passes and the review is done.
 <!-- #;< DEV_AUDIT -->
 
-The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check.
-<!-- #;> DEV_AUDIT -->
-
-## Repository settings
-
-Maintainers turn on these settings in the repository's **Settings**, so the workflows and the release flow in [RELEASING.md](RELEASING.md) run with the least access they need:
-
-| Setting | Value |
-|---|---|
-| Immutable releases | On |
-| Secret scanning | On |
-| Push protection | On |
-| Dependabot alerts | On |
-| Private vulnerability reporting | On |
-| Default workflow token | Read-only |
-| Default branch ruleset | Required checks, with no deletion and no force push, on the default branch and the major branches, such as `2.x` |
-| `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
-| `release` environment | Required reviewers approve each version tag before it deploys |
-
-Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
-
-To apply these settings, the `release` environment and the labels, export a GitHub token as `EDDY_GITHUB_TOKEN` and run this command from the repository root:
-
-```bash
-curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-install.php github && rm eddy-install.php
-```
-
-[Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
-<!-- #;< DEV_AUDIT -->
-
-The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.
+The `Audit` workflow, `audit.yml`, scans the code of the pull request with CodeQL and Semgrep in its `Audit code with CodeQL and Semgrep` check. It uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.
 <!-- #;> DEV_AUDIT -->
