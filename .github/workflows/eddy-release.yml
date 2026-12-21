@@ -126,6 +126,9 @@ jobs:
           echo "RELEASE_ARCHIVE_SHA256=${sha256}" >> "${GITHUB_ENV}"
           echo "Template archive: ${RELEASE_ARCHIVE} (${sha256})"
 
+      - name: Check installer source
+        run: php .eddy/installer/build.php --check
+
       - name: Build installer
         run: |
           archive_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"

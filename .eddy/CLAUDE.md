@@ -22,7 +22,7 @@ This file documents how `install.php` prunes the template, how to regenerate the
 
 ## Installer source
 
-`install.php` ships and runs as 1 file, so `.eddy/installer/build.php` writes it from the files in `.eddy/installer/src/`, 1 file per topic. The functions this guide names, such as `process_internal()`, live in those files. Edit them, run `php .eddy/installer/build.php` and commit `install.php` with them. `composer lint` and `InstallerBuildTest` fail while `install.php` differs from the build. `.gitattributes` marks `install.php` `linguist-generated`, so pull request diffs collapse it.
+`install.php` ships and runs as 1 file, so `.eddy/installer/build.php` writes it from the files in `.eddy/installer/src/`, 1 file per topic. The functions this guide names, such as `process_internal()`, live in those files. Edit them, run `php .eddy/installer/build.php` and commit `install.php` with them. `composer lint` and `InstallerBuildTest` fail while `install.php` differs from the build, and `eddy-release.yml` checks it again before it stamps the installer. `.gitattributes` marks `install.php` `linguist-generated`, so pull request diffs collapse it.
 
 The builder joins the files in the order of its `PARTS` constant, with 1 blank line between them:
 
