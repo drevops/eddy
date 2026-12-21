@@ -416,9 +416,12 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public static function dataProviderGithubExpect(): \Iterator {
+    self::loadInstaller();
+
     yield 'expected status' => [['status' => 200, 'body' => ['a' => 1], 'message' => ''], [200], NULL, NULL];
     yield 'other expected status' => [['status' => 204, 'body' => NULL, 'message' => ''], [200, 204], NULL, NULL];
-    yield 'forbidden' => [['status' => 403, 'body' => NULL, 'message' => 'Resource not accessible'], [200], 'token lacks Administration: write', 4030];
+    yield 'dry run' => [['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''], [201], NULL, NULL];
+    yield 'forbidden' => [['status' => 403, 'body' => NULL, 'message' => 'Resource not accessible'], [200], 'token lacks Administration: write', 4031];
     yield 'plan' => [['status' => 403, 'body' => NULL, 'message' => 'Upgrade to GitHub Pro or make this repository public'], [200], 'needs a public repository or a paid plan', 4030];
     yield 'plan in a validation error' => [['status' => 422, 'body' => NULL, 'message' => 'Requires GitHub Team'], [200], 'needs a public repository or a paid plan', 4030];
     yield 'other error' => [['status' => 422, 'body' => NULL, 'message' => 'Validation Failed'], [200], 'HTTP 422 Validation Failed', 0];

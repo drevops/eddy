@@ -125,6 +125,19 @@ const GITHUB_ROLE_ADMIN = 5;
 const GITHUB_SKIPPED = 4030;
 
 /**
+ * The exception code of a request that the token isn't allowed to send.
+ *
+ * The setup skips the setting, as for 'GITHUB_SKIPPED', and a dry run reports
+ * it as unreadable.
+ */
+const GITHUB_FORBIDDEN = 4031;
+
+/**
+ * The status that a dry run answers a write with, in place of sending it.
+ */
+const GITHUB_DRY_RUN = -1;
+
+/**
  * The workflows whose pull request jobs the default branch ruleset requires.
  */
 const GITHUB_REQUIRED_CHECK_WORKFLOWS = ['.github/workflows/test.yml', '.github/workflows/audit.yml'];
@@ -226,7 +239,7 @@ function main(array $argv): int {
   }
 
   if (($argv[1] ?? '') === 'github') {
-    return github_command();
+    return github_command(array_slice($argv, 2));
   }
 
   $dir = (string) getcwd();
@@ -710,6 +723,7 @@ Eddy - project installation.
 Usage:
   php {$script}
   php {$script} github
+  php {$script} github --dry-run
 
 Run it from the root of a copy of the template. In an empty directory, it
 downloads its own version of the template first.
@@ -720,6 +734,11 @@ and leaves its files untouched. It needs EDDY_GITHUB_TOKEN.
 Options:
   --help                This help.
   --version             The Eddy version that the installer installs.
+  --dry-run             With the github command: read the selected settings,
+                        change nothing and print 1 line per difference on
+                        stdout. Exits with 0 when the repository matches and
+                        with 2 when the plan holds a difference or a setting
+                        the token can't read.
 
 Environment variables (to pre-fill prompts):
   Without a terminal, such as in CI, each prompt without its variable takes
@@ -2365,28 +2384,65 @@ function git_root_is_cwd(): bool {
  * Configure the GitHub repository of an existing project.
  *
  * It runs the GitHub questions of the installer on their own and leaves the
- * project files untouched.
+ * project files untouched. With '--dry-run', it changes nothing on GitHub
+ * and prints the plan lines of 'github_plan()' on stdout, so the questions
+ * and the progress go to the progress output.
+ *
+ * @param list<string> $arguments
+ *   The arguments after 'github'.
+ * @param resource|\Closure|null $progress
+ *   Where a dry run draws the questions and the progress. Defaults to STDERR.
  *
  * @return int
- *   The exit code.
+ *   The exit code: 0, 1 on a failure, and 2 for a dry run whose plan holds a
+ *   difference.
  */
-function github_command(): int {
+function github_command(array $arguments = [], mixed $progress = NULL): int {
+  // An installer without the option would apply what it was asked to preview,
+  // so an unknown argument stops the command.
+  $unknown = array_values(array_diff($arguments, ['--dry-run']));
+
+  if ($unknown !== []) {
+    throw new \Exception(sprintf('The github command takes only --dry-run, not %s.', join_list($unknown)));
+  }
+
+  $dry_run = in_array('--dry-run', $arguments, TRUE);
+
   if (github_token() === '') {
     throw new \Exception(sprintf('Set %s to a GitHub token to configure the GitHub repository. See https://eddy.drevops.com/installation#configure-the-github-repository.', GITHUB_TOKEN_VARIABLE));
   }
 
   // An existing project publishes nothing unless creation is asked for.
-  $flow = github_prompts(Prompty::flow(), static fn(): string => origin_github_repository() ?? github_default_repository(basename((string) getcwd())), FALSE);
-  $flow->task('github_configure', 'Configuring the GitHub repository', static fn(array $answers): array => github_configure(github_settings($answers)), success: 'Configured the GitHub repository')->unnumbered();
+  $flow = github_prompts(Prompty::flow(), static fn(): string => origin_github_repository() ?? github_default_repository(basename((string) getcwd())), FALSE, NULL, $dry_run);
+  $lines = [];
+
+  if ($dry_run) {
+    $flow->task(
+      'github_plan',
+      'Reading the GitHub repository',
+      static function (array $answers) use (&$lines): bool {
+        $lines = github_plan(github_settings($answers));
+
+        return TRUE;
+      },
+      success: static function () use (&$lines): string {
+        return github_plan_holds_changes($lines) ? 'The plan holds differences' : 'The repository matches the project';
+      },
+    )->unnumbered();
+  }
+  else {
+    $flow->task('github_configure', 'Configuring the GitHub repository', static fn(array $answers): array => github_configure(github_settings($answers)), success: 'Configured the GitHub repository')->unnumbered();
+  }
 
   try {
     $results = $flow->run(
-      intro: 'Eddy - GitHub repository setup',
-      outro: 'GitHub repository settings complete.',
+      intro: $dry_run ? 'Eddy - GitHub repository dry run' : 'Eddy - GitHub repository setup',
+      outro: $dry_run ? 'Dry run complete. Nothing changed on GitHub.' : 'GitHub repository settings complete.',
       cancelled: 'Cancelled.',
       failed: 'Failed.',
       numbering: TRUE,
       env_prefix: 'INSTALL_',
+      output: $dry_run ? ($progress ?? STDERR) : NULL,
       interactive: 'auto',
     );
   }
@@ -2398,7 +2454,19 @@ function github_command(): int {
     return 1;
   }
 
-  return $results === NULL ? 1 : 0;
+  if ($results === NULL) {
+    return 1;
+  }
+
+  if (!$dry_run) {
+    return 0;
+  }
+
+  foreach ($lines as $line) {
+    print $line . "\n";
+  }
+
+  return github_plan_holds_changes($lines) ? 2 : 0;
 }
 
 /**
@@ -2416,11 +2484,14 @@ function github_command(): int {
  * @param \Closure|null $enabled
  *   Takes the answers and returns whether to ask the questions, or NULL to
  *   always ask them.
+ * @param bool $dry_run
+ *   Whether the setup is a dry run, which creates nothing and so asks
+ *   nothing about creating the repository.
  *
  * @return PromptyFlow
  *   The flow.
  */
-function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $create, ?\Closure $enabled = NULL): PromptyFlow {
+function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $create, ?\Closure $enabled = NULL, bool $dry_run = FALSE): PromptyFlow {
   $enabled ??= static fn(): bool => TRUE;
   $status = static fn(array $answers): string => $enabled($answers) ? github_repository_status((string) $answers['github_repository']) : 'ready';
 
@@ -2433,7 +2504,7 @@ function github_prompts(PromptyFlow $flow, \Closure $default_repository, bool $c
       default: $create,
       description: static fn(array $answers): string => sprintf("%s does not exist on GitHub, holds no commits, or the token can't access it. Yes creates it when it's missing, commits the project and pushes it.", $answers['github_repository']),
     )
-    ->when(static fn(array $answers): bool => $status($answers) !== 'ready')
+    ->when(static fn(array $answers): bool => !$dry_run && $status($answers) !== 'ready')
     ->children()
     ->select('github_visibility', 'Visibility', options: ['public' => 'Public', 'private' => 'Private'], default: 'public', description: 'A private repository skips secret scanning, private vulnerability reporting and the code scanning check, which need a paid plan there.')
     ->when(static fn(array $answers): bool => $status($answers) === 'missing' && $answers['github_create'] === TRUE)
@@ -2795,11 +2866,13 @@ function github_response(array $headers, string $content): array {
  *   The decoded body.
  *
  * @throws \RuntimeException
- *   When the status is another one. The code is 'GITHUB_SKIPPED' when the
- *   token or the plan doesn't allow the request.
+ *   When the status is another one. The code is 'GITHUB_FORBIDDEN' when the
+ *   token doesn't allow the request, and 'GITHUB_SKIPPED' when the plan
+ *   doesn't.
  */
 function github_expect(array $response, string $permission, array $statuses = [200]): mixed {
-  if (in_array($response['status'], $statuses, TRUE)) {
+  // A dry run sends no write, so the write it answers succeeds.
+  if ($response['status'] === GITHUB_DRY_RUN || in_array($response['status'], $statuses, TRUE)) {
     return $response['body'];
   }
 
@@ -2818,7 +2891,7 @@ function github_expect(array $response, string $permission, array $statuses = [2
   }
 
   if ($response['status'] === 403) {
-    throw new \RuntimeException(sprintf('token lacks %s', $permission), GITHUB_SKIPPED);
+    throw new \RuntimeException(sprintf('token lacks %s', $permission), GITHUB_FORBIDDEN);
   }
 
   throw new \RuntimeException($response['status'] === 0 ? $message : trim(sprintf('HTTP %d %s', $response['status'], $message)));
@@ -2950,7 +3023,7 @@ function github_configure(array $settings, ?\Closure $request = NULL): array {
       $lines[] = $label . ': ' . $apply();
     }
     catch (\RuntimeException $exception) {
-      $skipped = $exception->getCode() === GITHUB_SKIPPED;
+      $skipped = in_array($exception->getCode(), [GITHUB_SKIPPED, GITHUB_FORBIDDEN], TRUE);
       $failed = $failed || !$skipped;
       $lines[] = sprintf('%s: %s (%s)', $label, $skipped ? 'skipped' : 'failed', $exception->getMessage());
     }
@@ -2996,6 +3069,269 @@ function github_install_step(array $settings): array {
  */
 function github_lines_failed(array $lines): bool {
   return in_array(GITHUB_RETRY, $lines, TRUE);
+}
+
+/**
+ * List what the setup would change in the GitHub repository.
+ *
+ * Every write is answered without being sent, so each setting runs the steps
+ * of 'github_configure()' and reports each difference it acts on as a plan
+ * line. A setting that can't be read reports an UNREADABLE line, and one that
+ * the plan or the visibility rules out a SKIPPED line. The rulesets, branch
+ * protection, environments and secrets that the setup doesn't manage, but
+ * that cover the same branches or deploy secrets, follow as UNMANAGED lines.
+ *
+ * @param array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool} $settings
+ *   The settings that 'github_settings()' builds.
+ * @param \Closure|null $request
+ *   Sends a request, as 'github_request()' does. Defaults to that function.
+ *
+ * @return list<string>
+ *   The plan lines, in the order of the settings.
+ *
+ * @throws \Exception
+ *   When the repository doesn't exist, holds no commits or can't be read.
+ */
+function github_plan(array $settings, ?\Closure $request = NULL): array {
+  $read = github_read_only($request ?? github_request(...));
+  $repository = $settings['repository'];
+
+  github_check_origin($repository);
+
+  $state = github_repository_state($read, $repository);
+
+  if ($state === NULL || github_repository_empty($read, $repository)) {
+    throw new \Exception(sprintf("GitHub repository %s does not exist, holds no commits, or the token can't access it, so it has no settings to compare.", $repository));
+  }
+
+  $lines = [];
+  $plan = static function (string $line) use (&$lines): void {
+    $lines[] = $line;
+  };
+
+  foreach (github_sections($read, $repository, $state, $settings, $plan) as $label => $apply) {
+    try {
+      $apply();
+    }
+    catch (\RuntimeException $exception) {
+      $status = $exception->getCode() === GITHUB_SKIPPED ? 'SKIPPED' : 'UNREADABLE';
+      $plan(sprintf('%s %s (%s)', $status, str_replace(' ', '_', strtolower($label)), $exception->getMessage()));
+    }
+  }
+
+  github_plan_unmanaged($read, $repository, $state, $settings['settings'], $plan);
+
+  return $lines;
+}
+
+/**
+ * Wrap a request function so that it sends only reads.
+ *
+ * @param \Closure $request
+ *   Sends a request, as 'github_request()' does.
+ *
+ * @return \Closure
+ *   Sends a GET through the wrapped function, and answers any other request
+ *   with 'GITHUB_DRY_RUN' without sending it.
+ */
+function github_read_only(\Closure $request): \Closure {
+  return static fn(string $method, string $path, ?array $body = NULL): array => $method === 'GET' ? $request($method, $path, $body) : ['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''];
+}
+
+/**
+ * Report what the setup doesn't manage but that overlaps what it manages.
+ *
+ * Rulesets of other names, classic branch protection on the branches that
+ * the default branch ruleset covers, other environments that hold a deploy
+ * secret and organization secrets named like a deploy secret are reported.
+ * A read that fails reports an UNREADABLE line, because GitHub answers 404
+ * for a token without access as for a missing setting.
+ *
+ * @param \Closure $request
+ *   Sends a read, as 'github_read_only()' returns it.
+ * @param string $repository
+ *   The repository, as 'owner/name'.
+ * @param array $state
+ *   The repository, as GitHub returns it.
+ * @param list<string> $selected
+ *   The selected settings, as keys of 'github_settings_options()'.
+ * @param \Closure $plan
+ *   Receives each plan line.
+ */
+function github_plan_unmanaged(\Closure $request, string $repository, array $state, array $selected, \Closure $plan): void {
+  $path = 'repos/' . $repository;
+  $reads = [];
+
+  if (array_intersect(['tag_ruleset', 'branch_ruleset'], $selected) !== []) {
+    $reads['rulesets'] = static function () use ($request, $path, $plan): void {
+      $managed = [['tags', 'tag'], ['default-branch', 'branch']];
+
+      foreach (github_list($request, $path . '/rulesets?includes_parents=true', 'Administration: read') as $ruleset) {
+        $source = github_field($ruleset, 'source_type') === '' ? 'Repository' : github_field($ruleset, 'source_type');
+
+        if ($source === 'Repository' && in_array([github_field($ruleset, 'name'), github_field($ruleset, 'target')], $managed, TRUE)) {
+          continue;
+        }
+
+        $plan(sprintf('UNMANAGED ruleset %s target=%s source=%s', github_plan_value(github_field($ruleset, 'name')), github_plan_value(github_field($ruleset, 'target')), github_plan_value($source)));
+      }
+    };
+  }
+
+  if (in_array('branch_ruleset', $selected, TRUE)) {
+    $reads['branch_protection'] = static function () use ($request, $path, $state, $plan): void {
+      $default_branch = (string) ($state['default_branch'] ?? 'main');
+      $admin = ($state['permissions']['admin'] ?? FALSE) === TRUE;
+
+      foreach (github_list($request, $path . '/branches?protected=true', 'Metadata: read') as $branch) {
+        $name = github_field($branch, 'name');
+
+        if ($name !== $default_branch && !workflow_branches_match(GITHUB_MAJOR_BRANCH_PATTERNS, $name)) {
+          continue;
+        }
+
+        $response = $request('GET', $path . '/branches/' . rawurlencode($name) . '/protection');
+
+        try {
+          github_expect($response, 'Administration: read');
+          $plan(sprintf('UNMANAGED branch_protection %s', github_plan_value($name)));
+        }
+        catch (\RuntimeException $exception) {
+          // Only an admin's 404 means that the branch has no protection.
+          if ($response['status'] !== 404 || !$admin) {
+            $plan(sprintf('UNREADABLE branch_protection %s (%s)', github_plan_value($name), $exception->getMessage()));
+          }
+        }
+      }
+    };
+  }
+
+  if (in_array('release_environment', $selected, TRUE)) {
+    $reads['environments'] = static function () use ($request, $path, $plan): void {
+      foreach (github_list($request, $path . '/environments', 'Actions: read', 'environments') as $environment) {
+        $name = github_field($environment, 'name');
+
+        if (in_array(strtolower($name), [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT], TRUE)) {
+          continue;
+        }
+
+        $secrets = array_intersect(GITHUB_DEPLOY_SECRETS, github_secret_names($request, $path . '/environments/' . rawurlencode($name) . '/secrets', 'Environments: read'));
+
+        if ($secrets !== []) {
+          $plan(sprintf('UNMANAGED environment %s secrets=%s', github_plan_value($name), implode(',', $secrets)));
+        }
+      }
+    };
+
+    $reads['organization_secrets'] = static function () use ($request, $path, $plan): void {
+      foreach (array_intersect(GITHUB_DEPLOY_SECRETS, github_secret_names($request, $path . '/actions/organization-secrets', 'Secrets: read')) as $name) {
+        $plan(sprintf('UNMANAGED secret %s source=organization', $name));
+      }
+    };
+  }
+
+  foreach ($reads as $name => $read) {
+    try {
+      $read();
+    }
+    catch (\RuntimeException $exception) {
+      $plan(sprintf('UNREADABLE %s (%s)', $name, $exception->getMessage()));
+    }
+  }
+}
+
+/**
+ * Ignore a plan line, for a setup that applies the settings.
+ *
+ * @param string $line
+ *   The plan line.
+ */
+function github_no_plan(string $line): void {
+}
+
+/**
+ * Format a name or a value of a plan line.
+ *
+ * A string without a space, a quote or an equals sign stays as it is, so a
+ * line splits on spaces. Any other value, such as a label name with a space
+ * or a list, is written as JSON.
+ *
+ * @param mixed $value
+ *   The value.
+ *
+ * @return string
+ *   The value as a single token.
+ */
+function github_plan_value(mixed $value): string {
+  return match (TRUE) {
+    is_bool($value) => $value ? 'true' : 'false',
+    $value === NULL => 'null',
+    is_string($value) && preg_match('/^[^\s"=]+$/', $value) === 1 => $value,
+    default => (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+  };
+}
+
+/**
+ * Build a plan line.
+ *
+ * @param string $kind
+ *   What the line is about, such as 'RULESET'.
+ * @param string $name
+ *   The name of the item, such as 'default-branch'.
+ * @param string $action
+ *   'ADD', 'SET', 'REMOVE', 'MOVE' or 'KEEP'.
+ * @param string ...$details
+ *   The tokens that follow, already formatted.
+ *
+ * @return string
+ *   The line.
+ */
+function github_plan_line(string $kind, string $name, string $action, string ...$details): string {
+  return implode(' ', [$kind, github_plan_value($name), $action, ...$details]);
+}
+
+/**
+ * Build the plan line of a value that changes.
+ *
+ * @param string $kind
+ *   What the line is about, such as 'SETTING'.
+ * @param string $name
+ *   The name of the item, such as 'allow_merge_commit'.
+ * @param string $field
+ *   The field of the item that changes, already formatted, or an empty
+ *   string when the item is the value.
+ * @param mixed $old
+ *   The current value.
+ * @param mixed $new
+ *   The value the setup sets.
+ *
+ * @return string
+ *   The line, such as 'SETTING allow_merge_commit SET true -> false'.
+ */
+function github_plan_set(string $kind, string $name, string $field, mixed $old, mixed $new): string {
+  return github_plan_line($kind, $name, 'SET', ...[...($field === '' ? [] : [$field]), github_plan_value($old), '->', github_plan_value($new)]);
+}
+
+/**
+ * Check whether a plan holds a difference.
+ *
+ * Every line other than a KEEP, UNMANAGED or SKIPPED line names a difference
+ * or a setting that can't be read, so the repository can't be shown to match.
+ *
+ * @param list<string> $lines
+ *   The plan lines.
+ *
+ * @return bool
+ *   Whether a line names a difference.
+ */
+function github_plan_holds_changes(array $lines): bool {
+  foreach ($lines as $line) {
+    if (preg_match('/^(?:UNMANAGED|SKIPPED) |^\S+ (?:"(?:[^"\\\\]|\\\\.)*"|\S+) KEEP(?: |$)/', $line) !== 1) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
 }
 
 /**
@@ -3156,52 +3492,58 @@ function github_initial_branch(): string {
  *   The repository, as GitHub returns it.
  * @param array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool} $settings
  *   The settings that 'github_settings()' builds.
+ * @param \Closure|null $plan
+ *   Receives each plan line in a dry run, or NULL when the settings apply.
  *
  * @return array<string, \Closure(): string>
  *   Map of the label of each selected setting to the function that applies it
  *   and reports the change.
  */
-function github_sections(\Closure $request, string $repository, array $state, array $settings): array {
+function github_sections(\Closure $request, string $repository, array $state, array $settings, ?\Closure $plan = NULL): array {
   $private = ($state['private'] ?? FALSE) === TRUE;
   $default_branch = (string) ($state['default_branch'] ?? 'main');
   $selected = array_flip($settings['settings']);
   $sections = [];
+  // A dry run creates no environment, so the deploy secrets are compared with
+  // the environments that the environment settings would create.
+  $planned_environments = $plan === NULL ? [] : [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT];
+  $plan ??= github_no_plan(...);
 
   if (isset($selected['general'])) {
-    $sections['General settings'] = static fn(): string => github_apply_general($request, $repository, $state);
+    $sections['General settings'] = static fn(): string => github_apply_general($request, $repository, $state, $plan);
   }
 
   if (isset($selected['labels'])) {
-    $sections['Labels'] = static fn(): string => github_apply_labels($request, $repository, $settings['labels_prune']);
+    $sections['Labels'] = static fn(): string => github_apply_labels($request, $repository, $settings['labels_prune'], $plan);
   }
 
   if (isset($selected['security'])) {
-    $sections['Secret scanning'] = static fn(): string => github_apply_secret_scanning($request, $repository, $state);
-    $sections['Dependabot alerts'] = static fn(): string => github_apply_dependabot_alerts($request, $repository);
-    $sections['Private vulnerability reporting'] = static fn(): string => github_apply_vulnerability_reporting($request, $repository, $private);
-    $sections['Workflow token'] = static fn(): string => github_apply_workflow_token($request, $repository);
+    $sections['Secret scanning'] = static fn(): string => github_apply_secret_scanning($request, $repository, $state, $plan);
+    $sections['Dependabot alerts'] = static fn(): string => github_apply_dependabot_alerts($request, $repository, $plan);
+    $sections['Private vulnerability reporting'] = static fn(): string => github_apply_vulnerability_reporting($request, $repository, $private, $plan);
+    $sections['Workflow token'] = static fn(): string => github_apply_workflow_token($request, $repository, $plan);
   }
 
   if (isset($selected['immutable_releases'])) {
-    $sections['Immutable releases'] = static fn(): string => github_apply_immutable_releases($request, $repository);
+    $sections['Immutable releases'] = static fn(): string => github_apply_immutable_releases($request, $repository, $plan);
   }
 
   if (isset($selected['release_environment'])) {
-    $sections['Release environment'] = static fn(): string => github_apply_release_environment($request, $repository, $default_branch);
-    $sections['Canary environment'] = static fn(): string => github_apply_canary_environment($request, $repository, $default_branch);
-    $sections['Deploy secrets'] = static fn(): string => github_apply_deploy_secrets($request, $repository);
+    $sections['Release environment'] = static fn(): string => github_apply_release_environment($request, $repository, $default_branch, $plan);
+    $sections['Canary environment'] = static fn(): string => github_apply_canary_environment($request, $repository, $default_branch, $plan);
+    $sections['Deploy secrets'] = static fn(): string => github_apply_deploy_secrets($request, $repository, $plan, $planned_environments);
   }
 
   if (isset($selected['tag_ruleset'])) {
-    $sections['Tag ruleset'] = static fn(): string => github_apply_ruleset($request, $repository, github_tag_ruleset());
+    $sections['Tag ruleset'] = static fn(): string => github_apply_ruleset($request, $repository, github_tag_ruleset(), $plan);
   }
 
   if (isset($selected['branch_ruleset'])) {
-    $sections['Default branch ruleset'] = static function () use ($request, $repository, $private, $default_branch): string {
+    $sections['Default branch ruleset'] = static function () use ($request, $repository, $private, $default_branch, $plan): string {
       $checks = github_required_checks($private, $default_branch);
       $tools = github_code_scanning_tools($private, $default_branch);
 
-      return github_apply_ruleset($request, $repository, github_branch_ruleset($checks, github_major_branches_checked($private, $checks), $tools));
+      return github_apply_ruleset($request, $repository, github_branch_ruleset($checks, github_major_branches_checked($private, $checks), $tools), $plan);
     };
   }
 
@@ -3391,11 +3733,14 @@ function github_git(array $arguments, bool $required = TRUE, array $env = []): a
  *   The repository, as 'owner/name'.
  * @param array $state
  *   The repository, as GitHub returns it.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_general(\Closure $request, string $repository, array $state): string {
+function github_apply_general(\Closure $request, string $repository, array $state, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $desired = [
     'allow_merge_commit' => FALSE,
     'allow_squash_merge' => TRUE,
@@ -3415,6 +3760,10 @@ function github_apply_general(\Closure $request, string $repository, array $stat
 
   if ($changes === []) {
     return 'unchanged';
+  }
+
+  foreach ($changes as $key => $value) {
+    $plan(github_plan_set('SETTING', $key, '', $state[$key] ?? NULL, $value));
   }
 
   // GitHub validates the squash title and message as a pair.
@@ -3466,11 +3815,15 @@ function github_labels(): array {
  *   The repository, as 'owner/name'.
  * @param bool $prune
  *   Whether to delete the labels that are not in the list.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference and each label that stays as it
+ *   is outside the list. Defaults to none.
  *
  * @return string
  *   The number of labels created, updated, unchanged and deleted.
  */
-function github_apply_labels(\Closure $request, string $repository, bool $prune): string {
+function github_apply_labels(\Closure $request, string $repository, bool $prune, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $existing = [];
 
   foreach (github_list($request, 'repos/' . $repository . '/labels', 'Issues: read') as $label) {
@@ -3485,6 +3838,7 @@ function github_apply_labels(\Closure $request, string $repository, bool $prune)
 
     if ($current === NULL) {
       $label = ['name' => $name, 'color' => $color, 'description' => $description];
+      $plan(github_plan_line('LABEL', $name, 'ADD', 'color=' . github_plan_value($color), 'description=' . github_plan_value($description)));
       github_expect($request('POST', 'repos/' . $repository . '/labels', $label), 'Issues: write', [201]);
       $counts['created']++;
       continue;
@@ -3495,9 +3849,22 @@ function github_apply_labels(\Closure $request, string $repository, bool $prune)
       continue;
     }
 
+    foreach (['name' => $name, 'color' => $color, 'description' => $description] as $field => $value) {
+      // GitHub stores a color in either case.
+      $differs = $field === 'color' ? strcasecmp(github_field($current, $field), $value) !== 0 : github_field($current, $field) !== $value;
+
+      if ($differs) {
+        $plan(github_plan_set('LABEL', github_field($current, 'name'), $field, github_field($current, $field), $value));
+      }
+    }
+
     $label = ['new_name' => $name, 'color' => $color, 'description' => $description];
     github_expect($request('PATCH', 'repos/' . $repository . '/labels/' . rawurlencode(github_field($current, 'name')), $label), 'Issues: write');
     $counts['updated']++;
+  }
+
+  foreach ($existing as $label) {
+    $plan(github_plan_line('LABEL', github_field($label, 'name'), $prune ? 'REMOVE' : 'KEEP'));
   }
 
   if ($prune) {
@@ -3520,11 +3887,15 @@ function github_apply_labels(\Closure $request, string $repository, bool $prune)
  *   The repository, as 'owner/name'.
  * @param array $state
  *   The repository, as GitHub returns it.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_secret_scanning(\Closure $request, string $repository, array $state): string {
+function github_apply_secret_scanning(\Closure $request, string $repository, array $state, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
+
   // Secret scanning on a private repository needs GitHub Secret Protection.
   if (($state['private'] ?? FALSE) === TRUE) {
     throw new \RuntimeException('needs a public repository', GITHUB_SKIPPED);
@@ -3534,6 +3905,10 @@ function github_apply_secret_scanning(\Closure $request, string $repository, arr
 
   if ($features === []) {
     return 'unchanged';
+  }
+
+  foreach ($features as $feature) {
+    $plan(github_plan_set('SETTING', $feature, '', $state['security_and_analysis'][$feature]['status'] ?? NULL, 'enabled'));
   }
 
   github_expect($request('PATCH', 'repos/' . $repository, ['security_and_analysis' => array_fill_keys($features, ['status' => 'enabled'])]), 'Administration: write');
@@ -3549,10 +3924,14 @@ function github_apply_secret_scanning(\Closure $request, string $repository, arr
  * @param string $repository
  *   The repository, as 'owner/name'.
  *
+ * @param \Closure|null $plan
+ *   Receives a plan line for the difference. Defaults to none.
+ *
  * @return string
  *   What changed.
  */
-function github_apply_dependabot_alerts(\Closure $request, string $repository): string {
+function github_apply_dependabot_alerts(\Closure $request, string $repository, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $path = 'repos/' . $repository . '/vulnerability-alerts';
   $response = $request('GET', $path);
 
@@ -3563,6 +3942,7 @@ function github_apply_dependabot_alerts(\Closure $request, string $repository): 
     return 'unchanged';
   }
 
+  $plan(github_plan_set('SETTING', 'vulnerability_alerts', '', FALSE, TRUE));
   github_expect($request('PUT', $path), 'Administration: write', [204]);
 
   return 'enabled';
@@ -3577,11 +3957,15 @@ function github_apply_dependabot_alerts(\Closure $request, string $repository): 
  *   The repository, as 'owner/name'.
  * @param bool $private
  *   Whether the repository is private.
+ * @param \Closure|null $plan
+ *   Receives a plan line for the difference. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_vulnerability_reporting(\Closure $request, string $repository, bool $private): string {
+function github_apply_vulnerability_reporting(\Closure $request, string $repository, bool $private, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
+
   if ($private) {
     throw new \RuntimeException('needs a public repository', GITHUB_SKIPPED);
   }
@@ -3592,6 +3976,7 @@ function github_apply_vulnerability_reporting(\Closure $request, string $reposit
     return 'unchanged';
   }
 
+  $plan(github_plan_set('SETTING', 'private_vulnerability_reporting', '', FALSE, TRUE));
   github_expect($request('PUT', $path), 'Administration: write', [204]);
 
   return 'enabled';
@@ -3605,16 +3990,22 @@ function github_apply_vulnerability_reporting(\Closure $request, string $reposit
  * @param string $repository
  *   The repository, as 'owner/name'.
  *
+ * @param \Closure|null $plan
+ *   Receives a plan line for the difference. Defaults to none.
+ *
  * @return string
  *   What changed.
  */
-function github_apply_workflow_token(\Closure $request, string $repository): string {
+function github_apply_workflow_token(\Closure $request, string $repository, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $path = 'repos/' . $repository . '/actions/permissions/workflow';
+  $current = ((array) github_expect($request('GET', $path), 'Administration: read'))['default_workflow_permissions'] ?? NULL;
 
-  if ((((array) github_expect($request('GET', $path), 'Administration: read'))['default_workflow_permissions'] ?? '') === 'read') {
+  if ($current === 'read') {
     return 'unchanged';
   }
 
+  $plan(github_plan_set('SETTING', 'default_workflow_permissions', '', $current, 'read'));
   github_expect($request('PUT', $path, ['default_workflow_permissions' => 'read']), 'Administration: write', [204]);
 
   return 'set to read-only';
@@ -3631,10 +4022,14 @@ function github_apply_workflow_token(\Closure $request, string $repository): str
  * @param string $repository
  *   The repository, as 'owner/name'.
  *
+ * @param \Closure|null $plan
+ *   Receives a plan line for the difference. Defaults to none.
+ *
  * @return string
  *   What changed.
  */
-function github_apply_immutable_releases(\Closure $request, string $repository): string {
+function github_apply_immutable_releases(\Closure $request, string $repository, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $path = 'repos/' . $repository . '/immutable-releases';
   $read = static function () use ($request, $path): array {
     $response = $request('GET', $path);
@@ -3652,10 +4047,14 @@ function github_apply_immutable_releases(\Closure $request, string $repository):
     return 'unchanged';
   }
 
-  for ($attempt = 1; $attempt <= 2; $attempt++) {
-    github_expect($request('PUT', $path), 'Administration: write', [204]);
+  $plan(github_plan_set('SETTING', 'immutable_releases', '', FALSE, TRUE));
 
-    if (($read()['enabled'] ?? FALSE) === TRUE) {
+  for ($attempt = 1; $attempt <= 2; $attempt++) {
+    $response = $request('PUT', $path);
+    github_expect($response, 'Administration: write', [204]);
+
+    // A dry run sent nothing, so reading the setting back would find it off.
+    if ($response['status'] === GITHUB_DRY_RUN || ($read()['enabled'] ?? FALSE) === TRUE) {
       return 'enabled';
     }
   }
@@ -3675,18 +4074,20 @@ function github_apply_immutable_releases(\Closure $request, string $repository):
  *   The repository, as 'owner/name'.
  * @param string $default_branch
  *   The default branch of the repository.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_release_environment(\Closure $request, string $repository, string $default_branch): string {
+function github_apply_release_environment(\Closure $request, string $repository, string $default_branch, ?\Closure $plan = NULL): string {
   $body = static function (?array $environment) use ($request): ?array {
     $user = (array) github_expect($request('GET', 'user'), 'Metadata: read');
 
     return github_release_environment_body($environment, (int) github_field($user, 'id'));
   };
 
-  return github_apply_environment($request, $repository, GITHUB_RELEASE_ENVIRONMENT, $default_branch, $body, ' with a required review');
+  return github_apply_environment($request, $repository, GITHUB_RELEASE_ENVIRONMENT, $default_branch, $body, ' with a required review', $plan);
 }
 
 /**
@@ -3700,12 +4101,14 @@ function github_apply_release_environment(\Closure $request, string $repository,
  *   The repository, as 'owner/name'.
  * @param string $default_branch
  *   The default branch of the repository.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_canary_environment(\Closure $request, string $repository, string $default_branch): string {
-  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...));
+function github_apply_canary_environment(\Closure $request, string $repository, string $default_branch, ?\Closure $plan = NULL): string {
+  return github_apply_environment($request, $repository, GITHUB_CANARY_ENVIRONMENT, $default_branch, github_canary_environment_body(...), '', $plan);
 }
 
 /**
@@ -3729,17 +4132,32 @@ function github_apply_canary_environment(\Closure $request, string $repository, 
  *   body of the PUT that brings it up to date, or NULL when it needs none.
  * @param string $suffix
  *   The text that ends the report of a change.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = ''): string {
+function github_apply_environment(\Closure $request, string $repository, string $name, string $default_branch, \Closure $body, string $suffix = '', ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $path = 'repos/' . $repository . '/environments/' . $name;
   $response = $request('GET', $path);
   $environment = $response['status'] === 404 ? NULL : (array) github_expect($response, 'Actions: read');
   $update = $body($environment);
 
+  if ($environment === NULL) {
+    $plan(github_plan_line('ENVIRONMENT', $name, 'ADD'));
+  }
+
   if ($update !== NULL) {
+    $current = ['deployment_branch_policy' => $environment['deployment_branch_policy'] ?? NULL, ...github_environment_rules($environment), 'can_admins_bypass' => $environment['can_admins_bypass'] ?? NULL];
+
+    foreach ($update as $key => $value) {
+      if (github_normalize($current[$key] ?? NULL) !== github_normalize($value)) {
+        $plan(github_plan_set('ENVIRONMENT', $name, $key, $current[$key] ?? NULL, $value));
+      }
+    }
+
     github_expect($request('PUT', $path, $update), 'Administration: write');
   }
 
@@ -3750,7 +4168,8 @@ function github_apply_environment(\Closure $request, string $repository, string 
   $obsolete = [];
   $removed = [];
 
-  if (($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
+  // A new environment has no policies to list.
+  if ($environment !== NULL && ($policy['custom_branch_policies'] ?? FALSE) === TRUE) {
     foreach (github_list($request, $path . '/deployment-branch-policies', 'Actions: read', 'branch_policies') as $policy) {
       if (github_field($policy, 'type') === 'branch' && in_array(github_field($policy, 'name'), $wanted, TRUE)) {
         $missing = array_values(array_diff($missing, [github_field($policy, 'name')]));
@@ -3765,10 +4184,12 @@ function github_apply_environment(\Closure $request, string $repository, string 
   // The new policies go first, so a failed request leaves the old ones in
   // place and the default branch can still deploy.
   foreach ($missing as $branch) {
+    $plan(github_plan_line('ENVIRONMENT', $name, 'ADD', 'deployment_branch_policy', github_plan_value($branch)));
     github_expect($request('POST', $path . '/deployment-branch-policies', ['name' => $branch, 'type' => 'branch']), 'Administration: write');
   }
 
   foreach ($obsolete as $policy) {
+    $plan(github_plan_line('ENVIRONMENT', $name, 'REMOVE', sprintf('deployment_%s_policy', github_field($policy, 'type') === '' ? 'branch' : github_field($policy, 'type')), github_plan_value(github_field($policy, 'name'))));
     github_expect($request('DELETE', $path . '/deployment-branch-policies/' . github_field($policy, 'id')), 'Administration: write', [204]);
     $removed[] = github_field($policy, 'name');
   }
@@ -3912,38 +4333,62 @@ function github_canary_environment_body(?array $environment): ?array {
  *   Sends a request, as 'github_request()' does.
  * @param string $repository
  *   The repository, as 'owner/name'.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each secret to move or add, and for each deploy
+ *   secret that stays in the repository. Defaults to none.
+ * @param list<string> $planned_environments
+ *   The environments that count as present with no secrets, such as the ones
+ *   a dry run would create.
  *
  * @return string
  *   What to change, or 'unchanged'.
  */
-function github_apply_deploy_secrets(\Closure $request, string $repository): string {
+function github_apply_deploy_secrets(\Closure $request, string $repository, ?\Closure $plan = NULL, array $planned_environments = []): string {
+  $plan ??= github_no_plan(...);
   $path = 'repos/' . $repository;
   // GitHub matches environment names without regard to case.
   $environments = array_map(static fn(array $environment): string => strtolower(github_field($environment, 'name')), github_list($request, $path . '/environments', 'Actions: read', 'environments'));
   $names = [GITHUB_RELEASE_ENVIRONMENT, GITHUB_CANARY_ENVIRONMENT];
   $repository_secrets = github_secret_names($request, $path . '/actions/secrets', 'Secrets: read');
+  $in_repository = array_values(array_intersect(GITHUB_DEPLOY_SECRETS, $repository_secrets));
   $proceed = [];
 
   if (in_array(GITHUB_PROCEED_SECRET, $repository_secrets, TRUE)) {
+    $plan(github_plan_line('SECRET', GITHUB_PROCEED_SECRET, 'MOVE', 'secret', '->', 'variable'));
     $proceed[] = sprintf('move %s into a repository variable, then delete the secret', GITHUB_PROCEED_SECRET);
   }
 
   // A private repository has no environments without a paid plan.
-  if (array_diff($names, $environments) !== []) {
+  if (array_diff($names, $environments, $planned_environments) !== []) {
+    foreach ($in_repository as $secret) {
+      $plan(github_plan_line('SECRET', $secret, 'KEEP', 'repository'));
+    }
+
     $stay = sprintf('stay in the repository, which has no %s and %s environments', ...$names);
 
     return implode('; ', [$stay, ...$proceed]);
   }
 
-  $in_repository = array_values(array_intersect(GITHUB_DEPLOY_SECRETS, $repository_secrets));
+  foreach ($in_repository as $secret) {
+    $plan(github_plan_line('SECRET', $secret, 'MOVE', 'repository', '->', implode(',', $names)));
+  }
+
   $parts = $in_repository === [] ? [] : [sprintf('move %s into %s and %s, then delete them from the repository', join_list($in_repository), ...$names)];
   $missing = [];
 
   // The move above covers the repository copies, so only the other secrets
   // count as missing.
   foreach ($names as $name) {
-    $present = github_secret_names($request, $path . '/environments/' . $name . '/secrets', 'Environments: read');
+    $present = in_array($name, $environments, TRUE) ? github_secret_names($request, $path . '/environments/' . $name . '/secrets', 'Environments: read') : [];
     $missing[$name] = array_values(array_diff(GITHUB_DEPLOY_SECRETS, $present, $in_repository));
+  }
+
+  foreach (GITHUB_DEPLOY_SECRETS as $secret) {
+    $targets = array_keys(array_filter($missing, static fn(array $secrets): bool => in_array($secret, $secrets, TRUE)));
+
+    if ($targets !== []) {
+      $plan(github_plan_line('SECRET', $secret, 'ADD', implode(',', $targets)));
+    }
   }
 
   if ($missing[GITHUB_RELEASE_ENVIRONMENT] === $missing[GITHUB_CANARY_ENVIRONMENT]) {
@@ -4125,11 +4570,15 @@ function github_role_actor(int $id): array {
  *   The repository, as 'owner/name'.
  * @param array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
  *   The ruleset, as 'github_branch_ruleset()' defines it.
+ * @param \Closure|null $plan
+ *   Receives a plan line for each difference and each kept item that differs
+ *   from the ruleset's own. Defaults to none.
  *
  * @return string
  *   What changed.
  */
-function github_apply_ruleset(\Closure $request, string $repository, array $ruleset): string {
+function github_apply_ruleset(\Closure $request, string $repository, array $ruleset, ?\Closure $plan = NULL): string {
+  $plan ??= github_no_plan(...);
   $body = $ruleset['body'];
   $path = 'repos/' . $repository . '/rulesets';
   $id = NULL;
@@ -4150,6 +4599,12 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   $scanning = $tools === [] ? '' : sprintf(' and code scanning results from %s', implode(', ', $tools));
 
   if ($id === NULL) {
+    $plan(github_plan_line('RULESET', $body['name'], 'ADD', 'target=' . github_plan_value($body['target']), 'enforcement=' . github_plan_value($body['enforcement'])));
+
+    foreach (github_ruleset_changes([], $body) as $change) {
+      $plan(github_plan_line('RULESET', $body['name'], ...$change));
+    }
+
     github_expect($request('POST', $path, $body), 'Administration: write', [201]);
 
     return 'created ' . $details . $scanning;
@@ -4160,6 +4615,10 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   $existing_parameters = array_column($existing_rules, 'parameters', 'type');
 
   $kept_checks = [];
+  $name = $body['name'];
+  $keep = static function (string ...$details) use ($plan, $name): void {
+    $plan(github_plan_line('RULESET', $name, 'KEEP', ...$details));
+  };
 
   foreach ($body['rules'] as $index => $rule) {
     $managed = $ruleset['managed_parameters'][$rule['type']] ?? NULL;
@@ -4167,12 +4626,22 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
 
     if ($managed !== NULL && is_array($kept)) {
       $body['rules'][$index]['parameters'] = array_replace($rule['parameters'], $kept, array_intersect_key($rule['parameters'], array_flip($managed)));
+
+      foreach (array_diff_key($kept, array_flip($managed)) as $parameter => $value) {
+        if (array_key_exists($parameter, $rule['parameters']) && github_normalize($value) !== github_normalize($rule['parameters'][$parameter])) {
+          $keep($rule['type'] . '.' . $parameter, github_plan_value($value));
+        }
+      }
     }
 
     if ($rule['type'] === 'required_status_checks' && is_array($kept)) {
       $managed_checks = $rule['parameters']['required_status_checks'];
       $kept_checks = github_kept_checks($managed_checks, github_items($kept['required_status_checks'] ?? []));
       $body['rules'][$index]['parameters']['required_status_checks'] = [...$managed_checks, ...$kept_checks];
+
+      foreach ($kept_checks as $check) {
+        $keep('required_status_check', github_plan_value(github_field($check, 'context')));
+      }
     }
 
     [$list, $key] = $ruleset['merged_lists'][$rule['type']] ?? [NULL, NULL];
@@ -4182,6 +4651,12 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
       $kept_keys = array_map(static fn(array $item): string => github_field($item, $key), $kept_items);
       $added = array_filter($rule['parameters'][$list], static fn(array $item): bool => !in_array($item[$key], $kept_keys, TRUE));
       $body['rules'][$index]['parameters'][$list] = [...$kept_items, ...array_values($added)];
+
+      foreach ($kept_items as $item) {
+        if (!in_array(github_normalize($item), array_map(github_normalize(...), $rule['parameters'][$list]), TRUE)) {
+          $keep(github_plan_item($list), github_plan_value(github_field($item, $key)));
+        }
+      }
     }
   }
 
@@ -4196,15 +4671,179 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
   $body['rules'] = [...$body['rules'], ...array_values($kept_rules)];
   $body['bypass_actors'] = [...$body['bypass_actors'], ...array_values($kept_actors)];
 
+  foreach ($kept_rules as $rule) {
+    $keep('rule', github_plan_value(github_field($rule, 'type')));
+  }
+
+  foreach ($kept_actors as $actor) {
+    $keep('bypass_actor', github_plan_actor($actor));
+  }
+
   $current = array_intersect_key($existing, $body);
 
   if (github_normalize($current) === github_normalize($body)) {
     return 'unchanged';
   }
 
+  // A body that differs only in order changes nothing that a line names.
+  $changes = github_ruleset_changes($current, $body) ?: [['SET', 'order']];
+
+  foreach ($changes as $change) {
+    $plan(github_plan_line('RULESET', $body['name'], ...$change));
+  }
+
   github_expect($request('PUT', $path . '/' . $id, $body), 'Administration: write');
 
   return 'updated ' . $details;
+}
+
+/**
+ * List the changes between a ruleset and the body that replaces it.
+ *
+ * A list is compared by the identity of its items: a required check by its
+ * context, a code scanning tool by its name and a bypass actor by its type
+ * and ID, so an item that only moves within its list names no change.
+ *
+ * @param array $current
+ *   The ruleset, as GitHub returns it, limited to the keys of the body, or an
+ *   empty array for a ruleset that doesn't exist.
+ * @param array $body
+ *   The body that replaces it.
+ *
+ * @return list<list<string>>
+ *   The action and the formatted tokens of each change, such as
+ *   ['SET', 'enforcement', 'evaluate', '->', 'active'].
+ */
+function github_ruleset_changes(array $current, array $body): array {
+  $list_keys = ['required_status_checks' => 'context', 'code_scanning_tools' => 'tool'];
+  $changes = [];
+
+  if (array_key_exists('enforcement', $current) && $current['enforcement'] !== ($body['enforcement'] ?? NULL)) {
+    $changes[] = ['SET', 'enforcement', github_plan_value($current['enforcement']), '->', github_plan_value($body['enforcement'] ?? NULL)];
+  }
+
+  foreach (['include', 'exclude'] as $list) {
+    $old = array_map(strval(...), (array) ($current['conditions']['ref_name'][$list] ?? []));
+    $new = array_map(strval(...), (array) ($body['conditions']['ref_name'][$list] ?? []));
+
+    foreach (array_diff($new, $old) as $ref) {
+      $changes[] = ['ADD', 'ref_name.' . $list, github_plan_value($ref)];
+    }
+
+    foreach (array_diff($old, $new) as $ref) {
+      $changes[] = ['REMOVE', 'ref_name.' . $list, github_plan_value($ref)];
+    }
+  }
+
+  $old_rules = array_column(github_items($current['rules'] ?? []), NULL, 'type');
+  $new_rules = array_column(github_items($body['rules'] ?? []), NULL, 'type');
+
+  foreach ($new_rules as $type => $rule) {
+    $added = !isset($old_rules[$type]);
+    $old_parameters = $added ? [] : (array) ($old_rules[$type]['parameters'] ?? []);
+    $new_parameters = (array) ($rule['parameters'] ?? []);
+
+    // A new rule names its scalar parameters on its own line.
+    if ($added) {
+      $scalars = array_filter($new_parameters, static fn(mixed $value): bool => !is_array($value));
+      $changes[] = ['ADD', 'rule', github_plan_value((string) $type), ...array_map(static fn(string $key, mixed $value): string => $key . '=' . github_plan_value($value), array_keys($scalars), $scalars)];
+    }
+
+    foreach (array_keys($new_parameters + $old_parameters) as $parameter) {
+      $old = $old_parameters[$parameter] ?? NULL;
+      $new = $new_parameters[$parameter] ?? NULL;
+
+      if (isset($list_keys[$parameter])) {
+        $key = $list_keys[$parameter];
+        $keyed = static fn(mixed $items): array => array_column(github_items($items), NULL, $key);
+        $changes = [...$changes, ...github_plan_list_changes(github_plan_item($parameter), $keyed($old), $keyed($new))];
+
+        continue;
+      }
+
+      if (($added && !is_array($new)) || github_normalize($old) === github_normalize($new)) {
+        continue;
+      }
+
+      $changes[] = ['SET', $type . '.' . $parameter, github_plan_value($old), '->', github_plan_value($new)];
+    }
+  }
+
+  foreach (array_keys(array_diff_key($old_rules, $new_rules)) as $type) {
+    $changes[] = ['REMOVE', 'rule', github_plan_value((string) $type)];
+  }
+
+  $actors = static function (mixed $items): array {
+    $items = github_items($items);
+
+    return array_combine(array_map(github_plan_actor(...), $items), $items);
+  };
+
+  return [...$changes, ...github_plan_list_changes('bypass_actor', $actors($current['bypass_actors'] ?? []), $actors($body['bypass_actors'] ?? []))];
+}
+
+/**
+ * List the changes between 2 lists of items keyed by their identity.
+ *
+ * @param string $item
+ *   The name of an item, such as 'required_status_check'.
+ * @param array<array-key, array<mixed>> $old
+ *   The current items, keyed by identity.
+ * @param array<array-key, array<mixed>> $new
+ *   The items that replace them, keyed by identity.
+ *
+ * @return list<list<string>>
+ *   An 'ADD' for each new identity, a 'SET' for each field that changes in
+ *   an item of both lists and a 'REMOVE' for each identity that goes.
+ */
+function github_plan_list_changes(string $item, array $old, array $new): array {
+  $changes = [];
+
+  foreach ($new as $id => $value) {
+    if (!array_key_exists($id, $old)) {
+      $changes[] = ['ADD', $item, github_plan_value((string) $id)];
+
+      continue;
+    }
+
+    foreach (array_keys($value + $old[$id]) as $field) {
+      if (github_normalize($old[$id][$field] ?? NULL) !== github_normalize($value[$field] ?? NULL)) {
+        $changes[] = ['SET', $item, github_plan_value((string) $id), (string) $field, github_plan_value($old[$id][$field] ?? NULL), '->', github_plan_value($value[$field] ?? NULL)];
+      }
+    }
+  }
+
+  foreach (array_keys(array_diff_key($old, $new)) as $id) {
+    $changes[] = ['REMOVE', $item, github_plan_value((string) $id)];
+  }
+
+  return $changes;
+}
+
+/**
+ * Name an item of a list parameter of a rule.
+ *
+ * @param string $list
+ *   The parameter, such as 'required_status_checks'.
+ *
+ * @return string
+ *   The name of 1 item, such as 'required_status_check'.
+ */
+function github_plan_item(string $list): string {
+  return (string) preg_replace('/s$/', '', $list);
+}
+
+/**
+ * Name a bypass actor of a ruleset by its type and ID.
+ *
+ * @param array<mixed> $actor
+ *   The bypass actor, as GitHub returns it.
+ *
+ * @return string
+ *   The identity, such as 'RepositoryRole:5'.
+ */
+function github_plan_actor(array $actor): string {
+  return github_field($actor, 'actor_type') . ':' . github_field($actor, 'actor_id');
 }
 
 /**
