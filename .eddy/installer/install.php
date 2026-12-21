@@ -3957,13 +3957,14 @@ function github_apply_ruleset(\Closure $request, string $repository, array $rule
     }
 
     if ($rule['type'] === 'required_status_checks' && is_array($kept)) {
-      $kept_checks = github_kept_checks($rule['parameters']['required_status_checks'], github_items($kept['required_status_checks'] ?? []));
-      $body['rules'][$index]['parameters']['required_status_checks'] = [...$rule['parameters']['required_status_checks'], ...$kept_checks];
+      $managed_checks = $rule['parameters']['required_status_checks'];
+      $kept_checks = github_kept_checks($managed_checks, github_items($kept['required_status_checks'] ?? []));
+      $body['rules'][$index]['parameters']['required_status_checks'] = [...$managed_checks, ...$kept_checks];
     }
   }
 
   if ($kept_checks !== []) {
-    $details .= sprintf(', keeping other checks: %s', implode('; ', array_column($kept_checks, 'context')));
+    $details .= sprintf(', keeping other checks: %s', implode('; ', array_map(static fn(array $check): string => github_field($check, 'context'), $kept_checks)));
   }
 
   $kept_rules = array_filter($existing_rules, static fn(array $rule): bool => !in_array(github_field($rule, 'type'), $ruleset['rule_types'], TRUE));
