@@ -1797,6 +1797,8 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'empty' => ['', '""'];
     yield 'equals sign' => ['a=b', '"a=b"'];
     yield 'quote' => ['say "hi"', '"say \"hi\""'];
+    yield 'escape sequence' => ["red\e[31m", '"red\u001b[31m"'];
+    yield 'trailing newline' => ["bug\n", '"bug\n"'];
     yield 'map' => [['type' => 'User', 'id' => 42], '{"type":"User","id":42}'];
   }
 
@@ -1818,6 +1820,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'move' => [['SECRET DEPLOY_SSH_KEY MOVE repository -> release,canary'], TRUE];
     yield 'name that holds KEEP' => [['LABEL "KEEP it" ADD color=000000 description=""'], TRUE];
     yield 'name KEEP' => [['LABEL KEEP ADD color=000000 description=""'], TRUE];
+    yield 'quoted name with KEEP inside' => [['LABEL "a KEEP b" ADD color=000000 description=""'], TRUE];
   }
 
   public function testReadOnly(): void {

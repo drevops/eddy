@@ -3252,9 +3252,10 @@ function github_no_plan(string $line): void {
 /**
  * Format a name or a value of a plan line.
  *
- * A string without a space, a quote or an equals sign stays as it is, so a
- * line splits on spaces. Any other value, such as a label name with a space
- * or a list, is written as JSON.
+ * A string without a space, a quote, an equals sign or a control character
+ * stays as it is, so a line splits on spaces. Any other value, such as a
+ * label name with a space or a list, is written as JSON, which escapes the
+ * control characters of a name that a collaborator chose.
  *
  * @param mixed $value
  *   The value.
@@ -3266,7 +3267,7 @@ function github_plan_value(mixed $value): string {
   return match (TRUE) {
     is_bool($value) => $value ? 'true' : 'false',
     $value === NULL => 'null',
-    is_string($value) && preg_match('/^[^\s"=]+$/', $value) === 1 => $value,
+    is_string($value) && preg_match('/^[^\s"=\x00-\x1f\x7f]+$/D', $value) === 1 => $value,
     default => (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
   };
 }
@@ -3328,7 +3329,7 @@ function github_plan_set(string $kind, string $name, string $field, mixed $old, 
  */
 function github_plan_holds_changes(array $lines): bool {
   foreach ($lines as $line) {
-    if (preg_match('/^(?:UNMANAGED|SKIPPED) |^\S+ (?:"(?:[^"\\\\]|\\\\.)*"|\S+) KEEP(?: |$)/', $line) !== 1) {
+    if (preg_match('/^(?:UNMANAGED|SKIPPED) |^\S+ (?:"(?:[^"\\\\]|\\\\.)*"|[^"\s]\S*) KEEP(?: |$)/', $line) !== 1) {
       return TRUE;
     }
   }
