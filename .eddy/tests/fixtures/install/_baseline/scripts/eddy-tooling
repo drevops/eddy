@@ -326,14 +326,17 @@ function patch_path(mixed $patch): ?string {
 /**
  * Check whether a patch path is a URL rather than a local file.
  *
+ * A 'file://' URL names a local file, which PHP and Composer read from the
+ * filesystem like a plain path.
+ *
  * @param string $path
  *   The patch path.
  *
  * @return bool
- *   TRUE when the path holds a URL scheme.
+ *   TRUE when the path holds a URL scheme other than 'file'.
  */
 function is_remote(string $path): bool {
-  return str_contains($path, '://');
+  return str_contains($path, '://') && stripos($path, 'file://') !== 0;
 }
 
 /**
