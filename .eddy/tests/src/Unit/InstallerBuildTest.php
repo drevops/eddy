@@ -43,7 +43,7 @@ final class InstallerBuildTest extends UnitTestCase {
     $expected = build($this->dir . '/src');
 
     foreach (glob($this->dir . '/src/*.php') ?: [] as $file) {
-      File::dump($file, str_replace("\n", "\r\n", File::read($file)));
+      File::dump($file, str_replace("\n", "\r\n", str_replace("\r\n", "\n", File::read($file))));
     }
 
     $this->assertSame($expected, build($this->dir . '/src'));
