@@ -171,11 +171,11 @@ A release can rename or drop a CI job, deploy through environments the repositor
    EDDY_GITHUB_TOKEN="${EDDY_GITHUB_TOKEN:-$(gh auth token)}" INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_LABELS_PRUNE=false php .artifacts/tmp/eddy-update/install.php github --dry-run > .artifacts/eddy-github-plan.txt
    ```
 
-   Exit code 0 means the repository matches the project: tell the user, and go to step 10. Exit code 1 means the dry run failed: pass on its error, and go to the last paragraph of this step. Exit code 2 means `.artifacts/eddy-github-plan.txt` holds a difference.
+   Exit code 0 means nothing needs changing, though the plan can still hold `UNMANAGED` lines: name them to the user as step 3 says, then go to step 10. Exit code 1 means the dry run failed: pass on its error, and go to the last paragraph of this step. Exit code 2 means `.artifacts/eddy-github-plan.txt` holds a difference.
 
 3. Act on each line of the plan:
 
-   - `RULESET default-branch REMOVE required_status_check <check>`, when the default branch's copy of `.github/workflows/test.yml` or `.github/workflows/audit.yml` reports the check: the update renames or drops its job, so the check blocks every pull request, the update's too. Tell the user to remove it from the ruleset now.
+   - `RULESET default-branch REMOVE required_status_check <check>`: compare the check with the jobs of the updated `.github/workflows/test.yml` and `.github/workflows/audit.yml`. When no job reports it, the update renames or drops its job, so the check blocks every pull request, the update's too: tell the user to remove it from the ruleset now. When a job still reports it, as an `audit.yml` job does on a private repository, the command drops a check that still runs: tell the user, who adds it back by hand after running the command.
    - Any other `RULESET`, `SETTING` or `LABEL` line: the command applies it. A required check or a code scanning tool that the update adds is reported only by pull requests opened after the merge, so these wait until the update merges.
    - `ENVIRONMENT` lines: `deploy.yml` deploys through `release` and `canary` from the merge on, so the environments are needed before it. The command changes the repository, so ask the user first. With their agreement, run the copy of step 2 from the project root:
 
