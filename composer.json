@@ -1,8 +1,8 @@
 {
     "name": "drupal/your_extension",
     "description": "Provides your_extension functionality.",
-    "type": "drupal-module",
     "license": "GPL-2.0-or-later",
+    "type": "drupal-module",
     "authors": [
         {
             "name": "Your Name",

@@ -73,6 +73,10 @@ commands:
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer
       #;> DEV_TWIGCS
+      #;< DEV_COMPOSER_NORMALIZE
+      ahoy title "Running Composer Normalize"
+      composer normalize --dry-run ../composer.json
+      #;> DEV_COMPOSER_NORMALIZE
       #;< DEV_ESLINT
       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
       #;> DEV_ESLINT
@@ -101,6 +105,10 @@ commands:
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer --no-cache --fix
       #;> DEV_TWIGCS
+      #;< DEV_COMPOSER_NORMALIZE
+      ahoy title "Running Composer Normalize"
+      composer normalize ../composer.json
+      #;> DEV_COMPOSER_NORMALIZE
       #;< DEV_ESLINT
       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-fix-js)
       #;> DEV_ESLINT

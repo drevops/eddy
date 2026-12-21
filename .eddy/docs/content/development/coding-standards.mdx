@@ -22,6 +22,7 @@ vendor/bin/phpcs
 vendor/bin/phpstan
 vendor/bin/rector --clear-cache --dry-run
 vendor/bin/twig-cs-fixer
+composer normalize --dry-run ../composer.json
 npm run lint-js
 npm run lint-css
 cd ..
@@ -40,6 +41,7 @@ The [tooling package](tooling.mdx#tool-defaults) supplies the configuration file
 | [PHPStan](https://phpstan.org/)                                 | PHP with static analysis, with [PHPStan Drupal](https://github.com/mglaman/phpstan-drupal).    | `phpstan.neon`                        | No    |
 | [Drupal Rector](https://github.com/palantirnet/drupal-rector)   | PHP for deprecated Drupal code. Rector also applies the PHP 8.3 upgrade sets and strict types, plus its dead code, code quality, coding style, type declaration and privatization sets. | `rector.php`                          | Yes   |
 | [Twig CS Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) | Twig templates.                                                                                | `.twig-cs-fixer.php`                  | Yes   |
+| [Composer Normalize](https://github.com/ergebnis/composer-normalize) | Key order and formatting of the `composer.json` in your project root.           | None                                  | Yes   |
 | [ESLint](https://eslint.org/)                                   | JavaScript and YAML, with [Prettier](https://prettier.io/) formatting of JavaScript.            | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`               | Yes   |
 | [Stylelint](https://stylelint.io/)                              | CSS.                                                                                            | `.stylelintrc.js`                     | Yes   |
 | [CSpell](https://cspell.org/)                                   | Spelling across the codebase.                                                                   | `.cspell.json`, `.cspell-project-words.txt` | No    |
@@ -50,6 +52,8 @@ Run `assemble`, or [build the site](building.mdx), before you lint. The PHP and 
 
 These tools read the configuration files that [`assemble`](building.mdx#what-assemble-does) places in `build`. After you add or edit 1 of these files in your project root, run `assemble` again to refresh its copy.
 
+Composer Normalize is a Composer plugin that `assemble` installs in `build`. Run it through `lint`, which runs it from `build` against the `composer.json` in your project root.
+
 ESLint and Stylelint check the extension through its directory in the site. They run only when the build installed the frontend dependencies, and `lint` and `lint-fix` skip them without a warning otherwise (see [Frontend dependencies](dependencies.mdx#frontend-dependencies)).
 
 CSpell comes from the build's `node_modules` and runs from the project root. It reads your `.cspell.json` in place, or the tooling's copy when your project has none (see [`eddy-lint-spell`](tooling.mdx#eddy-lint-spell)). CSpell checks every text file that git doesn't ignore, apart from these:
@@ -59,7 +63,7 @@ CSpell comes from the build's `node_modules` and runs from the project root. It 
 
 ## Fix what the linters report
 
-`lint-fix` runs Rector, PHPCBF, Twig CS Fixer, ESLint and Stylelint with their fix options. PHPCBF is the fixer that comes with PHPCS. To fix what these tools can fix, run the following command:
+`lint-fix` runs Rector, PHPCBF, Twig CS Fixer, Composer Normalize, ESLint and Stylelint with their fix options. PHPCBF is the fixer that comes with PHPCS. To fix what these tools can fix, run the following command:
 
 <CommandTabs
   make={`make lint-fix`}
@@ -68,6 +72,7 @@ CSpell comes from the build's `node_modules` and runs from the project root. It 
 vendor/bin/rector --clear-cache
 vendor/bin/phpcbf
 vendor/bin/twig-cs-fixer --no-cache --fix
+composer normalize ../composer.json
 npm run lint-fix-js
 npm run lint-fix-css`}
 />

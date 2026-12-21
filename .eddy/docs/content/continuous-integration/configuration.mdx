@@ -46,17 +46,18 @@ The step still runs and reports what it finds, and the steps after it run too. T
 
 The following table lists the variables and the step each one covers:
 
-| Variable                         | Step                 |
-|----------------------------------|----------------------|
-| `CI_CSPELL_IGNORE_FAILURE`       | CSpell               |
-| `CI_PHPCS_IGNORE_FAILURE`        | PHPCS                |
-| `CI_PHPSTAN_IGNORE_FAILURE`      | PHPStan              |
-| `CI_RECTOR_IGNORE_FAILURE`       | Rector               |
-| `CI_TWIGCSFIXER_IGNORE_FAILURE`  | Twig CS Fixer        |
-| `CI_SDC_DEVEL_IGNORE_FAILURE`    | SDC Devel            |
-| `CI_NODEJS_LINT_IGNORE_FAILURE`  | ESLint and Stylelint |
-| `CI_NODEJS_TEST_IGNORE_FAILURE`  | Jest                 |
-| `CI_TEST_IGNORE_FAILURE`         | PHPUnit              |
+| Variable                               | Step                 |
+|----------------------------------------|----------------------|
+| `CI_CSPELL_IGNORE_FAILURE`             | CSpell               |
+| `CI_PHPCS_IGNORE_FAILURE`              | PHPCS                |
+| `CI_PHPSTAN_IGNORE_FAILURE`            | PHPStan              |
+| `CI_RECTOR_IGNORE_FAILURE`             | Rector               |
+| `CI_TWIGCSFIXER_IGNORE_FAILURE`        | Twig CS Fixer        |
+| `CI_COMPOSER_NORMALIZE_IGNORE_FAILURE` | Composer Normalize   |
+| `CI_SDC_DEVEL_IGNORE_FAILURE`          | SDC Devel            |
+| `CI_NODEJS_LINT_IGNORE_FAILURE`        | ESLint and Stylelint |
+| `CI_NODEJS_TEST_IGNORE_FAILURE`        | Jest                 |
+| `CI_TEST_IGNORE_FAILURE`               | PHPUnit              |
 
 Your workflow has only the steps of the tools you kept, and so only their variables.
 

@@ -37,6 +37,9 @@ Run each tool through its `make` wrapper, never the binary directly:
 <!-- #;< DEV_TWIGCS -->
 - **Twig CS Fixer**: `make lint` / `make lint-fix` - never `vendor/bin/twig-cs-fixer`.
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_COMPOSER_NORMALIZE -->
+- **Composer Normalize**: `make lint` / `make lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
+<!-- #;> DEV_COMPOSER_NORMALIZE -->
 <!-- #;< DEV_SDC -->
 - **SDC Devel**: `make lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
 <!-- #;> DEV_SDC -->
@@ -70,6 +73,9 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 <!-- #;< DEV_TWIGCS -->
 - **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_COMPOSER_NORMALIZE -->
+- **Composer Normalize**: `ahoy lint` / `ahoy lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
+<!-- #;> DEV_COMPOSER_NORMALIZE -->
 <!-- #;< DEV_SDC -->
 - **SDC Devel**: `ahoy lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
 <!-- #;> DEV_SDC -->
@@ -338,6 +344,9 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 <!-- #;< DEV_TWIGCS -->
 - **Twig CS Fixer**: Twig template formatting
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_COMPOSER_NORMALIZE -->
+- **Composer Normalize**: Key order and formatting of the extension's `composer.json`, through the `ergebnis/composer-normalize` plugin installed in `build/`
+<!-- #;> DEV_COMPOSER_NORMALIZE -->
 <!-- #;< DEV_SDC -->
 - **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
 <!-- #;> DEV_SDC -->
