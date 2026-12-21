@@ -304,6 +304,41 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'file removed' => [NULL, TRUE];
   }
 
+  #[DataProvider('dataProviderFileUrlPatch')]
+  public function testFileUrlPatch(string $scheme, bool $definition): void {
+    self::writeFiles(['patches/fix.patch' => 'fix']);
+    $url = $scheme . File::cwd() . '/patches/fix.patch';
+    $patches = $definition ? [['description' => 'Fix', 'url' => $url]] : ['Fix' => $url];
+    self::writeDevManifest(['extra' => ['patches' => ['drevops/eddy-tooling' => $patches]]]);
+    $this->mockComposer();
+
+    $output = $this->runMain(0);
+
+    $expected_manifest = [
+      'require' => ['drevops/eddy-tooling' => '~1.0.0', 'cweagans/composer-patches' => '^2'],
+      'config' => ['allow-plugins' => ['cweagans/composer-patches' => TRUE]],
+      'extra' => [
+        'patches' => ['drevops/eddy-tooling' => $patches],
+        'eddy-tooling' => ['patch-checksums' => [$url => hash('sha256', 'fix')]],
+      ],
+    ];
+    $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ~1.0.0.', $output);
+    $this->assertSame(json_encode($expected_manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n", File::read('vendor/eddy-tooling.json'));
+
+    File::dump('patches/fix.patch', 'fixed again');
+
+    $output = $this->runMain(0);
+
+    $this->assertStringContainsString('[INFO] Installing drevops/eddy-tooling ~1.0.0.', $output, 'An edit to the patch file reinstalls the package.');
+    $this->assertCount(2, $this->commands);
+  }
+
+  public static function dataProviderFileUrlPatch(): \Iterator {
+    yield 'compact format' => ['file://', FALSE];
+    yield 'definition without a checksum' => ['file://', TRUE];
+    yield 'uppercase scheme' => ['FILE://', FALSE];
+  }
+
   #[DataProvider('dataProviderRemotePatchChecksumChange')]
   public function testRemotePatchChecksumChange(string $sha256, bool $expected_reinstall): void {
     $patch = ['description' => 'Fix', 'url' => 'https://example.com/fix.patch', 'sha256' => hash('sha256', 'fix')];
@@ -461,11 +496,14 @@ final class ToolingInstallerTest extends UnitTestCase {
     yield 'short checksum' => [[['description' => 'Fix', 'url' => $url, 'sha256' => substr(hash('sha256', 'fix'), 0, 63)]], $url];
     yield 'checksum with a trailing newline' => [[['description' => 'Fix', 'url' => $url, 'sha256' => hash('sha256', 'fix') . "\n"]], $url];
     yield 'checksum of another algorithm' => [[['description' => 'Fix', 'url' => $url, 'sha256' => hash('sha512', 'fix')]], $url];
-    yield 'file URL' => [['Fix' => 'file:///patches/fix.patch'], 'file:///patches/fix.patch'];
+    yield 'HTTP URL' => [['Fix' => 'http://example.com/fix.patch'], 'http://example.com/fix.patch'];
+    yield 'URL of another scheme' => [['Fix' => 'ftp://example.com/fix.patch'], 'ftp://example.com/fix.patch'];
+    yield 'URL that holds a file URL after its scheme' => [['Fix' => 'https://example.com/file:///fix.patch'], 'https://example.com/file:///fix.patch'];
 
     yield 'every unpinned patch is listed, pinned and local ones are not' => [
       [
         ['description' => 'Fix the build', 'url' => 'patches/fix.patch'],
+        ['description' => 'Fix the lint', 'url' => 'file:///patches/lint.patch'],
         ['description' => 'Fix the deploy', 'url' => 'https://example.com/deploy.patch'],
         ['description' => 'Fix the start', 'url' => 'https://example.com/start.patch', 'sha256' => hash('sha256', 'start')],
         ['description' => 'Fix the stop', 'url' => 'https://example.com/stop.patch'],
