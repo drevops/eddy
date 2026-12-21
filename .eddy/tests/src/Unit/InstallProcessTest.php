@@ -1382,7 +1382,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertStringNotContainsString('npm', $renovate, 'renovate.json holds no npm configuration.');
     $this->assertArrayNotHasKey('lockFileMaintenance', $config, 'renovate.json holds no lock file maintenance without a lock file.');
     $this->assertSame(self::renovateForProject(), $config, 'renovate.json differs from the template without its image managers and npm.');
-    $this->assertSame(['github-actions', 'devcontainer'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
+    $this->assertSame(['github-actions', 'devcontainer', 'custom.regex'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
     $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
   }
@@ -1413,12 +1413,14 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   /**
-   * Read the template's 'renovate.json' as a project gets it.
+   * Read the template's 'renovate.json' as a project with Audit gets it.
    *
-   * The 'dockerfile' and 'custom.regex' managers update only the template's
-   * own image, and a project has no npm manifests, so every project loses
-   * those managers, their package rules and the custom managers. The managers
-   * left have no lock file, so lock file maintenance goes too.
+   * The 'dockerfile' manager updates only the template's own image, and a
+   * project has no npm manifests, so every project loses those managers and
+   * their package rules. The regex custom manager keeps only the file pattern
+   * and the match string of the Semgrep image in 'audit.yml', so the rule of
+   * the Node.js release keys of the image goes. The managers left have no
+   * lock file, so lock file maintenance goes too.
    *
    * @return array<mixed>
    *   The configuration.
@@ -1426,15 +1428,72 @@ final class InstallProcessTest extends UnitTestCase {
   protected static function renovateForProject(): array {
     $config = json_decode(File::read(self::rootDir() . '/renovate.json'), TRUE);
     self::assertIsArray($config);
-    $removed = ['dockerfile', 'custom.regex', 'npm'];
+    $removed = ['dockerfile', 'npm'];
 
     $other = static fn(mixed $manager): bool => !in_array($manager, $removed, TRUE);
 
     $config['enabledManagers'] = array_values(array_filter((array) $config['enabledManagers'], $other));
-    $config['packageRules'] = array_values(array_filter((array) $config['packageRules'], static fn(mixed $rule): bool => !is_array($rule) || array_filter((array) ($rule['matchManagers'] ?? ['*']), $other) !== []));
-    unset($config['customManagers'], $config['lockFileMaintenance']);
+    $config['packageRules'] = array_values(array_filter((array) $config['packageRules'], static fn(mixed $rule): bool => !is_array($rule) || (array_filter((array) ($rule['matchManagers'] ?? ['*']), $other) !== [] && ($rule['matchDepNames'] ?? NULL) !== ['nodejs/release-keys'])));
+
+    $comment_managers = array_values(array_filter((array) $config['customManagers'], static fn(mixed $custom): bool => is_array($custom) && !array_key_exists('datasourceTemplate', $custom)));
+    self::assertCount(1, $comment_managers);
+    $custom = $comment_managers[0];
+    $custom['managerFilePatterns'] = array_values(array_filter((array) $custom['managerFilePatterns'], static fn(mixed $pattern): bool => is_string($pattern) && str_contains($pattern, 'audit')));
+    $custom['matchStrings'] = array_values(array_filter((array) $custom['matchStrings'], static fn(mixed $match_string): bool => is_string($match_string) && str_contains($match_string, '_IMAGE:')));
+    $config['customManagers'] = [$custom];
+
+    unset($config['lockFileMaintenance']);
 
     return $config;
+  }
+
+  /**
+   * Renovate updates the Semgrep image of a project that keeps Audit.
+   *
+   * @param array<string> $tools_remove
+   *   The tools to remove.
+   * @param array<string, string>|null $expected
+   *   The dependency that the project's regex custom manager reads from
+   *   'audit.yml', or NULL when the project has no regex custom manager.
+   */
+  #[DataProvider('dataProviderProcessRenovateAuditImage')]
+  public function testProcessRenovateAuditImage(array $tools_remove, ?array $expected): void {
+    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE);
+
+    $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
+    $this->assertIsArray($config);
+
+    if ($expected === NULL) {
+      $this->assertNotContains('custom.regex', (array) ($config['enabledManagers'] ?? []), 'A project without Audit has no regex custom manager.');
+      $this->assertArrayNotHasKey('customManagers', $config);
+      $this->assertFileDoesNotExist(self::$sut . '/.github/workflows/audit.yml');
+
+      return;
+    }
+
+    $this->assertContains('custom.regex', (array) ($config['enabledManagers'] ?? []), 'A project with Audit has the regex custom manager.');
+    $custom_managers = (array) ($config['customManagers'] ?? []);
+    $this->assertCount(1, $custom_managers);
+    $custom = $custom_managers[0];
+    $this->assertIsArray($custom);
+    $this->assertSame(['/^\.github/workflows/audit\.yml$/'], $custom['managerFilePatterns'] ?? NULL);
+    $match_strings = (array) ($custom['matchStrings'] ?? []);
+    $this->assertCount(1, $match_strings);
+    $this->assertIsString($match_strings[0]);
+
+    $audit = File::read(self::$sut . '/.github/workflows/audit.yml');
+    preg_match_all('~' . str_replace('~', '\~', $match_strings[0]) . '~', $audit, $matches);
+    $this->assertCount(1, $matches['depName'], 'The regex custom manager reads 1 image from audit.yml.');
+    $this->assertSame($expected['datasource'], $matches['datasource'][0]);
+    $this->assertSame($expected['depName'], $matches['depName'][0]);
+    $this->assertMatchesRegularExpression('/^\d+(\.\d+)*$/', $matches['currentValue'][0]);
+    $this->assertMatchesRegularExpression('/^sha256:[0-9a-f]{64}$/', $matches['currentDigest'][0]);
+  }
+
+  public static function dataProviderProcessRenovateAuditImage(): \Iterator {
+    yield 'every tool' => [[], ['datasource' => 'docker', 'depName' => 'semgrep/semgrep']];
+    yield 'no npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], ['datasource' => 'docker', 'depName' => 'semgrep/semgrep']];
+    yield 'no Audit' => [['audit'], NULL];
   }
 
   /**

@@ -65,10 +65,13 @@ use function remove_special_comments;
 use function remove_string_content;
 use function remove_tokens_with_content;
 use function remove_tools;
+use function renovate_file_pattern_matches;
+use function renovate_match_string_dep_names;
 use function replace_string_content;
 use function restore_directory;
 use function run_installer;
 use function scaffold_paths;
+use function scope_renovate_regex_managers;
 use function set_renovate_automerge;
 use function set_workflow_branches;
 use function sort_drupal_majors;
@@ -1629,24 +1632,225 @@ final class InstallHelpersTest extends UnitTestCase {
 
   /**
    * A generated project keeps no manager for the template's own image.
+   *
+   * @param bool $audit
+   *   Whether the project has the audit workflow.
    */
-  public function testRemoveRenovateEddyManagers(): void {
+  #[DataProvider('dataProviderRemoveRenovateEddyManagers')]
+  public function testRemoveRenovateEddyManagers(bool $audit): void {
     chdir(self::$sut);
     File::copy(self::rootDir() . '/renovate.json', self::$sut . '/renovate.json');
+
+    if ($audit) {
+      File::copy(self::rootDir() . '/.github/workflows/audit.yml', self::$sut . '/.github/workflows/audit.yml');
+    }
 
     remove_renovate_eddy_managers();
 
     $config = read_json_file('renovate.json');
     $this->assertIsArray($config);
-    $this->assertSame(['github-actions', 'npm', 'devcontainer'], $config['enabledManagers'] ?? NULL);
-    $this->assertArrayNotHasKey('customManagers', $config);
+    $this->assertSame($audit ? ['github-actions', 'npm', 'devcontainer', 'custom.regex'] : ['github-actions', 'npm', 'devcontainer'], $config['enabledManagers'] ?? NULL);
     $this->assertArrayHasKey('lockFileMaintenance', $config, 'npm keeps its lock file maintenance.');
 
     foreach ((array) ($config['packageRules'] ?? []) as $rule) {
       $this->assertIsArray($rule);
       $this->assertNotContains('dockerfile', (array) ($rule['matchManagers'] ?? []), 'A package rule still names a manager of the template image.');
-      $this->assertNotContains('custom.regex', (array) ($rule['matchManagers'] ?? []), 'A package rule still names a manager of the template image.');
+      $this->assertNotSame(['nodejs/release-keys'], $rule['matchDepNames'] ?? NULL, 'A package rule still names a dependency of the template image.');
     }
+
+    if (!$audit) {
+      $this->assertArrayNotHasKey('customManagers', $config);
+
+      return;
+    }
+
+    $custom_managers = (array) ($config['customManagers'] ?? []);
+    $this->assertCount(1, $custom_managers);
+    $custom = $custom_managers[0];
+    $this->assertIsArray($custom);
+    $this->assertSame(['/^\.github/workflows/audit\.yml$/'], $custom['managerFilePatterns'] ?? NULL);
+    $this->assertCount(1, (array) ($custom['matchStrings'] ?? []));
+  }
+
+  public static function dataProviderRemoveRenovateEddyManagers(): \Iterator {
+    yield 'without audit workflow' => [FALSE];
+    yield 'with audit workflow' => [TRUE];
+  }
+
+  /**
+   * @param array<string, string> $files
+   *   The project files, keyed by path.
+   * @param array<mixed>|null $content
+   *   The content of 'renovate.json', or NULL for no file.
+   * @param array<mixed>|null $expected
+   *   The expected content of 'renovate.json', or NULL for no file.
+   */
+  #[DataProvider('dataProviderScopeRenovateRegexManagers')]
+  public function testScopeRenovateRegexManagers(array $files, ?array $content, ?array $expected): void {
+    chdir(self::$sut);
+
+    foreach ($files as $path => $file_content) {
+      File::dump($path, $file_content);
+    }
+
+    if ($content !== NULL) {
+      write_json_file('renovate.json', $content, inline_lists: TRUE);
+    }
+
+    scope_renovate_regex_managers();
+
+    if ($expected === NULL) {
+      $this->assertFileDoesNotExist('renovate.json');
+
+      return;
+    }
+
+    $this->assertSame($expected, read_json_file('renovate.json'));
+  }
+
+  public static function dataProviderScopeRenovateRegexManagers(): \Iterator {
+    $image = "# renovate: depName=org/image\nA_IMAGE: org/image:1.0\n";
+    $image_string = 'renovate: depName=(?<depName>[a-z/]+)';
+    $keys_string = 'keys=(?<currentDigest>[0-9a-f]+)';
+    $regex = static fn(array $patterns, array $strings, array $extra = []): array => ['customType' => 'regex', 'managerFilePatterns' => $patterns] + $extra + ['matchStrings' => $strings];
+
+    yield 'missing file' => [[], NULL, NULL];
+
+    yield 'no custom managers' => [
+      [],
+      ['enabledManagers' => ['github-actions', 'custom.regex']],
+      ['enabledManagers' => ['github-actions']],
+    ];
+
+    yield 'pattern that matches no file' => [
+      ['audit.yml' => $image],
+      ['enabledManagers' => ['github-actions', 'custom.regex'], 'packageRules' => [['matchManagers' => ['custom.regex'], 'enabled' => FALSE]], 'customManagers' => [$regex(['/^Dockerfile$/'], [$image_string])]],
+      ['enabledManagers' => ['github-actions'], 'packageRules' => []],
+    ];
+
+    yield 'match string that matches no file' => [
+      ['audit.yml' => $image],
+      ['enabledManagers' => ['custom.regex'], 'customManagers' => [$regex(['/^audit\.yml$/'], [$keys_string])]],
+      ['enabledManagers' => []],
+    ];
+
+    yield 'invalid match string' => [
+      ['audit.yml' => $image],
+      ['enabledManagers' => ['custom.regex'], 'customManagers' => [$regex(['/^audit\.yml$/'], ['(?<depName'])]],
+      ['enabledManagers' => []],
+    ];
+
+    yield 'patterns and match strings scoped to the project files' => [
+      ['audit.yml' => $image, 'other.yml' => "name: other\n"],
+      [
+        'enabledManagers' => ['github-actions', 'custom.regex'],
+        'packageRules' => [
+          ['matchManagers' => ['custom.regex'], 'matchDepNames' => ['nodejs/release-keys'], 'automerge' => FALSE],
+          ['matchManagers' => ['custom.regex', 'github-actions'], 'matchDepNames' => ['nodejs/release-keys'], 'enabled' => FALSE],
+          ['matchManagers' => ['custom.regex'], 'matchDepNames' => ['org/image'], 'automerge' => FALSE],
+          ['matchManagers' => ['custom.regex'], 'enabled' => TRUE],
+          ['matchPackageNames' => ['*'], 'groupSlug' => 'all'],
+        ],
+        'customManagers' => [
+          $regex(['/^Dockerfile$/', '/^audit\.yml$/', '/^other\.yml$/'], [$keys_string, $image_string]),
+          $regex(['/^Dockerfile$/'], [$keys_string], ['depNameTemplate' => 'nodejs/release-keys']),
+        ],
+      ],
+      [
+        'enabledManagers' => ['github-actions', 'custom.regex'],
+        'packageRules' => [
+          ['matchManagers' => ['github-actions'], 'matchDepNames' => ['nodejs/release-keys'], 'enabled' => FALSE],
+          ['matchManagers' => ['custom.regex'], 'matchDepNames' => ['org/image'], 'automerge' => FALSE],
+          ['matchManagers' => ['custom.regex'], 'enabled' => TRUE],
+          ['matchPackageNames' => ['*'], 'groupSlug' => 'all'],
+        ],
+        'customManagers' => [$regex(['/^audit\.yml$/'], [$image_string])],
+      ],
+    ];
+
+    yield 'glob pattern and dependency name template' => [
+      ['nested/keys.txt' => "keys=abc123\n"],
+      [
+        'enabledManagers' => ['custom.regex'],
+        'packageRules' => [['matchManagers' => ['custom.regex'], 'matchDepNames' => ['nodejs/release-keys'], 'automerge' => FALSE]],
+        'customManagers' => [$regex(['nested/*.txt'], [$keys_string], ['depNameTemplate' => 'nodejs/release-keys'])],
+      ],
+      [
+        'enabledManagers' => ['custom.regex'],
+        'packageRules' => [['matchManagers' => ['custom.regex'], 'matchDepNames' => ['nodejs/release-keys'], 'automerge' => FALSE]],
+        'customManagers' => [$regex(['nested/*.txt'], [$keys_string], ['depNameTemplate' => 'nodejs/release-keys'])],
+      ],
+    ];
+
+    yield 'custom manager of another type' => [
+      ['audit.yml' => $image],
+      ['enabledManagers' => ['custom.regex', 'custom.jsonata'], 'customManagers' => [['customType' => 'jsonata', 'fileFormat' => 'json'], $regex(['/^audit\.yml$/', '/^Dockerfile$/'], [$image_string])]],
+      ['enabledManagers' => ['custom.regex', 'custom.jsonata'], 'customManagers' => [['customType' => 'jsonata', 'fileFormat' => 'json'], $regex(['/^audit\.yml$/'], [$image_string])]],
+    ];
+
+    yield 'only another type left' => [
+      ['audit.yml' => $image],
+      ['enabledManagers' => ['custom.regex', 'custom.jsonata'], 'customManagers' => [['customType' => 'jsonata', 'fileFormat' => 'json'], $regex(['/^Dockerfile$/'], [$image_string])]],
+      ['enabledManagers' => ['custom.jsonata'], 'customManagers' => [['customType' => 'jsonata', 'fileFormat' => 'json']]],
+    ];
+  }
+
+  /**
+   * A configuration that reads only project files stays byte for byte.
+   */
+  public function testScopeRenovateRegexManagersKeepsUnchangedFile(): void {
+    chdir(self::$sut);
+    File::dump('audit.yml', "# renovate: depName=org/image\n");
+    $content = '{"enabledManagers": ["custom.regex"], "customManagers": [{"customType": "regex", "managerFilePatterns": ["/^audit\\\\.yml$/"], "matchStrings": ["depName=(?<depName>\\\\S+)"]}]}';
+    File::dump('renovate.json', $content);
+
+    scope_renovate_regex_managers();
+
+    $this->assertSame($content, File::read('renovate.json'));
+  }
+
+  #[DataProvider('dataProviderRenovateFilePatternMatches')]
+  public function testRenovateFilePatternMatches(string $pattern, string $path, bool $expected): void {
+    $this->assertSame($expected, renovate_file_pattern_matches($pattern, $path));
+  }
+
+  public static function dataProviderRenovateFilePatternMatches(): \Iterator {
+    yield 'regex' => ['/^\.github/workflows/audit\.yml$/', '.github/workflows/audit.yml', TRUE];
+    yield 'regex of another file' => ['/^\.github/workflows/audit\.yml$/', '.github/workflows/test.yml', FALSE];
+    yield 'regex with a hash' => ['/^a#b$/', 'a#b', TRUE];
+    yield 'regex with JavaScript flags' => ['/^AUDIT\.YML$/gi', 'audit.yml', TRUE];
+    yield 'invalid regex' => ['/^(audit$/', 'audit', FALSE];
+    yield 'glob' => ['.github/workflows/*.yml', '.github/workflows/audit.yml', TRUE];
+    yield 'glob of another file' => ['*.json', '.github/workflows/audit.yml', FALSE];
+    yield 'glob star stays in a directory' => ['*.yml', '.github/workflows/audit.yml', FALSE];
+    yield 'glob globstar across directories' => ['.github/**/*.yml', '.github/workflows/audit.yml', TRUE];
+    yield 'glob globstar of no directory' => ['.github/**/*.yml', '.github/audit.yml', TRUE];
+    yield 'glob trailing globstar' => ['.github/**', '.github/workflows/audit.yml', TRUE];
+    yield 'glob question mark' => ['audit.y?l', 'audit.yml', TRUE];
+    yield 'glob question mark stays in a directory' => ['a?b', 'a/b', FALSE];
+    yield 'glob with a hash and a dot' => ['a#b.yml', 'a#bxyml', FALSE];
+    yield 'single slash' => ['/', '/', TRUE];
+  }
+
+  /**
+   * @param array<string, string> $contents
+   *   The file contents, keyed by path.
+   * @param list<string>|null $expected
+   *   The expected dependency names, or NULL for no match.
+   */
+  #[DataProvider('dataProviderRenovateMatchStringDepNames')]
+  public function testRenovateMatchStringDepNames(string $match_string, array $contents, ?array $expected): void {
+    $this->assertSame($expected, renovate_match_string_dep_names($match_string, $contents));
+  }
+
+  public static function dataProviderRenovateMatchStringDepNames(): \Iterator {
+    yield 'no files' => ['depName=(?<depName>\S+)', [], NULL];
+    yield 'no match' => ['depName=(?<depName>\S+)', ['a' => 'nothing'], NULL];
+    yield 'invalid regex' => ['(?<depName', ['a' => 'depName=x'], NULL];
+    yield 'names across files' => ['depName=(?<depName>\S+)', ['a' => "depName=x\ndepName=y", 'b' => 'none', 'c' => 'depName=z'], ['x', 'y', 'z']];
+    yield 'no name group' => ['keys=(?<currentDigest>\w+)', ['a' => 'keys=abc'], []];
+    yield 'optional name group' => ['keys=\w+(?: depName=(?<depName>\S+))?', ['a' => "keys=abc\nkeys=def depName=x"], ['x']];
+    yield 'tilde' => ['a~b', ['a' => 'a~b'], []];
   }
 
   /**
