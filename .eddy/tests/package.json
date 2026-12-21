@@ -1,0 +1,15 @@
+{
+    "name": "eddy-tests",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Checks the key order of the steps in the GitHub Actions workflows of the Eddy template.",
+    "license": "GPL-2.0-or-later",
+    "scripts": {
+        "lint-workflows": "cd ../.. && eslint --config .eddy/tests/eslint.config.mjs .github/workflows",
+        "lint-workflows-fix": "cd ../.. && eslint --config .eddy/tests/eslint.config.mjs --fix .github/workflows"
+    },
+    "devDependencies": {
+        "eslint": "^10.17.0",
+        "eslint-plugin-yml": "^3.10.1"
+    }
+}

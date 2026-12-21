@@ -87,10 +87,6 @@ jobs:
 
       - name: Upgrade sqlite3 (Linux)
         if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'Linux'
-        env:
-          SQLITE_RELEASE_YEAR: 2024
-          SQLITE_VERSION: 3450300
-          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
         run: |
           wget "https://www.sqlite.org/${SQLITE_RELEASE_YEAR}/sqlite-autoconf-${SQLITE_VERSION}.tar.gz" -O /tmp/sqlite.tar.gz
           echo "${SQLITE_SHA256}  /tmp/sqlite.tar.gz" | sha256sum -c -
@@ -100,6 +96,10 @@ jobs:
           make
           sudo make install
           sudo ldconfig
+        env:
+          SQLITE_RELEASE_YEAR: 2024
+          SQLITE_VERSION: 3450300
+          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
 
       - name: Upgrade sqlite3 (macOS)
         if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'macOS'
@@ -128,20 +128,20 @@ jobs:
       - name: Install Ahoy
         if: matrix.group == 'p2' || matrix.group == 'p3' || matrix.group == 'p5'
         shell: bash
+        run: .eddy/ci/install-ahoy.sh
         env:
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
           AHOY_VERSION: 3.1.0
-        run: .eddy/ci/install-ahoy.sh
 
       - name: Start Chromium (selenium backend, Linux only)
         if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
-        env:
-          # renovate: datasource=docker depName=selenium/standalone-chromium
-          SELENIUM_IMAGE: selenium/standalone-chromium:latest@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3
         run: |
           docker run -d --name chromium -p 4444:4444 "${SELENIUM_IMAGE}"
           for _ in $(seq 1 30); do curl -s http://localhost:4444/status | grep -q '"ready": true' && break; sleep 1; done
           curl -s http://localhost:4444/status | grep -q '"ready": true' || { echo 'ERROR: Chromium failed to become ready after 30 seconds.'; exit 1; }
+        env:
+          # renovate: datasource=docker depName=selenium/standalone-chromium
+          SELENIUM_IMAGE: selenium/standalone-chromium:latest@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3
 
       - name: Install Google Chrome (chromedriver backend, macOS)
         if: runner.os == 'macOS' && matrix.backend == 'chromedriver' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
@@ -155,40 +155,40 @@ jobs:
           vendor/bin/eddy-browser-start
 
       - name: Install PHP test dependencies
-        run: composer install --no-interaction
         working-directory: .eddy/tests
+        run: composer install --no-interaction
 
       - name: Validate composer.json
         if: matrix.group == 'p0'
-        run: composer validate --strict
         working-directory: .eddy/tests
+        run: composer validate --strict
 
       - name: Check composer.json is normalized
         if: matrix.group == 'p0'
-        run: composer normalize --dry-run
         working-directory: .eddy/tests
+        run: composer normalize --dry-run
 
       - name: Validate tooling composer.json
         if: matrix.group == 'p0'
-        run: composer validate --strict
         working-directory: .eddy/tooling
+        run: composer validate --strict
 
       - name: Check tooling composer.json is normalized
         if: matrix.group == 'p0'
-        run: composer normalize --dry-run ../tooling/composer.json
         working-directory: .eddy/tests
+        run: composer normalize --dry-run ../tooling/composer.json
 
       - name: Lint PHP tests
         if: matrix.group == 'p0'
-        run: composer lint
         working-directory: .eddy/tests
+        run: composer lint
 
       # The unit tests are split between p0 and p6, so both collect coverage.
       - name: Run PHP tests with coverage
         if: matrix.group == 'p0' || matrix.group == 'p6'
-        run: composer test-coverage -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         shell: bash
         working-directory: .eddy/tests
+        run: composer test-coverage -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         env:
           GROUP: ${{ matrix.group }}
           # Windows has no POSIX file modes or shell, which the posix group tests.
@@ -200,9 +200,9 @@ jobs:
       # counts lines such as the shebang as missed.
       - name: Run PHP tests
         if: matrix.group != 'p0' && matrix.group != 'p6'
-        run: composer test -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         shell: bash
         working-directory: .eddy/tests
+        run: composer test -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         env:
           GROUP: ${{ matrix.group }}
           EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
@@ -264,19 +264,17 @@ jobs:
           php-version: 8.3
 
       - name: Download the Prompty release named in the marker
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' .eddy/installer/install.php)"
           [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::The @embed-start marker of .eddy/installer/install.php names no Prompty version."; exit 1; }
           echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
           gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       # 'gpg' accepts any key in its keyring, so the signature must come from
       # the pinned fingerprint of the Prompty signing key.
       - name: Verify the Prompty release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify .prompty/embed.php --repo AlexSkrypnyk/prompty
           gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
@@ -284,6 +282,8 @@ jobs:
           grep -q '^\[GNUPG:\] VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D ' .prompty/gpg-status.txt || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} is not signed by the Prompty signing key."; exit 1; }
           cd .prompty
           sha256sum --ignore-missing -c SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Check the embedded code
         run: php .prompty/embed.php --check .eddy/installer/install.php --sums .prompty/SHA256SUMS
@@ -325,23 +325,23 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: npm ci --ignore-scripts
         working-directory: .eddy/docs
+        run: npm ci --ignore-scripts
 
       # A new upstream advisory warns here without blocking unrelated pull
       # requests.
       - name: Audit documentation dependencies
-        run: npm audit --omit=dev
         working-directory: .eddy/docs
+        run: npm audit --omit=dev
         continue-on-error: true
 
       - name: Build documentation site
-        run: npm run build
         working-directory: .eddy/docs
+        run: npm run build
 
       - name: Test documentation
-        run: npm test
         working-directory: .eddy/docs
+        run: npm test
 
       # A pull request from a fork uploads without a token, as the step above
       # describes.
@@ -356,12 +356,12 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Install browser for accessibility checks
-        run: npx playwright install --with-deps chromium
         working-directory: .eddy/docs
+        run: npx playwright install --with-deps chromium
 
       - name: Check documentation accessibility
-        run: npm run test:accessibility
         working-directory: .eddy/docs
+        run: npm run test:accessibility
 
   eddy-test-ci-scripts:
     name: Test CI scripts
@@ -384,16 +384,16 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: npm ci --ignore-scripts
         working-directory: .eddy/ci/tests
+        run: npm ci --ignore-scripts
 
       - name: Check coding standards with ShellCheck
-        run: npm run lint
         working-directory: .eddy/ci/tests
+        run: npm run lint
 
       - name: Test CI scripts
-        run: npm test
         working-directory: .eddy/ci/tests
+        run: npm test
 
   eddy-test-workflows:
     name: Test workflows
@@ -416,11 +416,26 @@ jobs:
         continue-on-error: ${{ vars.CI_YAMLLINT_IGNORE_FAILURE == '1' }}
 
       - name: Check coding standards with actionlint
+        run: docker run --rm -v "${GITHUB_WORKSPACE:-.}":/app --workdir /app "${ACTIONLINT_IMAGE}" -ignore 'SC2002:' -ignore 'SC2155:'
+        continue-on-error: ${{ vars.CI_ACTIONLINT_IGNORE_FAILURE == '1' }}
         env:
           # renovate: datasource=docker depName=kjanat/actionlint
           ACTIONLINT_IMAGE: kjanat/actionlint:1.17.0@sha256:d484cccadf56b6a356466ade9af4c8e05c5dce1badaf0a9ecd0d7639d68d9c92
-        run: docker run --rm -v "${GITHUB_WORKSPACE:-.}":/app --workdir /app "${ACTIONLINT_IMAGE}" -ignore 'SC2002:' -ignore 'SC2155:'
-        continue-on-error: ${{ vars.CI_ACTIONLINT_IGNORE_FAILURE == '1' }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install workflow linter dependencies
+        working-directory: .eddy/tests
+        run: npm ci --ignore-scripts
+
+      - name: Check the key order of workflow steps with ESLint
+        working-directory: .eddy/tests
+        run: npm run lint-workflows
+        continue-on-error: ${{ vars.CI_ESLINT_WORKFLOWS_IGNORE_FAILURE == '1' }}
 
       - name: Check GitHub Actions security with Zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
