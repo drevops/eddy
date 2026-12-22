@@ -25,9 +25,9 @@
        - name: Lint code with PHPCS
          working-directory: build
          run: vendor/bin/phpcs
-@@ -109,14 +96,6 @@
-         run: vendor/bin/twig-cs-fixer
-         continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
+@@ -114,14 +101,6 @@
+         run: composer normalize --dry-run ../composer.json
+         continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
  
 -      - name: Lint code with NodeJS linters
 -        if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}
@@ -40,7 +40,7 @@
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -189,7 +168,6 @@
+@@ -194,7 +173,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -48,7 +48,7 @@
        CI_IS_PHPUNIT_RUNNER: true
        CI_IS_SDC_RUNNER: true
  
-@@ -254,12 +232,6 @@
+@@ -259,12 +237,6 @@
          if: ${{ env.CI_IS_SDC_RUNNER == 'true' }}
          run: vendor/bin/eddy-lint-sdc
          continue-on-error: ${{ vars.CI_SDC_DEVEL_IGNORE_FAILURE == '1' }}
