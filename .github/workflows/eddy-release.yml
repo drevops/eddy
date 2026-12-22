@@ -120,7 +120,8 @@ jobs:
         working-directory: .eddy/installer
         run: |
           archive_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
-          jq --arg version "${RELEASE_VERSION}" --arg url "${archive_url}" --arg sha256 "${RELEASE_ARCHIVE_SHA256}" '.replacements["eddy-version"] = $version | .replacements["eddy-template-archive-url"] = $url | .replacements["eddy-template-archive-sha256"] = $sha256' box.json > "${RUNNER_TEMP}/box.json"
+          filter='.replacements["eddy-version"] = $version | .replacements["eddy-template-archive-url"] = $url | .replacements["eddy-template-archive-sha256"] = $sha256'
+          jq --arg version "${RELEASE_VERSION}" --arg url "${archive_url}" --arg sha256 "${RELEASE_ARCHIVE_SHA256}" "${filter}" box.json > "${RUNNER_TEMP}/box.json"
           mv "${RUNNER_TEMP}/box.json" box.json
           composer install --no-interaction
           composer build
