@@ -70,6 +70,8 @@ final class DiscoveryTest extends UnitTestCase {
     yield 'module' => ["name: Blue Heron\ntype: module\n", 'Blue Heron', 'module'];
     yield 'theme' => ["name: Blue Heron\ntype: theme\n", 'Blue Heron', 'theme'];
     yield 'quoted' => ["name: 'Blue: Heron'\ntype: \"module\"\n", 'Blue: Heron', 'module'];
+    yield 'quoted keys' => ["\"name\": \"Blue Heron\"\n'type' : theme\n", 'Blue Heron', 'theme'];
+    yield 'nested quoted keys only' => ["extra:\n  \"name\": Other\n  \"type\": theme\n", NULL, NULL];
     yield 'trailing comment' => ["name: Blue Heron # The bird.\ntype: module # Not a theme.\n", 'Blue Heron', 'module'];
     yield 'nested keys only' => ["extra:\n  name: Other\n  type: theme\n", NULL, NULL];
     yield 'empty values' => ["name:\ntype:\n", NULL, NULL];

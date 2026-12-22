@@ -316,7 +316,8 @@ class Updater {
    *
    * @throws \Exception
    *   When the current directory is not the root of a git repository with a
-   *   commit, or a tracked file has uncommitted changes.
+   *   commit, or a tracked file has uncommitted changes or a flag that hides
+   *   them.
    */
   protected static function assertClean(): void {
     if (!Git::rootIsCwd() || Git::run(['rev-parse', '--verify', '--quiet', 'HEAD'], FALSE)[0] !== 0) {
@@ -327,6 +328,15 @@ class Updater {
 
     if (trim($output) !== '') {
       throw new \Exception("The project has uncommitted changes. Commit or stash them, then run the update again:\n" . rtrim($output));
+    }
+
+    // 'git status' reports no change to a file with the 'assume-unchanged'
+    // flag, a lowercase tag here, or the 'skip-worktree' flag, the tag 'S'.
+    [, $output] = Git::run(['ls-files', '-v', '-z']);
+    $flagged = array_map(static fn(string $line): string => substr($line, 2), preg_grep('/^[a-zS] /', explode("\0", $output)) ?: []);
+
+    if ($flagged !== []) {
+      throw new \Exception(sprintf('Git hides changes to files that the project marks as assume-unchanged or skip-worktree: %s. Clear the flags with "git update-index --no-assume-unchanged <file>" or "git update-index --no-skip-worktree <file>", then run the update again.', implode(', ', $flagged)));
     }
   }
 

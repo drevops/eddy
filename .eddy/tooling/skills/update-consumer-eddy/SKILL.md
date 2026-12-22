@@ -77,10 +77,11 @@ The installer finds each answer in the project, as `--help` describes, so set a 
 
 ```bash
 git checkout -b feature/update-eddy-<version>  # the branch exists from an earlier run: ask the user before reusing or deleting it
+git status --porcelain --untracked-files=all > .artifacts/tmp/eddy-update/untracked.txt   # the untracked files from before the update
 INSTALL_REMOVE_SELF=false php .artifacts/tmp/eddy-update/install.php   # put the variables from the list before "php"; step 8 runs this copy again
 ```
 
-Compare the answers it prints with the project, and pass on each warning to the user. When an answer is wrong, undo the update with `git restore .`, delete the new files that `git status --porcelain` lists and run it again with the variable. When it reports that the release supports none of the project's Drupal majors, stop and tell the user.
+Compare the answers it prints with the project, and pass on each warning to the user. When an answer is wrong, undo the update with `git restore .` and delete the files that `git status --porcelain --untracked-files=all` lists and `untracked.txt` doesn't. Then run it again with the variable. When it reports that the release supports none of the project's Drupal majors, stop and tell the user.
 
 ## 4. Resolve each change
 

@@ -1,6 +1,6 @@
 ---
 type: regex
 target: { source: file, path: CONTRIBUTING.md }
-pattern: '\bahoy '
-match: not_contains
+pattern: '^(?=[\s\S]*\nmake lint\n)(?![\s\S]*\bahoy )'
+match: contains
 ---

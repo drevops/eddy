@@ -230,11 +230,11 @@ class Discovery {
    *   The value, or NULL when it is missing or empty.
    */
   protected static function infoValue(string $info, string $key): ?string {
-    if (preg_match('/^' . preg_quote($key, '/') . ':[ \t]*(.+)$/m', $info, $matches) !== 1) {
+    if (preg_match('/^([\'"]?)' . preg_quote($key, '/') . '\1[ \t]*:[ \t]*(.+)$/m', $info, $matches) !== 1) {
       return NULL;
     }
 
-    $value = WorkflowReader::scalar($matches[1]);
+    $value = WorkflowReader::scalar($matches[2]);
 
     return $value === '' ? NULL : $value;
   }

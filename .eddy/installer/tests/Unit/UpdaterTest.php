@@ -160,6 +160,24 @@ final class UpdaterTest extends UnitTestCase {
     $this->assertSame('edited', File::read(self::$sut . '/README.md'));
   }
 
+  #[DataProvider('dataProviderRefusesHiddenChanges')]
+  public function testRefusesHiddenChanges(string $flag): void {
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'committed']);
+    self::gitRun(self::$sut, ['update-index', $flag, 'README.md']);
+    File::dump(self::$sut . '/README.md', 'edited');
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('Git hides changes to files that the project marks as assume-unchanged or skip-worktree: README.md.');
+
+    new Updater(self::$sut, self::installerPath());
+  }
+
+  public static function dataProviderRefusesHiddenChanges(): \Iterator {
+    yield 'assume-unchanged' => ['--assume-unchanged'];
+    yield 'skip-worktree' => ['--skip-worktree'];
+  }
+
   public function testRefusesExistingScratchDirectory(): void {
     self::gitInit(self::$sut);
     self::commitFiles(['acme.info.yml' => '']);
