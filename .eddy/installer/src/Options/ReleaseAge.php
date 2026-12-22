@@ -18,9 +18,9 @@ class ReleaseAge {
    * Check a minimum release age.
    *
    * Renovate ignores a duration that it can't parse, so the check accepts only
-   * what it reads: minutes to years in any letter case, in full or abbreviated,
-   * such as '12 hours', '3d', '1.5 weeks' or '1 week 2 days'. Renovate reads
-   * months as whole numbers only.
+   * what it reads: minutes to years, in full or abbreviated, such as
+   * '12 hours', '3d', '1.5 weeks' or '1 week 2 days'. Renovate reads months in
+   * lowercase and as whole numbers only.
    *
    * @param string $age
    *   The age.
@@ -33,9 +33,12 @@ class ReleaseAge {
       return 'Minimum release age is required.';
     }
 
-    $part = '(?:\d+(?:\.\d+)? *(?:minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)|\d+ *months?)';
+    // Renovate ends each part of a duration at a lowercase letter, so it reads
+    // '3 DAYS' but not '1 WEEK 2 DAYS'.
+    $parts = (array) preg_split('/(.*?[a-z]+)/', $age, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+    $pattern = '/^ *(?:\d+(?:\.\d+)? *(?i:minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)|\d+ *months?)$/D';
 
-    if (preg_match('/^' . $part . '(?: *' . $part . ')*$/Di', $age) !== 1) {
+    if (count((array) preg_grep($pattern, $parts)) !== count($parts)) {
       return 'Minimum release age must be a number and a unit, such as 12 hours or 3 days.';
     }
 
