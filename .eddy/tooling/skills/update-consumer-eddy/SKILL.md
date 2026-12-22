@@ -186,6 +186,7 @@ A release can rename or drop a CI job, deploy through environments the repositor
      Without their agreement, tell them the environments to create.
    - `SECRET <name> MOVE repository -> release,canary` and `SECRET <name> ADD <environments>`: GitHub never returns a secret's value, so the user sets each secret in the environments from its original value. Tell them to delete the repository copies only after the update merges, because the default branch deploys with them until then.
    - `SECRET DEPLOY_PROCEED MOVE secret -> variable`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret after the update merges.
+   - `VARIABLE CODECOV_ENABLED ADD repository`: the repository or its organization holds a `CODECOV_TOKEN` secret, and the updated `test.yml` skips the Codecov upload until the variable is `1`. When the repository is on Codecov, tell the user to add a `CODECOV_ENABLED` repository variable set to `1`. The variable changes nothing before the update merges.
    - `UNMANAGED` lines: the command leaves these alone, but they cover the same branches or deploy secrets, such as an older ruleset of a major branch. Name each one to the user, who decides whether it stays.
    - `UNREADABLE` lines: the token can't read the setting. Ask the user to check it under **Settings**.
 
