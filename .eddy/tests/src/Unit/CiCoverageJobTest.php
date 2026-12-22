@@ -93,7 +93,6 @@ final class CiCoverageJobTest extends UnitTestCase {
     yield 'Run tests flag' => ['Run tests', 'env.PHPUNIT_NO_COVERAGE', "\${{ !matrix.coverage && '1' || '' }}"];
     yield 'Artifact' => ['Upload coverage report as an artifact', 'if', 'matrix.coverage'];
     yield 'Codecov' => ['Upload coverage report to Codecov', 'if', 'matrix.coverage'];
-    yield 'Codecov skipped' => ['Report skipped Codecov upload', 'if', 'matrix.coverage'];
     yield 'Job summary' => ['Show code coverage in the job summary', 'if', 'matrix.coverage'];
   }
 
@@ -103,23 +102,16 @@ final class CiCoverageJobTest extends UnitTestCase {
    * Codecov rejects the upload of a repository it doesn't know, which fails a
    * required job.
    */
-  #[DataProvider('dataProviderCodecovUploadIsOptIn')]
-  public function testCodecovUploadIsOptIn(string $step_name, string $expected): void {
+  public function testCodecovUploadIsOptIn(): void {
     $steps = self::job()['steps'] ?? [];
     $this->assertIsArray($steps);
 
-    $steps = array_values(array_filter($steps, static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === $step_name));
-    $this->assertCount(1, $steps, sprintf('The test job has no "%s" step.', $step_name));
+    $steps = array_values(array_filter($steps, static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === 'Upload coverage report to Codecov'));
+    $this->assertCount(1, $steps, 'The test job has no Codecov upload step.');
 
     $condition = $steps[0]['if'] ?? NULL;
-    $this->assertIsString($condition, sprintf('The "%s" step has no "if".', $step_name));
-    $this->assertStringContainsString("env.CODECOV_TOKEN != ''", $condition, sprintf('The "%s" step must run only with a token.', $step_name));
-    $this->assertStringContainsString($expected, $condition, sprintf('The "%s" step must read the CODECOV_ENABLED repository variable.', $step_name));
-  }
-
-  public static function dataProviderCodecovUploadIsOptIn(): \Iterator {
-    yield 'upload' => ['Upload coverage report to Codecov', "vars.CODECOV_ENABLED == '1'"];
-    yield 'notice' => ['Report skipped Codecov upload', "vars.CODECOV_ENABLED != '1'"];
+    $this->assertIsString($condition, 'The Codecov upload step has no "if".');
+    $this->assertStringContainsString("vars.CODECOV_ENABLED == '1'", $condition, 'The Codecov upload step must run only when the CODECOV_ENABLED repository variable is 1.');
   }
 
   /**

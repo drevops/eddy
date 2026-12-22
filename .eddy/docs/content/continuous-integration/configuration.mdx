@@ -86,7 +86,7 @@ The coverage job uploads its coverage reports as a workflow artifact. To also up
 2. Add the token as the `CODECOV_TOKEN` secret under **Settings > Secrets and variables > Actions > Secrets**.
 3. On the **Variables** tab of the same page, add a `CODECOV_ENABLED` repository variable, set to `1`.
 
-After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI. Until `CODECOV_ENABLED` is `1`, the coverage job skips the upload and shows a notice that names the variable. Codecov rejects the upload of a repository it doesn't know, so add the variable only after the repository is on Codecov.
+After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI. Until `CODECOV_ENABLED` is `1`, the coverage job skips the upload. Codecov rejects the upload of a repository it doesn't know, so add the variable only after the repository is on Codecov.
 
 ## Deprecations on newer PHP
 
