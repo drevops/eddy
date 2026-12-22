@@ -299,6 +299,23 @@ jobs:
         working-directory: .eddy/installer
         run: composer build
 
+      # Every system builds the same bytes, so 1 leg reports them. PHP opens a
+      # PHAR only by a name that ends in '.phar'.
+      - name: Report installer build
+        if: matrix.suite == 'functional' && matrix.os == 'ubuntu-latest'
+        working-directory: .eddy/installer
+        run: |
+          cp build/install.php "${RUNNER_TEMP}/install.phar"
+          size="$(php -r 'echo number_format(filesize($argv[1]) / 1024, 2);' "${RUNNER_TEMP}/install.phar")"
+          files="$(php -r 'echo count(new Phar($argv[1]));' "${RUNNER_TEMP}/install.phar")"
+          {
+            echo "## Installer build"
+            echo
+            echo "| PHAR | Size | Files |"
+            echo "|---|---|---|"
+            echo "| \`install.php\` | ${size} KB | ${files} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Run functional tests
         if: matrix.suite == 'functional'
         working-directory: .eddy/installer
