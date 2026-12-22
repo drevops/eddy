@@ -1,4 +1,4 @@
-@@ -180,12 +180,6 @@
+@@ -179,12 +179,6 @@
              php-bound: max
              stability: canary
  
@@ -11,7 +11,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -275,7 +269,6 @@
+@@ -274,7 +268,6 @@
          env:
            BROWSERTEST_OUTPUT_DIRECTORY: ../.logs/browser_output
            SIMPLETEST_DB: sqlite://tmp/db.sqlite
