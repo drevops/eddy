@@ -120,11 +120,13 @@ class GithubPrompts {
    *
    * @param array $answers
    *   The answers, keyed by prompt.
+   * @param \DrevOps\Eddy\Installer\Github\BranchRename|null $branch_rename
+   *   The rename of the default branch, or NULL to keep its name.
    *
-   * @return array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool}
+   * @return array{repository: string, create: bool, visibility: string|null, settings: list<string>, labels_prune: bool, branch_rename?: \DrevOps\Eddy\Installer\Github\BranchRename|null}
    *   The settings that 'GithubSetup::configure()' takes.
    */
-  public static function settings(array $answers): array {
+  public static function settings(array $answers, ?BranchRename $branch_rename = NULL): array {
     return [
       'repository' => (string) $answers['github_repository'],
       // A repository that exists skips the prompt, which answers NULL.
@@ -133,6 +135,7 @@ class GithubPrompts {
       'visibility' => isset($answers['github_visibility']) ? (string) $answers['github_visibility'] : NULL,
       'settings' => array_values(array_map(strval(...), (array) $answers['github_settings'])),
       'labels_prune' => ($answers['github_labels_prune'] ?? NULL) === TRUE,
+      'branch_rename' => $branch_rename,
     ];
   }
 

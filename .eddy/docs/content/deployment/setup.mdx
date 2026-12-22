@@ -15,6 +15,7 @@ Make sure you have the following:
 - Administrator access to your extension's GitHub repository, to add secrets and variables.
 - The `release` and `canary` environments in the repository. The installer creates both when it [configures your GitHub repository](../installation.mdx#configure-the-github-repository). Without it, create them under **Settings > Environments**. Give each the deployment branches `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`. Add the default branch too when none of them matches it, such as `main`. Give `release` **Required reviewers**. A private repository needs a GitHub plan that offers environments; without one, it keeps the secrets in the repository, as step 6 describes.
 - The [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`.
+- A versioned default branch, such as `1.x`, which is how Drupal.org names release branches. On a first install, the installer [offers to rename](../installation.mdx#use-a-versioned-default-branch) a default branch such as `main`. To rename it later, run the installer's [`github` command](../installation.mdx#configure-an-existing-project).
 - A Drupal.org account that can push to your extension's repository.
 - `ssh-keygen`, which comes with OpenSSH.
 
@@ -53,7 +54,7 @@ Make sure you have the following:
 
    Both environments allow only the default branch and the major branches, such as `2.x`, so a pull request job can't read the secrets. On a private repository without a GitHub plan that offers environments, add the secrets under **Settings > Secrets and variables > Actions** instead.
 
-7. Optional: To deploy your default branch to a branch of another name in the `DEPLOY_REMOTE` repository, add a `DEPLOY_BRANCH` repository variable that holds that name, such as `1.x`. Add it under **Settings > Secrets and variables > Actions > Variables**.
+7. Optional: To deploy an unversioned default branch, such as `main`, to a branch of another name in the `DEPLOY_REMOTE` repository, add a `DEPLOY_BRANCH` repository variable that holds that name, such as `1.x`. Add it under **Settings > Secrets and variables > Actions > Variables**.
 
    Every other branch deploys to the branch of the same name, and so does the default branch without `DEPLOY_BRANCH`. Tags deploy as tags either way.
 

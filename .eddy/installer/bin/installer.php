@@ -19,7 +19,10 @@
  *   comma-separated, as names or patterns. Defaults to the 'push' branches of
  *   the committed '.github/workflows/test.yml', or to '[0-9]+.x' after the
  *   default branch of 'origin' and the current branch that '[0-9]+.x' doesn't
- *   match.
+ *   match, unless the default branch is renamed.
+ * - INSTALL_DEFAULT_BRANCH: The versioned branch, such as '1.x', that an
+ *   unversioned default branch is renamed to. Without a terminal, nothing is
+ *   renamed unless it is set.
  * - INSTALL_GITHUB_REPOSITORY: The GitHub repository the README badges name,
  *   as 'owner/name'. Defaults to the GitHub 'origin' remote of the git
  *   repository that the current directory is the root of, or to the machine

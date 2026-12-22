@@ -136,6 +136,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_REMOVE_SELF' => ['INSTALL_REMOVE_SELF'];
     yield 'INSTALL_PROCEED' => ['INSTALL_PROCEED'];
     yield 'INSTALL_BRANCHES' => ['INSTALL_BRANCHES'];
+    yield 'INSTALL_DEFAULT_BRANCH' => ['INSTALL_DEFAULT_BRANCH'];
     yield 'INSTALL_GITHUB_REPOSITORY' => ['INSTALL_GITHUB_REPOSITORY'];
     yield 'github command' => ['install.php github'];
     yield 'EDDY_GITHUB_TOKEN' => ['EDDY_GITHUB_TOKEN'];
@@ -673,8 +674,8 @@ final class InstallHelpersTest extends UnitTestCase {
    * @param array<string> $expected
    */
   #[DataProvider('dataProviderNextSteps')]
-  public function testNextSteps(array $command_wrapper, bool $committed, array $expected): void {
-    $this->assertSame(implode("\n", $expected), Installer::nextSteps($command_wrapper, $committed));
+  public function testNextSteps(array $command_wrapper, bool $committed, array $expected, ?string $branch = NULL): void {
+    $this->assertSame(implode("\n", $expected), Installer::nextSteps($command_wrapper, $committed, $branch));
   }
 
   public static function dataProviderNextSteps(): \Iterator {
@@ -684,6 +685,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'makefile' => [['makefile'], FALSE, ['Next steps:', $commit, '  2. Build: make build', '  3. Check: make lint && make test', '  4. Docs: https://eddy.drevops.com']];
     yield 'both wrappers' => [['ahoy', 'makefile'], FALSE, ['Next steps:', $commit, '  2. Build: make build', '  3. Check: make lint && make test', '  4. Docs: https://eddy.drevops.com']];
     yield 'no wrapper' => [[], FALSE, ['Next steps:', $commit, '  2. Build and check: follow the commands in CONTRIBUTING.md', '  3. Docs: https://eddy.drevops.com']];
+    yield 'first branch' => [[], FALSE, ['Next steps:', '  1. Commit: git init --initial-branch=1.x && git add -A && git commit -m "Initial commit."', '  2. Build and check: follow the commands in CONTRIBUTING.md', '  3. Docs: https://eddy.drevops.com'], '1.x'];
     yield 'committed' => [['ahoy'], TRUE, ['Next steps:', '  1. Build: ahoy build', '  2. Check: ahoy lint && ahoy test', '  3. Docs: https://eddy.drevops.com']];
     yield 'committed without a wrapper' => [[], TRUE, ['Next steps:', '  1. Build and check: follow the commands in CONTRIBUTING.md', '  2. Docs: https://eddy.drevops.com']];
   }

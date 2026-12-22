@@ -30,7 +30,7 @@ class WorkflowBranchesStep implements StepInterface {
    *   The branches.
    */
   public function run(InstallSettings $settings): string {
-    return 'Set to ' . Strings::joinList(WorkflowBranches::apply($settings->branches));
+    return 'Set to ' . Strings::joinList(WorkflowBranches::apply($settings->branches, $settings->defaultBranch !== NULL));
   }
 
 }

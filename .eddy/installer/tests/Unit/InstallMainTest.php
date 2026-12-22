@@ -7,6 +7,7 @@ namespace DrevOps\Eddy\Installer\Tests\Unit;
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Installer\Github\GithubCommand;
 use DrevOps\Eddy\Installer\Installer;
+use DrevOps\Eddy\Installer\Tests\Traits\GitTrait;
 use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class InstallMainTest extends UnitTestCase {
 
   use GithubApiServerTrait;
+  use GitTrait;
 
   protected function setUp(): void {
     parent::setUp();
@@ -345,6 +347,110 @@ final class InstallMainTest extends UnitTestCase {
     $this->assertStringContainsString("    branches:\n      - '2.x'\n      - '3.x'\n", $workflow);
     $this->assertStringNotContainsString('- main', $workflow);
     $this->assertStringContainsString('https://codecov.io/gh/acme/widgets/graph/badge.svg', File::read(self::$sut . '/README.md'));
+  }
+
+  /**
+   * @param array<string, string> $answers
+   * @param array<string> $expected_output
+   * @param array<string> $unexpected_output
+   */
+  #[DataProvider('dataProviderMainDefaultBranch')]
+  public function testMainDefaultBranch(string $branch, bool $has_origin, array $answers, int $expected_code, string $expected_branch, string $expected_filter, array $expected_output, array $unexpected_output): void {
+    $this->createRepository($branch, $has_origin);
+    self::envSetMultiple(self::answers($answers));
+
+    $output = $this->capture(fn() => $this->assertSame($expected_code, (new Installer())->run(['install.php'])));
+
+    $this->assertSame($expected_branch, self::gitRun(self::$sut, ['symbolic-ref', '--short', 'HEAD']));
+    $this->assertStringContainsString("    branches:\n" . $expected_filter . "  pull_request:\n", File::read(self::$sut . '/.github/workflows/test.yml'));
+
+    foreach ($expected_output as $text) {
+      $this->assertStringContainsString($text, $output);
+    }
+
+    foreach ($unexpected_output as $text) {
+      $this->assertStringNotContainsString($text, $output);
+    }
+  }
+
+  public static function dataProviderMainDefaultBranch(): \Iterator {
+    $versioned = "      - '[0-9]+.x'\n";
+    $both = "      - 'main'\n" . $versioned;
+    $warning = 'The default branch main is not versioned.';
+
+    yield 'renamed' => ['main', FALSE, ['default_branch' => '1.x'], 0, '1.x', $versioned, ['Renamed main to 1.x'], [$warning]];
+    yield 'unanswered' => ['main', FALSE, [], 0, 'main', $both, [$warning, 'git branch -m main 1.x', "Replace main with '[0-9]+.x'"], ['Renaming the default branch']];
+    yield 'empty answer' => ['main', FALSE, ['default_branch' => ''], 0, 'main', $both, [$warning], ['Renaming the default branch']];
+    yield 'versioned' => ['2.x', FALSE, ['default_branch' => '1.x'], 0, '2.x', $versioned, [], ['Renaming the default branch', 'is not versioned']];
+    yield 'branch on origin' => ['main', TRUE, ['default_branch' => '1.x'], 0, 'main', $versioned, [$warning, 'Rename main to 1.x on your git host'], ['Renaming the default branch']];
+    yield 'invalid name' => ['main', FALSE, ['default_branch' => 'develop'], 1, 'main', "      - main\n", ['Failed.'], []];
+  }
+
+  public function testMainDefaultBranchOnGithub(): void {
+    $this->createRepository('main', TRUE);
+    self::gitRun(self::$sut, ['remote', 'set-url', 'origin', 'https://github.com/acme/widgets.git']);
+    $url = $this->githubApiStart([
+      'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => 'main']],
+      'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => 'main']]],
+      'POST repos/acme/widgets/branches/main/rename' => [201, ['name' => '1.x']],
+      'PATCH repos/acme/widgets' => [200, []],
+    ]);
+    self::envSetMultiple(self::answers(['default_branch' => '1.x', 'github' => 'true', 'github_repository' => 'acme/widgets', 'github_settings' => 'general']) + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url]);
+
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
+
+    $this->assertStringContainsString('renamed main to 1.x on GitHub and in this clone', $output);
+    $this->assertStringNotContainsString('is not versioned', $output);
+    $this->assertSame('1.x', self::gitRun(self::$sut, ['symbolic-ref', '--short', 'HEAD']));
+    $this->assertContains('POST repos/acme/widgets/branches/main/rename', array_column($this->githubApiRequests(), 'key'));
+  }
+
+  /**
+   * @param array<string, string> $variables
+   */
+  #[DataProvider('dataProviderGithubCommandDefaultBranch')]
+  public function testGithubCommandDefaultBranch(array $variables, bool $dry_run, int $expected_code, bool $expected_rename, string $expected_output, bool $expected_warning): void {
+    $url = $this->githubApiStart([
+      'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => 'main']],
+      'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => 'main']]],
+      'GET repos/acme/widgets/immutable-releases' => [200, ['enabled' => TRUE]],
+      'POST repos/acme/widgets/branches/main/rename' => [201, ['name' => '1.x']],
+    ]);
+    File::rmdir(self::$sut . '/.git');
+    self::envSetMultiple($variables + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'immutable_releases']);
+    $progress = '';
+
+    $output = $this->capture(function () use ($dry_run, $expected_code, &$progress): void {
+      $this->assertSame($expected_code, (new GithubCommand())->run($dry_run ? ['--dry-run'] : [], static function (string $chunk) use (&$progress): void {
+        $progress .= $chunk;
+      }));
+    });
+
+    $this->assertStringContainsString($expected_output, $output);
+    $this->assertSame($expected_warning, str_contains($output . $progress, 'The default branch main is not versioned.'));
+    $this->assertSame($expected_rename, in_array('POST repos/acme/widgets/branches/main/rename', array_column($this->githubApiRequests(), 'key'), TRUE));
+  }
+
+  public static function dataProviderGithubCommandDefaultBranch(): \Iterator {
+    $answer = ['INSTALL_DEFAULT_BRANCH' => '1.x'];
+
+    yield 'renamed' => [$answer, FALSE, 0, TRUE, 'renamed main to 1.x on GitHub', FALSE];
+    yield 'unanswered' => [[], FALSE, 0, FALSE, 'https://github.com/acme/widgets/settings', TRUE];
+    yield 'dry run of a rename' => [$answer, TRUE, 2, FALSE, "SETTING default_branch SET main -> 1.x\n", FALSE];
+    yield 'dry run unanswered' => [[], TRUE, 0, FALSE, "SETTING default_branch KEEP main\n", TRUE];
+  }
+
+  /**
+   * Replace the repository of the template copy with a new one.
+   */
+  protected function createRepository(string $branch, bool $has_origin): void {
+    File::rmdir(self::$sut . '/.git');
+    self::gitInit(self::$sut, ['--quiet', '--initial-branch=' . $branch]);
+    self::gitRun(self::$sut, ['commit', '--quiet', '--allow-empty', '--message', 'Initial commit.']);
+
+    if ($has_origin) {
+      self::gitCreateOrigin(self::$sut, self::$tmp . '/origin.git', $branch);
+    }
   }
 
   /**

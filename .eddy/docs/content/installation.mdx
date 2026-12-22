@@ -92,6 +92,7 @@ The installer asks the following questions:
 | Add a dev container            | A `.devcontainer/devcontainer.json` for Codespaces, DevPod and VS Code. See [Dev container](development/dev-container.mdx).                                            | No                             |
 | Keep AI agent files            | `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. They tell AI coding agents, such as Claude Code, how to build, check and [update](updating/README.mdx) your extension. | Yes                            |
 | Configure the GitHub repository | Asked only when `EDDY_GITHUB_TOKEN` is set. Whether the installer creates or configures your GitHub repository. Its own questions follow it, as [Configure the GitHub repository](#configure-the-github-repository) describes. | No |
+| Default branch                 | Asked only on a first install in a git repository whose default branch isn't versioned, such as `main` or `master`. The versioned branch to rename it to, such as `1.x`. See [Use a versioned default branch](#use-a-versioned-default-branch). | `1.x`. Without a terminal, nothing is renamed |
 | Remove this script             | Whether the installer deletes itself when it's done. No keeps it as `install.php` in the project root.                                                                 | Yes                            |
 | Proceed with installation      | The last check before the installer rewrites the template's files. No cancels the installation before any file of the template changes.                               | Yes                            |
 
@@ -100,6 +101,24 @@ The installer asks the following questions:
 To script the installer or hand it to an AI agent, set the answers as environment variables in front of the command, such as `INSTALL_BRANCHES=1.x,2.x php install.php`. `php install.php --help` lists every variable, including the ones that no question asks for, such as `INSTALL_TEMPLATE_ARCHIVE`, `INSTALL_TEMPLATE_ARCHIVE_SHA256` and `INSTALL_BRANCHES`. Without a terminal, such as in CI, a question with no variable takes its default from the table.
 
 :::
+
+### Use a versioned default branch
+
+Develop and release from versioned branches, such as `1.x` and `2.x`. Drupal.org names release branches that way, and Eddy's workflows, deployment environments and rulesets match them. With `main` as the default branch, you need the [`DEPLOY_BRANCH`](deployment/README.mdx#what-deploys) variable to publish it under a versioned name.
+
+On a first install, the installer reads the default branch from GitHub when you [configure the GitHub repository](#configure-the-github-repository), then from the `origin` remote, then from the current branch. When the branch isn't a number followed by `.x`, the installer asks for the name to rename it to. It then does the following:
+
+- **You configure the GitHub repository:** it renames the branch on GitHub and in your clone. GitHub moves the default branch setting and points the open pull requests at the new name. The token needs **Administration: write** and **Contents: write**. In a repository with no commits, it renames your local branch before the first push.
+- **Your repository has no `origin`, or `origin` holds no commits:** it renames the local branch.
+- **In any other case:** it renames nothing and lists the steps to rename the branch by hand.
+
+The installer never replaces an existing branch, so it asks for another name when the branch you enter exists. After a rename on GitHub, it lists what to check:
+
+- Your `DEPLOY_BRANCH` variable
+- Your other clones
+- The rulesets and external services that name the old branch
+
+Without a terminal, the installer renames the branch only when you set `INSTALL_DEFAULT_BRANCH`, such as `INSTALL_DEFAULT_BRANCH=1.x`. Otherwise it prints a warning with the steps. To keep an unversioned branch without being asked, list it in `INSTALL_BRANCHES`, such as `INSTALL_BRANCHES=main,[0-9]+.x`. An [update](updating/README.mdx) never renames a branch.
 
 ### Install with Claude Code
 
@@ -245,7 +264,7 @@ The installer rewrites the template in its directory. It makes these changes:
 
   1. The branches in `INSTALL_BRANCHES`, such as `1.x,2.x` or `main,[0-9]+.x`
   2. The `push` branches of the `.github/workflows/test.yml` that your project commits, when you run the installer on a copy of Eddy in the root of an existing project
-  3. `'[0-9]+.x'`, which matches every major branch, such as `1.x` or `10.x`, including one you create later. In the root of a git repository, the default branch of the `origin` remote and the current branch come first by name when `'[0-9]+.x'` doesn't match them, such as `main`
+  3. `'[0-9]+.x'`, which matches every major branch, such as `1.x` or `10.x`, including one you create later. In the root of a git repository, the default branch of the `origin` remote and the current branch come first by name when `'[0-9]+.x'` doesn't match them, such as `main`. When you [rename the default branch](#use-a-versioned-default-branch), only `'[0-9]+.x'` is listed
 
   The installer writes each branch in single quotes. In a repository created with **Use this template**, the installer skips item 2, because the committed `test.yml` is the template's own. [Deployment](deployment/README.mdx) explains how to build and deploy other branches.
 
@@ -274,9 +293,9 @@ Replace `github_pat_xxx` with your token. The installer sends only this token an
 | Issues: write | The labels |
 | Actions: read | Reading the `release` and `canary` environments |
 | Secrets: read | Reading the names of the repository secrets, to report deploy secrets left in the repository and a `CODECOV_TOKEN` |
-| Variables: read | Reading the `CODECOV_ENABLED` repository variable |
+| Variables: read | Reading the `CODECOV_ENABLED` repository variable, and `DEPLOY_BRANCH` after a rename of the default branch |
 | Environments: read | Reading the names of the secrets in `release` and `canary` |
-| Contents: write and Workflows: write | Pushing a new repository |
+| Contents: write and Workflows: write | Pushing a new repository. Contents: write is also needed to [rename the default branch](#use-a-versioned-default-branch) |
 
 To create a repository, give the token access to **All repositories** of its owner, because a token limited to selected repositories can't include one that doesn't exist yet. A classic token needs the `repo` and `workflow` scopes. Creating a repository also needs your git email, set with `git config --global user.email "you@example.com"`.
 
@@ -330,6 +349,8 @@ curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-insta
 
 The command asks the [GitHub questions](#the-github-questions) and leaves your project files untouched. Run it again after you add a Drupal major or a workflow job, so the default branch ruleset requires the new checks.
 
+When the default branch isn't versioned, the command also asks for a **Default branch**. Its default is the current name, which keeps the branch. To rename the branch on GitHub and in your clone, enter a versioned name or set `INSTALL_DEFAULT_BRANCH`. The command doesn't edit your workflows, so it prints a reminder when their branch filters need the new name.
+
 ### Preview the changes
 
 A dry run lists what the `github` command would change and changes nothing on GitHub. It reads the settings you select and skips the **Create the repository** question. A token with read access for each permission in [Before you begin](#before-you-begin) is enough.
@@ -359,6 +380,7 @@ A line starts with what it's about, then the name of the item, then the action. 
 | Line | What it means |
 |---|---|
 | `SETTING <key> SET <old> -> <new>` | The command changes a general or security setting, such as `allow_merge_commit` or `vulnerability_alerts` |
+| `SETTING default_branch SET <old> -> <new>` | The command renames the default branch, because you entered a versioned name. Without one, the line is `SETTING default_branch KEEP <name>` for a branch that isn't versioned |
 | `LABEL <name> ADD`, `SET` or `REMOVE` | The command creates, updates or deletes the label |
 | `ENVIRONMENT <name> ADD`, `SET` or `REMOVE` | The command creates the environment, changes its protection or edits its deployment branch rules |
 | `RULESET <name> ADD`, `SET` or `REMOVE` | The command creates the ruleset or changes its refs, rules, required checks, code scanning tools or bypass actors |

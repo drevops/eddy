@@ -47,14 +47,16 @@ class GithubCommand {
     $github = new GithubSetup(new Client());
     // An existing project publishes nothing unless creation is asked for.
     $flow = (new GithubPrompts($github))->addTo(Prompty::flow(), static fn(): string => RepositoryName::fromOrigin() ?? $github->defaultRepository(basename((string) getcwd())), FALSE, NULL, $dry_run);
+    $default_branch = new DefaultBranchPrompt($github, isOptional: TRUE);
+    $default_branch->addTo($flow);
     $lines = [];
 
     if ($dry_run) {
       $flow->task(
         'github_plan',
         'Reading the GitHub repository',
-        static function (array $answers) use ($github, &$lines): bool {
-          $lines = $github->plan(GithubPrompts::settings($answers));
+        static function (array $answers) use ($github, $default_branch, &$lines): bool {
+          $lines = $github->plan(GithubPrompts::settings($answers, $default_branch->rename($answers)));
 
           return TRUE;
         },
@@ -64,8 +66,11 @@ class GithubCommand {
       )->unnumbered();
     }
     else {
-      $flow->task('github_configure', 'Configuring the GitHub repository', static fn(array $answers): array => $github->configure(GithubPrompts::settings($answers)), success: 'Configured the GitHub repository')->unnumbered();
+      $flow->task('github_configure', 'Configuring the GitHub repository', static fn(array $answers): array => $github->configure(GithubPrompts::settings($answers, $default_branch->rename($answers))), success: 'Configured the GitHub repository')->unnumbered();
     }
+
+    // A dry run renames nothing, and its plan names the rename.
+    $flow->note($default_branch->manualSteps(...), 'warning')->when(static fn(array $answers): bool => $default_branch->isPending($answers) && !($dry_run && $default_branch->rename($answers) instanceof BranchRename));
 
     try {
       $results = $flow->run(

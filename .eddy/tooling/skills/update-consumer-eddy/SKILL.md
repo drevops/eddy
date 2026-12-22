@@ -67,7 +67,7 @@ cd <project_root>
 
 ## 3. Answer every question
 
-The questions are the variables in the "Environment variables (to pre-fill prompts)" section of `--help`. Skip the `INSTALL_GITHUB_*` questions of the GitHub repository setup, which `INSTALL_GITHUB=false` turns off, apart from `INSTALL_GITHUB_REPOSITORY` below. Leave the variables of the other sections unset, apart from `INSTALL_BRANCHES` below.
+The questions are the variables in the "Environment variables (to pre-fill prompts)" section of `--help`. Skip the `INSTALL_GITHUB_*` questions of the GitHub repository setup, which `INSTALL_GITHUB=false` turns off, apart from `INSTALL_GITHUB_REPOSITORY` below. Leave `INSTALL_DEFAULT_BRANCH` unset, because an update never renames a branch. Leave the variables of the other sections unset, apart from `INSTALL_BRANCHES` below.
 
 For each question, find the project's answer in the project itself: the `.info.yml` file, `.github/workflows/`, `.gitattributes`, the config files in the root, `CONTRIBUTING.md`, `AGENTS.md`. Map it onto the values `--help` accepts, such as a CI matrix entry `11.4.0` or `11@beta` meaning Drupal `11`. Apply what the user asked to add or drop.
 
@@ -187,6 +187,7 @@ A release can rename or drop a CI job, deploy through environments the repositor
    - `SECRET <name> MOVE repository -> release,canary` and `SECRET <name> ADD <environments>`: GitHub never returns a secret's value, so the user sets each secret in the environments from its original value. Tell them to delete the repository copies only after the update merges, because the default branch deploys with them until then.
    - `SECRET DEPLOY_PROCEED MOVE secret -> variable`: tell the user to create a `DEPLOY_PROCEED` repository variable with the secret's value, then delete the secret after the update merges.
    - `VARIABLE CODECOV_ENABLED ADD repository`: the repository holds a `CODECOV_TOKEN` secret, and the updated `test.yml` skips the Codecov upload until the variable is `1`. When the repository is on Codecov, tell the user to add a `CODECOV_ENABLED` repository variable set to `1`. The update's pull request runs the updated `test.yml`, so it uploads as soon as the variable is set. The default branch runs its older `test.yml` until the merge, which ignores the variable.
+   - `SETTING default_branch KEEP <branch>`: the default branch isn't versioned, and the command keeps it. Tell the user that Drupal.org names release branches `1.x`, `2.x` and so on, and that they can [rename it](https://eddy.drevops.com/installation#use-a-versioned-default-branch). Never rename it as part of the update.
    - `UNMANAGED` lines: the command leaves these alone, but they cover the same branches or deploy secrets, such as an older ruleset of a major branch. Name each one to the user, who decides whether it stays.
    - `UNREADABLE` lines: the token can't read the setting. Ask the user to check it under **Settings**.
 

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Installer;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use DrevOps\Eddy\Installer\Github\BranchRename;
 use DrevOps\Eddy\Installer\Github\Client;
+use DrevOps\Eddy\Installer\Github\DefaultBranchPrompt;
 use DrevOps\Eddy\Installer\Github\GithubCommand;
 use DrevOps\Eddy\Installer\Github\GithubPrompts;
 use DrevOps\Eddy\Installer\Github\GithubSetup;
@@ -91,6 +93,7 @@ class Installer {
     $repository = RepositoryName::parse((string) getenv('INSTALL_GITHUB_REPOSITORY'));
 
     $github = new GithubSetup(new Client());
+    $default_branch = new DefaultBranchPrompt($github, $branches);
 
     $flow = Prompty::flow()
       ->text('name', 'Extension name', default: 'My Extension', description: 'The human-readable name that Drupal shows in its admin pages and the README uses as its title.')
@@ -160,7 +163,9 @@ class Installer {
       ->children();
 
     (new GithubPrompts($github))->addTo($flow, static fn(array $answers): string => $repository ?? RepositoryName::fromOrigin() ?? $github->defaultRepository((string) $answers['machine_name']), TRUE, static fn(array $answers): bool => $answers['github'] === TRUE)
-      ->end()
+      ->end();
+
+    $default_branch->addTo($flow)
       ->confirm('remove_self', 'Remove this script', description: 'Deletes install.php when the installation finishes. Your project has no use for it afterwards.')
       ->confirm('proceed', 'Proceed with installation', cancel_on_no: TRUE);
 
@@ -168,17 +173,25 @@ class Installer {
       $flow->task($key, $step->label(), static fn(array $answers): string => $step->run(InstallSettings::fromAnswers($answers, $branches, $repository)), success: static fn(string $message): string => $message)->unnumbered();
     }
 
+    // The GitHub step renames the branch itself. A branch that 'origin' holds
+    // needs a rename there first, so the note lists the steps.
+    $flow->task('install_default_branch', 'Renaming the default branch', static fn(array $answers): string => self::renameBranch($default_branch->rename($answers)), success: static fn(string $message): string => $message)
+      ->when(static fn(array $answers): bool => ($answers['github'] ?? NULL) !== TRUE && $default_branch->rename($answers)?->isOnOrigin() === FALSE)
+      ->unnumbered();
+
     // The GitHub step changes only the repository on GitHub, so it runs once
     // the project files are final, and the initial commit holds them. A failure
     // leaves the project in place: an installer in an empty directory removes
     // the project of a failed install.
-    $flow->task('install_github', 'Configuring the GitHub repository', static fn(array $answers): array => $github->installStep(GithubPrompts::settings($answers)), success: static fn(array $lines): string => GithubSetup::isFailed($lines) ? 'GitHub repository setup finished with errors' : 'Configured the GitHub repository')
+    $flow->task('install_github', 'Configuring the GitHub repository', static fn(array $answers): array => $github->installStep(GithubPrompts::settings($answers, $default_branch->rename($answers))), success: static fn(array $lines): string => GithubSetup::isFailed($lines) ? 'GitHub repository setup finished with errors' : 'Configured the GitHub repository')
       ->when(static fn(array $answers): bool => ($answers['github'] ?? NULL) === TRUE)
       ->unnumbered();
 
     try {
       $results = $flow
-        ->note(static fn(array $answers): string => self::nextSteps((array) $answers['command_wrapper'], $github->isCommitted()))
+        ->note($default_branch->manualSteps(...), 'warning')
+        ->when($default_branch->isPending(...))
+        ->note(static fn(array $answers): string => self::nextSteps((array) $answers['command_wrapper'], $github->isCommitted(), self::firstBranch($branches)))
         ->run(
           intro: $downloaded ? NULL : 'Eddy - Drupal extension scaffold',
           outro: static fn(array $answers): string => sprintf('%s (%s) is ready.', $answers['name'], $answers['machine_name']),
@@ -220,6 +233,41 @@ class Installer {
   }
 
   /**
+   * Rename the default branch in the clone.
+   *
+   * An installer in an empty directory removes the project when the install
+   * fails, so a failure here is a message.
+   *
+   * @param \DrevOps\Eddy\Installer\Github\BranchRename|null $rename
+   *   The rename.
+   *
+   * @return string
+   *   What changed.
+   */
+  protected static function renameBranch(?BranchRename $rename): string {
+    try {
+      return $rename?->local() === TRUE ? sprintf('Renamed %s to %s', $rename->from, $rename->to) : 'Renamed nothing';
+    }
+    catch (\Exception $exception) {
+      return 'Renamed nothing. ' . $exception->getMessage();
+    }
+  }
+
+  /**
+   * Pick the branch that 'git init' creates for a new project.
+   *
+   * @param array<int, string> $branches
+   *   The branches that the workflows are set to run on, or an empty array.
+   *
+   * @return string|null
+   *   The branch, or NULL when the project has a git repository or its
+   *   workflows don't run on the branch.
+   */
+  protected static function firstBranch(array $branches): ?string {
+    return !file_exists('.git') && BranchFilter::matches($branches, BranchRename::FIRST_BRANCH) ? BranchRename::FIRST_BRANCH : NULL;
+  }
+
+  /**
    * Render the next steps for a new project.
    *
    * @param array<string> $command_wrapper
@@ -227,18 +275,20 @@ class Installer {
    * @param bool $committed
    *   Whether the installer committed the project, as it does for a GitHub
    *   repository it creates.
+   * @param string|null $branch
+   *   The branch that 'git init' creates, or NULL to leave it to git.
    *
    * @return string
    *   The next steps, 1 per line.
    */
-  public static function nextSteps(array $command_wrapper, bool $committed = FALSE): string {
+  public static function nextSteps(array $command_wrapper, bool $committed = FALSE, ?string $branch = NULL): string {
     $binaries = array_values(array_intersect_key(CommandWrappers::binaries(), array_flip($command_wrapper)));
     $binary = $binaries[0] ?? NULL;
 
     $lines = ['Next steps:'];
 
     if (!$committed) {
-      $lines[] = sprintf('  %d. Commit: git init && git add -A && git commit -m "Initial commit."', count($lines));
+      $lines[] = sprintf('  %d. Commit: git init%s && git add -A && git commit -m "Initial commit."', count($lines), $branch === NULL ? '' : ' --initial-branch=' . $branch);
     }
 
     if ($binary === NULL) {
@@ -339,6 +389,13 @@ Environment variables (to pre-fill prompts):
   INSTALL_GITHUB_LABELS_PRUNE
                           Delete labels not in the list: true or false.
                           Defaults to false.
+  INSTALL_DEFAULT_BRANCH  Versioned branch to rename the default branch to: a
+                          number followed by .x (e.g. 1.x). Read only when the
+                          default branch has another name, such as main, and
+                          INSTALL_BRANCHES doesn't list it. Without a
+                          terminal and without this variable, nothing is
+                          renamed. An update of an existing project ignores
+                          it. The github command reads it too.
   INSTALL_REMOVE_SELF     Remove this script: true or false. Defaults to true.
   INSTALL_PROCEED         Proceed with installation: true or false. Defaults
                           to true.
@@ -351,7 +408,8 @@ Other environment variables:
                           Defaults to the push branches of the committed
                           .github/workflows/test.yml, or to [0-9]+.x after
                           the default branch of origin and the current
-                          branch that [0-9]+.x doesn't match.
+                          branch that [0-9]+.x doesn't match, unless
+                          INSTALL_DEFAULT_BRANCH renames the default branch.
   INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to
                           https://api.github.com.
   INSTALL_GITHUB_URL      URL that git pushes a created repository to.

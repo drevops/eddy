@@ -399,11 +399,11 @@ final class InstallGithubTest extends UnitTestCase {
   public static function dataProviderSettings(): \Iterator {
     yield 'existing repository' => [
       ['github_repository' => 'acme/widgets', 'github_create' => NULL, 'github_visibility' => NULL, 'github_settings' => ['general', 'labels'], 'github_labels_prune' => FALSE],
-      ['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['general', 'labels'], 'labels_prune' => FALSE],
+      ['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['general', 'labels'], 'labels_prune' => FALSE, 'branch_rename' => NULL],
     ];
     yield 'created private repository' => [
       ['github_repository' => 'acme/widgets', 'github_create' => TRUE, 'github_visibility' => 'private', 'github_settings' => [], 'github_labels_prune' => TRUE],
-      ['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'private', 'settings' => [], 'labels_prune' => TRUE],
+      ['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'private', 'settings' => [], 'labels_prune' => TRUE, 'branch_rename' => NULL],
     ];
   }
 
