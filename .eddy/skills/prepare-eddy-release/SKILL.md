@@ -266,10 +266,14 @@ The 3 changes reach every generated project, so the snapshot fixtures change too
 git show --stat HEAD
 ```
 
-From the repository root, run the unit tests and the scaffold lint:
+From the repository root, run the unit tests of the scaffold and of the installer, and the scaffold lint:
 
 ```bash
 composer --working-dir=.eddy/tests test -- --group=p0
+```
+
+```bash
+composer --working-dir=.eddy/installer test -- --testsuite=unit
 ```
 
 ```bash
