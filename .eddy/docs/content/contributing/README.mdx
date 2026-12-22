@@ -21,7 +21,7 @@ The project root holds a working Drupal module, the demo extension. The rest of 
 
 The `.eddy/` directory holds these parts:
 
-- `.eddy/assets/` - the animated demos that these docs and the README embed, the generator that records them and the social preview card.
+- `.eddy/assets/` - the animated demos that these docs and the README embed, the generator that records them, its PHPUnit suite in `tests/` (see [Test the demo generator](scaffold-tests.mdx#test-the-demo-generator)) and the social preview card.
 - `.eddy/ci/` - the shell scripts that the `eddy-*` workflows run, and their bats tests (see [Scaffold tests](scaffold-tests.mdx#test-the-ci-scripts)).
 - `.eddy/devcontainer/` - the `Dockerfile` of the [dev container](../development/dev-container.mdx) images and the `goss.yaml` that tests them. `eddy-publish-devcontainer.yml` builds, tests and pushes the images.
 - `.eddy/docs/` - the source of these docs (see [Documentation](documentation.mdx)).
@@ -70,7 +70,8 @@ A pull request merges after it passes the checks that the ruleset on `main` requ
    - PHPUnit tests for the demo extension go in `tests/src/`.
    - Tests for `install.php` go in `.eddy/installer/tests/`.
    - Unit tests for the tooling commands go in `.eddy/tooling/tests/`.
-   - Scaffold tests for the workflows, the docs and the tooling run end to end go in `.eddy/tests/`.
+   - Tests for the generator of the demos go in `.eddy/assets/tests/`.
+   - Functional tests of the scaffold, unit tests for the template's own scripts and tests for the workflows and the docs go in `.eddy/tests/`.
    - bats tests for the scripts that the `eddy-*` workflows run go in `.eddy/ci/tests/`.
    - Jest tests for these docs go in `.eddy/docs/tests/unit/`.
 3. Run `ahoy lint` and `ahoy test`, or `make lint` and `make test`. Then run the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.

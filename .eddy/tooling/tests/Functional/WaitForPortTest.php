@@ -2,16 +2,14 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Functional;
+namespace DrevOps\Eddy\Tooling\Tests\Functional;
 
 use function DrevOps\Eddy\Tooling\wait_for_port;
-use DrevOps\Eddy\Tests\Unit\UnitTestCase;
-use PHPUnit\Framework\Attributes\Group;
+use DrevOps\Eddy\Tooling\Tests\Unit\UnitTestCase;
 
 /**
  * Functional tests for wait_for_port() against a real socket.
  */
-#[Group('p1')]
 final class WaitForPortTest extends UnitTestCase {
 
   public function testWaitEndsAtTimeoutWhenConnectionAttemptsAreDropped(): void {

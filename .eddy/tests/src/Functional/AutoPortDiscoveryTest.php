@@ -39,12 +39,6 @@ final class AutoPortDiscoveryTest extends UnitTestCase {
    */
   protected array $startedPorts = [];
 
-  protected function setUp(): void {
-    parent::setUp();
-    // The tooling functions called in the test process stop real servers.
-    $this->mockHost();
-  }
-
   protected function tearDown(): void {
     foreach ($this->startedPorts as $port) {
       kill_processes(port_listener_pids($port));

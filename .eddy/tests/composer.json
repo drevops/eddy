@@ -21,6 +21,7 @@
         "alexskrypnyk/file": "^1.5.0",
         "alexskrypnyk/phpunit-helpers": "^1.3.0",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
+        "drevops/eddy-tooling": "dev-main",
         "drevops/phpcs-standard": "^1.1.1",
         "drupal/coder": "^9.0.1",
         "ergebnis/composer-normalize": "^2.59.0",
@@ -35,12 +36,23 @@
         "symfony/process": "^7.4.26",
         "symfony/yaml": "^7.4.26"
     },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../tooling",
+            "options": {
+                "reference": "none",
+                "versions": {
+                    "drevops/eddy-tooling": "dev-main"
+                }
+            }
+        }
+    ],
     "minimum-stability": "stable",
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
-            "DrevOps\\Eddy\\Tests\\": "src",
-            "DrevOps\\Eddy\\Tooling\\Tests\\": "../tooling/tests"
+            "DrevOps\\Eddy\\Tests\\": "src"
         }
     },
     "config": {
@@ -71,15 +83,7 @@
             "rector --clear-cache",
             "phpcbf"
         ],
-        "record-claude": [
-            "Composer\\Config::disableProcessTimeout",
-            "php ../assets/record-claude.php"
-        ],
         "test": "phpunit --no-coverage",
-        "test-coverage": "php -d pcov.directory=../.. vendor/bin/phpunit",
-        "update-assets": [
-            "Composer\\Config::disableProcessTimeout",
-            "php ../assets/update-assets.php"
-        ]
+        "test-coverage": "php -d pcov.directory=../.. vendor/bin/phpunit"
     }
 }

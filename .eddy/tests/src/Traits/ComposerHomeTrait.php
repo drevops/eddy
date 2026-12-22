@@ -26,7 +26,7 @@ trait ComposerHomeTrait {
     $repositories = [
       [
         'type' => 'path',
-        'url' => self::toolingDir(),
+        'url' => self::locationsRealpath(self::toolingDir()),
         'options' => ['symlink' => FALSE, 'versions' => ['drevops/eddy-tooling' => $version]],
       ],
     ];

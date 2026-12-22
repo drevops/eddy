@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Assets\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 use function DrevOps\Eddy\Assets\Claude\bashrc;
 use function DrevOps\Eddy\Assets\Claude\claude_settings;
@@ -20,12 +19,11 @@ use function DrevOps\Eddy\Assets\Claude\release_versions;
 use function DrevOps\Eddy\Assets\Claude\replacement_patterns;
 use function DrevOps\Eddy\Assets\Claude\replacements;
 
-#[Group('p0')]
 final class RecordClaudeTest extends UnitTestCase {
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/.eddy/assets/record-claude.php';
+    require_once self::assetsDir() . '/record-claude.php';
     parent::setUpBeforeClass();
   }
 

@@ -13,15 +13,11 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests that documentation stays consistent with the files it describes.
  *
- * A script added to the tooling package can lack a 'bin' entry, which leaves
- * it uninstalled. It can also lack a row in the package README and the
- * documentation site.
+ * A command of the tooling package can lack a row in the package README and
+ * the documentation site.
  *
  * The package README and the documentation site show the tooling constraint
  * in '.eddy/tooling-version', which can be raised without them.
- *
- * A path can be copied into a PHPUnit config without being rebased onto the
- * build root.
  *
  * The guides and the redirect download the update skill from its path in the
  * tooling, and 'AGENTS.md' and the deployment guide name the path of each
@@ -90,84 +86,6 @@ final class DocumentationTest extends UnitTestCase {
     }
   }
 
-  #[DataProvider('dataProviderToolingCommandExists')]
-  public function testToolingCommandExists(string $name): void {
-    $this->assertFileExists(self::toolingDir() . '/src/' . $name, sprintf('The tooling composer.json declares the bin `%s`, which does not exist.', $name));
-  }
-
-  public static function dataProviderToolingCommandExists(): \Iterator {
-    yield from self::toolingCommands();
-  }
-
-  #[DataProvider('dataProviderToolingScriptIsDeclared')]
-  public function testToolingScriptIsDeclared(string $name): void {
-    $names = array_column(iterator_to_array(self::toolingCommands()), 'name');
-
-    $this->assertContains($name, $names, sprintf('The tooling composer.json does not declare `src/%s` as a bin, so Composer does not install it.', $name));
-  }
-
-  public static function dataProviderToolingScriptIsDeclared(): \Iterator {
-    $paths = glob(self::toolingDir() . '/src/*') ?: [];
-
-    self::assertNotSame([], $paths, 'No scripts found in the tooling package.');
-
-    foreach ($paths as $path) {
-      $name = basename($path);
-
-      if ($name === 'helpers.php') {
-        continue;
-      }
-
-      yield $name => ['name' => $name];
-    }
-  }
-
-  #[DataProvider('dataProviderPhpunitCorePathsUseDocrootPrefix')]
-  public function testPhpunitCorePathsUseDocrootPrefix(string $path): void {
-    $content = File::read($path);
-
-    // These configs are run from the build root, not the Drupal root, so the
-    // docroot prefix in `bootstrap` applies to every other core-relative path.
-    // Paths inside comments are included.
-    preg_match('/bootstrap="([^"]+)"/', $content, $bootstrap);
-    $bootstrap_path = $bootstrap[1] ?? '';
-
-    $this->assertNotSame('', $bootstrap_path, sprintf('%s declares no bootstrap attribute.', basename($path)));
-
-    $position = strpos($bootstrap_path, 'core/');
-    $this->assertIsInt($position, sprintf('%s bootstraps outside core: %s', basename($path), $bootstrap_path));
-
-    $prefix = substr($bootstrap_path, 0, $position);
-
-    $unprefixed = [];
-
-    foreach (explode("\n", $content) as $index => $line) {
-      // Each reference is matched together with the path segments leading
-      // into it, so the prefix can be compared by value. A lookbehind does
-      // not work here: PCRE requires a fixed-length one, and the prefix is
-      // derived.
-      preg_match_all('/[A-Za-z0-9_.\/-]*\bcore\//', $line, $references);
-
-      $offenders = array_filter($references[0], static fn(string $reference): bool => !str_starts_with($reference, $prefix));
-
-      foreach ($offenders as $offender) {
-        $unprefixed[] = sprintf('line %d: %s', $index + 1, $offender);
-      }
-    }
-
-    $this->assertSame([], $unprefixed, sprintf('%s references core paths without the `%s` docroot prefix.', basename($path), $prefix));
-  }
-
-  public static function dataProviderPhpunitCorePathsUseDocrootPrefix(): \Iterator {
-    $paths = glob(self::toolingDir() . '/assets/phpunit*.xml') ?: [];
-
-    self::assertNotSame([], $paths, 'No PHPUnit configuration files found in the tooling assets.');
-
-    foreach ($paths as $path) {
-      yield basename($path) => ['path' => $path];
-    }
-  }
-
   /**
    * A project without the skill in its tooling downloads it from 'main'.
    */
@@ -182,7 +100,9 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testUpdateSkillUrlNamesUpdateSkill(): void {
-    $this->assertSame(self::updateSkillPath(), self::rootDir() . '/' . substr(self::UPDATE_SKILL_URL, strlen('https://raw.githubusercontent.com/drevops/eddy/main/')));
+    $path = self::rootDir() . '/' . substr(self::UPDATE_SKILL_URL, strlen('https://raw.githubusercontent.com/drevops/eddy/main/'));
+
+    $this->assertSame(File::read(self::updateSkillPath()), File::read($path));
   }
 
   #[DataProvider('dataProviderAgentsNamesToolingSkill')]

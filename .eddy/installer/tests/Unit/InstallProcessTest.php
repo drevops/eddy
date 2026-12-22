@@ -10,7 +10,7 @@ use DrevOps\Eddy\Installer\Installation;
 use DrevOps\Eddy\Installer\Installer;
 use DrevOps\Eddy\Installer\Step\ExtensionStep;
 use DrevOps\Eddy\Installer\Template\Files;
-use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
 
@@ -1243,11 +1243,7 @@ final class InstallProcessTest extends UnitTestCase {
       $this->assertFileDoesNotExist(self::$sut . '/' . $entry, 'An entry under the note names a file the project has: ' . $entry);
     }
 
-    $assets = array_map(basename(...), File::scandir(self::rootDir() . '/.eddy/tooling/assets'));
-    $expected = [...$assets, '.skip_npm_build', 'THREAT-MODEL.md', 'patches', 'phpstan-baseline.neon'];
-    sort($expected);
-    sort($guard_entries);
-    $this->assertSame($expected, $guard_entries, 'The guard entries cover every file of the tooling and the files a project adds.');
+    $this->assertSame([], array_diff(['.skip_npm_build', 'THREAT-MODEL.md', 'patches', 'phpstan-baseline.neon'], $guard_entries), 'The guard entries cover the files a project adds.');
   }
 
   /**

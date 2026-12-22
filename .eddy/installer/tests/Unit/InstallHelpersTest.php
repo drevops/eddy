@@ -34,9 +34,9 @@ use DrevOps\Eddy\Installer\Utils\Strings;
 use DrevOps\Eddy\Installer\Workflow\BranchFilter;
 use DrevOps\Eddy\Installer\Workflow\WorkflowBranches;
 use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
-use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
-use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
-use DrevOps\Eddy\Tests\Traits\InstallerHelpTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\CiJobsTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\InstallerHelpTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\Group;
@@ -306,19 +306,6 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'extension types' => [ExtensionTypes::options(), ExtensionTypes::hints()];
     yield 'command wrappers' => [CommandWrappers::options(), CommandWrappers::hints()];
     yield 'tools' => [Tools::options(), Tools::hints()];
-  }
-
-  /**
-   * The tooling's newest stable major is the highest pre-selected major.
-   *
-   * The tooling builds that major by default, so a project installed with the
-   * default selection builds the major it targets.
-   */
-  public function testDrupalVersionStableMajor(): void {
-    require_once self::rootDir() . '/.eddy/tooling/src/helpers.php';
-    $shipped_default = max(array_map(intval(...), DrupalVersions::defaults()));
-
-    $this->assertSame($shipped_default, constant('DrevOps\Eddy\Tooling\DRUPAL_STABLE_MAJOR'));
   }
 
   /**

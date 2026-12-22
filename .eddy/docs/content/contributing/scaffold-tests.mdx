@@ -9,18 +9,17 @@ description: Run Eddy's own test suite, understand its groups and regenerate the
 The PHPUnit suite in `.eddy/tests` validates the scaffold itself. It covers these parts:
 
 - The projects that `install.php` generates, which it builds, lints and tests
-- The installer of the tooling, and the tooling commands run end to end
+- The template's `scripts/eddy-tooling`, and the tooling commands run end to end
 - The command wrappers, the workflows and the repository configuration
 - The docs and the update skill, checked against the code
-- The generator of the animated demos
 
-3 separate suites cover the rest. The PHPUnit suite in `.eddy/tooling/tests` covers each tooling command and helper function on its own. The PHPUnit suite in `.eddy/installer/tests` covers the installer: its functions, the `install.php` flow and the files of each generated project. The bats suite in `.eddy/ci/tests` covers the shell scripts that the `eddy-*` workflows run.
+4 separate suites cover the rest. The PHPUnit suite in `.eddy/tooling/tests` covers each tooling command and helper function on its own. The PHPUnit suite in `.eddy/assets/tests` covers the generator of the animated demos. The PHPUnit suite in `.eddy/installer/tests` covers the installer: its functions, the `install.php` flow and the files of each generated project. The bats suite in `.eddy/ci/tests` covers the shell scripts that the `eddy-*` workflows run.
 
 This page covers running the suites, what each group of tests needs and regenerating the snapshot fixtures.
 
 ## Run the self-tests
 
-Run the suite's commands from the repository root. To install the suite's dependencies, run the following command once:
+The suite requires the `drevops/eddy-tooling` package, which Composer links from `.eddy/tooling`. Run the suite's commands from the repository root. To install the suite's dependencies, run the following command once:
 
 ```bash
 composer --working-dir=.eddy/tests install
@@ -37,10 +36,8 @@ The following table lists the commands of the suite:
 | Build the installer          | `composer --working-dir=.eddy/tests build-installer`              |
 | Coding standards             | `composer --working-dir=.eddy/tests lint`                         |
 | Fix standards                | `composer --working-dir=.eddy/tests lint-fix`                     |
-| Regenerate the demos         | `composer --working-dir=.eddy/tests update-assets`                |
-| Record the Claude Code demos | `composer --working-dir=.eddy/tests record-claude`                |
 
-The tests run the installer's build with its answers in `INSTALL_*` variables and never load its source, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
+The tests run the installer's build with its answers in `INSTALL_*` variables and never load its source, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF.
 
 To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matches classes by name. The suite has 2 `ToolingInstallerTest` classes: a unit class in `p0` and a functional class in `p5`. For example, the following command runs the functional class:
 
@@ -67,14 +64,36 @@ The following table lists the commands of the suite:
 | Action           | Command                                                          |
 |------------------|------------------------------------------------------------------|
 | All tests        | `composer --working-dir=.eddy/tooling test`                      |
+| The unit tests   | `composer --working-dir=.eddy/tooling test -- --testsuite=unit`  |
 | A single class   | `composer --working-dir=.eddy/tooling test -- --filter=InfoTest` |
 | With coverage    | `composer --working-dir=.eddy/tooling test-coverage`             |
 | Coding standards | `composer --working-dir=.eddy/tooling lint`                      |
 | Fix standards    | `composer --working-dir=.eddy/tooling lint-fix`                  |
 
-The tests mock the commands that the tooling runs, such as Composer and Drush. The deployment tests run `git` and the OpenSSH client for real.
+The tests mock the commands that the tooling runs, such as Composer and Drush. The deployment tests run `git` and the OpenSSH client for real. The 1 functional test, `WaitForPortTest`, fails on a macOS release that resets connections to a full queue. Run the unit tests there.
 
-Add a test here when it reads only the files of `.eddy/tooling/`. A test that also reads the template, the workflows or the docs goes in `.eddy/tests`. That suite shares the base class and the mocks of the tooling suite.
+Add a test here when it reads only the files of `.eddy/tooling/`. A test that also reads the template, the workflows or the docs goes in `.eddy/tests`. Each suite has its own base class, traits and linter configuration, and never loads the code of another suite.
+
+## Test the demo generator
+
+The scripts in `.eddy/assets/` that record the animated demos have their own suite, with its own dependencies. The demos are the SVGs that these docs embed. To install the dependencies, run the following command once:
+
+```bash
+composer --working-dir=.eddy/assets install
+```
+
+The following table lists the commands of the suite:
+
+| Action                       | Command                                            |
+|------------------------------|----------------------------------------------------|
+| All tests                    | `composer --working-dir=.eddy/assets test`          |
+| With coverage                | `composer --working-dir=.eddy/assets test-coverage` |
+| Coding standards             | `composer --working-dir=.eddy/assets lint`          |
+| Fix standards                | `composer --working-dir=.eddy/assets lint-fix`      |
+| Regenerate the demos         | `composer --working-dir=.eddy/assets update-assets` |
+| Record the Claude Code demos | `composer --working-dir=.eddy/assets record-claude` |
+
+1 test runs the installer's build, so [build the installer](#run-the-self-tests) before you run the suite. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so they have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating the demos needs.
 
 ## Test the installer
 
@@ -106,7 +125,7 @@ The tests of `.eddy/tests` are tagged `p0` to `p7` so CI can run them as paralle
 | Group | What it covers                                                                                                         | Needs                                         |
 |-------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
 | `p0`  | The unit suite in `.eddy/tests/src/Unit`.                                                                              | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
-| `p1`  | `MakeTest::testEnvironment`. Also `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets. | The build setup, `make`, `git` and `tar`.     |
+| `p1`  | `MakeTest::testEnvironment`. Also `AutoPortDiscoveryTest`, which runs real webservers.                    | The build setup, `make`, `git` and `tar`.     |
 | `p2`  | `HiddenProjectPathTest`, which assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. Also `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`. | The build setup, Ahoy and `make`.             |
 | `p3`  | `AhoyTest::testTestCommands`.                                                                                          | The build setup, Ahoy and a WebDriver backend. |
 | `p4`  | `MakeTest::testTestCommands`.                                                                                          | The build setup, `make` and a WebDriver backend. |
@@ -119,7 +138,7 @@ Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies 
 
 Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 3 sequences: `testEnvironment` runs the environment commands on a document root with no site, `testLifecycle` builds, provisions and lints the extension, and `testTestCommands` builds it again and runs its tests. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
 
-Only `p0`, the tooling suite and the unit tests of the installer collect coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
+Only `p0`, the tooling suite, the demo generator suite and the unit tests of the installer collect coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
 ## Test the CI scripts
 
@@ -217,7 +236,7 @@ To regenerate the fixtures:
 
 The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 6 jobs:
 
-- `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also run the tooling suite. They lint both suites, validate their `composer.json` files and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
+- `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also run the tooling suite and the demo generator suite. They lint all 3 suites, validate their `composer.json` files and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
 - `eddy-test-installer` runs the unit and the functional tests of the installer on the same 3 systems. Its unit jobs also lint the installer and check its `composer.json`.
 - `eddy-test-embed` checks the Prompty that `.eddy/installer/composer.lock` pins against its release: the release attestation, the GPG signature of the release `SHA256SUMS` and the checksum of each installed file.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).

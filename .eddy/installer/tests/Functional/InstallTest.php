@@ -6,7 +6,7 @@ namespace DrevOps\Eddy\Installer\Tests\Functional;
 
 use AlexSkrypnyk\File\File;
 use AlexSkrypnyk\Snapshot\Testing\SnapshotTrait;
-use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GitTrait;
 use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use DrevOps\Eddy\Installer\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;

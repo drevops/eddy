@@ -6,7 +6,7 @@ namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\DeployWorkflowTrait;
-use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;

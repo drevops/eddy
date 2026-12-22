@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Assets\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Process\Process;
 use PHPUnit\Framework\Attributes\Group;
 
 use function DrevOps\Eddy\Assets\arrival_at;
@@ -33,16 +33,13 @@ use const DrevOps\Eddy\Assets\END_PAUSE;
 use const DrevOps\Eddy\Assets\FRAME_DELAY;
 use const DrevOps\Eddy\Assets\STEP_DELAY;
 
-#[Group('p0')]
 final class UpdateAssetsTest extends UnitTestCase {
-
-  use InstallerTrait;
 
   protected ?string $originalHome = NULL;
 
   public static function setUpBeforeClass(): void {
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/.eddy/assets/update-assets.php';
+    require_once self::assetsDir() . '/update-assets.php';
     parent::setUpBeforeClass();
   }
 
@@ -135,7 +132,7 @@ final class UpdateAssetsTest extends UnitTestCase {
         '/Users/maintainer' => '/home/user',
       ];
 
-      $content = File::read(self::fixturesDir() . '/assets/' . $run . '/' . $name . '.cast');
+      $content = File::read(self::fixturesDir() . '/' . $run . '/' . $name . '.cast');
       $canonical[$run] = canonicalize_cast($content, $job['command'], $job['frames'], $replacements);
     }
 
@@ -662,18 +659,24 @@ final class UpdateAssetsTest extends UnitTestCase {
     $dir = self::$tmp . '/prompts';
     File::dump($dir . '/your_extension.info.yml', "name: Your Extension\n");
 
+    // 'update-assets.php' runs the build of the installer too.
+    $installer = dirname(self::assetsDir()) . '/installer/build/install.php';
+    $this->assertFileExists($installer, 'Build the installer with "composer --working-dir=.eddy/tests build-installer".');
+    File::copy($installer, $dir . '/install.php');
+
     // The answer to "Proceed" cancels the installation after the last prompt.
     // The recording has a token, and its repository exists, so the creation
     // questions don't show. They don't show for an unreachable API either.
-    $this->installerRun([
+    $process = new Process([PHP_BINARY, 'install.php'], $dir, [
       'EDDY_GITHUB_TOKEN' => 'demo',
       'INSTALL_GITHUB' => 'true',
       'INSTALL_GITHUB_REPOSITORY' => 'your-org/your_extension',
       'INSTALL_GITHUB_API_URL' => 'http://127.0.0.1:1',
       'INSTALL_PROCEED' => 'false',
-    ], $dir);
+    ]);
+    $process->run();
 
-    $output = (string) preg_replace('/\e\[[0-9;]*m/', '', $this->processGet()->getOutput() . $this->processGet()->getErrorOutput());
+    $output = (string) preg_replace('/\e\[[0-9;]*m/', '', $process->getOutput() . $process->getErrorOutput());
     preg_match_all('/^\W*(\w.*) \(\d+(?:\.\d+)?\)\s*$/mu', $output, $matches);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
     $labels = $matches[1];

@@ -151,7 +151,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
   protected function devcontainerUp(string $tooling_version): void {
     $mounts = [];
 
-    foreach ([self::toolingDir(), self::composerHomeDir()] as $dir) {
+    foreach ([self::locationsRealpath(self::toolingDir()), self::composerHomeDir()] as $dir) {
       $mounts[] = '--mount';
       $mounts[] = sprintf('type=bind,source=%s,target=%s', $dir, $dir);
     }

@@ -27,8 +27,6 @@
             restrictWarnings="true"
             ignoreIndirectDeprecations="true">
         <include>
-            <file>../assets/record-claude.php</file>
-            <file>../assets/update-assets.php</file>
             <file>../../scripts/eddy-tooling</file>
         </include>
     </source>

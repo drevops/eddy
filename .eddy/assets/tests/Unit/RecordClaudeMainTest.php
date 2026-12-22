@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Assets\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 use function DrevOps\Eddy\Assets\Claude\check_dependencies;
@@ -21,7 +20,6 @@ use function DrevOps\Eddy\Assets\Claude\run_commands;
  * function, so every test runs in its own process.
  */
 #[RunTestsInSeparateProcesses]
-#[Group('p0')]
 final class RecordClaudeMainTest extends UnitTestCase {
 
   protected const string NAMESPACE = 'DrevOps\\Eddy\\Assets\\Claude';
@@ -54,7 +52,7 @@ final class RecordClaudeMainTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/.eddy/assets/record-claude.php';
+    require_once self::assetsDir() . '/record-claude.php';
 
     $this->assetsDir = self::$sut . '/eddy/.eddy/assets';
     $this->projectDir = self::$sut . '/eddy';

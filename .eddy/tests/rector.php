@@ -16,13 +16,10 @@ use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\If_\RemoveAlwaysTrueIfConditionRector;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php80\Rector\Switch_\ChangeSwitchToMatchRector;
-use Rector\PHPUnit\PHPUnit60\Rector\ClassMethod\AddDoesNotPerformAssertionToNonAssertingTestRector;
 
 return RectorConfig::configure()
   ->withPaths([
     __DIR__ . '/src/**',
-    __DIR__ . '/../assets/record-claude.php',
-    __DIR__ . '/../assets/update-assets.php',
     __DIR__ . '/../../scripts/eddy-tooling',
   ])
   ->withPhpSets(php83: TRUE)
@@ -43,9 +40,6 @@ return RectorConfig::configure()
     RemoveAlwaysTrueIfConditionRector::class,
     SimplifyEmptyCheckOnEmptyArrayRector::class,
     StringClassNameToClassConstantRector::class,
-    // The rule cannot see the teardown assertion in 'MockTrait', so it marks
-    // tests that assert only through function stubs as performing none.
-    AddDoesNotPerformAssertionToNonAssertingTestRector::class,
     '*/vendor/*',
     '*/node_modules/*',
   ])

@@ -4,15 +4,10 @@ parameters:
 
   paths:
     - src
-    - ../assets/record-claude.php
-    - ../assets/update-assets.php
     - ../../scripts/eddy-tooling
 
   scanFiles:
-    - ../tooling/src/helpers.php
-
-  scanDirectories:
-    - ../tooling/tests
+    - vendor/drevops/eddy-tooling/src/helpers.php
 
   excludePaths:
     - vendor/*

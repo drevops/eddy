@@ -5,27 +5,46 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tooling\Tests\Unit\UnitTestCase as ToolingUnitTestCase;
+use AlexSkrypnyk\File\Testing\DirectoryAssertionsTrait;
+use AlexSkrypnyk\File\Testing\FileAssertionsTrait;
+use AlexSkrypnyk\PhpunitHelpers\Traits\EnvTrait;
+use AlexSkrypnyk\PhpunitHelpers\Traits\SerializableClosureTrait;
+use AlexSkrypnyk\PhpunitHelpers\UnitTestCase as UpstreamUnitTestCase;
 
-abstract class UnitTestCase extends ToolingUnitTestCase {
+abstract class UnitTestCase extends UpstreamUnitTestCase {
+
+  use DirectoryAssertionsTrait;
+  use EnvTrait;
+  use FileAssertionsTrait;
+  use SerializableClosureTrait;
 
   /**
-   * {@inheritdoc}
+   * The working directory that tearDown() restores.
    */
-  protected const array QUOTING_NAMESPACES = [...parent::QUOTING_NAMESPACES, 'DrevOps\\Eddy\\Tests\\Unit', 'DrevOps\\Eddy\\Assets', 'DrevOps\\Eddy\\Assets\\Claude'];
+  protected string $originalCwd;
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->originalCwd = File::cwd();
+    // The package autoloads nothing, as its commands load the helpers.
+    require_once self::toolingDir() . '/src/helpers.php';
+  }
+
+  protected function tearDown(): void {
+    chdir($this->originalCwd);
+    self::envReset();
+    parent::tearDown();
+  }
 
   protected static function rootDir(): string {
     return dirname(__DIR__, 4);
   }
 
   /**
-   * {@inheritdoc}
-   *
-   * Starts with rootDir(), so on Windows both build the same path string for
-   * a tooling file.
+   * The 'drevops/eddy-tooling' package that Composer installs for the tests.
    */
   protected static function toolingDir(): string {
-    return self::rootDir() . '/.eddy/tooling';
+    return dirname(__DIR__, 2) . '/vendor/drevops/eddy-tooling';
   }
 
   protected static function fixturesDir(): string {

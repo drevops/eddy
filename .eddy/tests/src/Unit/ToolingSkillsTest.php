@@ -7,53 +7,12 @@ namespace DrevOps\Eddy\Tests\Unit;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use Symfony\Component\Process\Process;
 
 /**
- * Tests the agent skills that the tooling package ships.
- *
- * 'SkillsTest' of the package covers the layout of each skill. These tests
- * compare the skills with the template and with the archive of the package.
+ * Compares the agent skills of the tooling package with the README template.
  */
 #[Group('p0')]
 final class ToolingSkillsTest extends UnitTestCase {
-
-  /**
-   * The package archive leaves out the development files.
-   *
-   * GitHub builds the archive that Composer installs with 'git archive' of
-   * the mirror, whose root is '.eddy/tooling'. 'git stash create' records
-   * the tracked changes of the working tree, so the test covers them too.
-   */
-  public function testPackageArchive(): void {
-    $root = self::rootDir();
-
-    // A stash commit needs an identity, which a CI checkout has none of.
-    $stash = new Process(['git', '-c', 'user.name=Tests', '-c', 'user.email=tests@example.com', 'stash', 'create'], $root);
-    $stash->mustRun();
-    $tree = (trim($stash->getOutput()) ?: 'HEAD') . ':.eddy/tooling';
-
-    $files = new Process(['git', 'ls-tree', '-r', '-z', '--name-only', $tree], $root);
-    $files->mustRun();
-    $tracked = array_values(array_filter(explode("\0", $files->getOutput()), static fn(string $path): bool => $path !== ''));
-
-    $archive = new Process(['git', 'archive', '--format=tar', $tree], $root);
-    $archive->mustRun();
-    $list = new Process(['tar', '-tf', '-'], $root);
-    $list->setInput($archive->getOutput());
-    $list->mustRun();
-    $actual = array_values(array_filter(explode("\n", str_replace("\r", '', $list->getOutput())), static fn(string $path): bool => $path !== '' && !str_ends_with($path, '/')));
-
-    $expected = array_values(array_filter($tracked, static fn(string $path): bool => preg_match('#^(?:skills/[^/]+/(?:evals|\.claude-plugin)/|tests/|(?:phpcs\.xml|phpstan\.neon|phpunit\.xml|rector\.php)$)#', $path) !== 1));
-    sort($expected);
-    sort($actual);
-
-    $this->assertNotSame($tracked, $expected, 'The tooling holds no eval suite for the archive to leave out.');
-    $this->assertNotContains('composer.lock', $tracked, 'The tooling is a library, so it must not track a lock file.');
-    $this->assertContains('tests/Unit/UnitTestCase.php', $tracked, 'The tooling holds no tests for the archive to leave out.');
-    $this->assertContains('skills/update-readme/SKILL.md', $actual, 'The archive holds the skills.');
-    $this->assertSame($expected, $actual, 'The archive holds every tracked file of the tooling apart from its tests, their configuration, and the eval suites and plugin manifests of the skills.');
-  }
 
   #[DataProvider('dataProviderReadmeSections')]
   public function testReadmeSections(string $path): void {

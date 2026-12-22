@@ -2,16 +2,14 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Assets\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 use function DrevOps\Eddy\Assets\check_dependencies;
 
 #[RunTestsInSeparateProcesses]
-#[Group('p0')]
 final class UpdateAssetsCheckDependenciesTest extends UnitTestCase {
 
   protected const string NAMESPACE = 'DrevOps\\Eddy\\Assets';
@@ -19,7 +17,7 @@ final class UpdateAssetsCheckDependenciesTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::rootDir() . '/.eddy/assets/update-assets.php';
+    require_once self::assetsDir() . '/update-assets.php';
   }
 
   public function testCheckDependencies(): void {

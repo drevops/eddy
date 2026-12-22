@@ -145,8 +145,8 @@ jobs:
         working-directory: .eddy/tests
         run: composer normalize --dry-run
 
-      # The unit tests of the tooling package run in the p0 legs, whose checks
-      # the ruleset requires by name.
+      # The suites of the tooling package and the demo generators run in the p0
+      # legs, whose checks the ruleset requires by name.
       - name: Install tooling dependencies
         if: matrix.group == 'p0'
         working-directory: .eddy/tooling
@@ -162,6 +162,21 @@ jobs:
         working-directory: .eddy/tooling
         run: composer normalize --dry-run
 
+      - name: Install assets dependencies
+        if: matrix.group == 'p0'
+        working-directory: .eddy/assets
+        run: composer install --no-interaction
+
+      - name: Validate assets composer.json
+        if: matrix.group == 'p0'
+        working-directory: .eddy/assets
+        run: composer validate --strict
+
+      - name: Check assets composer.json is normalized
+        if: matrix.group == 'p0'
+        working-directory: .eddy/assets
+        run: composer normalize --dry-run
+
       - name: Lint PHP tests
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
@@ -172,10 +187,24 @@ jobs:
         working-directory: .eddy/tooling
         run: composer lint
 
+      - name: Lint assets
+        if: matrix.group == 'p0'
+        working-directory: .eddy/assets
+        run: composer lint
+
       - name: Run tooling tests with coverage
         if: matrix.group == 'p0'
         shell: bash
         working-directory: .eddy/tooling
+        run: composer test-coverage -- ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        env:
+          # Windows has no POSIX file modes or shell, which the posix group tests.
+          EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
+
+      - name: Run assets tests with coverage
+        if: matrix.group == 'p0'
+        shell: bash
+        working-directory: .eddy/assets
         run: composer test-coverage -- ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
         env:
           # Windows has no POSIX file modes or shell, which the posix group tests.
@@ -213,6 +242,7 @@ jobs:
         with:
           name: ${{ github.job }}-code-coverage-report-${{ matrix.os }}-${{ matrix.group }}-${{ matrix.backend }}
           path: |
+            .eddy/assets/.logs
             .eddy/tests/.logs
             .eddy/tooling/.logs
           include-hidden-files: true
@@ -226,6 +256,7 @@ jobs:
         with:
           name: ${{ github.job }}-test-results-${{ matrix.os }}-${{ matrix.group }}-${{ matrix.backend }}
           path: |
+            .eddy/assets/.logs/test_results
             .eddy/tests/.logs/test_results
             .eddy/tooling/.logs/test_results
           if-no-files-found: warn
@@ -248,6 +279,16 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           directory: .eddy/tooling/.logs
+          fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Upload assets coverage report to Codecov
+        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          directory: .eddy/assets/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
           token: ${{ secrets.CODECOV_TOKEN }}
         env:
