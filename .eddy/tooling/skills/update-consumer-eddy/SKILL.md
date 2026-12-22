@@ -12,7 +12,7 @@ What this skill does:
 
 1. **Prepare** - check the project is clean and pull the default branch.
 2. **Get and verify the installer** - download the release's `install.php`, check its checksum and GPG signature, read the release version.
-3. **Update in place** - run the installer in the project on a new branch.
+3. **Update in place** - read the release notes since the last update, ask about the options they introduce, then run the installer in the project on a new branch.
 4. **Resolve each change** - go through every changed file and keep or discard each line.
 5. **Tooling and post-update tasks** - refresh the tooling version, then do what the release notes ask of a project that updates.
 6. **README and project page** - bring the README into the release's structure, then write the Drupal.org project page from it.
@@ -66,10 +66,54 @@ When `--help` doesn't list `INSTALL_INSTALLED_VERSION`, this release can't updat
 
 ## 3. Update in place
 
+### Find the options that later releases introduced
+
+The installer turns on no tool that the project lacks, because the files of a project that turned a tool down look the same as those of a project that nobody offered it to. The release notes tell them apart, so read them before you run the installer.
+
+1. Find the release of the project's last update. It's the version in the newest subject that names one, such as `5.4.0` in "Updated scaffold to Eddy 5.4.0.", or else `extra.eddy.version` in `composer.dev.json`:
+
+   ```bash
+   git log -i --grep=scaffold --oneline
+   ```
+
+2. Write the notes of every release after it, up to and including the release to update to, into 1 file, oldest first:
+
+   ```bash
+   curl -fsSL --fail-early -o '.artifacts/tmp/eddy-update/releases-#1.json' 'https://api.github.com/repos/drevops/eddy/releases?per_page=100&page=[1-3]'   # 1 file per page; a page past the last release holds []
+   php -r '
+     [, $from, $to] = $argv;
+     $notes = [];
+     foreach (array_slice($argv, 3) as $file) {
+       $notes += array_column(json_decode(file_get_contents($file), TRUE), "body", "tag_name");
+     }
+     if (!array_key_exists($from, $notes)) {
+       fwrite(STDERR, "No release $from.\n");
+       exit(1);
+     }
+     uksort($notes, "version_compare");
+     foreach ($notes as $version => $body) {
+       if (version_compare($version, $from, ">") && version_compare($version, $to, "<=")) {
+         echo "# $version\n\n$body\n\n";
+       }
+     }
+   ' <last_version> <version> .artifacts/tmp/eddy-update/releases-*.json > .artifacts/tmp/eddy-update/release-notes.md
+   ```
+
+   When the download fails, read the same notes on <https://github.com/drevops/eddy/releases>.
+
+3. Read the whole file. List every question, tool and option value that the notes introduce, each with the release that added it. Keep the ones that the `--help` of step 2 lists, because a later release can rename or remove an option. Leave out what the project already has, and the questions of the GitHub repository setup and `INSTALL_DEFAULT_BRANCH`, which an update skips.
+4. Ask the user about each one that their request doesn't answer. Give its `--help` description and the release that added it, and offer the default that `--help` names. Wait for the answers before you run the installer.
+
+When nothing names the last version, or the command prints "No release", the notes can't tell what the project was offered. Tell the user so. List every tool that `--help` keeps by default and the project lacks, and ask about each one. Don't read its absence as "no".
+
+When the user can't answer, such as in an unattended run, take the `--help` default for each option that the notes introduce. Without a last version, leave the missing tools out. Either way, name each option and what you chose in your summary.
+
+### Run the installer
+
 The installer finds each answer in the project, as `--help` describes, so set a variable only for what the project's files can't tell it:
 
 - What the user asked to add or drop, such as `INSTALL_DRUPAL_VERSION`, `INSTALL_DEVCONTAINER` or `INSTALL_AGENTS`. A variable replaces the whole answer, so a list such as `INSTALL_DRUPAL_VERSION=11,12` also names what stays.
-- `INSTALL_TOOLS`, when a release after the project's adds a tool that `--help` keeps by default: the project's tools plus the new one. Tell the user. Step 5 shows how to read the notes of those releases.
+- What the user chose for the options that the notes introduce. For a tool, `INSTALL_TOOLS` holds the project's tools plus the chosen ones. Add no other tool that the project lacks, because the project dropped it.
 - `INSTALL_DRUPAL_VERSION`, when the project has no `.github/workflows/test.yml`: the majors that its other CI configuration tests.
 - `INSTALL_GITHUB_REPOSITORY`, when `git remote get-url origin` isn't a github.com URL: `owner/name` from the github.com URLs of the README badges.
 - `INSTALL_BRANCHES`, when `on.push.branches` of `.github/workflows/test.yml` names a major branch, such as `2.x`: its entries, comma-separated and in their order, with 1 `[0-9]+.x` in place of the major branches, before the first entry that starts with `!`. `[0-9]+.x` matches every major branch, and GitHub applies the entries in order, so an exclusion such as `!2.x` stays after it.
@@ -99,7 +143,7 @@ git log -p -- <file>                         # why the project changed a line
 - `LICENSE`: the release's copy, the GPL-2.0 text, always. Tell the user when the project's copy held another text, such as GPL-3.0, or when the `license` of `composer.json` isn't `GPL-2.0-or-later`, which Drupal.org requires. A committed `LICENSE.txt`, `LICENSE.md` or `COPYING` repeats `LICENSE`, and Drupal.org replaces `LICENSE.txt` in every release: ask the user before you `git rm` it.
 - Version pins (npm ranges, action and image digests): keep the newer one.
 - A deleted file: the release dropped it or moved it into the tooling. Check `git log -p -- <file>` for the project's own lines. When it has some and the tooling supplies the file, run `ahoy eject <file>`, `make eject <file>` or, without a command wrapper, `vendor/bin/eddy-eject <file>` after step 5 installs the tooling and put those lines back. When the tooling doesn't supply it, ask the user how to keep them. For `composer.dev.json`, restore only the project's own packages, constraints, `extra.patches` and `config`.
-- When the installer reports that dropped files stay, `git rm` the files that the release notes, which step 5 shows how to read, say a release dropped, with the same check.
+- When the installer reports that dropped files stay, `git rm` the files that the release notes of step 3 say a release dropped, with the same check.
 - `README.md`: take the release's logo, title, badges, `## Contributing`, `## Security` line and footer, and restore the project's own sections and their content. Step 6 restructures the rest.
 - A section that the release adds with placeholder text to another file the project has filled in: restore the project's own sections as they are, keep the new section, and ask the user to fill it in or remove it.
 
@@ -112,13 +156,7 @@ rm -f scripts/.eddy-tooling-version
 php scripts/eddy-tooling       # must print "Recorded ~X.Y.Z in scripts/.eddy-tooling-version."
 ```
 
-The release notes list the tasks a project needs when it updates to that release. The installer writes the notes of its release to `.artifacts/eddy-release-notes.md`, in the project. A project that skipped releases also needs their notes. `git log -i --grep=scaffold --oneline` shows the last update:
-
-```bash
-cat .artifacts/eddy-release-notes.md                                            # missing for an installer that doesn't write it: use the next commands
-curl -fsSL https://api.github.com/repos/drevops/eddy/releases                   # every published release, newest first: the "tag_name" fields
-curl -fsSL https://api.github.com/repos/drevops/eddy/releases/tags/<version>    # the "body" field holds the notes
-```
+The release notes list the tasks a project needs when it updates to that release. Step 3 wrote the notes of every release since the last update to `.artifacts/tmp/eddy-update/release-notes.md`. When it found no last version, ask the user which release the project is on, and run its `php` command again from that release. When the user doesn't know either, read the notes of the release to update to in `.artifacts/eddy-release-notes.md`, which the installer writes, and tell the user that the tasks of earlier releases weren't checked.
 
 - Do what the notes ask, oldest release first. When 2 releases ask for different things, the later release wins.
 - A task that changes the repository's settings, secrets or variables on GitHub: step 8 covers the required checks, the deployment environments and the deploy secrets. Tell the user what else to change.

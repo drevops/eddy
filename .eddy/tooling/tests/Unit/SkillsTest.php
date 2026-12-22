@@ -6,6 +6,8 @@ namespace DrevOps\Eddy\Tooling\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Process\Process;
 
 /**
  * Tests the layout of the agent skills that the package ships.
@@ -86,6 +88,62 @@ final class SkillsTest extends UnitTestCase {
 
   public static function dataProviderSkillEvals(): \Iterator {
     return self::dataProviderSkill();
+  }
+
+  /**
+   * Tests the command of the update skill that collects the release notes.
+   *
+   * @param string $from
+   *   The release of the project's last update.
+   * @param string $to
+   *   The release to update to.
+   * @param string|null $expected
+   *   The notes that the command prints, or NULL when it must fail.
+   */
+  #[DataProvider('dataProviderUpdateSkillReleaseNotes')]
+  #[Group('posix')]
+  public function testUpdateSkillReleaseNotes(string $from, string $to, ?string $expected): void {
+    preg_match("/^ *(php -r '[^']+') <project_root>\\S+releases\\.json <last_version> <version> > \\S+release-notes\\.md$/m", File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md'), $matches);
+    $command = $matches[1] ?? '';
+    $this->assertNotSame('', $command, 'The skill has no command that collects the release notes.');
+
+    $releases = array_map(static fn(string $version): array => ['tag_name' => $version, 'body' => 'Notes of ' . $version . '.'], ['5.10.0', '5.4.1', '5.6.0', '5.5.0', '5.5.0-rc1', '5.4.0', '9.x-3.3']);
+    $file = self::$tmp . '/releases.json';
+    File::dump($file, (string) json_encode($releases));
+
+    $process = Process::fromShellCommandline($command . ' "$FILE" "$FROM" "$TO"', NULL, ['FILE' => $file, 'FROM' => $from, 'TO' => $to]);
+    $process->run();
+
+    if ($expected === NULL) {
+      $this->assertSame(1, $process->getExitCode());
+      $this->assertSame('No release ' . $from . ".\n", $process->getErrorOutput());
+      $this->assertSame('', $process->getOutput());
+
+      return;
+    }
+
+    $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+    $this->assertSame($expected, $process->getOutput());
+  }
+
+  public static function dataProviderUpdateSkillReleaseNotes(): \Iterator {
+    $notes = static fn(string ...$versions): string => implode('', array_map(static fn(string $version): string => sprintf("# %s\n\nNotes of %s.\n\n", $version, $version), $versions));
+
+    yield 'every release in between, oldest first' => ['from' => '5.4.0', 'to' => '5.10.0', 'expected' => $notes('5.4.1', '5.5.0-rc1', '5.5.0', '5.6.0', '5.10.0')];
+    yield 'no release after the target' => ['from' => '5.4.1', 'to' => '5.5.0', 'expected' => $notes('5.5.0-rc1', '5.5.0')];
+    yield 'project on the target' => ['from' => '5.6.0', 'to' => '5.6.0', 'expected' => ''];
+    yield 'version without a release' => ['from' => '5.4.9', 'to' => '5.6.0', 'expected' => NULL];
+  }
+
+  public function testUpdateSkillReadsNotesBeforeAnswers(): void {
+    $skill = File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md');
+
+    $notes = strpos($skill, 'release-notes.md');
+    $answers = strpos($skill, '### Answer the rest from the project');
+
+    $this->assertIsInt($notes);
+    $this->assertIsInt($answers);
+    $this->assertLessThan($answers, $notes, 'The skill reads the release notes after it answers the questions of the installer.');
   }
 
   public function testProjectPageTemplate(): void {

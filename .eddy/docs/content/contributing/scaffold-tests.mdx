@@ -187,25 +187,27 @@ Replace `update-readme` with `create-drupalorg-project-page` to run the other su
 
 The `update-consumer-eddy` suite updates a real project, so it needs the network and wider grants than the other 2 suites. Each case's `scaffold.sh` runs `evals/fixtures/project.sh`, which builds the project before the skill runs:
 
-1. It downloads the installer of Eddy 5.5.0 and checks it against the release's `SHA256SUMS`.
-2. It generates the `session_notes` module with answers that differ from the installer defaults: Drupal 11, the Makefile wrapper and 5 tools dropped.
-3. It adds lines of the project's own to `src/`, `tests/`, `core_version_requirement` and `scripts/eddy-tooling`.
-4. It commits the project on `2.x` and pushes it to a bare `origin` in `.artifacts/origin.git`.
+1. It downloads the installer of Eddy 5.5.0, or of the release that the case names, and checks it against the release's `SHA256SUMS`.
+2. It generates the `session_notes` module with answers that differ from the installer defaults: Drupal 11, the Makefile wrapper and only some of the tools.
+3. It commits the project on `2.x` as `Updated scaffold to <version>.`, the subject that tells the skill which release the project is on.
+4. It adds lines of the project's own to `src/`, `tests/`, `core_version_requirement` and `scripts/eddy-tooling`.
+5. It commits those lines and pushes `2.x` to a bare `origin` in `.artifacts/origin.git`.
 
-Then the skill downloads the latest release. The following table lists the cases, which both stop before the build of step 7:
+Then the skill downloads the latest release. The following table lists the cases, which all stop before the build of step 7:
 
 | Case | Tag | What it checks | Run time |
 |---|---|---|---|
 | `resolve-changes` | `smoke` | The checksum before the installer, the answers of the updated project, the project's own code and `core_version_requirement`, the release's `scripts/eddy-tooling` and the `feature/update-eddy-<version>` branch | About 3 minutes |
 | `full-update` | None | The tooling refresh, the README and the Drupal.org project page of step 6, and the `Updated scaffold to <version>.` commit | About 4 minutes |
+| `ask-new-options` | None | An update from 5.3.3 asks whether to add Audit, names 5.4.0 as the release that added it, doesn't ask about the tools the project dropped, and waits for the answers before it runs the installer | Not measured |
 
-The skill runs `curl`, `php`, `git` and `sha256sum`, so the cases get the whole `Bash` tool. The sandbox lets a command reach only the hosts of the `WebFetch(domain:...)` grants. The installer downloads come from `github.com` and `release-assets.githubusercontent.com`. The tooling install of `full-update` also reaches Packagist and the GitHub archive hosts. To run the smoke case:
+The skill runs `curl`, `php`, `git` and `sha256sum`, so the cases get the whole `Bash` tool. The sandbox lets a command reach only the hosts of the `WebFetch(domain:...)` grants. The installer downloads come from `github.com` and `release-assets.githubusercontent.com`, and the release notes from `api.github.com`. The tooling install of `full-update` also reaches Packagist and the GitHub archive hosts. To run the smoke case:
 
 ```bash
 claude plugin eval .eddy/tooling/skills/update-consumer-eddy --scaffold --tag smoke --allow-tools Write Edit Bash "WebFetch(domain:github.com)" "WebFetch(domain:api.github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:codeload.github.com)" "WebFetch(domain:objects.githubusercontent.com)" "WebFetch(domain:repo.packagist.org)" "WebFetch(domain:packagist.org)" --trust-plugin --model opus --judge-model sonnet
 ```
 
-Drop `--tag smoke` to run both cases. Keep 4 limits in mind:
+Drop `--tag smoke` to run every case. Keep 4 limits in mind:
 
 - The cases update to the latest release, so they fail until that release updates a project in place.
 - `full-update` grades the README and the project page that the `update-readme` and `create-drupalorg-project-page` skills of the installed tooling write. Those graders fail until a tooling release ships both skills.
