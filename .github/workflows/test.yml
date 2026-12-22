@@ -383,7 +383,7 @@ jobs:
           # named after the matrix leg.
           for report in .logs/coverage/phpunit/coverage.txt .logs/coverage/test-code-coverage-report-*/phpunit/coverage.txt; do
             [ -f "${report}" ] || continue
-            leg=test
+            leg='test'
             if [[ "${report}" == .logs/coverage/test-code-coverage-report-* ]]; then
               leg="${report#.logs/coverage/test-code-coverage-report-}"
               leg="${leg%%/*}"
