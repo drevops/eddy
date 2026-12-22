@@ -127,7 +127,7 @@ npm test`}
 
 PHPUnit and Jest write their code coverage to `.logs/coverage` in the root of your project, in the `phpunit` and `jest` subdirectories. Each tool writes an HTML report to browse and a Cobertura file for other tools. PHPUnit also writes a text summary to `coverage.txt`. PHPUnit collects coverage with [pcov](https://github.com/krakjoe/pcov), and Jest with V8.
 
-CI uploads the reports as a workflow artifact, and to [Codecov](https://codecov.io) when the `CODECOV_TOKEN` repository secret is set. Each test job also shows the `coverage.txt` report in its summary on the workflow run page. The installer removes these steps when you drop PHPUnit, so a project with Jest alone uploads no coverage.
+CI collects coverage on 1 test job per Drupal major, the [coverage job](../continuous-integration/configuration.mdx#pick-the-coverage-job). That job uploads the reports as a workflow artifact, and to [Codecov](https://codecov.io) when the `CODECOV_TOKEN` repository secret is set. It also shows the `coverage.txt` report in its summary on the workflow run page. The installer removes these steps when you drop PHPUnit, so a project with Jest alone uploads no coverage.
 
 The PHPUnit coverage counts your extension's `.php` files, plus a module's `.module` and `.install` files or a theme's `.theme` file. It leaves out the `tests` directory, `rector.php` and `node_modules`.
 

@@ -9,7 +9,7 @@
            - name: lint-d12
              drupal-version: 12
              php-version: 8.5
-@@ -133,32 +129,6 @@
+@@ -133,33 +129,6 @@
  
        matrix:
          include:
@@ -24,6 +24,7 @@
 -            drupal-version: 11
 -            php-version: 8.5
 -            php-bound: max
+-            coverage: true
 -
 -          - name: test-php-min-d11-legacy
 -            drupal-major: 11

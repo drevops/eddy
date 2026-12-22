@@ -61,9 +61,26 @@ The following table lists the variables and the step each one covers:
 
 Your workflow has only the steps of the tools you kept, and so only their variables.
 
+## Pick the coverage job
+
+PHPUnit collects code coverage on 1 test job per Drupal major: the `stable` job on the major's highest PHP. Its matrix entry in `test.yml` sets `coverage: true`. That job runs pcov, uploads the coverage reports and shows `coverage.txt` in its job summary. The other test jobs run PHPUnit with `--no-coverage` and load no coverage driver.
+
+The coverage job uploads only the reports of the tools that run on it. When you [distribute tools across runners](#distribute-tools-across-ci-runners), keep PHPUnit and Jest on the coverage job. A sharded PHPUnit reports only the coverage of the shard on that job.
+
+To collect coverage on another job, move the `coverage: true` line to that job's matrix entry:
+
+```yaml
+- name: test-php-max-d11-stable
+  drupal-major: 11
+  drupal-version: 11
+  php-version: 8.5
+  php-bound: max
+  coverage: true
+```
+
 ## Upload coverage to Codecov
 
-Every test job that runs PHPUnit uploads its coverage reports as a workflow artifact. To also upload them to [Codecov](https://codecov.io), set the `CODECOV_TOKEN` secret:
+The coverage job uploads its coverage reports as a workflow artifact. To also upload them to [Codecov](https://codecov.io), set the `CODECOV_TOKEN` secret:
 
 1. Copy the upload token from your repository's settings on Codecov.
 2. Add the token as the `CODECOV_TOKEN` secret under **Settings > Secrets and variables > Actions > Secrets**.

@@ -39,7 +39,7 @@ A `lint` job assembles the codebase and runs every [linter](../development/codin
 1. Assembles the codebase, starts the webserver and provisions the site.
 2. With SDC Devel, validates your [Single Directory Components](../development/coding-standards.mdx#single-directory-components).
 3. Runs the [tests](../testing/README.mdx).
-4. Uploads the browser output and the coverage reports as workflow artifacts.
+4. Uploads the browser output as a workflow artifact. The [coverage job](configuration.mdx#pick-the-coverage-job) of each Drupal major also uploads the coverage reports.
 
 Each job caches Composer downloads under a key that changes every month. Builds resolve without a lock file, so the monthly key keeps the cache warm while it picks up newer releases.
 
