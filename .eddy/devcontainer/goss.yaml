@@ -110,7 +110,7 @@ command:
     exec: node --version
     exit-status: 0
     stdout:
-      - /^v22\./
+      - /^v26\./
     timeout: 10000
 
   git checkStat:
