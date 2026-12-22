@@ -112,6 +112,7 @@ The following variables configure the `Test` workflow. Here, **Workflow** means 
 | Variable                     | Set as     | What it does                                                                                                           |
 |------------------------------|------------|------------------------------------------------------------------------------------------------------------------------|
 | `CODECOV_TOKEN`              | Secret     | Uploads code coverage to [Codecov](https://codecov.io) when it's set.                                                  |
+| `CI_CODE_COVERAGE_PR_COMMENT_SKIP` | Variable | `1` skips the coverage comment on pull requests. See [Coverage comment on pull requests](../continuous-integration/configuration.mdx#coverage-comment-on-pull-requests). |
 | `CI_<TOOL>_IGNORE_FAILURE`   | Variable   | `1` lets that lint or test step fail without failing its job. See [Allow a CI step to fail](../continuous-integration/configuration.mdx#allow-a-ci-step-to-fail). |
 | `CI_RUNNER_INDEX`            | Workflow   | The position of the job among the legs of its matrix, counting from 0. The workflow takes it from `strategy.job-index`. See [Distribute tools across CI runners](../continuous-integration/configuration.mdx#distribute-tools-across-ci-runners). |
 | `CI_RUNNER_TOTAL`            | Workflow   | The number of legs in the matrix. The workflow takes it from `strategy.job-total`.                                    |

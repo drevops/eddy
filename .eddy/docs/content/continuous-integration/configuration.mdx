@@ -1,12 +1,12 @@
 ---
 title: Configure CI
 sidebar_position: 1
-description: Spread tools across CI runners, let a lint or test step fail without failing its job and upload coverage to Codecov.
+description: Spread tools across CI runners, let a lint or test step fail without failing its job, upload coverage to Codecov and post it on pull requests.
 ---
 
 # Configure CI
 
-The `Test` workflow in `.github/workflows/test.yml` works as it is. This page covers the settings you're most likely to change: which runner runs which tool, which steps may fail and where the coverage goes.
+The `Test` workflow in `.github/workflows/test.yml` works as it is. This page covers the settings you're most likely to change: which runner runs which tool, which steps may fail and where the coverage goes. The coverage goes to Codecov and to a pull request comment.
 
 ## Distribute tools across CI runners
 
@@ -69,6 +69,19 @@ Every test job that runs PHPUnit uploads its coverage reports as a workflow arti
 2. Add the token as the `CODECOV_TOKEN` secret under **Settings > Secrets and variables > Actions > Secrets**.
 
 After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI.
+
+## Coverage comment on pull requests
+
+After the `test` jobs finish, the `Comment coverage` job posts their PHPUnit coverage as 1 comment on the pull request. Each run updates that comment. It holds a table with the class, method and line coverage of each `test` job, followed by each job's per-class coverage in a collapsed section.
+
+The job reads the `coverage.txt` report that PHPUnit writes to `.logs/coverage/phpunit`. A tooling release that writes no such report leaves the pull request without a comment, and the job still passes.
+
+To turn the comment off, create the `CI_CODE_COVERAGE_PR_COMMENT_SKIP` repository variable under **Settings > Secrets and variables > Actions > Variables** and set it to `1`.
+
+Only the `Comment coverage` job can write to the pull request. It checks out no code, so the tests and Composer packages that the `test` jobs run can't use its token. The job skips these pull requests:
+
+- Pull requests from a fork, whose token can't write a comment.
+- Pull requests that Renovate opens, because they can change the actions that the job runs.
 
 ## Deprecations on newer PHP
 

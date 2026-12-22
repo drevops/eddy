@@ -17,6 +17,8 @@ With a GitHub token, the installer creates a `default-branch` ruleset that requi
 | 11     | `Lint Drupal 11, PHP 8.5`, `Test Drupal 11 stable, PHP 8.3 min`, `Test Drupal 11 stable, PHP 8.5 max`, `Test Drupal 11 legacy, PHP 8.3 min`, `Test Drupal 11 canary, PHP 8.5 max` |
 | 12     | `Lint Drupal 12, PHP 8.5`, `Test Drupal 12 stable, PHP 8.5 min`, `Test Drupal 12 legacy, PHP 8.5 min`, `Test Drupal 12 canary, PHP 8.5 max` |
 
+With PHPUnit, also require `Comment coverage`. A pull request that the job skips, such as one from a fork, still merges, because GitHub counts a skipped job as passed.
+
 When you keep [Audit](audit.mdx) on a public repository, also require `Audit code with CodeQL and Semgrep` and [CodeQL results](audit.mdx#block-merges-on-codeql-alerts). The installer's ruleset requires both there too.
 
 The installer's `github` command keeps the checks that you require from other apps, such as `codecov/patch` from Codecov.
