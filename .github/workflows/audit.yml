@@ -17,6 +17,7 @@ on:
       - 'feature/**'
       #;> META
   branch_protection_rule:
+  workflow_dispatch:
 
 permissions: {}
 
@@ -25,8 +26,9 @@ jobs:
     name: Audit repository with OpenSSF Scorecard
 
     # Most Scorecard checks rate repository settings and history, which a pull
-    # request does not change. A fork can't publish the results.
-    if: github.event_name != 'pull_request' && github.event.repository.fork != true
+    # request does not change. A fork can't publish the results. A manual run
+    # can start from any branch, and Scorecard fails outside the default one.
+    if: github.event_name != 'pull_request' && github.event.repository.fork != true && (github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch)
 
     runs-on: ubuntu-26.04
 
