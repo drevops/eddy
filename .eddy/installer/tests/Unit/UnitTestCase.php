@@ -71,7 +71,7 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    * The entry script of the installer source, which loads 'src/'.
    */
   protected static function installerPath(): string {
-    return self::installerDir() . '/installer.php';
+    return self::installerDir() . '/bin/installer.php';
   }
 
   protected static function fixturesDir(): string {

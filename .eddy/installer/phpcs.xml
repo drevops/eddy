@@ -12,7 +12,7 @@
     <arg value="p"/>
     <arg name="colors"/>
 
-    <file>installer.php</file>
+    <file>bin</file>
     <file>src</file>
     <file>tests/Functional</file>
     <file>tests/Traits</file>

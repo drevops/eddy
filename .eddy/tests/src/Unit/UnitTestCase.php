@@ -145,7 +145,7 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    * The entry script of the installer source, which loads 'src/'.
    */
   protected static function installerPath(): string {
-    return self::rootDir() . '/.eddy/installer/installer.php';
+    return self::rootDir() . '/.eddy/installer/bin/installer.php';
   }
 
   /**
@@ -174,7 +174,7 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
       throw new \RuntimeException(sprintf('%s is missing. Build it with "composer --working-dir=.eddy/tests build-installer".', $path));
     }
 
-    $sources = [$dir . '/installer.php', $dir . '/box.json', $dir . '/composer.json', $dir . '/composer.lock', ...(glob($dir . '/src/*.php') ?: [])];
+    $sources = [$dir . '/bin/installer.php', $dir . '/box.json', $dir . '/composer.json', $dir . '/composer.lock', ...(glob($dir . '/src/*.php') ?: [])];
     $newest = max(array_map(static fn(string $source): int => (int) filemtime($source), $sources));
 
     if ((int) filemtime($path) < $newest) {

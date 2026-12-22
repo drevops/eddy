@@ -24,14 +24,14 @@ This file documents how `install.php` prunes the template, how to regenerate the
 
 `install.php` ships and runs as 1 file, a PHAR that [Box](https://github.com/box-project/box) builds from the source in `.eddy/installer/`:
 
-- `installer.php` is the entry script. It holds the shebang, the file docblock, the `require` of `vendor/autoload.php` and the call to `main()`.
+- `bin/installer.php` is the entry script. It holds the shebang, the file docblock, the `require` of `vendor/autoload.php` and the call to `main()`.
 - `src/` holds the functions, 1 file per topic, such as `github.php` for the GitHub API client and `constants.php` for the constants. The functions this guide names, such as `process_internal()`, live in those files.
 - `composer.json` loads every file of `src/` through its `files` autoload, so a new file goes in that list. It also requires Prompty from Packagist (see [Template version](#template-version)).
 - `box.json` configures the build. Box itself comes from `vendor-bin/box/`, which `composer build` installs from its own committed lock. The build bundles Prompty and `src/` only, and needs no development package, so the release and the dev site install with `--no-dev`.
 
 `composer --working-dir=.eddy/tests build-installer` runs `composer install` and `composer build` in `.eddy/installer/`, and writes `.eddy/installer/build/install.php`. `.eddy/installer/.gitignore` ignores `build/`, so the repository holds no build. `box.json` pins the `alias` and the `timestamp` of the PHAR, so 2 builds of the same commit are byte-identical.
 
-Run the build, never the source: from the source, `installer_file()` names `installer.php`, the file that "Remove this script" deletes. In the build, it names the PHAR. The installer has its own PHPCS, PHPStan and Rector configuration, which cover `installer.php`, `src/`, `tests/` and `verify-release.php`. Its unit tests load `installer.php`, and its functional tests copy the build into the root of a copy of the template and run it. `.eddy/tests` loads `src/` and Prompty through `loadInstaller()`, since the autoloader of the installer would put its own PHPUnit ahead of the one that runs the suite. Build again after a source change, or the functional tests run the old code.
+Run the build, never the source: from the source, `installer_file()` names `bin/installer.php`, the file that "Remove this script" deletes. In the build, it names the PHAR. The installer has its own PHPCS, PHPStan and Rector configuration, which cover `bin/`, `src/`, `tests/` and `verify-release.php`. Its unit tests load `bin/installer.php`, and its functional tests copy the build into the root of a copy of the template and run it. `.eddy/tests` loads `src/` and Prompty through `loadInstaller()`, since the autoloader of the installer would put its own PHPUnit ahead of the one that runs the suite. Build again after a source change, or the functional tests run the old code.
 
 ## Template markers
 

@@ -30,7 +30,7 @@
             restrictWarnings="true"
             ignoreIndirectDeprecations="true">
         <include>
-            <file>installer.php</file>
+            <file>bin/installer.php</file>
             <directory>src</directory>
             <file>verify-release.php</file>
         </include>

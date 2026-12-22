@@ -26,7 +26,7 @@ The `.eddy/` directory holds these parts:
 - `.eddy/devcontainer/` - the `Dockerfile` of the [dev container](../development/dev-container.mdx) images and the `goss.yaml` that tests them. `eddy-publish-devcontainer.yml` builds, tests and pushes the images.
 - `.eddy/docs/` - the source of these docs (see [Documentation](documentation.mdx)).
 - `.eddy/installer/` - the installer, its source and its release check:
-  - `installer.php` - the entry script of the one-off interactive installer that renames, rewrites and prunes the template files for a new project. In an empty directory, the installer downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
+  - `bin/installer.php` - the entry script of the one-off interactive installer that renames, rewrites and prunes the template files for a new project. In an empty directory, the installer downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
   - `src/` - the functions of the installer, 1 file per topic, such as `github.php` for the GitHub API client. After you edit a file here, build the installer with `composer --working-dir=.eddy/tests build-installer`.
   - `box.json` and `composer.json` - the [Box](https://github.com/box-project/box) build of the installer and its dependencies, such as Prompty. The build writes the installer to `build/install.php`, which git ignores. Run it from the root of a copy of the template, or in an empty directory.
   - `tests/` - the PHPUnit suite of the installer, with the snapshot fixtures of the generated projects (see [Test the installer](scaffold-tests.mdx#test-the-installer)).
