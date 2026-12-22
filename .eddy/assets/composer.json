@@ -1,0 +1,75 @@
+{
+    "name": "drevops/eddy-assets",
+    "description": "Generators of the animated demos of Eddy.",
+    "license": "GPL-2.0-or-later",
+    "type": "project",
+    "authors": [
+        {
+            "name": "Alex Skrypnyk",
+            "email": "alex@drevops.com",
+            "homepage": "https://www.drevops.com",
+            "role": "Maintainer"
+        }
+    ],
+    "homepage": "https://github.com/drevops/eddy",
+    "support": {
+        "issues": "https://github.com/drevops/eddy/issues",
+        "source": "https://github.com/drevops/eddy"
+    },
+    "require": {
+        "php": ">=8.3",
+        "alexskrypnyk/file": "^1.5.0",
+        "alexskrypnyk/phpunit-helpers": "^1.3.0",
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
+        "drevops/phpcs-standard": "^1.1.1",
+        "drupal/coder": "^9.0.1",
+        "ergebnis/composer-normalize": "^2.59.0",
+        "php-mock/php-mock-phpunit": "^2.17",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^12.5.48",
+        "rector/rector": "^2.9.4",
+        "symfony/process": "^7.4.26"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "autoload": {
+        "psr-4": {
+            "DrevOps\\Eddy\\Assets\\Tests\\": "tests"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "ergebnis/composer-normalize": true
+        },
+        "bump-after-update": true,
+        "discard-changes": true,
+        "policy": {
+            "cooldown": {
+                "period": "3 days"
+            }
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "lint": [
+            "phpcs",
+            "phpstan",
+            "rector --clear-cache --dry-run"
+        ],
+        "lint-fix": [
+            "rector --clear-cache",
+            "phpcbf"
+        ],
+        "record-claude": [
+            "Composer\\Config::disableProcessTimeout",
+            "php record-claude.php"
+        ],
+        "test": "phpunit --no-coverage",
+        "test-coverage": "php -d pcov.directory=. vendor/bin/phpunit",
+        "update-assets": [
+            "Composer\\Config::disableProcessTimeout",
+            "php update-assets.php"
+        ]
+    }
+}

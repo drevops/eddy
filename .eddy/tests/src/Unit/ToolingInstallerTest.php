@@ -10,6 +10,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 use function DrevOps\Eddy\ToolingInstaller\main;
+use phpmock\MockBuilder;
+use phpmock\phpunit\PHPMock;
 
 /**
  * Tests for the 'scripts/eddy-tooling' installer.
@@ -21,6 +23,8 @@ use function DrevOps\Eddy\ToolingInstaller\main;
 #[RunTestsInSeparateProcesses]
 #[Group('p0')]
 final class ToolingInstallerTest extends UnitTestCase {
+
+  use PHPMock;
 
   protected const string NAMESPACE = 'DrevOps\\Eddy\\ToolingInstaller';
 
@@ -43,6 +47,13 @@ final class ToolingInstallerTest extends UnitTestCase {
    * @var array<string, bool>
    */
   protected array $pathsAtComposerRun = [];
+
+  /**
+   * The function mocks, keyed by function name.
+   *
+   * @var array<string, \phpmock\Mock>
+   */
+  protected array $mocks = [];
 
   protected function setUp(): void {
     parent::setUp();
@@ -414,8 +425,8 @@ final class ToolingInstallerTest extends UnitTestCase {
     File::dump('vendor/bin/eddy-old', 'old');
     File::dump('vendor/eddy-tooling-patches.lock.json', '{}');
 
-    $this->mockFunction($function, fn(string $path): mixed => $path === $failing_path ? FALSE : $function($path), self::NAMESPACE);
-    $this->mockPassthruNever(self::NAMESPACE);
+    $this->mockFunction($function, fn(string $path): mixed => $path === $failing_path ? FALSE : $function($path));
+    $this->getFunctionMock(self::NAMESPACE, 'passthru')->expects($this->never());
 
     $output = $this->runMain(1);
 
@@ -437,7 +448,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     File::dump('vendor/drevops/eddy-tooling/src/eddy-old', 'old');
     chmod('vendor/drevops/eddy-tooling/src', 0000);
 
-    $this->mockPassthruNever(self::NAMESPACE);
+    $this->getFunctionMock(self::NAMESPACE, 'passthru')->expects($this->never());
 
     try {
       $output = $this->runMain(1);
@@ -455,7 +466,7 @@ final class ToolingInstallerTest extends UnitTestCase {
   public function testUnreadableDevManifest(string $dev_manifest): void {
     File::dump('composer.dev.json', $dev_manifest);
 
-    $this->mockPassthruNever(self::NAMESPACE);
+    $this->getFunctionMock(self::NAMESPACE, 'passthru')->expects($this->never());
 
     $output = $this->runMain(1);
 
@@ -476,7 +487,7 @@ final class ToolingInstallerTest extends UnitTestCase {
   public function testUnpinnedRemotePatch(array $patches, string $expected_urls): void {
     self::writeDevManifest(['extra' => ['patches' => ['drevops/eddy-tooling' => $patches]]]);
 
-    $this->mockPassthruNever(self::NAMESPACE);
+    $this->getFunctionMock(self::NAMESPACE, 'passthru')->expects($this->never());
 
     $output = $this->runMain(1);
 
@@ -602,7 +613,7 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   public function testComposerFailureKeepsManifest(): void {
     $this->mockComposer(3);
-    $this->mockFunction('unlink', fn(string $path): bool => $path === 'vendor/eddy-tooling.json' ? FALSE : unlink($path), self::NAMESPACE);
+    $this->mockFunction('unlink', fn(string $path): bool => $path === 'vendor/eddy-tooling.json' ? FALSE : unlink($path));
 
     $output = $this->runMain(3);
 
@@ -615,7 +626,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     // A file where the directory belongs makes the manifest unwritable.
     File::dump('vendor', '');
 
-    $this->mockPassthruNever(self::NAMESPACE);
+    $this->getFunctionMock(self::NAMESPACE, 'passthru')->expects($this->never());
 
     $output = $this->runMain(1);
 
@@ -674,7 +685,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     // The color check calls stream_isatty() once per printed line, or never
     // when it short-circuits, so the mock returns a fixed answer, not queued
     // responses.
-    $this->mockFunction('stream_isatty', fn(): bool => $tty, self::NAMESPACE);
+    $this->mockFunction('stream_isatty', fn(): bool => $tty);
     $this->mockComposer();
 
     $output = $this->runMain(0);
@@ -692,9 +703,14 @@ final class ToolingInstallerTest extends UnitTestCase {
 
   protected function runMain(int $expected_exit_code): string {
     $exit_code = 0;
-    $output = $this->capture(function () use (&$exit_code): void {
+    ob_start();
+
+    try {
       $exit_code = main();
-    });
+    }
+    finally {
+      $output = (string) ob_get_clean();
+    }
 
     $this->assertSame($expected_exit_code, $exit_code, 'Unexpected exit code. Output: ' . $output);
 
@@ -744,7 +760,7 @@ final class ToolingInstallerTest extends UnitTestCase {
     $this->mockFunction('passthru', function (string $command, mixed &...$args) use ($exit_code, $output, $bins, $watched_paths, $installed): null {
       // The installer passes the manifest to Composer in the COMPOSER
       // variable, so the command is recorded with it as a prefix.
-      $this->commands[] = sprintf('COMPOSER=%s %s', escapeshellarg((string) getenv('COMPOSER')), $command);
+      $this->commands[] = sprintf("COMPOSER='%s' %s", getenv('COMPOSER'), $command);
 
       foreach ($watched_paths as $path) {
         $this->pathsAtComposerRun[$path] = File::exists($path) || is_link($path);
@@ -770,7 +786,25 @@ final class ToolingInstallerTest extends UnitTestCase {
       }
 
       return NULL;
-    }, self::NAMESPACE);
+    });
+  }
+
+  /**
+   * Replace a function of the installer until the test ends.
+   *
+   * A PHPUnit function mock passes no argument by reference, so php-mock
+   * builds the mock.
+   */
+  protected function mockFunction(string $name, callable $callback): void {
+    // php-mock enables 1 mock per function, so a new mock replaces the old.
+    if (isset($this->mocks[$name])) {
+      $this->mocks[$name]->disable();
+    }
+
+    $mock = (new MockBuilder())->setNamespace(self::NAMESPACE)->setName($name)->setFunction($callback)->build();
+    $mock->enable();
+    $this->registerForTearDown($mock);
+    $this->mocks[$name] = $mock;
   }
 
 }

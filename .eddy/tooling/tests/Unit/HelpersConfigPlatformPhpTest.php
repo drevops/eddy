@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tooling\Tests\Unit;
+
+use function DrevOps\Eddy\Tooling\config_platform_php;
+use AlexSkrypnyk\File\File;
+use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+#[CoversFunction('DrevOps\Eddy\Tooling\config_platform_php')]
+#[CoversFunction('DrevOps\Eddy\Tooling\json_file')]
+final class HelpersConfigPlatformPhpTest extends UnitTestCase {
+
+  #[DataProvider('dataProviderConfigPlatformPhp')]
+  public function testConfigPlatformPhp(?string $first, ?string $second, ?string $expected): void {
+    $manifests = [self::$tmp . '/composer.dev.json', self::$tmp . '/composer.json'];
+
+    foreach ([$first, $second] as $index => $contents) {
+      if ($contents !== NULL) {
+        File::dump($manifests[$index], $contents);
+      }
+    }
+
+    $this->assertSame($expected, config_platform_php(...$manifests));
+  }
+
+  public static function dataProviderConfigPlatformPhp(): \Iterator {
+    $platform = static fn(mixed $php): string => json_encode(['config' => ['platform' => ['php' => $php]]], JSON_THROW_ON_ERROR);
+
+    yield 'no manifests' => [NULL, NULL, NULL];
+    yield 'no platform' => ['{"config": {"sort-packages": true}}', '{}', NULL];
+    yield 'first manifest' => [$platform('8.4.0'), NULL, '8.4.0'];
+    yield 'second manifest' => [NULL, $platform('8.3.0'), '8.3.0'];
+    yield 'first manifest wins' => [$platform('8.4.0'), $platform('8.3.0'), '8.4.0'];
+    yield 'empty value falls through' => [$platform(''), $platform('8.3.0'), '8.3.0'];
+    yield 'value that is not a string falls through' => [$platform(['8.4.0']), $platform('8.3.0'), '8.3.0'];
+    yield 'invalid JSON falls through' => ['{', $platform('8.3.0'), '8.3.0'];
+  }
+
+}

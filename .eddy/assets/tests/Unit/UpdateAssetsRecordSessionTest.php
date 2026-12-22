@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Assets\Tests\Unit;
+
+use AlexSkrypnyk\File\File;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+use function DrevOps\Eddy\Assets\record_session;
+
+/**
+ * Tests recording a session with the asset generator.
+ *
+ * A mock of 'exec()' takes effect only before the generator first calls it,
+ * so every test runs in its own process.
+ */
+#[RunTestsInSeparateProcesses]
+final class UpdateAssetsRecordSessionTest extends UnitTestCase {
+
+  protected const string NAMESPACE = 'DrevOps\\Eddy\\Assets';
+
+  protected function setUp(): void {
+    parent::setUp();
+    self::envSet('SCRIPT_RUN_SKIP', '1');
+    require_once self::assetsDir() . '/update-assets.php';
+  }
+
+  public function testRecordSession(): void {
+    $expect_script = self::$sut . '/lint.exp';
+    $cast_file = self::$sut . '/lint.cast';
+    File::dump($expect_script);
+
+    $this->mockAsciinema($cast_file, '{"version":3,"term":{"cols":80,"rows":24}}' . "\n", 0, sprintf('asciinema rec --headless --quiet --return --command=%s --window-size=80x24 --overwrite %s 2>&1', escapeshellarg($expect_script), escapeshellarg($cast_file)));
+
+    record_session($expect_script, $cast_file);
+
+    $this->assertFileExists($cast_file);
+  }
+
+  /**
+   * @param list<string> $stderr
+   *   Lines asciinema prints.
+   */
+  #[DataProvider('dataProviderRecordSessionFails')]
+  public function testRecordSessionFails(?string $cast, array $stderr, string $expected_message): void {
+    $expect_script = self::$sut . '/session.exp';
+    $cast_file = self::$sut . '/session.cast';
+    File::dump($expect_script);
+
+    $this->mockAsciinema($cast_file, $cast, 1, NULL, $stderr);
+
+    try {
+      record_session($expect_script, $cast_file);
+      $this->fail('Expected the recording to fail.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame(sprintf($expected_message, $cast_file), $exception->getMessage());
+    }
+  }
+
+  public static function dataProviderRecordSessionFails(): \Iterator {
+    yield 'session tail' => [
+      implode("\n", [
+        '{"version":3,"term":{"cols":80,"rows":24}}',
+        '[0.5,"o","\u001b[?2004h$ ahoy lint\r\r\n"]',
+        '[0.1,"o","\u001b[31mpushd: build: No such file or directory\u001b[0m\r\r\n"]',
+        '[0.1,"o","Timed out waiting for the session.\r\r\n"]',
+        '[0.1,"x","1"]',
+      ]),
+      ['asciinema: session ended'],
+      implode("\n", [
+        'The session exited with code 1. Its last output:',
+        '$ ahoy lint',
+        'pushd: build: No such file or directory',
+        'Timed out waiting for the session.',
+        'asciinema: session ended',
+      ]),
+    ];
+    yield 'no asciinema output' => [
+      '{"version":3,"term":{"cols":80,"rows":24}}' . "\n" . '[0.5,"o","The session ended unexpectedly.\r\n"]' . "\n",
+      [],
+      'The session exited with code 1. Its last output:' . "\n" . 'The session ended unexpectedly.',
+    ];
+    yield 'no recording' => [
+      NULL,
+      ['asciinema: no such file'],
+      'No recording was written to %s.' . "\n" . 'asciinema: no such file',
+    ];
+  }
+
+  public function testRecordSessionFailsWithoutExpectScript(): void {
+    $expect_script = self::$sut . '/missing.exp';
+
+    $this->getFunctionMock(self::NAMESPACE, 'exec')->expects($this->never());
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Missing expect script: ' . $expect_script);
+
+    record_session($expect_script, self::$sut . '/missing.cast');
+  }
+
+  /**
+   * Mock the 'asciinema rec' call.
+   *
+   * @param string $cast_file
+   *   Path the recording is written to.
+   * @param string|null $cast
+   *   Recording to write, or NULL to write none.
+   * @param int $exit_code
+   *   Exit code asciinema returns.
+   * @param string|null $expected_command
+   *   Command line expected, or NULL to accept any.
+   * @param list<string> $output
+   *   Lines asciinema prints.
+   */
+  protected function mockAsciinema(string $cast_file, ?string $cast, int $exit_code, ?string $expected_command = NULL, array $output = []): void {
+    $exec = $this->getFunctionMock(self::NAMESPACE, 'exec');
+    $exec->expects($this->once())->willReturnCallback(function (string $command, ?array &$lines = NULL, ?int &$result_code = NULL) use ($cast_file, $cast, $exit_code, $expected_command, $output): string {
+      if ($expected_command !== NULL) {
+        $this->assertSame($expected_command, $command);
+      }
+
+      if ($cast !== NULL) {
+        File::dump($cast_file, $cast);
+      }
+
+      $lines = $output;
+      $result_code = $exit_code;
+
+      return (string) end($output);
+    });
+  }
+
+}

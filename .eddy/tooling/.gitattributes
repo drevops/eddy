@@ -1,2 +1,10 @@
+/.logs export-ignore
+/.phpunit.cache export-ignore
+/phpcs.xml export-ignore
+/phpstan.neon export-ignore
+/phpunit.xml export-ignore
+/rector.php export-ignore
 /skills/*/.claude-plugin export-ignore
 /skills/*/evals export-ignore
+/tests export-ignore
+/vendor export-ignore

@@ -39,12 +39,6 @@ final class AutoPortDiscoveryTest extends UnitTestCase {
    */
   protected array $startedPorts = [];
 
-  protected function setUp(): void {
-    parent::setUp();
-    // The tooling functions called in the test process stop real servers.
-    $this->mockHost();
-  }
-
   protected function tearDown(): void {
     foreach ($this->startedPorts as $port) {
       kill_processes(port_listener_pids($port));
@@ -177,7 +171,7 @@ final class AutoPortDiscoveryTest extends UnitTestCase {
 
     // The command line on Windows keeps the quotes around the docroot, and the
     // working directory it starts from has '\' separators.
-    $other_docroot = PHP_OS_FAMILY === 'Windows' ? '"' . realpath($this->sut2) . '/build/web"' : $this->sut2 . '/build/web';
+    $other_docroot = PHP_OS_FAMILY === 'Windows' ? '"' . self::locationsRealpath($this->sut2) . '/build/web"' : $this->sut2 . '/build/web';
 
     $this->processCwd = $this->sut1;
     $this->processRun('php', [self::TOOLING_DIR . '/eddy-stop'], [], ['WEBSERVER_HOST' => 'localhost'], $this->defaultTimeout, $this->defaultIdleTimeout);

@@ -1,0 +1,20 @@
+parameters:
+
+  level: 9
+
+  paths:
+    - tests/Unit
+    - record-claude.php
+    - update-assets.php
+
+  excludePaths:
+    - vendor/*
+    - node_modules/*
+
+  ignoreErrors:
+    -
+      # Tests and data providers do not require parameter docblocks, so the
+      # parameter type cannot be specified. The ignore has no 'paths', so it
+      # also covers the generators.
+      message: '#.*no value type specified in iterable type array.#'
+      reportUnmatched: false

@@ -35,8 +35,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "DrevOps\\Eddy\\Installer\\Tests\\": "tests",
-            "DrevOps\\Eddy\\Tests\\Traits\\": "../tests/src/Traits"
+            "DrevOps\\Eddy\\Installer\\Tests\\": "tests"
         }
     },
     "config": {

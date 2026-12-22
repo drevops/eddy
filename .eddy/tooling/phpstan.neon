@@ -1,0 +1,39 @@
+parameters:
+
+  level: 9
+
+  paths:
+    - tests
+    - src/eddy-assemble
+    - src/eddy-browser-start
+    - src/eddy-browser-stop
+    - src/eddy-deploy
+    - src/eddy-eject
+    - src/helpers.php
+    - src/eddy-info
+    - src/eddy-lint-sdc
+    - src/eddy-lint-spell
+    - src/eddy-phpstan-baseline
+    - src/eddy-login
+    - src/eddy-provision
+    - src/eddy-qrcode
+    - src/eddy-start
+    - src/eddy-stop
+
+  excludePaths:
+    - vendor/*
+
+  ignoreErrors:
+    -
+      # Tests and data providers do not require parameter docblocks, so the
+      # parameter type cannot be specified. The ignore has no 'paths', so it
+      # also covers the scripts.
+      message: '#.*no value type specified in iterable type array.#'
+      reportUnmatched: false
+    -
+      # Tooling scripts decode JSON into mixed arrays and access nested keys
+      # directly; strict offset typing is impractical for these scripts.
+      identifier: offsetAccess.nonOffsetAccessible
+      paths:
+        - src/*
+      reportUnmatched: false

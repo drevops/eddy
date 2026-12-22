@@ -96,7 +96,7 @@ trait GithubApiServerTrait {
   protected function githubApiRequests(): array {
     $log = $this->githubApiDir . '/requests.log';
 
-    if (!is_file($log)) {
+    if (!File::exists($log)) {
       return [];
     }
 

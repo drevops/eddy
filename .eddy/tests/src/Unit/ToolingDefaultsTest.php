@@ -6,11 +6,12 @@ namespace DrevOps\Eddy\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\asset_files;
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Checks the files that the tooling ships against the template.
+ * Checks what the tooling ships against the template and its projects.
  *
  * The tooling's assets are the only copy of each tool's configuration, the
  * dev dependencies and the npm manifest with its lock file.
@@ -19,59 +20,57 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('p0')]
 final class ToolingDefaultsTest extends UnitTestCase {
 
+  use InstallerTrait;
+
   public function testTemplateHoldsNoToolingFile(): void {
     $in_template = array_values(array_filter(asset_files(self::toolingDir() . '/assets'), static fn(string $file): bool => File::exists(self::rootDir() . '/' . $file)));
 
     $this->assertSame([], $in_template, 'The template holds a file that the tooling ships. Keep it in .eddy/tooling/assets/ only.');
   }
 
-  public function testAssetsUseExtensionTokensOnly(): void {
-    foreach (asset_files(self::toolingDir() . '/assets') as $file) {
-      $content = File::read(self::toolingDir() . '/assets/' . $file);
-      preg_match_all('/#;([<>]) ([A-Z0-9_]+)/', $content, $matches, PREG_SET_ORDER);
-      $open = [];
+  /**
+   * The tooling builds the highest major that the installer selects.
+   *
+   * The tooling caps the default build at its newest stable major, so a
+   * project installed with the default answers builds the major it targets.
+   */
+  public function testProjectTargetsStableMajor(): void {
+    $this->installProject();
 
-      foreach ($matches as [, $direction, $token]) {
-        $this->assertContains($token, ['EXTENSION_MODULE', 'EXTENSION_THEME'], sprintf('%s holds a %s block, which render_tool_config() never strips.', $file, $token));
+    preg_match('/^core_version_requirement: (.+)$/m', File::read(self::$sut . '/my_extension.info.yml'), $matches);
+    preg_match_all('/\^(\d+)/', $matches[1] ?? '', $majors);
 
-        if ($direction === '<') {
-          $this->assertArrayNotHasKey($token, $open, sprintf('%s opens a %s block inside another.', $file, $token));
-          $open[$token] = TRUE;
-
-          continue;
-        }
-
-        $this->assertArrayHasKey($token, $open, sprintf('%s closes a %s block that is not open.', $file, $token));
-        unset($open[$token]);
-      }
-
-      $this->assertSame([], $open, sprintf('%s leaves a block open.', $file));
-    }
+    $this->assertNotSame([], $majors[1], 'The project targets no Drupal major.');
+    $this->assertSame(max(0, ...array_map(intval(...), $majors[1])), constant('DrevOps\Eddy\Tooling\DRUPAL_STABLE_MAJOR'));
   }
 
-  public function testCspellConfigReadsProjectWords(): void {
-    $config = json_decode(File::read(self::toolingDir() . '/assets/.cspell.json'), TRUE);
-    $this->assertIsArray($config);
+  /**
+   * A project keeps every file that it ejects from the tooling out of releases.
+   */
+  public function testProjectExcludesEjectedFiles(): void {
+    $this->installProject();
 
-    $definitions = $config['dictionaryDefinitions'] ?? NULL;
-    $dictionaries = $config['dictionaries'] ?? NULL;
-    $this->assertIsArray($definitions);
-    $this->assertIsArray($dictionaries);
+    $note = "# Files that a new project doesn't have, such as a tool configuration that\n";
+    $gitattributes = File::read(self::$sut . '/.gitattributes');
+    $this->assertStringContainsString($note, $gitattributes);
 
-    $this->assertArrayNotHasKey('words', $config, 'The project words belong in .cspell-project-words.txt.');
-    $this->assertContains(['name' => 'project-words', 'path' => './.cspell-project-words.txt', 'addWords' => TRUE], $definitions);
-    $this->assertContains('project-words', $dictionaries);
+    preg_match_all('/^(\S+) +export-ignore$/m', explode($note, $gitattributes)[1] ?? '', $matches);
+    $actual = $matches[1];
+    $assets = array_map(basename(...), File::scandir(self::toolingDir() . '/assets'));
+    $expected = [...$assets, '.skip_npm_build', 'THREAT-MODEL.md', 'patches', 'phpstan-baseline.neon'];
+    sort($expected);
+    sort($actual);
+
+    $this->assertSame($expected, $actual, 'The entries under the note cover every file of the tooling and the files a project adds.');
   }
 
-  public function testCspellProjectWordsAreNormalized(): void {
-    $content = File::read(self::toolingDir() . '/assets/.cspell-project-words.txt');
-    $words = explode("\n", rtrim($content, "\n"));
-    $normalized = array_values(array_unique(array_map(strtolower(...), $words)));
-    sort($normalized, SORT_STRING);
-
-    $this->assertNotContains('', $words, 'The word list holds a blank line.');
-    $this->assertSame($normalized, $words, 'The word list is not lowercase, unique and in byte order.');
-    $this->assertStringEndsWith("\n", $content);
+  /**
+   * Install a project with the default answers into the SUT.
+   */
+  protected function installProject(): void {
+    self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build', '.eddy']);
+    $this->installerRun(['INSTALL_NAME' => 'My Extension']);
+    $this->assertProcessSuccessful();
   }
 
 }

@@ -1,1 +1,5 @@
+/.logs
+/.phpunit.cache
+/composer.lock
 /skills/*/evals/results/
+/vendor
