@@ -103,7 +103,7 @@ RUN version=1.0.12 && \
 # @see https://nodejs.org/download/release/
 # @see https://github.com/nodejs/release-keys
 # renovate: datasource=node depName=node versioning=node
-RUN version=22.24.0 && \
+RUN version=26.15.1 && \
     keys=aa9c60e03ede6da1e133786ee621a6083b3a5e71 && \
     arch="$(dpkg --print-architecture)" && \
     if [ "${arch}" = "amd64" ]; then arch="x64"; fi && \

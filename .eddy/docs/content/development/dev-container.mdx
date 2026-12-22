@@ -76,7 +76,7 @@ With the other tools, change the image in `.devcontainer/devcontainer.json` and 
 - No PHP memory limit, as in CI, so PHPStan's workers have the memory they need.
 - pcov for code coverage, and Xdebug installed but off. `XDEBUG=1` turns step debugging on, as it does on your machine (see [Debug your extension](debugging.mdx)).
 - [PIE](https://github.com/php/pie), the PHP extension installer that built pcov. To add a PHP extension, run `sudo pie install <vendor>/<package>`.
-- Node.js 22 with npm, the version that CI runs.
+- Node.js 26 with npm, the version that CI runs.
 - Ahoy, for a project that uses Ahoy as its command wrapper.
 - Chromium and chromedriver for [FunctionalJavascript tests](../testing/functional-javascript.mdx). Chromium runs headless, since a container has no screen, and `browser-start` finds both on `PATH`.
 - `sqlite3`, the client that `drush sql:cli` runs, and `make`.
