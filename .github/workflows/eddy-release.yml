@@ -82,21 +82,17 @@ jobs:
           # which 'DevcontainerTest' checks.
           PHP_VERSIONS: 8.3 8.4 8.5
 
+  # Builds the archive and the installer without a secret, since the build
+  # runs Box and the packages of 2 Composer locks.
   eddy-release-build-installer:
-    name: Build and sign installer
+    name: Build installer
 
     needs: eddy-release-check-tag-and-tooling
 
     runs-on: ubuntu-26.04
 
-    # The signing key is a secret of this environment, so its protection rules
-    # apply before the job can read the key.
-    environment: installer-signing
-
     permissions:
       contents: read # Read the tagged source.
-      id-token: write # Sign the attestations.
-      attestations: write # Record the attestations.
 
     steps:
       - name: Checkout code
@@ -162,6 +158,49 @@ jobs:
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
 
+      - name: Upload the build as an artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: eddy-installer
+          path: .release
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Signs and attests the files of the build. It installs no package, so no
+  # code of the build runs next to the signing key.
+  eddy-release-sign-installer:
+    name: Sign installer
+
+    needs: eddy-release-build-installer
+
+    runs-on: ubuntu-26.04
+
+    # The signing key is a secret of this environment, so its protection rules
+    # apply before the job can read the key.
+    environment: installer-signing
+
+    permissions:
+      contents: read # Read the signing scripts of the tag.
+      id-token: write # Sign the attestations.
+      attestations: write # Record the attestations.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: 8.3
+
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: eddy-installer
+          path: .release
+
       - name: Generate checksums
         working-directory: .release
         run: sha256sum install.php "${RELEASE_ARCHIVE}" > SHA256SUMS
@@ -214,7 +253,7 @@ jobs:
   eddy-release-create-github-release:
     name: Create GitHub release
 
-    needs: eddy-release-build-installer
+    needs: eddy-release-sign-installer
 
     runs-on: ubuntu-26.04
 

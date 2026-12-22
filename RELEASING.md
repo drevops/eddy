@@ -61,7 +61,9 @@ Every push to `main` mirrors the tooling, deploys the dev site and builds the de
  "Eddy - Release"                  eddy-release-check-tag-and-tooling ....... Check tag and tooling
                                      + ghcr.io images of every PHP version under the tag that
                                        devcontainer.json names, attested, from the tag
-                                   eddy-release-build-installer ............. Build and sign installer
+                                   eddy-release-build-installer ............. Build installer
+                                     Box build of install.php, no secret
+                                   eddy-release-sign-installer .............. Sign installer
                                      [YOU APPROVE: installer-signing], GPG key
                                    eddy-release-create-github-release ....... Create GitHub release
                                      ──> drevops/eddy 5.4.0 with installer, archive, signed checksums
@@ -132,7 +134,7 @@ To release a version:
    git push origin 5.2.1
    ```
 
-6. On the **Actions** tab, open the `Eddy - Release` run for the tag. Click **Review deployments**, select `installer-signing` and click **Approve and deploy**, so `Build and sign installer` can read the signing key.
+6. On the **Actions** tab, open the `Eddy - Release` run for the tag. Click **Review deployments**, select `installer-signing` and click **Approve and deploy**, so `Sign installer` can read the signing key.
 7. Confirm that the `Eddy - Release` and `Eddy - Deploy site` runs for the tag pass.
 8. Open the release. Confirm that it's published with these assets, where `TAG` is the version:
    - `install.php`
@@ -176,7 +178,7 @@ Every push to `main` deploys the dev site to Netlify, and every version tag depl
 The installer is served from its release, so it has no run of its own. The fix depends on the job that failed:
 
 - After `Check tag and tooling` fails, nothing is built. When the tooling release or the devcontainer images it names are missing, release them, then click **Re-run failed jobs**. For any other cause, fix it on `main` and release a new version.
-- After `Build and sign installer` or `Create GitHub release` fails before the release is published, the draft is still open. Click **Re-run failed jobs** on the tag's `Eddy - Release` run.
+- After `Build installer`, `Sign installer` or `Create GitHub release` fails before the release is published, the draft is still open. Click **Re-run failed jobs** on the tag's `Eddy - Release` run.
 - A re-run of `Create GitHub release` passes when the published release already holds the same `install.php`.
 - After the release is published, it's final and takes no new file. When `Verify GitHub release` fails, fix the cause on `main` and release a new version.
 - After `Deploy prod site` fails, click **Re-run failed jobs** or run `Eddy - Deploy site` with the version.
@@ -185,12 +187,13 @@ The installer is served from its release, so it has no run of its own. The fix d
 
 ## What each workflow checks
 
-`Eddy - Release` runs 4 jobs. Only `Build and sign installer` reads the signing key, and only `Create GitHub release` writes to the repository:
+`Eddy - Release` runs 5 jobs. Only `Sign installer` reads the signing key, and only `Create GitHub release` writes to the repository:
 
 1. `Check tag and tooling` checks that the tag is a version and that its commit is on `main`. It checks that the release of `drevops/eddy-tooling` that the constraint in `.eddy/tooling-version` starts from is published. For a minor or major version, it also checks that the newest tooling release the constraint allows holds `.eddy/tooling/` of the tag, `README.md` aside. That release must also pass its provenance check. Then it reads the image tag that `.devcontainer/devcontainer.json` names. For a minor or major version, the tag must be the version. For a patch version, the tag can also be an earlier published release of the same minor with no suffix. `Eddy - Publish devcontainer` refuses the version of a published release, so the images of that tag can't change. It checks that the devcontainer image of every PHP version exists under that tag, with an attestation from a `main` run of `Eddy - Publish devcontainer` whose `.eddy/devcontainer/` matches the tag's. `.devcontainer/devcontainer.json` must name the digest of its image when it pins one.
-2. `Build and sign installer` runs in the `installer-signing` environment. Its token reads the source and writes only the attestations. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It writes the version and the archive's URL and SHA-256 checksum into the `replacements` of `.eddy/installer/box.json`, because an edit after the build breaks the signature of the PHAR. Then it builds `install.php` with `composer build`. It stops unless the build reports the tag as its version and holds the archive's URL and checksum. Then it runs the installer against the local archive in an empty directory. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `EDDY_INSTALLER_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
-3. `Create GitHub release` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
-4. `Verify GitHub release` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.
+2. `Build installer` holds no secret, because the build runs Box and the packages of 2 Composer locks. It builds `eddy-TAG.tar.gz` from the tag with `git archive`, since GitHub's own archives carry no promise that their bytes stay the same. It writes the version and the archive's URL and SHA-256 checksum into the `replacements` of `.eddy/installer/box.json`, because an edit after the build breaks the signature of the PHAR. Then it builds `install.php` with `composer build`. It stops unless the build reports the tag as its version and holds the archive's URL and checksum. Then it runs the installer against the local archive in an empty directory, and hands the installer and the archive to the next job as an artifact.
+3. `Sign installer` runs in the `installer-signing` environment and installs no package. Its token reads the source and writes only the attestations. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`, but only with the key that keys.openpgp.org has confirmed for `EDDY_INSTALLER_GPG_KEY_EMAIL`. Then it checks the signature with `gpgv` and `.eddy/installer/verify-release.php`, and attests the files into `eddy-TAG.intoto.jsonl`, where OpenSSF Scorecard reads provenance.
+4. `Create GitHub release` holds a token that writes releases, and no secret. It waits in the `release-drafter` concurrency group, which `Draft release notes` runs in too, because Release Drafter sets its draft's tag back to its own guess. It checks the files and that the tag still points to the commit they came from. It moves the draft to the tag, or creates one, uploads the 5 files and publishes the release.
+5. `Verify GitHub release` downloads the published files and checks the signature, the checksums and the attestations again. For the latest release, it checks that `https://github.com/drevops/eddy/releases/latest/download/install.php` and `https://eddy.drevops.com/install` serve the published installer byte for byte. Then it runs the published installer, which downloads the archive from the release and verifies it.
 
 `Deploy prod site` of `Eddy - Deploy site` checks that the version is a tag on `main` and fails when the built site holds `/install`. It deploys to the `github-pages` environment.
 
