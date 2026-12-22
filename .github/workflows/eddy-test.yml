@@ -130,6 +130,12 @@ jobs:
         working-directory: .eddy/tests
         run: composer install --no-interaction
 
+      # Installs the dependencies of the installer, which the unit tests load,
+      # and builds the installer that the functional tests run.
+      - name: Build installer
+        working-directory: .eddy/tests
+
+        run: composer build-installer
       - name: Validate composer.json
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
@@ -150,6 +156,16 @@ jobs:
         working-directory: .eddy/tests
         run: composer normalize --dry-run ../tooling/composer.json
 
+      - name: Validate installer composer.json
+        if: matrix.group == 'p0'
+        working-directory: .eddy/installer
+
+        run: composer validate --strict
+      - name: Check installer composer.json is normalized
+        if: matrix.group == 'p0'
+        working-directory: .eddy/tests
+
+        run: composer normalize --dry-run ../installer/composer.json
       - name: Lint PHP tests
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
@@ -214,8 +230,8 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  # Checks the minified Prompty in '.eddy/installer/install.php' against the
-  # signed Prompty release that its '@embed-start' marker names.
+  # Checks that the Prompty that '.eddy/installer/composer.lock' pins, which
+  # the installer bundles, is a signed Prompty release, file for file.
   eddy-test-embed:
     name: Test embedded Prompty
 
@@ -235,43 +251,45 @@ jobs:
         with:
           php-version: 8.3
 
-      - name: Download the Prompty release named in the marker
+      - name: Install the installer dependencies
+        working-directory: .eddy/installer
+
+        run: composer install --no-interaction --no-dev
+      - name: Download the Prompty release that the lock names
         run: |
-          version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' .eddy/installer/install.php)"
-          [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::The @embed-start marker of .eddy/installer/install.php names no Prompty version."; exit 1; }
+          version="$(jq -r '.packages[] | select(.name == "alexskrypnyk/prompty") | .version' .eddy/installer/composer.lock)"
+          [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::.eddy/installer/composer.lock names no Prompty version."; exit 1; }
           echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
-          gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+          gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern Prompty.php --pattern PromptyTestTrait.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+
         env:
           GH_TOKEN: ${{ github.token }}
-
       # 'gpg' accepts any key in its keyring, so the signature must come from
       # the pinned fingerprint of the Prompty signing key.
       - name: Verify the Prompty release
         run: |
-          gh attestation verify .prompty/embed.php --repo AlexSkrypnyk/prompty
+          gh attestation verify .prompty/Prompty.php --repo AlexSkrypnyk/prompty
           gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
           gpg --batch --status-fd 1 --verify .prompty/SHA256SUMS.asc .prompty/SHA256SUMS > .prompty/gpg-status.txt
           grep -q '^\[GNUPG:\] VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D ' .prompty/gpg-status.txt || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} is not signed by the Prompty signing key."; exit 1; }
           cd .prompty
           sha256sum --ignore-missing -c SHA256SUMS
+
         env:
           GH_TOKEN: ${{ github.token }}
-
-      - name: Check the embedded code
-        run: php .prompty/embed.php --check .eddy/installer/install.php --sums .prompty/SHA256SUMS
-
-      # Proves that the check above fails on a changed copy, so it can't pass
-      # without checking anything.
-      - name: Check that a changed copy fails
+      # The tag holds a version placeholder that the release build fills in,
+      # so the installed copy gets the version before it is hashed.
+      - name: Check the installed Prompty
+        shell: bash
         run: |
-          cp .eddy/installer/install.php .prompty/changed.php
-          sed -i '/@embed-start/{n;s/^/ /;}' .prompty/changed.php
-          if php .prompty/embed.php --check .prompty/changed.php --sums .prompty/SHA256SUMS > .prompty/changed.txt; then
-            echo '::error::The check passed on a changed copy of the installer.'
-            exit 1
-          fi
-          cat .prompty/changed.txt
-          grep -q 'FAIL  The embedded code does not match the marker hash' .prompty/changed.txt
+          vendor_dir=.eddy/installer/vendor/alexskrypnyk/prompty
+          for file in Prompty.php PromptyTestTrait.php; do
+            expected="$(awk -v name="${file}" '$2 == name { print $1 }' .prompty/SHA256SUMS)"
+            [ -n "${expected}" ] || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} lists no ${file}."; exit 1; }
+            actual="$(sed "s/__PROMPTY_VERSION__/${PROMPTY_VERSION}/g" "${vendor_dir}/${file}" | sha256sum | cut -d ' ' -f 1)"
+            [ "${actual}" = "${expected}" ] || { echo "::error::${vendor_dir}/${file} is not the ${file} of Prompty ${PROMPTY_VERSION}."; exit 1; }
+            echo "${file}: matches Prompty ${PROMPTY_VERSION}"
+          done
 
   eddy-test-site:
     name: Test site
@@ -285,9 +303,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The installer that the build serves takes its version from
-          # 'git describe', which needs the tags and the history.
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js

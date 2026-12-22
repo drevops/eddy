@@ -82,36 +82,23 @@ jobs:
           # which 'DevcontainerTest' checks.
           PHP_VERSIONS: 8.3 8.4 8.5
 
+  # Builds the archive and the installer without a secret, since the build
+  # runs Box and the packages of 2 Composer locks.
   eddy-release-build-installer:
-    name: Build and sign installer
+    name: Build installer
 
     needs: eddy-release-check-tag-and-tooling
 
     runs-on: ubuntu-26.04
 
-    # The signing key is a secret of this environment, so its protection rules
-    # apply before the job can read the key.
-    environment: installer-signing
-
     permissions:
       contents: read # Read the tagged source.
-      id-token: write # Sign the attestations.
-      attestations: write # Record the attestations.
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # 'git archive' expands the version of the installer with
-          # 'git describe', which reads the tags and the history.
-          fetch-depth: 0
           persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          package-manager-cache: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
@@ -126,18 +113,27 @@ jobs:
           echo "RELEASE_ARCHIVE_SHA256=${sha256}" >> "${GITHUB_ENV}"
           echo "Template archive: ${RELEASE_ARCHIVE} (${sha256})"
 
+      # The version, the archive URL and its checksum go in through the
+      # replacements of 'box.json', since an edit after the build would break
+      # the signature of the PHAR.
       - name: Build installer
+        working-directory: .eddy/installer
         run: |
-          archive_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .eddy/docs/scripts/stamp-installer.mjs .eddy/installer/install.php .release/install.php "${RELEASE_VERSION}" "${archive_url}" "${RELEASE_ARCHIVE_SHA256}"
-          reported="$(php .release/install.php --version)"
+          export ARCHIVE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
+          filter='.replacements["eddy-version"] = env.RELEASE_VERSION | .replacements["eddy-template-archive-url"] = env.ARCHIVE_URL | .replacements["eddy-template-archive-sha256"] = env.RELEASE_ARCHIVE_SHA256'
+          jq "${filter}" box.json > "${RUNNER_TEMP}/box.json"
+          mv "${RUNNER_TEMP}/box.json" box.json
+          composer install --no-interaction
+          composer build
+          reported="$(php build/install.php --version)"
           [ "${reported}" = "${RELEASE_VERSION}" ] || { echo "::error::The installer reports version '${reported}', not '${RELEASE_VERSION}'."; exit 1; }
-          grep -qxF "const TEMPLATE_ARCHIVE_URL = '${archive_url}';" .release/install.php || { echo "::error::The installer does not hold the archive URL ${archive_url}."; exit 1; }
-          grep -qxF "const TEMPLATE_ARCHIVE_SHA256 = '${RELEASE_ARCHIVE_SHA256}';" .release/install.php || { echo "::error::The installer does not hold the archive checksum ${RELEASE_ARCHIVE_SHA256}."; exit 1; }
+          grep -qaF "const TEMPLATE_ARCHIVE_URL = '${ARCHIVE_URL}';" build/install.php || { echo "::error::The installer does not hold the archive URL ${ARCHIVE_URL}."; exit 1; }
+          grep -qaF "const TEMPLATE_ARCHIVE_SHA256 = '${RELEASE_ARCHIVE_SHA256}';" build/install.php || { echo "::error::The installer does not hold the archive checksum ${RELEASE_ARCHIVE_SHA256}."; exit 1; }
+          cp build/install.php "${GITHUB_WORKSPACE}/.release/install.php"
 
       # Runs the installer in an empty directory, as a user does. The draft's
       # archive can't be downloaded yet, so the installer reads the local copy
-      # and verifies it against the stamped checksum.
+      # and verifies it against the checksum that the build injected.
       - name: Check installer
         run: |
           mkdir installer-check
@@ -162,6 +158,49 @@ jobs:
           INSTALL_AGENTS: 'true'
           INSTALL_REMOVE_SELF: 'true'
           INSTALL_PROCEED: 'true'
+
+      - name: Upload the build as an artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: eddy-installer
+          path: .release
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Signs and attests the files of the build. It installs no package, so no
+  # code of the build runs next to the signing key.
+  eddy-release-sign-installer:
+    name: Sign installer
+
+    needs: eddy-release-build-installer
+
+    runs-on: ubuntu-26.04
+
+    # The signing key is a secret of this environment, so its protection rules
+    # apply before the job can read the key.
+    environment: installer-signing
+
+    permissions:
+      contents: read # Read the signing scripts of the tag.
+      id-token: write # Sign the attestations.
+      attestations: write # Record the attestations.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: 8.3
+
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: eddy-installer
+          path: .release
 
       - name: Generate checksums
         working-directory: .release
@@ -215,7 +254,7 @@ jobs:
   eddy-release-create-github-release:
     name: Create GitHub release
 
-    needs: eddy-release-build-installer
+    needs: eddy-release-sign-installer
 
     runs-on: ubuntu-26.04
 

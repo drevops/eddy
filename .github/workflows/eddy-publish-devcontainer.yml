@@ -31,7 +31,7 @@ on:
       - '.eddy/tests/src/Functional/DevcontainerProjectTest.php'
       - '.eddy/tooling/src/**'
       - '.github/workflows/eddy-publish-devcontainer.yml'
-      - '.eddy/installer/install.php'
+      - '.eddy/installer/**'
 
   workflow_dispatch:
     inputs:
@@ -253,6 +253,10 @@ jobs:
       - name: Install the test dependencies
         if: matrix.project
         run: composer --working-dir=.eddy/tests install --no-interaction --no-progress
+
+      - name: Build installer
+        if: matrix.project
+        run: composer --working-dir=.eddy/tests build-installer
 
       # The Dev Containers CLI builds an image on top of the image to match
       # the user ID of the workspace. The builder of 'setup-buildx-action'

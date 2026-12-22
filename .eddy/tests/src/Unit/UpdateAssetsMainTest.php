@@ -81,6 +81,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
     $this->recordingsDir = $this->projectDir . '/.artifacts/tmp/asciinema';
     File::mkdir($this->assetsDir . '/node_modules/svg-term');
     File::dump($this->projectDir . '/.eddy/tooling-version', "~1.4.0\n");
+    File::dump($this->projectDir . '/.eddy/installer/build/install.php', '<?php');
 
     $this->composerHome = self::$sut . '/composer-home';
     File::dump($this->composerHome . '/config.json', '{"config": {"platform": {"php": "8.3.0"}}}');
@@ -374,7 +375,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
         $this->assertSame($this->projectDir, $matches[1]);
         $this->workspaceDir = $matches[2];
         $this->steps[] = 'export';
-        File::dump($this->workspaceDir . '/.eddy/installer/install.php', '<?php');
+        File::dump($this->workspaceDir . '/your_extension.info.yml', 'name: Your Extension');
 
         return '';
       }

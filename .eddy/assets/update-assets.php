@@ -207,7 +207,7 @@ function github_stub_start(): string {
  *   The command, run in the workspace.
  */
 function install_template(): string {
-  return sprintf("rm -rf %s && env -u EDDY_GITHUB_TOKEN -u INSTALL_GITHUB_API_URL INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB=false INSTALL_GITHUB_REPOSITORY=your-org/your_extension php .eddy/installer/install.php < /dev/null", escapeshellarg(INSTALL_DIR));
+  return sprintf("rm -rf %s && env -u EDDY_GITHUB_TOKEN -u INSTALL_GITHUB_API_URL INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB=false INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null", escapeshellarg(INSTALL_DIR));
 }
 
 /**
@@ -548,6 +548,9 @@ function install_node_dependencies(string $assets_dir): void {
 /**
  * Create a temporary workspace by exporting the current git tree.
  *
+ * The export holds no installer, so the workspace gets the installer that
+ * '.eddy/installer/build/install.php' holds in the project.
+ *
  * @param string $project_dir
  *   Path to the project root.
  *
@@ -568,9 +571,17 @@ function create_workspace(string $project_dir): string {
 
   $output = shell_exec($command);
 
-  if (!file_exists($workspace_dir . '/.eddy/installer/install.php')) {
+  if (!file_exists($workspace_dir . '/your_extension.info.yml')) {
     throw new \RuntimeException('Failed to export git archive: ' . (is_string($output) ? $output : 'unknown error'));
   }
+
+  $installer = $project_dir . '/.eddy/installer/build/install.php';
+
+  if (!file_exists($installer)) {
+    throw new \RuntimeException(sprintf('%s is missing. Build it with "composer --working-dir=.eddy/tests build-installer".', $installer));
+  }
+
+  copy($installer, $workspace_dir . '/install.php');
 
   return $workspace_dir;
 }

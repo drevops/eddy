@@ -656,7 +656,7 @@ final class UpdateAssetsTest extends UnitTestCase {
   }
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {
-    $install = File::read(self::installerPath());
+    $install = self::installerSource();
     preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)',\s*'([^']+)'/m", $install, $matches);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
 

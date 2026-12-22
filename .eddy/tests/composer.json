@@ -58,6 +58,10 @@
         "sort-packages": true
     },
     "scripts": {
+        "build-installer": [
+            "@composer --working-dir=../installer install",
+            "@composer --working-dir=../installer build"
+        ],
         "lint": [
             "phpcs",
             "phpstan",

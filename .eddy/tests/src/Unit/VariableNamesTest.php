@@ -56,10 +56,11 @@ final class VariableNamesTest extends UnitTestCase {
       glob($root . '/tests/src/*/*.php') ?: [],
       glob($root . '/.eddy/tests/src/*/*.php') ?: [],
       glob($root . '/.eddy/skills/*/SKILL.md') ?: [],
+      glob($root . '/.eddy/installer/src/*.php') ?: [],
       [
         $root . '/.ahoy.yml',
         $root . '/Makefile',
-        $root . '/.eddy/installer/install.php',
+        $root . '/.eddy/installer/installer.php',
         $root . '/.eddy/tooling/assets/phpunit.xml',
         $root . '/.eddy/CLAUDE.md',
         $root . '/.eddy/docs/docusaurus.config.js',

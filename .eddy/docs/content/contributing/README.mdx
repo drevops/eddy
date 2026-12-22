@@ -25,8 +25,10 @@ The `.eddy/` directory holds these parts:
 - `.eddy/ci/` - the shell scripts that the `eddy-*` workflows run, and their bats tests (see [Scaffold tests](scaffold-tests.mdx#test-the-ci-scripts)).
 - `.eddy/devcontainer/` - the `Dockerfile` of the [dev container](../development/dev-container.mdx) images and the `goss.yaml` that tests them. `eddy-publish-devcontainer.yml` builds, tests and pushes the images.
 - `.eddy/docs/` - the source of these docs (see [Documentation](documentation.mdx)).
-- `.eddy/installer/` - the installer and its release check:
-  - `install.php` - the one-off interactive installer that renames, rewrites and prunes the template files for a new project. Run it from the project root as `php .eddy/installer/install.php`. In an empty directory, it downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
+- `.eddy/installer/` - the installer, its source and its release check:
+  - `installer.php` - the entry script of the one-off interactive installer that renames, rewrites and prunes the template files for a new project. In an empty directory, the installer downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
+  - `src/` - the functions of the installer, 1 file per topic, such as `github.php` for the GitHub API client. After you edit a file here, build the installer with `composer --working-dir=.eddy/tests build-installer`.
+  - `box.json` and `composer.json` - the [Box](https://github.com/box-project/box) build of the installer and its dependencies, such as Prompty. The build writes the installer to `build/install.php`, which git ignores. Run it from the root of a copy of the template, or in an empty directory.
   - `verify-release.php` - `eddy-release.yml` runs it to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
 - `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)). Its `skills/` directory holds the [agent skills](../development/tooling.mdx#agent-skills) that a project's `AGENTS.md` points agents at in `vendor/drevops/eddy-tooling/skills/`:
