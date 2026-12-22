@@ -328,7 +328,6 @@ final class HelpersToolsTest extends UnitTestCase {
 
   public function testToolingAssetsDefaultToPhpFloor(): void {
     $floor = constant('DrevOps\Eddy\Tooling\PHP_FLOOR');
-    $this->assertIsString($floor);
 
     $this->assertStringContainsString('<config name="testVersion" value="' . $floor . '"/>', File::read(self::toolingDir() . '/assets/phpcs.xml'));
     $this->assertStringContainsString('->withPhpSets(php' . str_replace('.', '', $floor) . ': TRUE)', File::read(self::toolingDir() . '/assets/rector.php'));
