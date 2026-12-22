@@ -7,12 +7,14 @@ namespace DrevOps\Eddy\Installer\Tests\Functional;
 use AlexSkrypnyk\File\File;
 use AlexSkrypnyk\Snapshot\Testing\SnapshotTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use DrevOps\Eddy\Installer\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 
 final class InstallTest extends FunctionalTestCase {
 
+  use GithubApiServerTrait;
   use GitTrait;
   use SnapshotTrait;
   use VersionReplacerTrait;
@@ -54,6 +56,8 @@ final class InstallTest extends FunctionalTestCase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
+    $this->githubApiStop();
+
     if (empty(self::$fixtures)) {
       throw new \RuntimeException('Fixtures directory is not set.');
     }
@@ -389,6 +393,26 @@ final class InstallTest extends FunctionalTestCase {
     $this->assertSame(0, $this->processGet()->getExitCode(), $output . $this->processGet()->getErrorOutput());
     $this->assertStringContainsString('Downloaded from', $output, 'The install writes after the download output.');
     $this->assertStringContainsString('Force Crystal (force_crystal) is ready.', $output);
+  }
+
+  /**
+   * The GitHub setup runs after the installer has removed its own PHAR.
+   */
+  public function testInstallDownloadGithubAfterRemoval(): void {
+    $url = $this->githubApiStart([
+      'GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x', 'allow_merge_commit' => TRUE]],
+      'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => '1.x']]],
+      'PATCH repos/acme/widgets' => [200, []],
+    ]);
+    $answers = ['template_archive' => self::$archiveDir . '/eddy.tar.gz', 'github' => 'true', 'github_api_url' => $url, 'github_repository' => 'acme/widgets', 'github_settings' => 'general'];
+    $project = $this->createProject('install.php', static function (string $dir): void {});
+
+    $this->processRun('php', ['install.php'], [], self::installEnv(array_replace(self::defaultAnswers(), $answers)) + ['EDDY_GITHUB_TOKEN' => 'secret']);
+
+    $this->assertProcessSuccessful();
+    $this->assertProcessOutputContains(['General settings: updated', 'Configured the GitHub repository']);
+    $this->assertFileDoesNotExist($project . '/install.php');
+    $this->assertFileExists($project . '/force_crystal.info.yml');
   }
 
   /**

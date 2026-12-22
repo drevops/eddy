@@ -5,64 +5,23 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
+use DrevOps\Eddy\Installer\Github\Client;
+use DrevOps\Eddy\Installer\Github\Environments;
+use DrevOps\Eddy\Installer\Github\GithubPrompts;
+use DrevOps\Eddy\Installer\Github\GithubSetup;
+use DrevOps\Eddy\Installer\Github\Plan;
+use DrevOps\Eddy\Installer\Github\Repository;
+use DrevOps\Eddy\Installer\Github\RepositoryName;
+use DrevOps\Eddy\Installer\Github\RepositorySettings;
+use DrevOps\Eddy\Installer\Github\RequiredChecks;
+use DrevOps\Eddy\Installer\Github\Rulesets;
 use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
+use DrevOps\Eddy\Installer\Workflow\BranchFilter;
+use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
+use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-
-use function github_api_url;
-use function github_apply_canary_environment;
-use function github_apply_dependabot_alerts;
-use function github_apply_deploy_secrets;
-use function github_apply_general;
-use function github_apply_immutable_releases;
-use function github_apply_labels;
-use function github_apply_release_environment;
-use function github_apply_ruleset;
-use function github_apply_secret_scanning;
-use function github_apply_vulnerability_reporting;
-use function github_apply_workflow_token;
-use function github_branch_ruleset;
-use function github_canary_environment_body;
-use function github_code_scanning_tools;
-use function github_committed;
-use function github_configure;
-use function github_default_repository;
-use function github_environment_branches;
-use function github_environment_rules;
-use function github_expect;
-use function github_git_url;
-use function github_initial_branch;
-use function github_install_step;
-use function github_installer_path;
-use function github_kept_checks;
-use function github_labels;
-use function github_lines_failed;
-use function github_list;
-use function github_major_branches_checked;
-use function github_plan;
-use function github_plan_holds_changes;
-use function github_plan_value;
-use function github_read_only;
-use function github_redirect;
-use function github_release_environment_body;
-use function github_repository_error;
-use function github_repository_status;
-use function github_request;
-use function github_required_checks;
-use function github_response;
-use function github_role_actor;
-use function github_ruleset_changes;
-use function github_settings;
-use function github_settings_hints;
-use function github_settings_options;
-use function github_tag_ruleset;
-use function github_workflow_checks;
-use function workflow_branches_match;
-use function workflow_check_names;
-use function workflow_has_pull_request_trigger;
-use function workflow_job_name;
 
 /**
  * Tests the GitHub repository setup of 'install.php'.
@@ -92,10 +51,10 @@ final class InstallGithubTest extends UnitTestCase {
       'GITHUB_TOKEN' => 'other',
     ]);
 
-    $this->assertSame(['status' => 200, 'body' => ['name' => 'widgets'], 'message' => ''], github_request('GET', 'repos/acme/widgets'));
-    $this->assertSame(['status' => 204, 'body' => NULL, 'message' => ''], github_request('PUT', '/repos/acme/widgets/vulnerability-alerts'));
-    $this->assertSame(422, github_request('POST', 'repos/acme/widgets/labels', ['name' => 'A/B'])['status']);
-    $this->assertSame('Not Found', github_request('GET', 'repos/acme/other')['message']);
+    $this->assertSame(['status' => 200, 'body' => ['name' => 'widgets'], 'message' => ''], (new Client())->request('GET', 'repos/acme/widgets'));
+    $this->assertSame(['status' => 204, 'body' => NULL, 'message' => ''], (new Client())->request('PUT', '/repos/acme/widgets/vulnerability-alerts'));
+    $this->assertSame(422, (new Client())->request('POST', 'repos/acme/widgets/labels', ['name' => 'A/B'])['status']);
+    $this->assertSame('Not Found', (new Client())->request('GET', 'repos/acme/other')['message']);
 
     $requests = $this->githubApiRequests();
     $this->assertSame(['GET repos/acme/widgets', 'PUT repos/acme/widgets/vulnerability-alerts', 'POST repos/acme/widgets/labels', 'GET repos/acme/other'], array_column($requests, 'key'));
@@ -107,7 +66,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testRequestUnreachable(): void {
     self::envSet('INSTALL_GITHUB_API_URL', 'http://127.0.0.1:1');
 
-    $response = github_request('GET', 'user');
+    $response = (new Client())->request('GET', 'user');
 
     $this->assertSame(0, $response['status']);
     $this->assertNotSame('', $response['message']);
@@ -117,8 +76,8 @@ final class InstallGithubTest extends UnitTestCase {
   public function testUrls(?string $api, ?string $git, string $expected_api, string $expected_git): void {
     self::envSetMultiple(['INSTALL_GITHUB_API_URL' => (string) $api, 'INSTALL_GITHUB_URL' => (string) $git]);
 
-    $this->assertSame($expected_api, github_api_url());
-    $this->assertSame($expected_git, github_git_url());
+    $this->assertSame($expected_api, Client::apiUrl());
+    $this->assertSame($expected_git, Client::gitUrl());
   }
 
   public static function dataProviderUrls(): \Iterator {
@@ -139,25 +98,28 @@ final class InstallGithubTest extends UnitTestCase {
       'EDDY_GITHUB_TOKEN' => 'secret',
     ]);
 
-    $this->assertSame('jane/widgets', github_default_repository('widgets'));
-    $this->assertSame('ready', github_repository_status('jane/present'));
-    $this->assertSame('empty', github_repository_status('jane/empty'));
-    $this->assertSame('missing', github_repository_status('jane/absent'));
-    $this->assertSame('ready', github_repository_status('jane/broken'), 'A failed request leaves the error to the setup step.');
+    $github = new GithubSetup(new Client());
+
+    $this->assertSame('jane/widgets', $github->defaultRepository('widgets'));
+    $this->assertSame('ready', $github->repositoryStatus('jane/present'));
+    $this->assertSame('empty', $github->repositoryStatus('jane/empty'));
+    $this->assertSame('missing', $github->repositoryStatus('jane/absent'));
+    $this->assertSame('ready', $github->repositoryStatus('jane/broken'), 'A failed request leaves the error to the setup step.');
+
     $count = count($this->githubApiRequests());
     // The answer is kept, so asking again sends no request.
-    $this->assertSame('missing', github_repository_status('jane/absent'));
+    $this->assertSame('missing', $github->repositoryStatus('jane/absent'));
     $this->assertCount($count, $this->githubApiRequests());
   }
 
   public function testDefaultRepositoryWithoutLogin(): void {
     self::envSet('INSTALL_GITHUB_API_URL', $this->githubApiStart(['GET user' => [200, ['id' => 1]]]));
 
-    $this->assertSame('', github_default_repository('widgets'));
+    $this->assertSame('', (new GithubSetup(new Client()))->defaultRepository('widgets'));
 
     self::envSet('INSTALL_GITHUB_API_URL', 'http://127.0.0.1:1');
 
-    $this->assertSame('', github_default_repository('widgets'));
+    $this->assertSame('', (new GithubSetup(new Client()))->defaultRepository('widgets'));
   }
 
   /**
@@ -167,22 +129,6 @@ final class InstallGithubTest extends UnitTestCase {
    * @var array<int, array{string, array|null}>
    */
   protected array $requests = [];
-
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
-
-  /**
-   * Load the installer functions.
-   *
-   * PHPUnit builds the data sets before 'setUpBeforeClass()', so the data
-   * providers that call the installer load it too.
-   */
-  protected static function loadInstaller(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
-  }
 
   /**
    * Build a fake request function.
@@ -228,7 +174,7 @@ final class InstallGithubTest extends UnitTestCase {
 
   #[DataProvider('dataProviderWorkflowHasPullRequestTrigger')]
   public function testWorkflowHasPullRequestTrigger(string $content, bool $expected): void {
-    $this->assertSame($expected, workflow_has_pull_request_trigger($content));
+    $this->assertSame($expected, WorkflowReader::hasPullRequestTrigger($content));
   }
 
   public static function dataProviderWorkflowHasPullRequestTrigger(): \Iterator {
@@ -251,7 +197,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderWorkflowCheckNames')]
   public function testWorkflowCheckNames(string $content, array $expected): void {
-    $this->assertSame($expected, workflow_check_names($content));
+    $this->assertSame($expected, WorkflowReader::checkNames($content));
   }
 
   public static function dataProviderWorkflowCheckNames(): \Iterator {
@@ -277,7 +223,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testWorkflowCheckNamesMatchTestWorkflow(): void {
     $labels = array_values(array_unique(array_column(self::ciJobs(), 'label')));
 
-    $this->assertSame($labels, workflow_check_names(File::read(self::rootDir() . '/.github/workflows/test.yml')));
+    $this->assertSame($labels, WorkflowReader::checkNames(File::read(self::rootDir() . '/.github/workflows/test.yml')));
   }
 
   /**
@@ -285,7 +231,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderWorkflowJobName')]
   public function testWorkflowJobName(string $template, array $matrix, ?string $expected): void {
-    $this->assertSame($expected, workflow_job_name($template, $matrix));
+    $this->assertSame($expected, WorkflowReader::jobName($template, $matrix));
   }
 
   public static function dataProviderWorkflowJobName(): \Iterator {
@@ -301,11 +247,11 @@ final class InstallGithubTest extends UnitTestCase {
   public function testRequiredChecks(): void {
     chdir(self::rootDir());
 
-    $public = github_required_checks(FALSE, 'main');
-    $private = github_required_checks(TRUE, 'main');
+    $public = RequiredChecks::names(FALSE, 'main');
+    $private = RequiredChecks::names(TRUE, 'main');
 
     // The test workflow runs on pull requests to 'main' only.
-    $this->assertNotContains('Lint Drupal 12, PHP 8.5', github_required_checks(FALSE, '1.x'));
+    $this->assertNotContains('Lint Drupal 12, PHP 8.5', RequiredChecks::names(FALSE, '1.x'));
 
     $this->assertContains('Audit code with CodeQL and Semgrep', $public);
     $this->assertNotContains('Audit repository with OpenSSF Scorecard', $public);
@@ -317,18 +263,18 @@ final class InstallGithubTest extends UnitTestCase {
   public function testRequiredChecksWithoutWorkflows(): void {
     chdir(self::$sut);
 
-    $this->assertSame([], github_required_checks(FALSE, 'main'));
-    $this->assertSame([], github_code_scanning_tools(FALSE, 'main'));
+    $this->assertSame([], RequiredChecks::names(FALSE, 'main'));
+    $this->assertSame([], RequiredChecks::codeScanningTools(FALSE, 'main'));
   }
 
   public function testCodeScanningTools(): void {
     chdir(self::rootDir());
 
-    $this->assertSame(['CodeQL'], github_code_scanning_tools(FALSE, 'main'));
-    $this->assertSame([], github_code_scanning_tools(TRUE, 'main'));
-    $this->assertSame([], github_workflow_checks('.github/workflows/audit.yml', TRUE, 'main'));
+    $this->assertSame(['CodeQL'], RequiredChecks::codeScanningTools(FALSE, 'main'));
+    $this->assertSame([], RequiredChecks::codeScanningTools(TRUE, 'main'));
+    $this->assertSame([], RequiredChecks::workflowChecks('.github/workflows/audit.yml', TRUE, 'main'));
     // The audit workflow runs on pull requests to 'main' only.
-    $this->assertSame([], github_code_scanning_tools(FALSE, '1.x'));
+    $this->assertSame([], RequiredChecks::codeScanningTools(FALSE, '1.x'));
   }
 
   /**
@@ -343,7 +289,7 @@ final class InstallGithubTest extends UnitTestCase {
       File::dump(self::$sut . '/.github/workflows/' . $file, $content);
     }
 
-    $this->assertSame($expected, github_code_scanning_tools(FALSE, 'main'));
+    $this->assertSame($expected, RequiredChecks::codeScanningTools(FALSE, 'main'));
   }
 
   public static function dataProviderCodeScanningToolsWorkflows(): \Iterator {
@@ -378,8 +324,8 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/.github/workflows/test.yml', "on:\n  pull_request:\njobs:\n  test:\n    name: Test\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
 
-    $this->assertSame(['CodeQL'], github_code_scanning_tools(FALSE, 'main'));
-    $this->assertSame([], github_code_scanning_tools(TRUE, 'main'));
+    $this->assertSame(['CodeQL'], RequiredChecks::codeScanningTools(FALSE, 'main'));
+    $this->assertSame([], RequiredChecks::codeScanningTools(TRUE, 'main'));
   }
 
   /**
@@ -388,7 +334,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderGithubResponse')]
   public function testGithubResponse(array $headers, string $content, array $expected): void {
-    $this->assertSame($expected, github_response($headers, $content));
+    $this->assertSame($expected, Client::parseResponse($headers, $content));
   }
 
   public static function dataProviderGithubResponse(): \Iterator {
@@ -415,15 +361,13 @@ final class InstallGithubTest extends UnitTestCase {
       $this->expectExceptionCode((int) $expected_code);
     }
 
-    $this->assertSame($response['body'], github_expect($response, 'Administration: write', $statuses));
+    $this->assertSame($response['body'], Client::expect($response, 'Administration: write', $statuses));
   }
 
   public static function dataProviderGithubExpect(): \Iterator {
-    self::loadInstaller();
-
     yield 'expected status' => [['status' => 200, 'body' => ['a' => 1], 'message' => ''], [200], NULL, NULL];
     yield 'other expected status' => [['status' => 204, 'body' => NULL, 'message' => ''], [200, 204], NULL, NULL];
-    yield 'dry run' => [['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''], [201], NULL, NULL];
+    yield 'dry run' => [['status' => Client::DRY_RUN, 'body' => NULL, 'message' => ''], [201], NULL, NULL];
     yield 'forbidden' => [['status' => 403, 'body' => NULL, 'message' => 'Resource not accessible'], [200], 'token lacks Administration: write', 4031];
     yield 'plan' => [['status' => 403, 'body' => NULL, 'message' => 'Upgrade to GitHub Pro or make this repository public'], [200], 'needs a public repository or a paid plan', 4030];
     yield 'plan in a validation error' => [['status' => 422, 'body' => NULL, 'message' => 'Requires GitHub Team'], [200], 'needs a public repository or a paid plan', 4030];
@@ -433,7 +377,7 @@ final class InstallGithubTest extends UnitTestCase {
 
   #[DataProvider('dataProviderRepositoryError')]
   public function testRepositoryError(string $value, ?string $expected): void {
-    $this->assertSame($expected, github_repository_error($value));
+    $this->assertSame($expected, RepositoryName::error($value));
   }
 
   public static function dataProviderRepositoryError(): \Iterator {
@@ -448,7 +392,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSettings')]
   public function testSettings(array $answers, array $expected): void {
-    $this->assertSame($expected, github_settings($answers));
+    $this->assertSame($expected, GithubPrompts::settings($answers));
   }
 
   public static function dataProviderSettings(): \Iterator {
@@ -463,8 +407,8 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testSettingsOptions(): void {
-    $this->assertSame(['general', 'labels', 'security', 'immutable_releases', 'release_environment', 'tag_ruleset', 'branch_ruleset'], array_keys(github_settings_options()));
-    $this->assertSame(array_keys(github_settings_options()), array_keys(github_settings_hints()), 'Every setting has 1 hint, in the order of the options.');
+    $this->assertSame(['general', 'labels', 'security', 'immutable_releases', 'release_environment', 'tag_ruleset', 'branch_ruleset'], array_keys(GithubPrompts::options()));
+    $this->assertSame(array_keys(GithubPrompts::options()), array_keys(GithubPrompts::hints()), 'Every setting has 1 hint, in the order of the options.');
   }
 
   /**
@@ -475,7 +419,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testApplyGeneral(array $state, string $expected, array $expected_writes): void {
     $request = $this->fakeRequest(['PATCH repos/acme/widgets' => [200, []]]);
 
-    $this->assertSame($expected, github_apply_general($request, 'acme/widgets', $state));
+    $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applyGeneral($state));
     $this->assertSame($expected_writes, $this->writes());
   }
 
@@ -520,16 +464,14 @@ final class InstallGithubTest extends UnitTestCase {
 
     $request = $this->fakeRequest($responses);
 
-    $this->assertSame($expected, github_apply_labels($request, 'acme/widgets', $prune));
+    $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applyLabels($prune));
     $this->assertSame($expected_writes, $this->writes());
   }
 
   public static function dataProviderApplyLabels(): \Iterator {
-    self::loadInstaller();
-
     $all = [];
 
-    foreach (github_labels() as $name => [$color, $description]) {
+    foreach (RepositorySettings::labels() as $name => [$color, $description]) {
       $all[] = ['name' => $name, 'color' => strtolower($color), 'description' => $description];
     }
 
@@ -539,7 +481,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'other labels kept' => [[...$all, ...$others], FALSE, '0 created, 0 updated, 12 unchanged', []];
     yield 'other labels pruned' => [[...$all, ...$others], TRUE, '0 created, 0 updated, 12 unchanged, 1 deleted', [['DELETE repos/acme/widgets/labels/bug', NULL]]];
     yield 'nothing to prune' => [$all, TRUE, '0 created, 0 updated, 12 unchanged, 0 deleted', []];
-    $created = array_map(static fn(string $name, array $label): array => ['POST repos/acme/widgets/labels', ['name' => $name, 'color' => $label[0], 'description' => $label[1]]], array_keys(github_labels()), github_labels());
+    $created = array_map(static fn(string $name, array $label): array => ['POST repos/acme/widgets/labels', ['name' => $name, 'color' => $label[0], 'description' => $label[1]]], array_keys(RepositorySettings::labels()), RepositorySettings::labels());
     yield 'new repository' => [[], FALSE, '12 created, 0 updated, 0 unchanged', $created];
     yield 'different case and color' => [
       [['name' => 'automerge', 'color' => '000000', 'description' => 'Old'], ...array_slice($all, 1)],
@@ -570,7 +512,7 @@ final class InstallGithubTest extends UnitTestCase {
     }
 
     try {
-      $this->assertSame($expected, github_apply_secret_scanning($request, 'acme/widgets', $state));
+      $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applySecretScanning($state));
     }
     finally {
       $this->assertSame($expected_writes, $this->writes());
@@ -605,7 +547,7 @@ final class InstallGithubTest extends UnitTestCase {
     }
 
     try {
-      $this->assertSame($expected, github_apply_dependabot_alerts($request, 'acme/widgets'));
+      $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applyDependabotAlerts());
     }
     finally {
       $this->assertSame($expected_writes, $this->writes());
@@ -632,7 +574,7 @@ final class InstallGithubTest extends UnitTestCase {
     }
 
     try {
-      $this->assertSame($expected, github_apply_vulnerability_reporting($request, 'acme/widgets', $private));
+      $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applyVulnerabilityReporting($private));
     }
     finally {
       $this->assertSame($expected_writes, $this->writes());
@@ -655,7 +597,7 @@ final class InstallGithubTest extends UnitTestCase {
       'PUT repos/acme/widgets/actions/permissions/workflow' => [204, NULL],
     ]);
 
-    $this->assertSame($expected, github_apply_workflow_token($request, 'acme/widgets'));
+    $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applyWorkflowToken());
     $this->assertSame($expected_writes, $this->writes());
   }
 
@@ -677,7 +619,7 @@ final class InstallGithubTest extends UnitTestCase {
     }
 
     try {
-      $this->assertSame($expected, github_apply_immutable_releases($request, 'acme/widgets'));
+      $this->assertSame($expected, (new RepositorySettings(new Client($request), 'acme/widgets'))->applyImmutableReleases());
     }
     finally {
       $this->assertCount($expected_puts, $this->writes());
@@ -702,7 +644,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderReleaseEnvironmentBody')]
   public function testReleaseEnvironmentBody(?array $environment, ?array $expected): void {
-    $this->assertSame($expected, github_release_environment_body($environment, 42));
+    $this->assertSame($expected, Environments::releaseBody($environment, 42));
   }
 
   public static function dataProviderReleaseEnvironmentBody(): \Iterator {
@@ -739,7 +681,7 @@ final class InstallGithubTest extends UnitTestCase {
       'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
     ]);
 
-    $this->assertSame($expected, github_apply_release_environment($request, 'acme/widgets', '1.x'));
+    $this->assertSame($expected, (new Environments(new Client($request), 'acme/widgets'))->applyRelease('1.x'));
     $this->assertSame($expected_writes, $this->writes());
   }
 
@@ -772,7 +714,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\RuntimeException::class);
     $this->expectExceptionMessage('token lacks Actions: read');
 
-    github_apply_release_environment($request, 'acme/widgets', '1.x');
+    (new Environments(new Client($request), 'acme/widgets'))->applyRelease('1.x');
   }
 
   public function testApplyReleaseEnvironmentWithoutPlan(): void {
@@ -783,12 +725,12 @@ final class InstallGithubTest extends UnitTestCase {
     ]);
 
     try {
-      github_apply_release_environment($request, 'acme/widgets', '1.x');
+      (new Environments(new Client($request), 'acme/widgets'))->applyRelease('1.x');
       $this->fail('A plan without environments must skip the setting.');
     }
     catch (\RuntimeException $exception) {
       $this->assertSame('needs a public repository or a paid plan', $exception->getMessage());
-      $this->assertSame(GITHUB_SKIPPED, $exception->getCode());
+      $this->assertSame(Client::SKIPPED, $exception->getCode());
     }
   }
 
@@ -798,7 +740,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderEnvironmentRules')]
   public function testEnvironmentRules(?array $environment, array $expected): void {
-    $this->assertSame($expected, github_environment_rules($environment));
+    $this->assertSame($expected, Environments::rules($environment));
   }
 
   public static function dataProviderEnvironmentRules(): \Iterator {
@@ -819,7 +761,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderCanaryEnvironmentBody')]
   public function testCanaryEnvironmentBody(?array $environment, ?array $expected): void {
-    $this->assertSame($expected, github_canary_environment_body($environment));
+    $this->assertSame($expected, Environments::canaryBody($environment));
   }
 
   public static function dataProviderCanaryEnvironmentBody(): \Iterator {
@@ -852,7 +794,7 @@ final class InstallGithubTest extends UnitTestCase {
       'DELETE ' . $path . '/deployment-branch-policies/4' => [204, NULL],
     ]);
 
-    $this->assertSame($expected, github_apply_canary_environment($request, 'acme/widgets', $default_branch));
+    $this->assertSame($expected, (new Environments(new Client($request), 'acme/widgets'))->applyCanary($default_branch));
     $this->assertSame($expected_writes, $this->writes());
   }
 
@@ -908,7 +850,7 @@ final class InstallGithubTest extends UnitTestCase {
     ]);
 
     try {
-      github_apply_canary_environment($request, 'acme/widgets', '1.x');
+      (new Environments(new Client($request), 'acme/widgets'))->applyCanary('1.x');
       $this->fail('A failed create must stop the setting.');
     }
     catch (\RuntimeException) {
@@ -921,7 +863,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderEnvironmentBranches')]
   public function testEnvironmentBranches(string $default_branch, array $expected): void {
-    $this->assertSame($expected, github_environment_branches($default_branch));
+    $this->assertSame($expected, Environments::branches($default_branch));
   }
 
   public static function dataProviderEnvironmentBranches(): \Iterator {
@@ -940,7 +882,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\RuntimeException::class);
     $this->expectExceptionMessage('token lacks Actions: read');
 
-    github_apply_canary_environment($request, 'acme/widgets', '1.x');
+    (new Environments(new Client($request), 'acme/widgets'))->applyCanary('1.x');
   }
 
   /**
@@ -960,7 +902,7 @@ final class InstallGithubTest extends UnitTestCase {
       'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => $secrets($canary),
     ]);
 
-    $this->assertSame($expected, github_apply_deploy_secrets($request, 'acme/widgets'));
+    $this->assertSame($expected, (new Environments(new Client($request), 'acme/widgets'))->applyDeploySecrets());
     $this->assertSame([], $this->writes());
   }
 
@@ -1006,7 +948,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\RuntimeException::class);
     $this->expectExceptionMessage($expected);
 
-    github_apply_deploy_secrets($request, 'acme/widgets');
+    (new Environments(new Client($request), 'acme/widgets'))->applyDeploySecrets();
   }
 
   public static function dataProviderApplyDeploySecretsForbidden(): \Iterator {
@@ -1039,15 +981,13 @@ final class InstallGithubTest extends UnitTestCase {
       'PUT repos/acme/widgets/rulesets/9' => [200, []],
     ]);
 
-    $this->assertSame($expected, github_apply_ruleset($request, 'acme/widgets', $ruleset));
+    $this->assertSame($expected, (new Rulesets(new Client($request), 'acme/widgets'))->apply($ruleset));
     $this->assertSame($expected_writes, $this->writes());
   }
 
   public static function dataProviderApplyRuleset(): \Iterator {
-    self::loadInstaller();
-
-    $branch = github_branch_ruleset(['Lint', 'Test']);
-    $tags = github_tag_ruleset();
+    $branch = Rulesets::branch(['Lint', 'Test']);
+    $tags = Rulesets::tag();
     $listed = [['id' => 3, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Organization'], ['id' => 4, 'name' => 'tags', 'target' => 'branch', 'source_type' => 'Repository'], ['id' => 9, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Repository']];
     $foreign_rule = ['type' => 'required_linear_history'];
     $foreign_actor = ['actor_id' => 11, 'actor_type' => 'Team', 'bypass_mode' => 'always'];
@@ -1060,7 +1000,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'foreign rule and actor kept' => [
       $branch,
       $listed,
-      ['rules' => [['type' => 'deletion'], $foreign_rule], 'bypass_actors' => [github_role_actor(5), $foreign_actor]] + $current,
+      ['rules' => [['type' => 'deletion'], $foreign_rule], 'bypass_actors' => [Rulesets::roleActor(5), $foreign_actor]] + $current,
       'updated default-branch with 2 required checks: Lint; Test',
       [['PUT repos/acme/widgets/rulesets/9', array_replace($branch['body'], ['rules' => [...$branch['body']['rules'], $foreign_rule], 'bypass_actors' => [...$branch['body']['bypass_actors'], $foreign_actor]])]],
     ];
@@ -1074,7 +1014,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'checks replaced' => [
       $branch,
       $listed,
-      ['rules' => [['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID]]]]]] + $current,
+      ['rules' => [['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old', 'integration_id' => Rulesets::ACTIONS_APP_ID]]]]]] + $current,
       'updated default-branch with 2 required checks: Lint; Test',
       [['PUT repos/acme/widgets/rulesets/9', $branch['body']]],
     ];
@@ -1101,7 +1041,7 @@ final class InstallGithubTest extends UnitTestCase {
       'updated default-branch with 2 required checks: Lint; Test',
       [['PUT repos/acme/widgets/rulesets/9', $branch['body']]],
     ];
-    $no_checks = github_branch_ruleset([]);
+    $no_checks = Rulesets::branch([]);
     $old_checks = ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [['context' => 'Old']]]];
     yield 'checks kept without new ones' => [
       $no_checks,
@@ -1114,7 +1054,7 @@ final class InstallGithubTest extends UnitTestCase {
     $with_codecov = $branch['body']['rules'];
     $with_codecov[3]['parameters']['required_status_checks'] = [...$with_codecov[3]['parameters']['required_status_checks'], ...$codecov];
     $stale = $branch['body']['rules'];
-    $stale[3]['parameters']['required_status_checks'] = [['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID], ...$codecov];
+    $stale[3]['parameters']['required_status_checks'] = [['context' => 'Old', 'integration_id' => Rulesets::ACTIONS_APP_ID], ...$codecov];
     yield 'checks of other integrations kept' => [
       $branch,
       $listed,
@@ -1135,7 +1075,7 @@ final class InstallGithubTest extends UnitTestCase {
       [['PUT repos/acme/widgets/rulesets/9', array_replace($branch['body'], ['rules' => $with_unbound])]],
     ];
 
-    $scanning = github_branch_ruleset(['Lint', 'Test'], TRUE, ['CodeQL']);
+    $scanning = Rulesets::branch(['Lint', 'Test'], TRUE, ['CodeQL']);
     $scanning_current = ['id' => 9, 'source' => 'acme/widgets', 'created_at' => 'x'] + $scanning['body'];
     $scanning_message = 'updated default-branch with 2 required checks: Lint; Test and code scanning results from CodeQL';
     $codeql = ['tool' => 'CodeQL', 'security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors'];
@@ -1170,7 +1110,7 @@ final class InstallGithubTest extends UnitTestCase {
     ];
     yield 'code scanning rule kept without tools' => [$branch, $listed, ['rules' => [...$branch['body']['rules'], $scanning_rule([$codeql])]] + $current, 'unchanged', []];
     $scanning_stale = $scanning_rules([$codeql]);
-    $scanning_stale[3]['parameters']['required_status_checks'] = [['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID], ...$codecov];
+    $scanning_stale[3]['parameters']['required_status_checks'] = [['context' => 'Old', 'integration_id' => Rulesets::ACTIONS_APP_ID], ...$codecov];
     $scanning_with_codecov = $scanning_rules([$codeql]);
     $scanning_with_codecov[3]['parameters']['required_status_checks'] = [...$scanning_with_codecov[3]['parameters']['required_status_checks'], ...$codecov];
     yield 'code scanning with checks of other integrations kept' => [
@@ -1188,18 +1128,16 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderKeptChecks')]
   public function testKeptChecks(array $existing_checks, array $expected): void {
-    $checks = [['context' => 'Lint', 'integration_id' => GITHUB_ACTIONS_APP_ID], ['context' => 'Test', 'integration_id' => GITHUB_ACTIONS_APP_ID]];
+    $checks = [['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID], ['context' => 'Test', 'integration_id' => Rulesets::ACTIONS_APP_ID]];
 
-    $this->assertSame($expected, github_kept_checks($checks, $existing_checks));
+    $this->assertSame($expected, Rulesets::keptChecks($checks, $existing_checks));
   }
 
   public static function dataProviderKeptChecks(): \Iterator {
-    self::loadInstaller();
-
     $codecov = ['context' => 'codecov/patch', 'integration_id' => 254];
 
     yield 'none' => [[], []];
-    yield 'workflow checks' => [[['context' => 'Lint', 'integration_id' => GITHUB_ACTIONS_APP_ID], ['context' => 'Old', 'integration_id' => GITHUB_ACTIONS_APP_ID]], []];
+    yield 'workflow checks' => [[['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID], ['context' => 'Old', 'integration_id' => Rulesets::ACTIONS_APP_ID]], []];
     yield 'other integration' => [[$codecov], [$codecov]];
     yield 'other integration with a workflow check context' => [[['context' => 'Lint', 'integration_id' => 254], $codecov], [$codecov]];
     yield 'no integration' => [[['context' => 'Preview']], [['context' => 'Preview']]];
@@ -1208,7 +1146,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testBranchRulesetChecks(): void {
-    $ruleset = github_branch_ruleset(['Lint']);
+    $ruleset = Rulesets::branch(['Lint']);
 
     $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'], $ruleset['rule_types']);
     $this->assertSame([['context' => 'Lint', 'integration_id' => 15368]], $ruleset['body']['rules'][3]['parameters']['required_status_checks']);
@@ -1216,21 +1154,21 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertSame(['required_approving_review_count' => 0, 'dismiss_stale_reviews_on_push' => FALSE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => FALSE, 'required_review_thread_resolution' => FALSE], $ruleset['body']['rules'][2]['parameters']);
     $this->assertSame(['pull_request' => ['require_code_owner_review']], $ruleset['managed_parameters']);
     $this->assertSame(['code_scanning' => ['code_scanning_tools', 'tool']], $ruleset['merged_lists']);
-    $this->assertSame([], github_tag_ruleset()['managed_parameters']);
-    $this->assertSame([], github_tag_ruleset()['merged_lists']);
+    $this->assertSame([], Rulesets::tag()['managed_parameters']);
+    $this->assertSame([], Rulesets::tag()['merged_lists']);
     $this->assertNotContains('code_scanning', array_column($ruleset['body']['rules'], 'type'));
     $this->assertSame(['~DEFAULT_BRANCH', 'refs/heads/[0-9].x', 'refs/heads/[0-9][0-9].x', 'refs/heads/[0-9][0-9][0-9].x'], $ruleset['body']['conditions']['ref_name']['include']);
     $this->assertSame([5], $ruleset['actor_ids']);
-    $this->assertSame([2, 5], github_tag_ruleset()['actor_ids']);
+    $this->assertSame([2, 5], Rulesets::tag()['actor_ids']);
   }
 
   public function testBranchRulesetCodeScanning(): void {
-    $ruleset = github_branch_ruleset(['Lint'], TRUE, ['CodeQL']);
+    $ruleset = Rulesets::branch(['Lint'], TRUE, ['CodeQL']);
 
     $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning'], $ruleset['rule_types']);
     $this->assertSame(['type' => 'code_scanning', 'parameters' => ['code_scanning_tools' => [['tool' => 'CodeQL', 'security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors']]]], $ruleset['body']['rules'][4]);
 
-    $without_checks = github_branch_ruleset([], TRUE, ['CodeQL']);
+    $without_checks = Rulesets::branch([], TRUE, ['CodeQL']);
     $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'code_scanning'], $without_checks['rule_types']);
   }
 
@@ -1270,7 +1208,7 @@ final class InstallGithubTest extends UnitTestCase {
     $path = 'repos/acme/widgets';
     $labels = [];
 
-    foreach (github_labels() as $name => [$color, $description]) {
+    foreach (RepositorySettings::labels() as $name => [$color, $description]) {
       $labels[] = ['name' => $name, 'color' => $color, 'description' => $description];
     }
 
@@ -1289,11 +1227,11 @@ final class InstallGithubTest extends UnitTestCase {
       'GET ' . $path . '/environments/canary/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => '[0-9].x', 'type' => 'branch'], ['name' => '[0-9][0-9].x', 'type' => 'branch'], ['name' => '[0-9][0-9][0-9].x', 'type' => 'branch']]]],
       'GET ' . $path . '/environments?per_page=100&page=1' => [200, ['total_count' => 2, 'environments' => [['name' => 'release'], ['name' => 'canary']]]],
       'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
-      'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], GITHUB_DEPLOY_SECRETS)]],
-      'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], GITHUB_DEPLOY_SECRETS)]],
+      'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], Environments::DEPLOY_SECRETS)]],
+      'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], Environments::DEPLOY_SECRETS)]],
       'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch']]],
-      'GET ' . $path . '/rulesets/1' => [200, github_tag_ruleset()['body']],
-      'GET ' . $path . '/rulesets/2' => [200, github_branch_ruleset([])['body']],
+      'GET ' . $path . '/rulesets/1' => [200, Rulesets::tag()['body']],
+      'GET ' . $path . '/rulesets/2' => [200, Rulesets::branch([])['body']],
     ];
   }
 
@@ -1314,13 +1252,11 @@ final class InstallGithubTest extends UnitTestCase {
       $this->expectExceptionMessage($expected_exception);
     }
 
-    $this->assertSame($expected, github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => $settings, 'labels_prune' => FALSE], $request));
+    $this->assertSame($expected, (new GithubSetup(new Client($request)))->configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => $settings, 'labels_prune' => FALSE]));
   }
 
   public static function dataProviderConfigure(): \Iterator {
-    self::loadInstaller();
-
-    $all = array_keys(github_settings_options());
+    $all = array_keys(GithubPrompts::options());
 
     yield 'every setting unchanged' => [
       [],
@@ -1390,7 +1326,7 @@ final class InstallGithubTest extends UnitTestCase {
       $this->expectExceptionMessage(sprintf("GitHub repository acme/widgets does not match the 'origin' remote %s. Change the answer or the remote.", $origin));
     }
 
-    $this->assertSame([], github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest(self::configuredResponses())));
+    $this->assertSame([], (new GithubSetup(new Client($this->fakeRequest(self::configuredResponses()))))->configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]));
   }
 
   public static function dataProviderConfigureOrigin(): \Iterator {
@@ -1409,7 +1345,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage("does not match the 'origin' remote git@github.com:acme/other.git.");
 
-    github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest(self::configuredResponses()));
+    (new GithubSetup(new Client($this->fakeRequest(self::configuredResponses()))))->configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
   }
 
   public function testConfigureOriginInWorktree(): void {
@@ -1425,7 +1361,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage("GitHub repository acme/other does not match the 'origin' remote git@github.com:acme/widgets.git.");
 
-    github_configure(['repository' => 'acme/other', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest([]));
+    (new GithubSetup(new Client($this->fakeRequest([]))))->configure(['repository' => 'acme/other', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
   }
 
   /**
@@ -1437,7 +1373,7 @@ final class InstallGithubTest extends UnitTestCase {
     File::dump(self::$sut . '/.github/workflows/audit.yml', "on:\n  pull_request:\njobs:\n  audit:\n    name: Audit code\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
     $request = $this->fakeRequest(['GET repos/acme/widgets' => [200, ['private' => $private] + self::configuredState()], 'PUT repos/acme/widgets/rulesets/2' => [200, []]] + self::configuredResponses());
 
-    $this->assertSame([$expected], github_configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE], $request));
+    $this->assertSame([$expected], (new GithubSetup(new Client($request)))->configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE]));
     $this->assertSame($expected_rules, array_column($this->writes()[0][1]['rules'] ?? [], 'type'));
   }
 
@@ -1474,7 +1410,7 @@ final class InstallGithubTest extends UnitTestCase {
       'POST repos/' . $repository . '/rulesets' => [201, []],
     ]);
 
-    $lines = github_configure(['repository' => $repository, 'create' => TRUE, 'visibility' => $private ? 'private' : 'public', 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE], $request);
+    $lines = (new GithubSetup(new Client($request)))->configure(['repository' => $repository, 'create' => TRUE, 'visibility' => $private ? 'private' : 'public', 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE]);
 
     $this->assertSame([
       sprintf('Repository: created %s (%s)', $repository, $private ? 'private' : 'public'),
@@ -1497,7 +1433,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage('Could not create GitHub repository acme/widgets: HTTP 422 Validation Failed.');
 
-    github_configure(['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $request);
+    (new GithubSetup(new Client($request)))->configure(['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
   }
 
   public function testConfigureCreateWithoutGitEmail(): void {
@@ -1509,7 +1445,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage('Set your git email');
 
-    github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE], $request);
+    (new GithubSetup(new Client($request)))->configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
   }
 
   #[RunInSeparateProcess]
@@ -1534,15 +1470,17 @@ final class InstallGithubTest extends UnitTestCase {
       'GET repos/jane/widgets/branches?per_page=1' => [200, []],
     ]);
 
-    $this->assertFalse(github_committed());
+    $github = new GithubSetup(new Client($request));
 
-    $lines = github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE], $request);
+    $this->assertFalse($github->isCommitted());
+
+    $lines = $github->configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE]);
 
     $this->assertSame(['Push: pushed main, committed the project'], $lines);
     $this->assertNotContains('POST user/repos', array_column($this->requests, 0), 'An existing repository is not created again.');
     $this->assertSame('README.md', self::gitRun($remote . '/jane/widgets.git', ['ls-tree', '--name-only', 'main']), 'The checksum files stay out of the commit.');
     $this->assertFileExists(self::$sut . '/project/SHA256SUMS', 'The checksum file stays on disk.');
-    $this->assertTrue(github_committed());
+    $this->assertTrue($github->isCommitted());
   }
 
   public function testConfigureVisibilityChanged(): void {
@@ -1553,7 +1491,7 @@ final class InstallGithubTest extends UnitTestCase {
     ]);
 
     try {
-      github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'private', 'settings' => [], 'labels_prune' => FALSE], $request);
+      (new GithubSetup(new Client($request)))->configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => 'private', 'settings' => [], 'labels_prune' => FALSE]);
       $this->fail('A repository with another visibility must stop the push.');
     }
     catch (\Exception $exception) {
@@ -1571,7 +1509,7 @@ final class InstallGithubTest extends UnitTestCase {
       File::dump(self::$sut . '/.github/workflows/test.yml', $workflow);
     }
 
-    $this->assertSame($expected, github_initial_branch());
+    $this->assertSame($expected, Repository::initialBranch());
   }
 
   public static function dataProviderInitialBranch(): \Iterator {
@@ -1590,7 +1528,7 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
     self::gitInit(self::$sut, ['--initial-branch=trunk']);
 
-    $this->assertSame('trunk', github_initial_branch());
+    $this->assertSame('trunk', Repository::initialBranch());
   }
 
   /**
@@ -1598,7 +1536,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderBranchesMatch')]
   public function testBranchesMatch(array $patterns, string $branch, bool $expected): void {
-    $this->assertSame($expected, workflow_branches_match($patterns, $branch));
+    $this->assertSame($expected, BranchFilter::matches($patterns, $branch));
   }
 
   public static function dataProviderBranchesMatch(): \Iterator {
@@ -1642,7 +1580,7 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/.github/workflows/test.yml', "on:\n  pull_request:\n" . $filter . "jobs:\n  lint:\n    name: Lint\n");
 
-    $this->assertSame($expected, github_required_checks(FALSE, 'main'));
+    $this->assertSame($expected, RequiredChecks::names(FALSE, 'main'));
   }
 
   public static function dataProviderRequiredChecksBranchFilters(): \Iterator {
@@ -1663,7 +1601,7 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/.github/workflows/test.yml', "on:\n  pull_request:\n" . $filter . "jobs:\n  lint:\n    name: Lint\n");
 
-    $this->assertSame($expected, github_major_branches_checked(FALSE, github_required_checks(FALSE, '1.x')));
+    $this->assertSame($expected, RequiredChecks::coverMajorBranches(FALSE, RequiredChecks::names(FALSE, '1.x')));
   }
 
   public static function dataProviderMajorBranchesChecked(): \Iterator {
@@ -1675,7 +1613,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testBranchRulesetWithoutMajorBranches(): void {
-    $this->assertSame(['~DEFAULT_BRANCH'], github_branch_ruleset(['Lint'], FALSE)['body']['conditions']['ref_name']['include']);
+    $this->assertSame(['~DEFAULT_BRANCH'], Rulesets::branch(['Lint'], FALSE)['body']['conditions']['ref_name']['include']);
   }
 
   /**
@@ -1686,7 +1624,7 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/.github/workflows/test.yml', $on . "jobs:\n  lint:\n    name: Lint\n");
 
-    $this->assertSame($expected, github_required_checks(FALSE, 'main'));
+    $this->assertSame($expected, RequiredChecks::names(FALSE, 'main'));
   }
 
   public static function dataProviderRequiredChecksTriggerForms(): \Iterator {
@@ -1699,10 +1637,10 @@ final class InstallGithubTest extends UnitTestCase {
 
   public function testInstallerPath(): void {
     chdir(dirname(self::installerPath()));
-    $this->assertSame(['installer.php'], github_installer_path());
+    $this->assertSame(['installer.php'], Repository::installerPath());
 
     chdir(self::$sut);
-    $this->assertSame([], github_installer_path());
+    $this->assertSame([], Repository::installerPath());
   }
 
   public function testConfigureMissingWithoutVisibility(): void {
@@ -1713,7 +1651,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectExceptionMessage('GitHub repository jane/widgets no longer exists. Answer the questions again to choose the visibility of a new one.');
 
     try {
-      github_configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE], $request);
+      (new GithubSetup(new Client($request)))->configure(['repository' => 'jane/widgets', 'create' => TRUE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE]);
     }
     finally {
       $this->assertNotContains('POST user/repos', array_column($this->requests, 0), 'No repository is created without a visibility.');
@@ -1724,7 +1662,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testRedirect(array $headers, string $expected_url, ?string $expected): void {
     self::envSet('INSTALL_GITHUB_API_URL', 'https://api.github.com');
 
-    $this->assertSame($expected, github_redirect($headers, $expected_url));
+    $this->assertSame($expected, Client::redirect($headers, $expected_url));
   }
 
   public static function dataProviderRedirect(): \Iterator {
@@ -1746,9 +1684,9 @@ final class InstallGithubTest extends UnitTestCase {
     ]);
     self::envSetMultiple(['INSTALL_GITHUB_API_URL' => $url, 'EDDY_GITHUB_TOKEN' => 'secret']);
 
-    $this->assertSame(['name' => 'new'], github_request('GET', 'repos/acme/old')['body']);
-    $this->assertSame(302, github_request('GET', 'repos/acme/away')['status'], 'A redirect to another origin is not followed.');
-    $this->assertSame('too many redirects', github_request('GET', 'repos/acme/loop')['message']);
+    $this->assertSame(['name' => 'new'], (new Client())->request('GET', 'repos/acme/old')['body']);
+    $this->assertSame(302, (new Client())->request('GET', 'repos/acme/away')['status'], 'A redirect to another origin is not followed.');
+    $this->assertSame('too many redirects', (new Client())->request('GET', 'repos/acme/loop')['message']);
     $this->assertSame(['GET repos/acme/old', 'GET repos/acme/new', 'GET repos/acme/away'], array_slice(array_column($this->githubApiRequests(), 'key'), 0, 3));
   }
 
@@ -1756,11 +1694,11 @@ final class InstallGithubTest extends UnitTestCase {
     chdir(self::$sut);
     self::envSet('INSTALL_GITHUB_API_URL', 'http://127.0.0.1:1');
 
-    $lines = github_install_step(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
+    $lines = (new GithubSetup(new Client()))->installStep(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => 'public', 'settings' => [], 'labels_prune' => FALSE]);
 
-    $this->assertTrue(github_lines_failed($lines));
+    $this->assertTrue(GithubSetup::isFailed($lines));
     $this->assertSame('To retry, run the github command of the installer: https://eddy.drevops.com/installation#configure-an-existing-project', end($lines));
-    $this->assertFalse(github_lines_failed(['General settings: unchanged']));
+    $this->assertFalse(GithubSetup::isFailed(['General settings: unchanged']));
   }
 
   public function testList(): void {
@@ -1771,13 +1709,13 @@ final class InstallGithubTest extends UnitTestCase {
       'GET repos/acme/widgets/environments/release/deployment-branch-policies?per_page=100&page=1' => [200, ['branch_policies' => [['name' => 'main']]]],
     ]);
 
-    $this->assertCount(101, github_list($request, 'repos/acme/widgets/labels', 'Issues: read'));
-    $this->assertSame([['name' => 'main']], github_list($request, 'repos/acme/widgets/environments/release/deployment-branch-policies', 'Actions: read', 'branch_policies'));
+    $this->assertCount(101, (new Client($request))->list('repos/acme/widgets/labels', 'Issues: read'));
+    $this->assertSame([['name' => 'main']], (new Client($request))->list('repos/acme/widgets/environments/release/deployment-branch-policies', 'Actions: read', 'branch_policies'));
   }
 
   #[DataProvider('dataProviderPlanValue')]
   public function testPlanValue(mixed $value, string $expected): void {
-    $this->assertSame($expected, github_plan_value($value));
+    $this->assertSame($expected, Plan::value($value));
   }
 
   public static function dataProviderPlanValue(): \Iterator {
@@ -1802,7 +1740,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderPlanHoldsChanges')]
   public function testPlanHoldsChanges(array $lines, bool $expected): void {
-    $this->assertSame($expected, github_plan_holds_changes($lines));
+    $this->assertSame($expected, Plan::holdsChanges($lines));
   }
 
   public static function dataProviderPlanHoldsChanges(): \Iterator {
@@ -1819,12 +1757,12 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testReadOnly(): void {
-    $request = github_read_only($this->fakeRequest(['GET repos/acme/widgets' => [200, ['name' => 'widgets']]]));
+    $client = (new Client($this->fakeRequest(['GET repos/acme/widgets' => [200, ['name' => 'widgets']]])))->readOnly();
 
-    $this->assertSame(['status' => 200, 'body' => ['name' => 'widgets'], 'message' => ''], $request('GET', 'repos/acme/widgets'));
+    $this->assertSame(['status' => 200, 'body' => ['name' => 'widgets'], 'message' => ''], $client->request('GET', 'repos/acme/widgets'));
 
     foreach (['POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
-      $this->assertSame(['status' => GITHUB_DRY_RUN, 'body' => NULL, 'message' => ''], $request($method, 'repos/acme/widgets', ['name' => 'other']));
+      $this->assertSame(['status' => Client::DRY_RUN, 'body' => NULL, 'message' => ''], $client->request($method, 'repos/acme/widgets', ['name' => 'other']));
     }
 
     $this->assertSame(['GET repos/acme/widgets'], array_column($this->requests, 0), 'Only the read reaches the request function.');
@@ -1835,14 +1773,12 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderRulesetChanges')]
   public function testRulesetChanges(array $current, array $body, array $expected): void {
-    $this->assertSame($expected, github_ruleset_changes($current, $body));
+    $this->assertSame($expected, Rulesets::changes($current, $body));
   }
 
   public static function dataProviderRulesetChanges(): \Iterator {
-    self::loadInstaller();
-
-    $check = static fn(string $context, ?int $integration = GITHUB_ACTIONS_APP_ID): array => array_filter(['context' => $context, 'integration_id' => $integration], static fn(mixed $value): bool => $value !== NULL);
-    $scanning = github_branch_ruleset(['Lint', 'Test'], TRUE, ['CodeQL'])['body'];
+    $check = static fn(string $context, ?int $integration = Rulesets::ACTIONS_APP_ID): array => array_filter(['context' => $context, 'integration_id' => $integration], static fn(mixed $value): bool => $value !== NULL);
+    $scanning = Rulesets::branch(['Lint', 'Test'], TRUE, ['CodeQL'])['body'];
     $with_checks = static function (array $body, array $checks): array {
       foreach ($body['rules'] as $index => $rule) {
         if ($rule['type'] === 'required_status_checks') {
@@ -1852,7 +1788,7 @@ final class InstallGithubTest extends UnitTestCase {
 
       return $body;
     };
-    $base = github_branch_ruleset(['Lint', 'Test'])['body'];
+    $base = Rulesets::branch(['Lint', 'Test'])['body'];
 
     yield 'same' => [$base, $base, []];
     yield 'checks in another order' => [$with_checks($base, [$check('Test'), $check('Lint')]), $base, []];
@@ -1885,7 +1821,7 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'check bound to another integration' => [
       $with_checks($base, [$check('Lint', NULL), $check('Test')]),
       $base,
-      [['SET', 'required_status_check', 'Lint', 'integration_id', 'null', '->', (string) GITHUB_ACTIONS_APP_ID]],
+      [['SET', 'required_status_check', 'Lint', 'integration_id', 'null', '->', (string) Rulesets::ACTIONS_APP_ID]],
     ];
     yield 'pull request rule added' => [
       ['rules' => array_values(array_filter($base['rules'], static fn(array $rule): bool => $rule['type'] !== 'pull_request'))] + $base,
@@ -1915,7 +1851,7 @@ final class InstallGithubTest extends UnitTestCase {
     ];
     yield 'new ruleset' => [
       [],
-      github_tag_ruleset()['body'],
+      Rulesets::tag()['body'],
       [
         ['ADD', 'ref_name.include', '~ALL'],
         ['ADD', 'rule', 'creation'],
@@ -1943,25 +1879,23 @@ final class InstallGithubTest extends UnitTestCase {
 
     $request = $this->fakeRequest($responses + self::plannedResponses());
 
-    $lines = github_plan(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => $selected, 'labels_prune' => $prune], $request);
+    $lines = (new GithubSetup(new Client($request)))->plan(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => $selected, 'labels_prune' => $prune]);
 
     $this->assertSame($expected, $lines);
     $this->assertSame([], array_filter(array_column($this->requests, 0), static fn(string $key): bool => !str_starts_with($key, 'GET ')), 'A dry run sends no write.');
   }
 
   public static function dataProviderPlan(): \Iterator {
-    self::loadInstaller();
-
     $path = 'repos/acme/widgets';
     $custom = '{"protected_branches":false,"custom_branch_policies":true}';
     $names = static fn(array $names): array => array_map(static fn(string $name): array => ['name' => $name], $names);
     $labels = [];
 
-    foreach (github_labels() as $name => [$color, $description]) {
+    foreach (RepositorySettings::labels() as $name => [$color, $description]) {
       $labels[$name] = ['name' => $name, 'color' => $color, 'description' => $description];
     }
 
-    yield 'repository matches' => [[], array_keys(github_settings_options()), FALSE, []];
+    yield 'repository matches' => [[], array_keys(GithubPrompts::options()), FALSE, []];
 
     yield 'general settings' => [
       ['GET ' . $path => [200, ['allow_merge_commit' => TRUE, 'squash_merge_commit_title' => 'COMMIT_OR_PR_TITLE'] + self::configuredState()]],
@@ -2098,7 +2032,7 @@ final class InstallGithubTest extends UnitTestCase {
     ];
 
     $workflow = ['.github/workflows/test.yml' => "on:\n  pull_request:\njobs:\n  lint:\n    name: Lint\n"];
-    $default_branch = github_branch_ruleset(['Lint'])['body'];
+    $default_branch = Rulesets::branch(['Lint'])['body'];
     $default_branch['rules'] = [
       ['type' => 'deletion'],
       ['type' => 'non_fast_forward'],
@@ -2133,7 +2067,7 @@ final class InstallGithubTest extends UnitTestCase {
       $workflow,
     ];
 
-    $approvals = github_branch_ruleset([])['body'];
+    $approvals = Rulesets::branch([])['body'];
     $approvals['rules'][2]['parameters']['required_approving_review_count'] = 1;
     $approvals['rules'][] = ['type' => 'required_linear_history'];
     $approvals['bypass_actors'][] = ['actor_id' => 9, 'actor_type' => 'Team', 'bypass_mode' => 'always'];
@@ -2154,7 +2088,7 @@ final class InstallGithubTest extends UnitTestCase {
       ],
     ];
 
-    $reordered = github_branch_ruleset([])['body'];
+    $reordered = Rulesets::branch([])['body'];
     $reordered['rules'] = array_reverse($reordered['rules']);
 
     yield 'default branch ruleset in another order' => [
@@ -2198,7 +2132,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage($expected);
 
-    github_plan(['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => ['general'], 'labels_prune' => FALSE], $this->fakeRequest($responses + self::plannedResponses()));
+    (new GithubSetup(new Client($this->fakeRequest($responses + self::plannedResponses()))))->plan(['repository' => 'acme/widgets', 'create' => TRUE, 'visibility' => 'public', 'settings' => ['general'], 'labels_prune' => FALSE]);
   }
 
   public static function dataProviderPlanUnavailable(): \Iterator {
@@ -2215,7 +2149,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage("does not match the 'origin' remote git@github.com:acme/other.git.");
 
-    github_plan(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE], $this->fakeRequest(self::plannedResponses()));
+    (new GithubSetup(new Client($this->fakeRequest(self::plannedResponses()))))->plan(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => [], 'labels_prune' => FALSE]);
   }
 
   /**

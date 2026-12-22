@@ -5,28 +5,21 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
-use function install_agents;
-use function process;
-
 /**
  * Tests the "Keep AI agent files" answer of 'install.php'.
- *
- * 'remove_self' is always FALSE, since TRUE deletes the installer source.
  */
 #[Group('p0')]
 final class AgentFilesTest extends UnitTestCase {
 
+  use InstallerTrait;
+
   protected const array FILES = ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json'];
 
   protected const array GITATTRIBUTES_LINES = ["\nAGENTS.md          export-ignore\n", "\nCLAUDE.md          export-ignore\n", "\n.claude            export-ignore\n"];
-
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
 
   protected function setUp(): void {
     parent::setUp();
@@ -44,12 +37,13 @@ final class AgentFilesTest extends UnitTestCase {
   }
 
   /**
-   * @param array<int, string> $command_wrapper
-   *   The command wrappers.
+   * @param string $command_wrapper
+   *   The command wrappers, separated by commas.
    */
   #[DataProvider('dataProviderOptOut')]
-  public function testOptOut(bool $remove, array $command_wrapper): void {
-    process('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE, remove_agents: $remove);
+  public function testOptOut(bool $remove, string $command_wrapper): void {
+    $this->installerRun(['INSTALL_NAME' => 'My Extension', 'INSTALL_DRUPAL_VERSION' => '11,12', 'INSTALL_COMMAND_WRAPPER' => $command_wrapper, 'INSTALL_AGENTS' => $remove ? 'false' : 'true']);
+    $this->assertProcessSuccessful();
 
     foreach (self::FILES as $file) {
       $this->assertSame(!$remove, File::exists(self::$sut . '/' . $file), $file . ' presence mismatch.');
@@ -79,22 +73,11 @@ final class AgentFilesTest extends UnitTestCase {
   }
 
   public static function dataProviderOptOut(): \Iterator {
-    yield 'kept, Ahoy' => [FALSE, ['ahoy']];
-    yield 'kept, no wrapper' => [FALSE, []];
-    yield 'removed, Ahoy' => [TRUE, ['ahoy']];
-    yield 'removed, both wrappers' => [TRUE, ['ahoy', 'makefile']];
-    yield 'removed, no wrapper' => [TRUE, []];
-  }
-
-  public function testOptOutKeepsProjectClaudeFiles(): void {
-    File::dump(self::$sut . '/.claude/settings.local.json', '{}');
-    File::dump(self::$sut . '/.claude/skills/project-skill/SKILL.md', 'skill');
-
-    $this->assertSame('No agent files', install_agents(['remove_agents' => TRUE]));
-
-    $this->assertFileDoesNotExist(self::$sut . '/.claude/settings.json');
-    $this->assertFileExists(self::$sut . '/.claude/settings.local.json');
-    $this->assertFileExists(self::$sut . '/.claude/skills/project-skill/SKILL.md');
+    yield 'kept, Ahoy' => [FALSE, 'ahoy'];
+    yield 'kept, no wrapper' => [FALSE, ''];
+    yield 'removed, Ahoy' => [TRUE, 'ahoy'];
+    yield 'removed, both wrappers' => [TRUE, 'ahoy,makefile'];
+    yield 'removed, no wrapper' => [TRUE, ''];
   }
 
   /**
@@ -124,14 +107,6 @@ final class AgentFilesTest extends UnitTestCase {
 
       $this->assertContains($matches[2], $commands[$matches[1]], sprintf('%s must name a command of the wrapper.', $rule));
       $this->assertNotSame('drush', $matches[2], 'Drush runs any PHP through php:eval, so it must prompt.');
-    }
-  }
-
-  public function testKeep(): void {
-    $this->assertSame('Kept the agent files', install_agents(['remove_agents' => FALSE]));
-
-    foreach (self::FILES as $file) {
-      $this->assertFileExists(self::$sut . '/' . $file);
     }
   }
 

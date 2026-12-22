@@ -29,30 +29,9 @@
         "symfony/yaml": "^7.4.27"
     },
     "autoload": {
-        "files": [
-            "src/constants.php",
-            "src/content.php",
-            "src/download.php",
-            "src/errors.php",
-            "src/filesystem.php",
-            "src/github.php",
-            "src/github-plan.php",
-            "src/github-repository.php",
-            "src/github-rulesets.php",
-            "src/github-settings.php",
-            "src/internal.php",
-            "src/json.php",
-            "src/main.php",
-            "src/options.php",
-            "src/paths.php",
-            "src/render.php",
-            "src/renovate.php",
-            "src/repository.php",
-            "src/steps.php",
-            "src/tools.php",
-            "src/workflow-branches.php",
-            "src/workflows.php"
-        ]
+        "psr-4": {
+            "DrevOps\\Eddy\\Installer\\": "src"
+        }
     },
     "autoload-dev": {
         "psr-4": {

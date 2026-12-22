@@ -4,19 +4,14 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
-use Opis\JsonSchema\Errors\ValidationError;
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
-
-use function devcontainer_image;
-use function drupal_version_php_versions;
-use function process;
-use function replace_devcontainer_image;
-use function sort_php_versions;
 
 /**
  * Tests the dev container against the files that it has to agree with.
@@ -33,17 +28,15 @@ use function sort_php_versions;
  * d424cc157e9a110f3bf67d311b46c7306d5a465d, kept in
  * 'fixtures/devcontainer/' so the test needs no network.
  *
- * 'remove_self' is always FALSE, since TRUE deletes the installer source.
+ * The projects come from the built installer, and so do the Drupal majors and
+ * the PHP versions that the image files have to cover.
  */
 #[Group('p0')]
 final class DevcontainerTest extends UnitTestCase {
 
-  protected const string IMAGE_PREFIX = 'ghcr.io/drevops/eddy-devcontainer-php';
+  use InstallerTrait;
 
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
+  protected const string IMAGE_PREFIX = 'ghcr.io/drevops/eddy-devcontainer-php';
 
   protected function setUp(): void {
     parent::setUp();
@@ -82,7 +75,7 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     $this->assertNotSame([], $versions, 'test.yml has no test-php-min-* job.');
-    $lowest = sort_php_versions(array_unique($versions))[0];
+    $lowest = self::sortVersions($versions)[0];
 
     // A checkout has no template version, so its project names the release
     // that the template names.
@@ -94,36 +87,13 @@ final class DevcontainerTest extends UnitTestCase {
    *
    * 'canary' moves on every push to 'main', so a project that names it gets
    * a different image each time its container is created. Renovate may pin a
-   * digest after the tag, which 'replace_devcontainer_image()' drops.
+   * digest after the tag, which the installer drops.
    */
   public function testTemplateNamesRelease(): void {
     $image = self::jsonc(File::read(self::rootDir() . '/.devcontainer/devcontainer.json'))['image'] ?? NULL;
     $this->assertIsString($image);
 
     $this->assertMatchesRegularExpression('#^' . preg_quote(self::IMAGE_PREFIX, '#') . '8\.3:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(@sha256:[0-9a-f]{64})?$#', $image, 'The template must name the image of a release.');
-    $this->assertMatchesRegularExpression(DEVCONTAINER_IMAGE_PATTERN, $image);
-  }
-
-  /**
-   * @param array<int, string> $majors
-   */
-  #[DataProvider('dataProviderReplaceImage')]
-  public function testReplaceImage(string $template, array $majors, string $expected): void {
-    File::dump(self::$sut . '/.devcontainer/devcontainer.json', '{' . "\n" . '  "image": "' . $template . '"' . "\n" . '}' . "\n");
-
-    replace_devcontainer_image($majors);
-
-    $this->assertSame($expected, self::devcontainer()['image'] ?? NULL);
-  }
-
-  public static function dataProviderReplaceImage(): \Iterator {
-    $digest = '@sha256:' . str_repeat('a1', 32);
-
-    yield 'Drupal 11 and 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['11', '12'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
-    yield 'Drupal 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
-    yield 'pre-release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1', ['11', '12'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1'];
-    yield 'pinned digest' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
-    yield 'pinned digest, Drupal 11' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['11'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
   }
 
   /**
@@ -133,17 +103,9 @@ final class DevcontainerTest extends UnitTestCase {
    * and its own version has no image then.
    */
   public function testProjectKeepsTemplateTag(): void {
-    process('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
+    $this->install(['11'], ['ahoy']);
 
     $this->assertSame(self::IMAGE_PREFIX . '8.3:' . self::templateTag(), self::devcontainer()['image'] ?? NULL);
-  }
-
-  public function testReplaceImageWithoutDevcontainer(): void {
-    File::remove(self::$sut . '/.devcontainer/devcontainer.json');
-
-    replace_devcontainer_image(['11']);
-
-    $this->assertFileDoesNotExist(self::$sut . '/.devcontainer/devcontainer.json');
   }
 
   public static function dataProviderPhpVersion(): \Iterator {
@@ -152,26 +114,12 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'd11, d12' => [['11', '12']];
   }
 
-  /**
-   * @param array<int, string> $majors
-   */
-  #[DataProvider('dataProviderImageName')]
-  public function testImageName(array $majors, string $tag, string $expected): void {
-    $this->assertSame($expected, devcontainer_image($majors, $tag));
-  }
-
-  public static function dataProviderImageName(): \Iterator {
-    yield 'Drupal 11 and 12' => [['11', '12'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
-    yield 'Drupal 12' => [['12'], '5.3.0-rc.1', 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0-rc.1'];
-    yield 'majors in any order' => [['12', '11'], '5.3.0', 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
-  }
-
   public function testWorkflowBuildsEveryPhpVersion(): void {
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
     $this->assertSame(self::IMAGE_PREFIX, self::value($workflow, 'env', 'IMAGE_PREFIX'), 'The workflow must publish the images that the dev container names.');
 
-    $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
+    $php_versions = $this->supportedPhpVersions();
 
     foreach (['eddy-publish-devcontainer-build-image', 'eddy-publish-devcontainer-push-image'] as $job) {
       $this->assertSame($php_versions, self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'php'), sprintf('The %s job must cover every PHP version that a Drupal major supports.', $job));
@@ -290,17 +238,23 @@ final class DevcontainerTest extends UnitTestCase {
 
     $named = [];
 
-    foreach (array_keys(drupal_version_php_versions()) as $major) {
-      preg_match('/-php([\d.]+):/', devcontainer_image([(string) $major], self::templateTag()), $matches);
+    foreach (self::installerHelpOptions(self::installerHelp(), 'INSTALL_DRUPAL_VERSION') as $major) {
+      $dir = self::$tmp . '/drupal-' . $major;
+      self::locationsCopy(self::$sut, $dir);
+      $this->install([$major], [], dir: $dir);
+
+      $image = self::devcontainer($dir)['image'] ?? NULL;
+      $this->assertIsString($image);
+      $this->assertSame(1, preg_match('/-php([\d.]+):/', $image, $matches), 'The dev container must name the PHP version of its image.');
       $named[] = $matches[1] ?? '';
     }
 
-    $this->assertSame(sort_php_versions(array_values(array_unique($named))), sort_php_versions($tested), 'Each image that a project can name needs a leg that tests a project in it.');
+    $this->assertSame(self::sortVersions($named), self::sortVersions($tested), 'Each image that a project can name needs a leg that tests a project in it.');
   }
 
   public function testDockerfileHasStageOfEveryPhpVersion(): void {
     $dockerfile = File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile');
-    $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
+    $php_versions = $this->supportedPhpVersions();
 
     foreach ($php_versions as $php_version) {
       $this->assertMatchesRegularExpression('#^FROM mcr\.microsoft\.com/devcontainers/php:' . preg_quote($php_version, '#') . '-trixie@sha256:[0-9a-f]{64} AS php' . preg_quote($php_version, '#') . '$#m', $dockerfile, sprintf('The Dockerfile must have a digest-pinned stage for PHP %s.', $php_version));
@@ -557,7 +511,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderOptIn')]
   public function testOptIn(bool $remove): void {
-    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: $remove);
+    $this->install(['11', '12'], ['ahoy'], ['INSTALL_DEVCONTAINER' => $remove ? 'false' : 'true']);
 
     $renovate = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
     $this->assertIsArray($renovate);
@@ -580,7 +534,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderName')]
   public function testName(string $name): void {
-    process($name, 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
+    $this->install(['11', '12'], ['ahoy'], ['INSTALL_NAME' => $name]);
 
     $this->assertSame($name, self::devcontainer()['name'] ?? NULL, 'The dev container names the extension.');
   }
@@ -604,19 +558,67 @@ final class DevcontainerTest extends UnitTestCase {
    *   The Drupal majors.
    * @param array<int, string> $command_wrapper
    *   The command wrappers.
+   * @param array<string, string> $answers
+   *   The variables of other answers, which take precedence.
+   * @param string|null $dir
+   *   The copy of the template, or NULL for the SUT.
    */
-  protected function install(array $drupal_versions, array $command_wrapper): void {
-    process('My Extension', 'my_extension', 'module', $drupal_versions, $command_wrapper, [], FALSE, FALSE, remove_devcontainer: FALSE);
+  protected function install(array $drupal_versions, array $command_wrapper, array $answers = [], ?string $dir = NULL): void {
+    $this->installerRun($answers + [
+      'INSTALL_NAME' => 'My Extension',
+      'INSTALL_MACHINE_NAME' => 'my_extension',
+      'INSTALL_DRUPAL_VERSION' => implode(',', $drupal_versions),
+      'INSTALL_COMMAND_WRAPPER' => implode(',', $command_wrapper),
+      'INSTALL_DEVCONTAINER' => 'true',
+    ], $dir);
+    $this->assertProcessSuccessful();
+  }
+
+  /**
+   * List the PHP versions that the Drupal majors of the installer support.
+   *
+   * The README of a project has a badge for each PHP version that its majors
+   * support, so a project of every major names them all.
+   *
+   * @return array<int, string>
+   *   The versions, in ascending order.
+   */
+  protected function supportedPhpVersions(): array {
+    $this->install(self::installerHelpOptions(self::installerHelp(), 'INSTALL_DRUPAL_VERSION'), []);
+
+    preg_match_all('/^!\[PHP ([\d.]+)\]/m', File::read(self::$sut . '/README.md'), $matches);
+    $this->assertNotSame([], $matches[1], 'The README of the project has no PHP badge.');
+
+    return self::sortVersions($matches[1]);
+  }
+
+  /**
+   * Sort versions in ascending order and drop duplicates.
+   *
+   * @param array<int, string> $versions
+   *   The versions, such as '8.3'.
+   *
+   * @return array<int, string>
+   *   The sorted versions.
+   */
+  protected static function sortVersions(array $versions): array {
+    $versions = array_unique($versions);
+    sort($versions, SORT_NATURAL);
+
+    return $versions;
   }
 
   /**
    * Read the dev container of the installed project.
    *
+   * @param string|null $dir
+   *   The root of the project, or NULL for the SUT.
+   *
    * @return array<mixed>
    *   The configuration.
    */
-  protected static function devcontainer(): array {
-    return self::jsonc(File::read(self::$sut . '/.devcontainer/devcontainer.json'));
+  protected static function devcontainer(?string $dir = NULL): array {
+    return self::jsonc(File::read(($dir ?? self::$sut) . '/.devcontainer/devcontainer.json'));
   }
 
   /**
@@ -650,11 +652,11 @@ final class DevcontainerTest extends UnitTestCase {
    *   The tag, such as '5.3.0'.
    */
   protected static function templateTag(): string {
-    if (preg_match(DEVCONTAINER_IMAGE_PATTERN, File::read(self::rootDir() . '/.devcontainer/devcontainer.json'), $matches) !== 1) {
+    if (preg_match('#' . preg_quote(self::IMAGE_PREFIX, '#') . '[\d.]+:([^"@\s]+)#', File::read(self::rootDir() . '/.devcontainer/devcontainer.json'), $matches) !== 1) {
       self::fail('The template names no dev container image.');
     }
 
-    return $matches['tag'];
+    return $matches[1];
   }
 
   /**

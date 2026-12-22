@@ -52,7 +52,7 @@ abstract class FunctionalTestCase extends UnitTestCase {
       throw new \RuntimeException(sprintf('%s is missing. Build it with "composer --working-dir=.eddy/installer build".', $path));
     }
 
-    $sources = [$dir . '/bin/installer.php', $dir . '/box.json', $dir . '/composer.json', $dir . '/composer.lock', ...(glob($dir . '/src/*.php') ?: [])];
+    $sources = [$dir . '/bin/installer.php', $dir . '/box.json', $dir . '/composer.json', $dir . '/composer.lock', ...File::scandir($dir . '/src')];
     $newest = max(array_map(static fn(string $source): int => (int) filemtime($source), $sources));
 
     if ((int) filemtime($path) < $newest) {

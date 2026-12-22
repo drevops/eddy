@@ -56,7 +56,7 @@ final class VariableNamesTest extends UnitTestCase {
       glob($root . '/tests/src/*/*.php') ?: [],
       glob($root . '/.eddy/tests/src/*/*.php') ?: [],
       glob($root . '/.eddy/skills/*/SKILL.md') ?: [],
-      glob($root . '/.eddy/installer/src/*.php') ?: [],
+      File::scandir($root . '/.eddy/installer/src'),
       glob($root . '/.eddy/installer/tests/{Functional,Traits,Unit}/*.php', GLOB_BRACE) ?: [],
       [
         $root . '/.ahoy.yml',

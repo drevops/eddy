@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -34,6 +35,8 @@ use const DrevOps\Eddy\Assets\STEP_DELAY;
 
 #[Group('p0')]
 final class UpdateAssetsTest extends UnitTestCase {
+
+  use InstallerTrait;
 
   protected ?string $originalHome = NULL;
 
@@ -656,24 +659,24 @@ final class UpdateAssetsTest extends UnitTestCase {
   }
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {
-    $install = self::installerSource();
-    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)',\s*'([^']+)'/m", $install, $matches);
+    $dir = self::$tmp . '/prompts';
+    File::dump($dir . '/your_extension.info.yml', "name: Your Extension\n");
+
+    // The answer to "Proceed" cancels the installation after the last prompt.
+    // The recording has a token, and its repository exists, so the creation
+    // questions don't show. They don't show for an unreachable API either.
+    $this->installerRun([
+      'EDDY_GITHUB_TOKEN' => 'demo',
+      'INSTALL_GITHUB' => 'true',
+      'INSTALL_GITHUB_REPOSITORY' => 'your-org/your_extension',
+      'INSTALL_GITHUB_API_URL' => 'http://127.0.0.1:1',
+      'INSTALL_PROCEED' => 'false',
+    ], $dir);
+
+    $output = (string) preg_replace('/\e\[[0-9;]*m/', '', $this->processGet()->getOutput() . $this->processGet()->getErrorOutput());
+    preg_match_all('/^\W*(\w.*) \(\d+(?:\.\d+)?\)\s*$/mu', $output, $matches);
     preg_match_all('/^expect "([^"]+)"$/m', install_steps(), $patterns);
-
-    // The children of 'github' are declared in 'github_prompts()', after
-    // 'main()', and the stub repository of the recording exists, so the
-    // creation questions don't show.
-    $labels_by_key = array_combine($matches[1], $matches[2]);
-    $children = array_values(array_filter($matches[1], static fn(string $key): bool => str_starts_with($key, 'github_') && !in_array($key, ['github_create', 'github_visibility'], TRUE)));
-    $order = [];
-
-    foreach ($matches[1] as $key) {
-      if (!str_starts_with($key, 'github_')) {
-        $order = [...$order, $key, ...($key === 'github' ? $children : [])];
-      }
-    }
-
-    $labels = array_map(static fn(string $key): string => $labels_by_key[$key], $order);
+    $labels = $matches[1];
 
     $this->assertNotSame([], $labels);
     $this->assertCount(count($labels), $patterns[1], 'Every install prompt has 1 expect statement, in order.');

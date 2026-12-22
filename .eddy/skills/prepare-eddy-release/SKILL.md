@@ -96,7 +96,11 @@ git switch -c feature/release-5-4-0 origin/main
 
 5. Write `~TOOLING_VERSION`, such as `~1.2.1`, as the only line of `.eddy/tooling-version`. Make the same change in the examples in `.eddy/tooling/README.md` and `.eddy/docs/content/development/tooling.mdx`. `DocumentationTest` fails until all 3 agree.
 
-6. Run the constraint tests:
+6. Build the installer, which the tests run, then run the constraint tests:
+
+   ```bash
+   composer --working-dir=.eddy/tests build-installer
+   ```
 
    ```bash
    composer --working-dir=.eddy/tests test -- --filter='ToolingConstraintTest|DocumentationTest'
@@ -250,7 +254,11 @@ The images of `VERSION` are released before this pull request, as the "Release t
    "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION@DIGEST",
    ```
 
-5. Run the dev container tests:
+5. Build the installer, which the tests run, then run the dev container tests:
+
+   ```bash
+   composer --working-dir=.eddy/tests build-installer
+   ```
 
    ```bash
    composer --working-dir=.eddy/tests test -- --filter=DevcontainerTest

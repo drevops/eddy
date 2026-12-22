@@ -40,7 +40,7 @@ The following table lists the commands of the suite:
 | Regenerate the demos         | `composer --working-dir=.eddy/tests update-assets`                |
 | Record the Claude Code demos | `composer --working-dir=.eddy/tests record-claude`                |
 
-The tests load the installer's source and run its build, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
+The tests run the installer's build with its answers in `INSTALL_*` variables and never load its source, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
 
 To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matches classes by name. The suite has 2 `AssembleTest` classes and 2 `ToolingInstallerTest` classes: a unit class in `p0` and a functional class in `p5`. For example, the following command runs the functional `AssembleTest`:
 

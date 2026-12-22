@@ -6,6 +6,7 @@ namespace DrevOps\Eddy\Tests\Functional;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\ComposerHomeTrait;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -19,13 +20,11 @@ use PHPUnit\Framework\Attributes\Group;
 final class GeneratedProjectTest extends ToolingTestCase {
 
   use ComposerHomeTrait;
+  use InstallerTrait;
 
   #[DataProvider('dataProviderGeneratedProject')]
   public function testGeneratedProject(string $type, string $bundled_dir, string $bundled_type, string $bundled, string $bundled_hook_file, string $bundled_test, int $tests): void {
-    // A copy of the template holds no installer, so the built one runs from
-    // the root of the copy.
-    File::copy(self::builtInstallerPath(), self::$sut . '/install.php');
-    $this->processRun('php', [self::$sut . '/install.php'], [], [
+    $this->installerRun([
       'INSTALL_NAME' => 'Force Crystal',
       'INSTALL_MACHINE_NAME' => 'force_crystal',
       'INSTALL_TYPE' => $type,
@@ -36,7 +35,7 @@ final class GeneratedProjectTest extends ToolingTestCase {
       'INSTALL_DEVCONTAINER' => 'false',
       'INSTALL_REMOVE_SELF' => 'true',
       'INSTALL_PROCEED' => 'true',
-    ], $this->defaultTimeout, $this->defaultIdleTimeout);
+    ]);
     $this->assertProcessSuccessful();
     $this->assertFileContainsString(self::$sut . '/force_crystal.info.yml', 'type: ' . $type);
 

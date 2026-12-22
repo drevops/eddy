@@ -130,8 +130,7 @@ jobs:
         working-directory: .eddy/tests
         run: composer install --no-interaction
 
-      # Installs Prompty, which the unit tests load with the installer source,
-      # and builds the installer that the functional tests run.
+      # Builds the installer that the functional tests run.
       - name: Build installer
         working-directory: .eddy/tests
         run: composer build-installer
@@ -299,6 +298,23 @@ jobs:
         if: matrix.suite == 'functional'
         working-directory: .eddy/installer
         run: composer build
+
+      # Every system builds the same bytes, so 1 leg reports them. PHP opens a
+      # PHAR only by a name that ends in '.phar'.
+      - name: Report installer build
+        if: matrix.suite == 'functional' && matrix.os == 'ubuntu-latest'
+        working-directory: .eddy/installer
+        run: |
+          cp build/install.php build/install.phar
+          size="$(php -r 'echo number_format(filesize("build/install.phar") / 1024, 2);')"
+          files="$(php -r 'echo count(new Phar("build/install.phar"));')"
+          {
+            echo "## Installer build"
+            echo
+            echo "| PHAR | Size | Files |"
+            echo "|---|---|---|"
+            echo "| \`install.php\` | ${size} KB | ${files} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Run functional tests
         if: matrix.suite == 'functional'
