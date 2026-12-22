@@ -755,7 +755,9 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'none' => ['', NULL];
     yield 'address' => ['security@example.com', NULL];
     yield 'address with a tag' => ['jane.doe+security@mail.example.com', NULL];
-    yield 'address with an apostrophe' => ["o'neil_1@example.com", NULL];
+    yield 'address with an underscore' => ['security_team-1@example.com', NULL];
+    yield 'apostrophe' => ["o'neil_1@example.com", $invalid];
+    yield 'percent sign' => ['team%security@example.com', $invalid];
     yield 'Markdown characters' => ['`security`@example.com', $invalid];
     yield 'no domain' => ['security', $invalid];
     yield 'no local part' => ['@example.com', $invalid];
