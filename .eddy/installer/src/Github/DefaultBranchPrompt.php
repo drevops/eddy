@@ -136,7 +136,7 @@ class DefaultBranchPrompt {
   public function manualSteps(array $answers): string {
     $rename = $this->rename($answers) ?? new BranchRename((string) $this->current($answers), $this->suggestion());
     $repository = self::repository($answers);
-    $is_remote = $rename->isOnOrigin() || ($repository !== NULL && $this->github->defaultBranch($repository) !== NULL);
+    $is_remote = $rename->mayBeOnOrigin() || ($repository !== NULL && $this->github->defaultBranch($repository) !== NULL);
     $lines = [sprintf('The default branch %s is not versioned. Drupal.org publishes releases from branches such as 1.x. To rename it to %s:', $rename->from, $rename->to)];
 
     foreach ($rename->steps($is_remote, $repository ?? RepositoryName::fromOrigin()) as $index => $step) {

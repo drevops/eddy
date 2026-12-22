@@ -70,7 +70,7 @@ class GithubCommand {
     }
 
     // A dry run renames nothing, and its plan names the rename.
-    $flow->note($default_branch->manualSteps(...), 'warning')->when(static fn(array $answers): bool => $default_branch->isPending($answers) && !($dry_run && $default_branch->rename($answers) instanceof BranchRename));
+    $flow->note($default_branch->manualSteps(...), 'warning')->when(static fn(array $answers): bool => $default_branch->isPending($answers) && (!$dry_run || !$default_branch->rename($answers) instanceof BranchRename));
 
     try {
       $results = $flow->run(

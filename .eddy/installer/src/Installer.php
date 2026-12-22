@@ -176,7 +176,7 @@ class Installer {
     // The GitHub step renames the branch itself. A branch that 'origin' holds
     // needs a rename there first, so the note lists the steps.
     $flow->task('install_default_branch', 'Renaming the default branch', static fn(array $answers): string => self::renameBranch($default_branch->rename($answers)), success: static fn(string $message): string => $message)
-      ->when(static fn(array $answers): bool => ($answers['github'] ?? NULL) !== TRUE && $default_branch->rename($answers)?->isOnOrigin() === FALSE)
+      ->when(static fn(array $answers): bool => ($answers['github'] ?? NULL) !== TRUE && $default_branch->rename($answers)?->mayBeOnOrigin() === FALSE)
       ->unnumbered();
 
     // The GitHub step changes only the repository on GitHub, so it runs once

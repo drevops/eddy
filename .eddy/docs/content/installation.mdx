@@ -108,7 +108,7 @@ Develop and release from versioned branches, such as `1.x` and `2.x`. Drupal.org
 
 On a first install, the installer reads the default branch from GitHub when you [configure the GitHub repository](#configure-the-github-repository), then from the `origin` remote, then from the current branch. When the branch isn't a number followed by `.x`, the installer asks for the name to rename it to. It then does the following:
 
-- **You configure the GitHub repository:** it renames the branch on GitHub and in your clone. GitHub moves the default branch setting and points the open pull requests at the new name. The token needs **Administration: write** and **Contents: write**. In a repository with no commits, it renames your local branch before the first push.
+- **You configure the GitHub repository:** it renames the branch on GitHub and in your clone. GitHub moves the default branch setting and the pull requests that target the branch. It closes a pull request opened from the branch. The token needs **Administration: write** and **Contents: write**. In a repository with no commits, it renames your local branch before the first push.
 - **Your repository has no `origin`, or `origin` holds no commits:** it renames the local branch.
 - **In any other case:** it renames nothing and lists the steps to rename the branch by hand.
 
@@ -116,7 +116,7 @@ The installer never replaces an existing branch, so it asks for another name whe
 
 - Your `DEPLOY_BRANCH` variable
 - Your other clones
-- The rulesets and external services that name the old branch
+- The rulesets, deployment environments and external services that name the old branch
 
 Without a terminal, the installer renames the branch only when you set `INSTALL_DEFAULT_BRANCH`, such as `INSTALL_DEFAULT_BRANCH=1.x`. Otherwise it prints a warning with the steps. To keep an unversioned branch without being asked, list it in `INSTALL_BRANCHES`, such as `INSTALL_BRANCHES=main,[0-9]+.x`. An [update](updating/README.mdx) never renames a branch.
 

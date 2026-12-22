@@ -200,7 +200,10 @@ class GithubSetup {
 
       if ($rename->isDone()) {
         $state['default_branch'] = $rename->to;
-        $lines = [...$lines, ...array_map(static fn(string $line): string => 'Default branch: ' . $line, $rename->followUps($this->client, $name))];
+
+        foreach ($rename->followUps($this->client, $name) as $line) {
+          $lines[] = 'Default branch: ' . $line;
+        }
       }
     }
 

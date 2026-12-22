@@ -21,6 +21,15 @@ class WorkflowBranches {
   public const MAJOR_BRANCHES = '[0-9]+.x';
 
   /**
+   * The workflows that filter on branches.
+   */
+  public const FILES = [
+    '.github/workflows/test.yml',
+    '.github/workflows/draft-release-notes.yml',
+    '.github/workflows/audit.yml',
+  ];
+
+  /**
    * Set the branches that the shipped workflows run on.
    *
    * The template's workflows filter on 'main', the template's own branch. They
@@ -41,9 +50,9 @@ class WorkflowBranches {
   public static function apply(array $branches, bool $is_versioned = FALSE): array {
     $branches = $branches ?: self::committed('.github/workflows/test.yml') ?: ($is_versioned ? [self::MAJOR_BRANCHES] : self::defaults());
 
-    self::set('.github/workflows/test.yml', $branches);
-    self::set('.github/workflows/draft-release-notes.yml', $branches);
-    self::set('.github/workflows/audit.yml', $branches);
+    foreach (self::FILES as $file) {
+      self::set($file, $branches);
+    }
 
     return $branches;
   }

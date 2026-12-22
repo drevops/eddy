@@ -180,6 +180,64 @@ final class DefaultBranchTest extends UnitTestCase {
     $this->assertFalse($rename->isOnOrigin(), 'The old ref of origin is gone.');
   }
 
+  #[DataProvider('dataProviderMayBeOnOrigin')]
+  public function testMayBeOnOrigin(?string $origin_branch, bool $has_origin, bool $expected): void {
+    $this->createRepository('main');
+    $origin = self::$tmp . '/unfetched.git';
+
+    if ($origin_branch !== NULL) {
+      File::mkdir($origin);
+      self::gitRun($origin, ['init', '--quiet', '--bare']);
+      self::gitRun(self::$sut, ['push', '--quiet', $origin, 'main:refs/heads/' . $origin_branch]);
+    }
+
+    if ($has_origin) {
+      self::gitRun(self::$sut, ['remote', 'add', 'origin', $origin]);
+    }
+
+    $rename = new BranchRename('main', '1.x');
+
+    $this->assertFalse($rename->isOnOrigin(), 'The clone has no ref of origin.');
+    $this->assertSame($expected, $rename->mayBeOnOrigin());
+  }
+
+  public static function dataProviderMayBeOnOrigin(): \Iterator {
+    yield 'no origin' => [NULL, FALSE, FALSE];
+    yield 'branch on an unfetched origin' => ['main', TRUE, TRUE];
+    yield 'other branch on an unfetched origin' => ['develop', TRUE, FALSE];
+    yield 'unreadable origin' => [NULL, TRUE, TRUE];
+  }
+
+  public function testSingleBranchClone(): void {
+    $this->createRepository('main');
+    self::gitCreateOrigin(self::$sut, self::$tmp . '/origin.git');
+    self::gitRun(self::$sut, ['remote', 'set-branches', 'origin', 'main']);
+    self::gitRun(self::$sut, ['remote', 'set-branches', '--add', 'origin', 'feature']);
+    $rename = new BranchRename('main', '1.x');
+
+    $command = "Run: git config --fixed-value --replace-all remote.origin.fetch '+refs/heads/1.x:refs/remotes/origin/1.x' '+refs/heads/main:refs/remotes/origin/main'";
+    $this->assertSame($command, $rename->steps(TRUE, NULL)[2]);
+
+    $rename->local(TRUE);
+
+    $this->assertSame("+refs/heads/1.x:refs/remotes/origin/1.x\n+refs/heads/feature:refs/remotes/origin/feature", self::gitRun(self::$sut, ['config', '--get-all', 'remote.origin.fetch']));
+  }
+
+  #[DataProvider('dataProviderFollowUpsWorkflows')]
+  public function testFollowUpsWorkflows(string $audit_branch, string $expected): void {
+    $this->createRepository('main', "on:\n  push:\n    branches:\n      - '[0-9]+.x'\n");
+    File::dump(self::$sut . '/.github/workflows/audit.yml', "on:\n  push:\n    branches:\n" . $audit_branch);
+
+    $lines = (new BranchRename('main', '1.x'))->followUps(new Client(static fn(): array => ['status' => 404, 'body' => NULL, 'message' => '']), self::REPOSITORY);
+
+    $this->assertSame($expected, $lines[0]);
+  }
+
+  public static function dataProviderFollowUpsWorkflows(): \Iterator {
+    yield 'only the old branch' => ["      - main\n", 'Add 1.x to the branch filters in .github/workflows, or CI does not run on it'];
+    yield 'both branches' => ["      - main\n      - 1.x\n", 'Remove main from the branch filters in .github/workflows'];
+  }
+
   /**
    * @param array<string, array{int, mixed}> $responses
    * @param list<string> $expected
@@ -210,7 +268,7 @@ final class DefaultBranchTest extends UnitTestCase {
     $renamed = 'Default branch: renamed main to 1.x on GitHub and in this clone';
     $checks = [
       'Default branch: In every other clone, run: git branch -m main 1.x && git fetch origin && git branch -u origin/1.x 1.x && git remote set-head origin -a',
-      'Default branch: Check the rulesets and the external services that name main',
+      'Default branch: Check the rulesets, the deployment environments and the external services that name main',
     ];
 
     yield 'renamed' => [$rename, $pattern, [$renamed, ...$checks], NULL, TRUE];
@@ -320,13 +378,14 @@ final class DefaultBranchTest extends UnitTestCase {
   }
 
   public static function dataProviderManualSteps(): \Iterator {
-    $review = 'Review the DEPLOY_BRANCH repository variable, the rulesets and the external services that name the old branch';
+    $review = 'Review the DEPLOY_BRANCH repository variable, and the rulesets, the deployment environments and the external services that name the old branch';
+    $uncovered = static fn(int $number, string $branch = 'main'): string => sprintf('  %d. Until the rename, CI does not run on %s, because the branch filters in .github/workflows leave it out', $number, $branch);
     $remote = static fn(string $to): array => ['  2. Run: git branch -m main ' . $to, '  3. Run: git fetch origin', sprintf('  4. Run: git branch -u origin/%1$s %1$s', $to), '  5. Run: git remote set-head origin -a', '  6. ' . $review];
 
-    yield 'local only' => ['main', FALSE, [], ['  1. Run: git branch -m main 1.x']];
-    yield 'branch with shell operators' => ['a;b', FALSE, [], ["  1. Run: git branch -m 'a;b' 1.x"]];
-    yield 'other git host' => ['main', TRUE, [], ['  1. Rename main to 1.x on your git host', ...$remote('1.x')]];
-    yield 'GitHub' => ['main', FALSE, ['github_repository' => self::REPOSITORY, 'default_branch' => '2.x'], ['  1. Rename main to 2.x under Default branch at https://github.com/acme/widgets/settings', ...$remote('2.x')]];
+    yield 'local only' => ['main', FALSE, [], ['  1. Run: git branch -m main 1.x', $uncovered(2)]];
+    yield 'branch with shell operators' => ['a;b', FALSE, [], ["  1. Run: git branch -m 'a;b' 1.x", $uncovered(2, 'a;b')]];
+    yield 'other git host' => ['main', TRUE, [], ['  1. Rename main to 1.x on your git host', ...$remote('1.x'), $uncovered(7)]];
+    yield 'GitHub' => ['main', FALSE, ['github_repository' => self::REPOSITORY, 'default_branch' => '2.x'], ['  1. Rename main to 2.x under Default branch at https://github.com/acme/widgets/settings', ...$remote('2.x'), $uncovered(7)]];
   }
 
   /**
