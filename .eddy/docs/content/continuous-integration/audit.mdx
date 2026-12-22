@@ -14,7 +14,7 @@ The workflow runs 3 scanners:
 
 | Scanner | Checks | Runs on |
 |---|---|---|
-| [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to your branches, every Monday, every change to the branch protection rules and manual runs on the default branch |
+| [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to the default branch, every Monday, every change to the branch protection rules and manual runs on the default branch |
 | [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches, pull requests that target them, every Monday and manual runs |
 | [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches, pull requests that target them, every Monday and manual runs |
 
@@ -22,13 +22,13 @@ Scorecard publishes each result to the Scorecard API, so the badge in your `READ
 
 - Pull requests, because most of its checks rate repository settings that a pull request can't change.
 - Runs in a fork, which can't publish its results.
-- Manual runs on a branch other than the default one, because Scorecard rates only the default branch.
+- Pushes to a branch other than the default one, such as a second major branch, and manual runs on one, because Scorecard rates only the default branch. CodeQL and Semgrep still scan that branch.
 
 The installer sets the branch filters of `audit.yml` with those of `test.yml` (see [The workflows](README.mdx#the-workflows)).
 
 ## Refresh the results by hand
 
-A change to a ruleset doesn't start the workflow, so your Scorecard results stay the same until the next push or Monday. To refresh them now, start the workflow on your default branch with the [GitHub CLI](https://cli.github.com):
+A change to a ruleset doesn't start the workflow, so your Scorecard results stay the same until the next push to your default branch or Monday. To refresh them now, start the workflow on your default branch with the [GitHub CLI](https://cli.github.com):
 
 ```bash
 gh workflow run audit.yml
