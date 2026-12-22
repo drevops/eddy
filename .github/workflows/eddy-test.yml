@@ -161,9 +161,9 @@ jobs:
       # Installs the dependencies of the installer, which the unit tests load,
       # and builds the installer that the functional tests run.
       - name: Build installer
-        run: composer build-installer
         working-directory: .eddy/tests
 
+        run: composer build-installer
       - name: Validate composer.json
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
@@ -186,14 +186,14 @@ jobs:
 
       - name: Validate installer composer.json
         if: matrix.group == 'p0'
-        run: composer validate --strict
         working-directory: .eddy/installer
 
+        run: composer validate --strict
       - name: Check installer composer.json is normalized
         if: matrix.group == 'p0'
-        run: composer normalize --dry-run ../installer/composer.json
         working-directory: .eddy/tests
 
+        run: composer normalize --dry-run ../installer/composer.json
       - name: Lint PHP tests
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
@@ -280,23 +280,21 @@ jobs:
           php-version: 8.3
 
       - name: Install the installer dependencies
-        run: composer install --no-interaction --no-dev
         working-directory: .eddy/installer
 
+        run: composer install --no-interaction --no-dev
       - name: Download the Prompty release that the lock names
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           version="$(jq -r '.packages[] | select(.name == "alexskrypnyk/prompty") | .version' .eddy/installer/composer.lock)"
           [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::.eddy/installer/composer.lock names no Prompty version."; exit 1; }
           echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
           gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern Prompty.php --pattern PromptyTestTrait.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
 
+        env:
+          GH_TOKEN: ${{ github.token }}
       # 'gpg' accepts any key in its keyring, so the signature must come from
       # the pinned fingerprint of the Prompty signing key.
       - name: Verify the Prompty release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify .prompty/Prompty.php --repo AlexSkrypnyk/prompty
           gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
@@ -305,6 +303,8 @@ jobs:
           cd .prompty
           sha256sum --ignore-missing -c SHA256SUMS
 
+        env:
+          GH_TOKEN: ${{ github.token }}
       # The tag holds a version placeholder that the release build fills in,
       # so the installed copy gets the version before it is hashed.
       - name: Check the installed Prompty
