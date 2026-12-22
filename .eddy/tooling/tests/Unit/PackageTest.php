@@ -17,7 +17,7 @@ final class PackageTest extends UnitTestCase {
 
   #[DataProvider('dataProviderToolingCommandExists')]
   public function testToolingCommandExists(string $name): void {
-    $this->assertFileExists(self::toolingDir() . '/src/' . $name, sprintf('composer.json declares the bin `%s`, which does not exist.', $name));
+    $this->assertFileExists(self::toolingDir() . '/' . $name, sprintf('composer.json declares the bin `%s`, which does not exist.', $name));
   }
 
   public static function dataProviderToolingCommandExists(): \Iterator {
@@ -28,7 +28,7 @@ final class PackageTest extends UnitTestCase {
   public function testToolingScriptIsDeclared(string $name): void {
     $names = array_column(iterator_to_array(self::toolingCommands()), 'name');
 
-    $this->assertContains($name, $names, sprintf('composer.json does not declare `src/%s` as a bin, so Composer does not install it.', $name));
+    $this->assertContains($name, $names, sprintf('composer.json does not declare `%s` as a bin, so Composer does not install it.', $name));
   }
 
   public static function dataProviderToolingScriptIsDeclared(): \Iterator {
@@ -37,9 +37,9 @@ final class PackageTest extends UnitTestCase {
     self::assertNotSame([], $paths, 'No scripts found in the tooling package.');
 
     foreach ($paths as $path) {
-      $name = basename($path);
+      $name = 'src/' . basename($path);
 
-      if ($name === 'helpers.php') {
+      if ($name === 'src/helpers.php') {
         continue;
       }
 
@@ -98,7 +98,7 @@ final class PackageTest extends UnitTestCase {
    * List the commands that the package installs.
    *
    * @return \Iterator<string, array{name: string}>
-   *   The command names, keyed by name.
+   *   The paths of the commands from the package root, keyed by path.
    */
   protected static function toolingCommands(): \Iterator {
     $manifest = json_decode(File::read(self::toolingDir() . '/composer.json'), TRUE);
@@ -108,9 +108,8 @@ final class PackageTest extends UnitTestCase {
 
     foreach ($bins as $bin) {
       self::assertIsString($bin);
-      $name = basename($bin);
 
-      yield $name => ['name' => $name];
+      yield $bin => ['name' => $bin];
     }
   }
 
