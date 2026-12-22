@@ -27,7 +27,7 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -266,72 +258,3 @@
+@@ -266,78 +258,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
@@ -94,7 +94,13 @@
 -      # A fork pull request gets a read-only token, and a Renovate pull request
 -      # can move the action's digest, so both skip the step.
 -      - name: Post coverage summary as PR comment
--        if: ${{ github.event_name == 'pull_request' && env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CI_RUNNER_INDEX == '0' && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'renovate[bot]' }}
+-        if: >-
+-          ${{ github.event_name == 'pull_request'
+-          && env.CI_IS_PHPUNIT_RUNNER == 'true'
+-          && env.CI_RUNNER_INDEX == '0'
+-          && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1'
+-          && github.event.pull_request.head.repo.full_name == github.repository
+-          && github.event.pull_request.user.login != 'renovate[bot]' }}
 -        uses: marocchino/sticky-pull-request-comment@__HASH__ # __VERSION__
 -        with:
 -          header: coverage
