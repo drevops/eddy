@@ -1028,6 +1028,33 @@ final class AssembleTest extends UnitTestCase {
     yield 'tooling phpstan.neon without a baseline' => ['module', [], ''];
   }
 
+  /**
+   * @param array<string, string> $extension_require
+   *   The 'require' of the extension's composer.json.
+   */
+  #[DataProvider('dataProviderAssembleRendersPhpVersion')]
+  public function testAssembleRendersPhpVersion(array $extension_require, string $expected_test_version, string $expected_php_set): void {
+    self::envSet('DRUPAL_VERSION', '11');
+    self::envSet('GITHUB_TOKEN', '');
+    self::envSet('COMPOSER_AUTH', '');
+    self::envSet('SYMFONY_DEPRECATIONS_HELPER', '');
+
+    $this->setupAssembleMocks(['extension_require' => $extension_require, 'tool_files' => []]);
+
+    $this->runCommand('eddy-assemble');
+
+    $this->assertStringContainsString('<config name="testVersion" value="' . $expected_test_version . '"/>', $this->writtenContent['build/phpcs.xml'] ?? '');
+    $this->assertStringContainsString('->withPhpSets(' . $expected_php_set . ': TRUE)', $this->writtenContent['build/rector.php'] ?? '');
+  }
+
+  public static function dataProviderAssembleRendersPhpVersion(): \Iterator {
+    yield 'no PHP requirement' => [[], '8.3', 'php83'];
+    yield 'PHP requirement at the floor' => [['php' => '>=8.3'], '8.3', 'php83'];
+    yield 'PHP requirement below the floor' => [['php' => '>=8.1'], '8.3', 'php83'];
+    yield 'PHP 8.4 requirement' => [['php' => '>=8.4'], '8.4', 'php84'];
+    yield 'PHP 8.5 requirement with a caret' => [['php' => '^8.5'], '8.5', 'php85'];
+  }
+
   public function testAssembleLeavesToolingOutOfBuild(): void {
     self::envSet('DRUPAL_VERSION', '11');
     self::envSet('GITHUB_TOKEN', '');

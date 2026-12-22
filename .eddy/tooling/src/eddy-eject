@@ -43,9 +43,10 @@ if ($existing !== []) {
 }
 
 $extension_info = extension_info();
+$php_version = extension_php_version();
 
 foreach ($files as $file) {
-  file_write_or_fail($file, render_tool_config($file, file_read_or_fail(assets_dir() . '/' . $file), $extension_info['type'], $extension_info['name']));
+  file_write_or_fail($file, render_tool_config($file, file_read_or_fail(assets_dir() . '/' . $file), $extension_info['type'], $extension_info['name'], php_version: $php_version));
 }
 
 PASS('Ejected %s. Commit the files, then run assemble to use them in the build.', implode(', ', $files));

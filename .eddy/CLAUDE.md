@@ -307,6 +307,8 @@ Generated projects get a new patch with the next tooling release that the templa
 
 The tooling ships the standard dev dependencies, every tool configuration file and the npm manifest with its lock file and `.npmrc` in `.eddy/tooling/assets/`. Those files are the only copy: neither the template nor a generated project holds them. `eddy-assemble` copies each one into `build/`, rendered for the extension, unless the project root holds a file of the same name, and `eddy-lint-spell` reads the CSpell configuration. `eddy-eject` writes the rendered copy into the project root, for a project that changes it. The tooling's README describes the precedence.
 
+`render_tool_config()` writes the PHP version from `extension_php_version()` into the `testVersion` of `phpcs.xml` and the `withPhpSets()` of `rector.php`. It's the lowest PHP minor that `require.php` in the extension's `composer.json` allows, raised to `PHP_FLOOR` in `.eddy/tooling/src/helpers.php`. The tooling's copies hold `PHP_FLOOR`, and `HelpersToolsTest` fails until they agree. `PHP_FLOOR` is the lowest PHP version of the lowest Drupal major the template supports, so raise it when that major goes.
+
 The scaffold builds from the tooling's copies like any project. Their only scaffold-specific lines exclude `install.php` from the linters and the coverage, which a project that keeps the installer needs too, and the CSpell configuration ignores the `.eddy/` paths.
 
 `ToolingDefaultsStep::run()` in `install.php` removes the npm manager from `renovate.json`, since a project has no `package.json`. Renovate updates `.eddy/tooling/assets/package.json` in the scaffold.

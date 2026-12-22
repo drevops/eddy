@@ -174,7 +174,7 @@ Each file comes from the first of these files that exists:
 3. The package's `assets/<name>.d<major>.<ext>`
 4. The package's `assets/<name>.<ext>`
 
-`eddy-assemble` adapts the package's copies to your extension's type and machine name. A file in your project replaces the package's copy as a whole, and the output of `eddy-assemble` names each one it uses. The npm files come as a pair: your `package.json` with your own `package-lock.json`, or the package's pair. CSpell reads its configuration from the project root instead (see [`eddy-lint-spell`](#eddy-lint-spell)).
+`eddy-assemble` adapts the package's copies to your extension's type and machine name. It also sets the PHP version that PHPCS checks and Rector upgrades code to: the lowest version that `require.php` in your `composer.json` allows, and PHP 8.3 at least. A file in your project replaces the package's copy as a whole, and the output of `eddy-assemble` names each one it uses. The npm files come as a pair: your `package.json` with your own `package-lock.json`, or the package's pair. CSpell reads its configuration from the project root instead (see [`eddy-lint-spell`](#eddy-lint-spell)).
 
 `eddy-assemble` copies each file rather than linking it. PHPCS, PHPUnit, Rector and Twig CS Fixer resolve their paths from the real location of a linked configuration file, so a link would point them at your project root instead of `build`.
 

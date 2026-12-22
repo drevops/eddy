@@ -52,8 +52,8 @@ return RectorConfig::configure()
     // Directories to skip.
     '*/node_modules/*',
   ])
-  // PHP version upgrade sets - modernizes syntax to PHP 8.3.
-  // Includes all rules from PHP 5.3 through 8.3.
+  // PHP version upgrade sets up to the minimum PHP version required in
+  // composer.json, so no rule needs a newer PHP than the extension supports.
   ->withPhpSets(php83: TRUE)
   // Code quality improvement sets.
   ->withPreparedSets(

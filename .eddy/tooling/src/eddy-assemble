@@ -376,10 +376,11 @@ TASK('Copying tools configuration files.');
 // location of a symlinked configuration file, so the files are copied.
 $project_files = [];
 $extension_items = extension_items($root, $build_dir);
+$extension_php_version = extension_php_version($composer_json);
 
 foreach (tool_config_files(assets_dir(), $drupal_version_major) as $tool_file) {
   if ($tool_file['render']) {
-    file_write_or_fail($build_dir . '/' . $tool_file['destination'], render_tool_config($tool_file['destination'], file_read_or_fail($tool_file['source']), $extension_info['type'], $extension_name, $extension_items));
+    file_write_or_fail($build_dir . '/' . $tool_file['destination'], render_tool_config($tool_file['destination'], file_read_or_fail($tool_file['source']), $extension_info['type'], $extension_name, $extension_items, $extension_php_version));
 
     continue;
   }
