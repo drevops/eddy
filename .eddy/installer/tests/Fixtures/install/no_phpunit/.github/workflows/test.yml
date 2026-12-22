@@ -19,7 +19,7 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -267,59 +260,3 @@
+@@ -267,53 +260,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
@@ -61,12 +61,6 @@
 -          directory: ./.logs/coverage
 -          fail_ci_if_error: true
 -          token: ${{ secrets.CODECOV_TOKEN }}
--        env:
--          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
--
--      - name: Report skipped Codecov upload
--        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage && env.CODECOV_TOKEN != '' && vars.CODECOV_ENABLED != '1' }}
--        run: echo "::notice::Skipped the Codecov upload. Add the repository on Codecov, then set the CODECOV_ENABLED repository variable to 1."
 -        env:
 -          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 -
