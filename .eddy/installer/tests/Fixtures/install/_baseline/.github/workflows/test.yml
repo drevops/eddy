@@ -332,6 +332,8 @@ jobs:
           table=.logs/coverage-table.md
           details=.logs/coverage-details.md
           comment=.logs/coverage-comment.md
+          text=.logs/coverage-text.txt
+          esc=$'\033'
           mkdir -p .logs
           printf '### Code coverage\n\n| Job | Classes | Methods | Lines |\n|-----|---------|---------|-------|\n' > "${table}"
           : > "${details}"
@@ -345,10 +347,12 @@ jobs:
               leg="${report#.logs/coverage/test-code-coverage-report-}"
               leg="${leg%%/*}"
             fi
-            awk -v leg="${leg}" '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s {key = $1; $1 = ""; v[key] = substr($0, 2)} END {printf "| `%s` | %s | %s | %s |\n", leg, v["Classes:"], v["Methods:"], v["Lines:"]}' "${report}" >> "${table}"
+            # PHPUnit 12 writes the colors of the 'colors' setting into the file.
+            sed "s/${esc}\[[0-9;]*m//g" "${report}" > "${text}"
+            awk -v leg="${leg}" '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s {key = $1; $1 = ""; v[key] = substr($0, 2)} END {printf "| `%s` | %s | %s | %s |\n", leg, v["Classes:"], v["Methods:"], v["Lines:"]}' "${text}" >> "${table}"
             {
               printf '\n<details>\n<summary>Per-class coverage of %s</summary>\n\n```\n' "${leg}"
-              awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' "${report}"
+              awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' "${text}"
               printf '```\n\n</details>\n'
             } >> "${details}"
           done
