@@ -305,9 +305,9 @@ jobs:
         if: matrix.suite == 'functional' && matrix.os == 'ubuntu-latest'
         working-directory: .eddy/installer
         run: |
-          cp build/install.php "${RUNNER_TEMP}/install.phar"
-          size="$(php -r 'echo number_format(filesize($argv[1]) / 1024, 2);' "${RUNNER_TEMP}/install.phar")"
-          files="$(php -r 'echo count(new Phar($argv[1]));' "${RUNNER_TEMP}/install.phar")"
+          cp build/install.php build/install.phar
+          size="$(php -r 'echo number_format(filesize("build/install.phar") / 1024, 2);')"
+          files="$(php -r 'echo count(new Phar("build/install.phar"));')"
           {
             echo "## Installer build"
             echo
