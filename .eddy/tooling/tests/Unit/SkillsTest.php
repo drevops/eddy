@@ -31,9 +31,12 @@ final class SkillsTest extends UnitTestCase {
   public function testSkill(string $name): void {
     $skill = File::read(self::toolingDir() . '/skills/' . $name . '/SKILL.md');
 
-    $this->assertMatchesRegularExpression('/\A---\n(?:.*\n)*?---\n/', $skill, 'The skill has no frontmatter.');
-    $this->assertStringContainsString("\nname: " . $name . "\n", $skill, 'The name of the skill differs from its directory.');
-    $this->assertMatchesRegularExpression('/\ndescription: \S.*\n/', $skill, 'The skill has no description.');
+    preg_match('/\A---(\n(?:.*\n)*?)---\n/', $skill, $matches);
+    $frontmatter = $matches[1] ?? '';
+
+    $this->assertNotSame('', $frontmatter, 'The skill has no frontmatter.');
+    $this->assertStringContainsString("\nname: " . $name . "\n", $frontmatter, 'The name of the skill differs from its directory.');
+    $this->assertMatchesRegularExpression('/\ndescription: \S.*\n/', $frontmatter, 'The skill has no description.');
   }
 
   public static function dataProviderSkill(): \Iterator {
