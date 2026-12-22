@@ -5,8 +5,8 @@
 # '.eddy/tooling/' as merged. The dev container images and the release check
 # ship too, 'scripts/eddy-tooling' runs in every project and
 # '.eddy/tooling-version' names the tooling release a release requires.
-# Every project that updates follows the update skill in '.eddy/skills/' as
-# 'main' holds it.
+# The release skill in '.eddy/skills/' raises the tooling constraint and pins
+# the dev container images of a release.
 /.github/workflows/ @AlexSkrypnyk
 /.eddy/ci/ @AlexSkrypnyk
 /.eddy/tooling/ @AlexSkrypnyk

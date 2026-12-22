@@ -39,7 +39,6 @@ The `.eddy/` directory holds these parts:
 
   Each skill keeps an eval suite in `evals/` and the plugin manifest that `claude plugin eval` loads in `.claude-plugin/`. The tooling package leaves both out (see [Evaluate the agent skills](scaffold-tests.mdx#evaluate-the-agent-skills)).
 - `.eddy/skills/` - the Claude Code skills that run from a clone of Eddy:
-  - `update-consumer-eddy` - a redirect to the update skill in `.eddy/tooling/skills/`, for projects whose `AGENTS.md` still downloads this path. Eddy 5.6 removes it.
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
   - `prepare-eddy-release` - writes the notes of the latest tooling release, then updates the dependencies, the tooling constraint and the dev container image tag before an Eddy release.
 
