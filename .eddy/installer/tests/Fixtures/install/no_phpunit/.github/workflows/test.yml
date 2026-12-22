@@ -19,7 +19,7 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -265,40 +258,3 @@
+@@ -265,50 +258,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
@@ -60,3 +60,13 @@
 -          token: ${{ secrets.CODECOV_TOKEN }}
 -        env:
 -          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+-
+-      # PHPUnit 12 writes the colors of the 'colors' setting into the report.
+-      - name: Show code coverage in the job summary
+-        if: ${{ !cancelled() && env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
+-        run: |
+-          {
+-            echo '```'
+-            sed "s/$(printf '\033')\[[0-9;]*m//g" .logs/coverage/phpunit/coverage.txt
+-            echo '```'
+-          } >> "${GITHUB_STEP_SUMMARY}"
