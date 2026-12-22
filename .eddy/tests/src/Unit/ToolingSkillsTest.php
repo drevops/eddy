@@ -44,11 +44,12 @@ final class ToolingSkillsTest extends UnitTestCase {
     $list->mustRun();
     $actual = array_values(array_filter(explode("\n", str_replace("\r", '', $list->getOutput())), static fn(string $path): bool => $path !== '' && !str_ends_with($path, '/')));
 
-    $expected = array_values(array_filter($tracked, static fn(string $path): bool => preg_match('#^(?:skills/[^/]+/(?:evals|\.claude-plugin)/|tests/|(?:composer\.lock|phpcs\.xml|phpstan\.neon|phpunit\.xml|rector\.php)$)#', $path) !== 1));
+    $expected = array_values(array_filter($tracked, static fn(string $path): bool => preg_match('#^(?:skills/[^/]+/(?:evals|\.claude-plugin)/|tests/|(?:phpcs\.xml|phpstan\.neon|phpunit\.xml|rector\.php)$)#', $path) !== 1));
     sort($expected);
     sort($actual);
 
     $this->assertNotSame($tracked, $expected, 'The tooling holds no eval suite for the archive to leave out.');
+    $this->assertNotContains('composer.lock', $tracked, 'The tooling is a library, so it must not track a lock file.');
     $this->assertContains('tests/Unit/UnitTestCase.php', $tracked, 'The tooling holds no tests for the archive to leave out.');
     $this->assertContains('skills/update-readme/SKILL.md', $actual, 'The archive holds the skills.');
     $this->assertSame($expected, $actual, 'The archive holds every tracked file of the tooling apart from its tests, their configuration, and the eval suites and plugin manifests of the skills.');

@@ -59,7 +59,6 @@
             "dealerdirect/phpcodesniffer-composer-installer": true,
             "ergebnis/composer-normalize": true
         },
-        "bump-after-update": true,
         "policy": {
             "cooldown": {
                 "period": "3 days"
