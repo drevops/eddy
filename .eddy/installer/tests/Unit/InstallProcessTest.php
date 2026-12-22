@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
 use function get_files;
@@ -26,7 +25,6 @@ use function process_internal;
  * resolves to the repository copy, not a copy inside SUT. Passing TRUE would
  * delete the source 'install.php'.
  */
-#[Group('p6')]
 final class InstallProcessTest extends UnitTestCase {
 
   use GitTrait;

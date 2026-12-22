@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Traits;
+namespace DrevOps\Eddy\Installer\Tests\Traits;
 
 use AlexSkrypnyk\File\Replacer\Replacement;
 use AlexSkrypnyk\File\Replacer\Replacer;

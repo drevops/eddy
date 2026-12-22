@@ -19,7 +19,7 @@ use Symfony\Component\Yaml\Yaml;
 #[Group('p0')]
 final class ZizmorInputsTest extends UnitTestCase {
 
-  protected const string FIXTURES = '.eddy/tests/fixtures';
+  protected const string FIXTURES = '.eddy/installer/tests/Fixtures';
 
   public function testFixturesAreNotAudited(): void {
     $overlapping = array_filter(self::inputs(), static fn(string $input): bool => self::covers($input, self::FIXTURES) || self::covers(self::FIXTURES, $input));

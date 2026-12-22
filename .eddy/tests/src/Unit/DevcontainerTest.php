@@ -33,7 +33,7 @@ use function sort_php_versions;
  * d424cc157e9a110f3bf67d311b46c7306d5a465d, kept in
  * 'fixtures/devcontainer/' so the test needs no network.
  *
- * 'remove_self' is always passed as FALSE, as in 'InstallProcessTest'.
+ * 'remove_self' is always passed as FALSE, since TRUE deletes the installer source.
  */
 #[Group('p0')]
 final class DevcontainerTest extends UnitTestCase {
@@ -41,8 +41,7 @@ final class DevcontainerTest extends UnitTestCase {
   protected const string IMAGE_PREFIX = 'ghcr.io/drevops/eddy-devcontainer-php';
 
   public static function setUpBeforeClass(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
+    self::loadInstaller();
     parent::setUpBeforeClass();
   }
 

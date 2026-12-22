@@ -2,17 +2,15 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Functional;
+namespace DrevOps\Eddy\Installer\Tests\Functional;
 
 use AlexSkrypnyk\File\File;
 use AlexSkrypnyk\Snapshot\Testing\SnapshotTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
-use DrevOps\Eddy\Tests\Traits\VersionReplacerTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 
-#[Group('p1')]
 final class InstallTest extends FunctionalTestCase {
 
   use GitTrait;
@@ -45,7 +43,9 @@ final class InstallTest extends FunctionalTestCase {
    *
    * Each test copies what it needs from it.
    */
-  protected function sutPrepare(): void {
+  protected function setUp(): void {
+    parent::setUp();
+
     self::$archiveDir ??= self::archiveTemplate(dirname(self::$workspace));
     self::$repo = self::$archiveDir . '/eddy';
   }

@@ -14,7 +14,7 @@ use function process;
 /**
  * Tests the "Keep AI agent files" answer of 'install.php'.
  *
- * 'remove_self' is always passed as FALSE, as in 'InstallProcessTest'.
+ * 'remove_self' is always passed as FALSE, since TRUE deletes the installer source.
  */
 #[Group('p0')]
 final class AgentFilesTest extends UnitTestCase {
@@ -24,8 +24,7 @@ final class AgentFilesTest extends UnitTestCase {
   protected const array GITATTRIBUTES_LINES = ["\nAGENTS.md          export-ignore\n", "\nCLAUDE.md          export-ignore\n", "\n.claude            export-ignore\n"];
 
   public static function setUpBeforeClass(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
+    self::loadInstaller();
     parent::setUpBeforeClass();
   }
 

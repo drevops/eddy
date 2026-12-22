@@ -123,7 +123,7 @@ jobs:
           filter='.replacements["eddy-version"] = env.RELEASE_VERSION | .replacements["eddy-template-archive-url"] = env.ARCHIVE_URL | .replacements["eddy-template-archive-sha256"] = env.RELEASE_ARCHIVE_SHA256'
           jq "${filter}" box.json > "${RUNNER_TEMP}/box.json"
           mv "${RUNNER_TEMP}/box.json" box.json
-          composer install --no-interaction
+          composer install --no-interaction --no-dev
           composer build
           reported="$(php build/install.php --version)"
           [ "${reported}" = "${RELEASE_VERSION}" ] || { echo "::error::The installer reports version '${reported}', not '${RELEASE_VERSION}'."; exit 1; }

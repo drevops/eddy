@@ -1,0 +1,19 @@
+parameters:
+
+  level: 9
+
+  paths:
+    - installer.php
+    - src
+    - tests/Functional
+    - tests/Traits
+    - tests/Unit
+    - verify-release.php
+
+  ignoreErrors:
+    -
+      # Tests and data providers do not require parameter docblocks, so the
+      # parameter type cannot be specified. The ignore has no 'paths', so it
+      # also covers the installer.
+      message: '#.*no value type specified in iterable type array.#'
+      reportUnmatched: false

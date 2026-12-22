@@ -29,6 +29,7 @@ The `.eddy/` directory holds these parts:
   - `installer.php` - the entry script of the one-off interactive installer that renames, rewrites and prunes the template files for a new project. In an empty directory, the installer downloads the template first. It deletes itself at the end, unless you answer no to **Remove this script**.
   - `src/` - the functions of the installer, 1 file per topic, such as `github.php` for the GitHub API client. After you edit a file here, build the installer with `composer --working-dir=.eddy/tests build-installer`.
   - `box.json` and `composer.json` - the [Box](https://github.com/box-project/box) build of the installer and its dependencies, such as Prompty. The build writes the installer to `build/install.php`, which git ignores. Run it from the root of a copy of the template, or in an empty directory.
+  - `tests/` - the PHPUnit suite of the installer, with the snapshot fixtures of the generated projects (see [Test the installer](scaffold-tests.mdx#test-the-installer)).
   - `verify-release.php` - `eddy-release.yml` runs it to check the signed checksums of a release.
 - `.eddy/tests/` - the PHPUnit suite that validates the scaffold (see [Scaffold tests](scaffold-tests.mdx)).
 - `.eddy/tooling/` - the source of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package. On a push to `main` or to a branch whose name contains `eddy-tooling`, `eddy-mirror-tooling.yml` mirrors it to that read-only repository, which Packagist serves. A manual run on `main` releases it (see [Tooling releases](tooling-releases.mdx)). Its `skills/` directory holds the [agent skills](../development/tooling.mdx#agent-skills) that a project's `AGENTS.md` points agents at in `vendor/drevops/eddy-tooling/skills/`:
@@ -66,7 +67,8 @@ A pull request merges after it passes the checks that the ruleset on `main` requ
 1. Create a branch, or fork the repository when you can't push to it.
 2. Add tests with every new feature and every bug fix:
    - PHPUnit tests for the demo extension go in `tests/src/`.
-   - Scaffold tests for `install.php` and the tooling go in `.eddy/tests/`.
+   - Tests for `install.php` go in `.eddy/installer/tests/`.
+   - Scaffold tests for the tooling, the workflows and the docs go in `.eddy/tests/`.
    - bats tests for the scripts that the `eddy-*` workflows run go in `.eddy/ci/tests/`.
    - Jest tests for these docs go in `.eddy/docs/tests/unit/`.
 3. Run `ahoy lint` and `ahoy test`, or `make lint` and `make test`. Then run the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.

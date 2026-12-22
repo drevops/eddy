@@ -8,15 +8,15 @@ description: Run Eddy's own test suite, understand its groups and regenerate the
 
 The PHPUnit suite in `.eddy/tests` validates the scaffold itself. It covers these parts:
 
-- The `install.php` flow and the projects it generates
+- The projects that `install.php` generates, which it builds, lints and tests
 - The tooling commands and their installer
 - The command wrappers, the workflows and the repository configuration
 - The docs and the update skill, checked against the code
 - The generator of the animated demos
 
-A separate bats suite in `.eddy/ci/tests` covers the shell scripts that the `eddy-*` workflows run.
+2 separate suites cover the rest. The PHPUnit suite in `.eddy/installer/tests` covers the installer: its functions, the `install.php` flow and the files of each generated project. The bats suite in `.eddy/ci/tests` covers the shell scripts that the `eddy-*` workflows run.
 
-This page covers running both suites, what each group of tests needs and regenerating the snapshot fixtures.
+This page covers running the suites, what each group of tests needs and regenerating the snapshot fixtures.
 
 ## Run the self-tests
 
@@ -32,16 +32,15 @@ The following table lists the commands of the suite:
 |------------------------------|-------------------------------------------------------------------|
 | All tests                    | `composer --working-dir=.eddy/tests test`                         |
 | A single group               | `composer --working-dir=.eddy/tests test -- --group=p0`           |
-| A single class               | `composer --working-dir=.eddy/tests test -- --filter=InstallTest` |
+| A single class               | `composer --working-dir=.eddy/tests test -- --filter=InfoTest`    |
 | With coverage                | `composer --working-dir=.eddy/tests test-coverage -- --group=p0`  |
 | Build the installer          | `composer --working-dir=.eddy/tests build-installer`              |
 | Coding standards             | `composer --working-dir=.eddy/tests lint`                         |
 | Fix standards                | `composer --working-dir=.eddy/tests lint-fix`                     |
 | Regenerate the demos         | `composer --working-dir=.eddy/tests update-assets`                |
 | Record the Claude Code demos | `composer --working-dir=.eddy/tests record-claude`                |
-| Regenerate the fixtures      | `composer update-snapshots`, from `.eddy/tests`                   |
 
-The tests load the installer's dependencies and run its build, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
+The tests load the installer's source and run its build, so run `build-installer` after the install and after each change to `.eddy/installer/`. `lint` runs PHPCS, PHPStan and a Rector dry run. `lint-fix` runs Rector and PHPCBF. The demos are the animated SVGs that these docs embed. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so the Claude Code demos have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating them needs.
 
 To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matches classes by name. The suite has 2 `AssembleTest` classes and 2 `ToolingInstallerTest` classes: a unit class in `p0` and a functional class in `p5`. For example, the following command runs the functional `AssembleTest`:
 
@@ -49,33 +48,56 @@ To run 1 of 2 classes that share a name, add `--group` to `--filter`, which matc
 composer --working-dir=.eddy/tests test -- --filter=AssembleTest --group=p5
 ```
 
-The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` and `p6` to Codecov when the `CODECOV_TOKEN` secret is set or the pull request comes from a fork.
+The coverage run needs pcov. It writes a Clover file to `.eddy/tests/.logs/coverage/phpunit/clover.xml` and an HTML report to `.eddy/tests/.logs/coverage/phpunit/.coverage-html`. Open the report's `index.html` to browse it. CI uploads the coverage of `p0` to Codecov when the `CODECOV_TOKEN` secret is set or the pull request comes from a fork.
 
 The suite writes Clover, where the `phpunit.xml` of a generated project writes Cobertura. Cobertura leaves out code outside functions, and most of every tooling command sits outside functions.
 
 Judge a run by its exit code, which is 1 for a failed run. A run that stops at a warning or a risky test can still print an "OK, but there were issues!" footer. `phpunit.xml` stops the run at the first error, failure, warning or risky test. A skipped test fails the run without stopping it. To count the tests the run should have reached, run it again with the same options and `--list-tests`, which prints 1 line per test.
 
+## Test the installer
+
+The installer has its own suite, with its own dependencies. To install them, run the following command once:
+
+```bash
+composer --working-dir=.eddy/installer install
+```
+
+The following table lists the commands of the suite:
+
+| Action                  | Command                                                                 |
+|-------------------------|-------------------------------------------------------------------------|
+| All tests               | `composer --working-dir=.eddy/installer test`                           |
+| The unit tests          | `composer --working-dir=.eddy/installer test -- --testsuite=unit`       |
+| The functional tests    | `composer --working-dir=.eddy/installer test -- --testsuite=functional` |
+| With coverage           | `composer --working-dir=.eddy/installer test-coverage`                  |
+| Build the installer     | `composer --working-dir=.eddy/installer build`                          |
+| Coding standards        | `composer --working-dir=.eddy/installer lint`                           |
+| Fix standards           | `composer --working-dir=.eddy/installer lint-fix`                       |
+| Regenerate the fixtures | `composer update-snapshots`, from `.eddy/installer`                     |
+
+The unit tests call the installer's functions from its source and need PHP, `git` and a POSIX shell. The functional tests run the build, so build the installer before them and after each change to its source. They need `git` and `tar`.
+
 ## Test groups
 
-Tests are tagged `p0` to `p7` so CI can run them as parallel jobs of about 10 minutes each on Windows, the slowest runner. The test of the dev container image is tagged `devcontainer`. In the **Needs** column, the build setup is PHP with the `gd`, `sqlite` and `pdo_sqlite` extensions, plus Node.js with npm. A WebDriver backend is a Selenium container or a local Chrome driven by chromedriver.
+The tests of `.eddy/tests` are tagged `p0` to `p7` so CI can run them as parallel jobs of about 10 minutes each on Windows, the slowest runner. The test of the dev container image is tagged `devcontainer`. In the **Needs** column, the build setup is PHP with the `gd`, `sqlite` and `pdo_sqlite` extensions, plus Node.js with npm. A WebDriver backend is a Selenium container or a local Chrome driven by chromedriver.
 
 | Group | What it covers                                                                                                         | Needs                                         |
 |-------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
-| `p0`  | The unit suite in `.eddy/tests/src/Unit`, apart from `InstallProcessTest`.                                             | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
-| `p1`  | `InstallTest`, the snapshot test of `install.php` and of its download into an empty directory, plus `MakeTest::testEnvironment` and `MakeTest::testLifecycle`. Also `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets. | The build setup, `make`, `git` and `tar`.     |
+| `p0`  | The unit suite in `.eddy/tests/src/Unit`.                                                                              | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
+| `p1`  | `MakeTest::testEnvironment`. Also `AutoPortDiscoveryTest` and `WaitForPortTest`, which run real webservers and sockets. | The build setup, `make`, `git` and `tar`.     |
 | `p2`  | `HiddenProjectPathTest`, which assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. Also `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`. | The build setup, Ahoy and `make`.             |
 | `p3`  | `AhoyTest::testTestCommands`.                                                                                          | The build setup, Ahoy and a WebDriver backend. |
 | `p4`  | `MakeTest::testTestCommands`.                                                                                          | The build setup, `make` and a WebDriver backend. |
 | `p5`  | `XdebugTest`, which assembles once through Ahoy without the npm build, then toggles XDebug through both wrappers. Also `AssembleTest` (the codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer). | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
-| `p6`  | `InstallProcessTest`, the unit test class that takes the most time.                                                    | PHP and `git`.                                |
+| `p6`  | `MakeTest::testLifecycle`.                                                                                             | The build setup and `make`.                   |
 | `p7`  | `GeneratedProjectTest`, which builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. | The build setup, `make` and a WebDriver backend. |
 | `devcontainer` | `DevcontainerProjectTest`, which generates a module with the dev container, then builds, lints and tests it in a container of the image. It runs SDC Devel through `make lint-sdc`. `eddy-publish-devcontainer.yml` runs it, `eddy-test.yml` doesn't. | Docker, the Dev Containers CLI through `npx` and the image in the local Docker. |
 
-Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. On Linux and macOS, CI also upgrades SQLite for every group except `p0` and `p6`. `p5` is the only group that loads the xdebug extension in place of pcov.
+Every group needs Composer and PHP 8.3 or newer, which the suite's dependencies require. `p5` is the only group that loads the xdebug extension in place of pcov.
 
 Each functional test copies the project, installs the tooling and usually assembles a Drupal site, so it runs its checks as 1 sequence on that build. `AhoyTest` and `MakeTest` each hold 3 sequences: `testEnvironment` runs the environment commands on a document root with no site, `testLifecycle` builds, provisions and lints the extension, and `testTestCommands` builds it again and runs its tests. Add a new wrapper check to the sequence at the point where the project is in the state the check needs.
 
-Only `p0` and `p6` collect coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
+Only `p0` and the unit tests of the installer collect coverage in CI. The other groups run the tooling and `install.php` as subprocesses, where pcov records nothing. Their reports would hold only the static analysis of files they never load, and Codecov would count lines such as the shebang there as missed.
 
 ## Test the CI scripts
 
@@ -150,30 +172,31 @@ Drop `--tag smoke` to run both cases. Keep 3 limits in mind:
 
 ## Regenerate the snapshot fixtures
 
-Regenerate the fixtures in `.eddy/tests/fixtures/install/` after any change that affects the output of `install.php`, and never edit them by hand. The `.ignorecontent` rule files are the 1 exception: you write those by hand. A change confined to `.eddy/tooling/` doesn't affect that output, because the tooling isn't part of a generated project.
+Regenerate the fixtures in `.eddy/installer/tests/Fixtures/install/` after any change that affects the output of `install.php`, and never edit them by hand. The `.ignorecontent` rule files are the 1 exception: you write those by hand. A change confined to `.eddy/tooling/` doesn't affect that output, because the tooling isn't part of a generated project.
 
 `InstallTest` runs `install.php` end to end and compares the result with the fixtures: a `_baseline` directory plus 1 directory per dataset. It installs from a `git archive` of the tracked files, the way a release does, so run `git add` on a new file before you run the test.
 
 To regenerate the fixtures:
 
 1. Commit your source changes first, as their own commit.
-2. From `.eddy/tests`, run the update command:
+2. From `.eddy/installer`, run the update command:
 
    ```bash
-   cd .eddy/tests
+   cd .eddy/installer
    composer update-snapshots
    ```
 
    It makes 1 commit: the changed baseline together with the dataset fixtures, or the dataset fixtures alone when the baseline didn't change. It exits with 0 when every dataset passed or had its fixtures rewritten. It exits with a non-zero code when a dataset fails on something other than its fixtures, or times out.
 
 3. Review the commit with `git show --stat`.
-4. Still in `.eddy/tests`, confirm that `composer test -- --filter=InstallTest` passes before you push.
+4. Still in `.eddy/installer`, confirm that `composer test -- --filter=InstallTest` passes before you push.
 
 ## Continuous integration
 
-The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 5 jobs:
+The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 6 jobs:
 
-- `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite, the installer and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
+- `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
+- `eddy-test-installer` runs the unit and the functional tests of the installer on the same 3 systems. Its unit jobs also lint the installer and check its `composer.json`.
 - `eddy-test-embed` checks the Prompty that `.eddy/installer/composer.lock` pins against its release: the release attestation, the GPG signature of the release `SHA256SUMS` and the checksum of each installed file.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
 - `eddy-test-ci-scripts` runs ShellCheck and the bats suite on the scripts in `.eddy/ci/`.

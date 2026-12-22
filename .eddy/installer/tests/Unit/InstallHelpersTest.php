@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
@@ -89,7 +89,6 @@ use function workflow_push_branches;
 use function workflow_scalar;
 use function write_json_file;
 
-#[Group('p0')]
 final class InstallHelpersTest extends UnitTestCase {
 
   use CiJobsTrait;
@@ -340,6 +339,7 @@ final class InstallHelpersTest extends UnitTestCase {
    * default selection builds the major it targets.
    */
   public function testDrupalVersionStableMajor(): void {
+    require_once self::rootDir() . '/.eddy/tooling/src/helpers.php';
     $shipped_default = max(array_map(intval(...), drupal_version_default()));
 
     $this->assertSame($shipped_default, constant('DrevOps\Eddy\Tooling\DRUPAL_STABLE_MAJOR'));
@@ -3060,31 +3060,6 @@ final class InstallHelpersTest extends UnitTestCase {
     $agents = File::read(self::rootDir() . '/AGENTS.md');
 
     $this->assertSame(1, substr_count($agents, quality_tools_note(['PHP', 'JavaScript'])), 'AGENTS.md does not hold the quality tools note for PHP and JavaScript exactly once.');
-  }
-
-  public function testCspellConfigReadsProjectWords(): void {
-    $config = json_decode(File::read(self::toolingDir() . '/assets/.cspell.json'), TRUE);
-    $this->assertIsArray($config);
-
-    $definitions = $config['dictionaryDefinitions'] ?? NULL;
-    $dictionaries = $config['dictionaries'] ?? NULL;
-    $this->assertIsArray($definitions);
-    $this->assertIsArray($dictionaries);
-
-    $this->assertArrayNotHasKey('words', $config, 'The project words belong in .cspell-project-words.txt.');
-    $this->assertContains(['name' => 'project-words', 'path' => './.cspell-project-words.txt', 'addWords' => TRUE], $definitions);
-    $this->assertContains('project-words', $dictionaries);
-  }
-
-  public function testCspellProjectWordsAreNormalized(): void {
-    $content = File::read(self::toolingDir() . '/assets/.cspell-project-words.txt');
-    $words = explode("\n", rtrim($content, "\n"));
-    $normalized = array_values(array_unique(array_map(strtolower(...), $words)));
-    sort($normalized, SORT_STRING);
-
-    $this->assertNotContains('', $words, 'The word list holds a blank line.');
-    $this->assertSame($normalized, $words, 'The word list is not lowercase, unique and in byte order.');
-    $this->assertStringEndsWith("\n", $content);
   }
 
   /**

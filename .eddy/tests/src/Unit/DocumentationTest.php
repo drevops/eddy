@@ -70,8 +70,7 @@ final class DocumentationTest extends UnitTestCase {
   protected const string UPDATE_SKILL_URL = 'https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md';
 
   public static function setUpBeforeClass(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
+    self::loadInstaller();
     parent::setUpBeforeClass();
   }
 
@@ -222,8 +221,7 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testUpdateSkillGithubSettingIsInstallerSetting(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
+    self::loadInstaller();
 
     preg_match_all('/INSTALL_GITHUB_SETTINGS=(\w+)/', File::read(self::updateSkillPath()), $matches);
 
