@@ -9,7 +9,7 @@
      name: Lint Drupal ${{ matrix.drupal-version }}, PHP ${{ matrix.php-version }}
  
      env:
-@@ -155,26 +151,6 @@
+@@ -156,27 +152,6 @@
            - name: test-php-max-d11-canary
              drupal-major: 11
              drupal-version: 11@beta
@@ -22,6 +22,7 @@
 -            drupal-version: 12
 -            php-version: 8.5
 -            php-bound: min
+-            coverage: true
 -
 -          - name: test-php-min-d12-legacy
 -            drupal-major: 12

@@ -144,6 +144,7 @@ jobs:
             drupal-version: 11
             php-version: 8.5
             php-bound: max
+            coverage: true
 
           - name: test-php-min-d11-legacy
             drupal-major: 11
@@ -164,6 +165,7 @@ jobs:
             drupal-version: 12
             php-version: 8.5
             php-bound: min
+            coverage: true
 
           - name: test-php-min-d12-legacy
             drupal-major: 12
@@ -209,7 +211,7 @@ jobs:
         with:
           php-version: ${{ matrix.php-version }}
           extensions: gd, sqlite, pdo_sqlite
-          coverage: pcov
+          coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
 
       # Disable Symfony deprecations helper for PHP 8.4+ until every tested
       # Drupal version fully supports newer PHP versions.
@@ -266,13 +268,16 @@ jobs:
         run: npm test
         continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
 
+      # 'phpunit.xml' always configures the coverage reports, which fail the run
+      # without a coverage driver.
       - name: Run tests
         if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}
         working-directory: build
-        run: php -d pcov.directory=.. vendor/bin/phpunit
+        run: php -d pcov.directory=.. vendor/bin/phpunit ${PHPUNIT_NO_COVERAGE:+--no-coverage}
         continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
         env:
           BROWSERTEST_OUTPUT_DIRECTORY: ../.logs/browser_output
+          PHPUNIT_NO_COVERAGE: ${{ !matrix.coverage && '1' || '' }}
           SIMPLETEST_DB: sqlite://tmp/db.sqlite
           WEBDRIVER_BACKEND: selenium
 
@@ -285,7 +290,7 @@ jobs:
           include-hidden-files: true
 
       - name: Upload coverage report as an artifact
-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' }}
+        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage }}
         uses: actions/upload-artifact@__HASH__ # __VERSION__
         with:
           name: ${{ github.job }}-code-coverage-report-${{ matrix.name }}
@@ -294,7 +299,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload coverage report to Codecov
-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' }}
+        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage && env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@__HASH__ # __VERSION__
         with:
           directory: ./.logs/coverage
@@ -305,7 +310,7 @@ jobs:
 
       # PHPUnit 12 writes the colors of the 'colors' setting into the report.
       - name: Show code coverage in the job summary
-        if: ${{ !cancelled() && env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
+        if: ${{ !cancelled() && env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
         run: |
           {
             echo '```'
