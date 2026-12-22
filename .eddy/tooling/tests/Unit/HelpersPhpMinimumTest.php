@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Tooling\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\extension_php_version;
 use function DrevOps\Eddy\Tooling\php_minimum;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 #[CoversFunction('DrevOps\Eddy\Tooling\php_minimum')]
 #[CoversFunction('DrevOps\Eddy\Tooling\extension_php_version')]
-#[Group('p0')]
 final class HelpersPhpMinimumTest extends UnitTestCase {
 
   #[DataProvider('dataProviderPhpMinimum')]
