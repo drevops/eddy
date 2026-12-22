@@ -985,7 +985,9 @@ final class InstallGithubTest extends UnitTestCase {
     $variable = 'GET ' . $path . '/actions/variables/CODECOV_ENABLED';
     $repository = 'GET ' . $path . '/actions/secrets?per_page=100&page=1';
     $organization = 'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1';
+    $variables = 'GET ' . $path . '/actions/organization-variables?per_page=100&page=1';
     $secrets = static fn(array $names): array => [200, ['total_count' => count($names), 'secrets' => array_map(static fn(string $name): array => ['name' => $name], $names)]];
+    $shared = static fn(array $values): array => [200, ['total_count' => count($values), 'variables' => array_map(static fn(string $name, string $value): array => ['name' => $name, 'value' => $value], array_keys($values), $values)]];
     $forbidden = [403, ['message' => 'Resource not accessible by personal access token']];
     $add = 'set the CODECOV_ENABLED repository variable to 1 after you add the repository on Codecov; CI skips the upload until then';
     $off = 'off; to upload coverage, add the repository on Codecov, add the CODECOV_TOKEN secret and set the CODECOV_ENABLED repository variable to 1';
@@ -997,6 +999,31 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'organization token with unreadable repository secrets' => [[$repository => $forbidden, $organization => $secrets(['CODECOV_TOKEN'])], $add, ['VARIABLE CODECOV_ENABLED ADD repository']];
     yield 'no token' => [[$repository => $secrets(['DEPLOY_REMOTE']), $organization => $secrets(['NPM_TOKEN'])], $off, []];
     yield 'unreadable secrets' => [[$repository => $forbidden, $organization => $forbidden], $off, []];
+    yield 'repository secrets hidden from a token without administrator access' => [[$repository => [404, ['message' => 'Not Found']], $organization => $secrets([])], $off, []];
+    yield 'organization variable enabled' => [[$variables => $shared(['NPM_REGISTRY' => 'x', 'CODECOV_ENABLED' => '1'])], 'unchanged', []];
+    yield 'organization variable set to another value' => [[$variables => $shared(['CODECOV_ENABLED' => '0'])], 'off, since CODECOV_ENABLED is 0; set it to 1 to upload coverage', ['VARIABLE CODECOV_ENABLED KEEP 0']];
+    yield 'repository variable over the organization variable' => [[$variable => [200, ['name' => 'CODECOV_ENABLED', 'value' => '0']], $variables => $shared(['CODECOV_ENABLED' => '1'])], 'off, since CODECOV_ENABLED is 0; set it to 1 to upload coverage', ['VARIABLE CODECOV_ENABLED KEEP 0']];
+    yield 'unreadable organization variables' => [[$variables => $forbidden, $repository => $secrets(['CODECOV_TOKEN'])], $add, ['VARIABLE CODECOV_ENABLED ADD repository']];
+  }
+
+  /**
+   * @param array<string, array{int, mixed}> $responses
+   */
+  #[DataProvider('dataProviderCodecovApplyRateLimited')]
+  public function testCodecovApplyRateLimited(array $responses): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('rate limited (HTTP 403 API rate limit exceeded), so run the setup again later');
+
+    (new Codecov(new Client($this->fakeRequest($responses)), 'acme/widgets'))->apply();
+  }
+
+  public static function dataProviderCodecovApplyRateLimited(): \Iterator {
+    $path = 'repos/acme/widgets';
+    $limited = [403, ['message' => 'API rate limit exceeded']];
+
+    yield 'organization variables' => [['GET ' . $path . '/actions/organization-variables?per_page=100&page=1' => $limited]];
+    yield 'repository secrets' => [['GET ' . $path . '/actions/secrets?per_page=100&page=1' => $limited]];
+    yield 'organization secrets' => [['GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => $limited]];
   }
 
   public function testCodecovApplyForbidden(): void {
