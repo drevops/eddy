@@ -258,6 +258,67 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  # Checks that the Prompty that '.eddy/installer/composer.lock' pins, which
+  # the installer bundles, is a signed Prompty release, file for file.
+  eddy-test-embed:
+    name: Test embedded Prompty
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read the installer.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: 8.3
+
+      - name: Install the installer dependencies
+        run: composer install --no-interaction --no-dev
+        working-directory: .eddy/installer
+
+      - name: Download the Prompty release that the lock names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r '.packages[] | select(.name == "alexskrypnyk/prompty") | .version' .eddy/installer/composer.lock)"
+          [[ "${version}" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::.eddy/installer/composer.lock names no Prompty version."; exit 1; }
+          echo "PROMPTY_VERSION=${version}" >> "$GITHUB_ENV"
+          gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern Prompty.php --pattern PromptyTestTrait.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+
+      # 'gpg' accepts any key in its keyring, so the signature must come from
+      # the pinned fingerprint of the Prompty signing key.
+      - name: Verify the Prompty release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify .prompty/Prompty.php --repo AlexSkrypnyk/prompty
+          gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
+          gpg --batch --status-fd 1 --verify .prompty/SHA256SUMS.asc .prompty/SHA256SUMS > .prompty/gpg-status.txt
+          grep -q '^\[GNUPG:\] VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D ' .prompty/gpg-status.txt || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} is not signed by the Prompty signing key."; exit 1; }
+          cd .prompty
+          sha256sum --ignore-missing -c SHA256SUMS
+
+      # The tag holds a version placeholder that the release build fills in,
+      # so the installed copy gets the version before it is hashed.
+      - name: Check the installed Prompty
+        shell: bash
+        run: |
+          vendor_dir=.eddy/installer/vendor/alexskrypnyk/prompty
+          for file in Prompty.php PromptyTestTrait.php; do
+            expected="$(awk -v name="${file}" '$2 == name { print $1 }' .prompty/SHA256SUMS)"
+            [ -n "${expected}" ] || { echo "::error::SHA256SUMS of Prompty ${PROMPTY_VERSION} lists no ${file}."; exit 1; }
+            actual="$(sed "s/__PROMPTY_VERSION__/${PROMPTY_VERSION}/g" "${vendor_dir}/${file}" | sha256sum | cut -d ' ' -f 1)"
+            [ "${actual}" = "${expected}" ] || { echo "::error::${vendor_dir}/${file} is not the ${file} of Prompty ${PROMPTY_VERSION}."; exit 1; }
+            echo "${file}: matches Prompty ${PROMPTY_VERSION}"
+          done
+
   eddy-test-site:
     name: Test site
 

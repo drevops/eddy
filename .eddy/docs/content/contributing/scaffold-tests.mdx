@@ -171,9 +171,10 @@ To regenerate the fixtures:
 
 ## Continuous integration
 
-The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 4 jobs:
+The `Eddy - Test` workflow, `.github/workflows/eddy-test.yml`, runs on pushes to `main` and on pull requests against `main` or a `feature/**` branch. It has 5 jobs:
 
 - `eddy-test-tooling` runs the suite in the `p0` to `p7` groups on Ubuntu, macOS and Windows. It runs `p3`, `p4` and `p7` once per WebDriver backend: Selenium on Ubuntu only and chromedriver on all 3. Its `p0` jobs also lint the suite, validate the `composer.json` files of the suite, the installer and the tooling and check that they're normalized. Every job uploads its JUnit results as an artifact, with the time each test took.
+- `eddy-test-embed` checks the Prompty that `.eddy/installer/composer.lock` pins against its release: the release attestation, the GPG signature of the release `SHA256SUMS` and the checksum of each installed file.
 - `eddy-test-site` builds and tests the site (see [Documentation](documentation.mdx)).
 - `eddy-test-ci-scripts` runs ShellCheck and the bats suite on the scripts in `.eddy/ci/`.
 - `eddy-test-workflows` lints the workflows with yamllint, actionlint and ESLint. It also checks them for security issues with Zizmor.
