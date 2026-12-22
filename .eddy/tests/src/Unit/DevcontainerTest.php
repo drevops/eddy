@@ -321,11 +321,9 @@ final class DevcontainerTest extends UnitTestCase {
    * @param int $expected_digests
    *   The number of pinned checksums and image digests in the file that
    *   Renovate updates.
-   * @param array<int, string> $untracked
-   *   The checksum variables that no Renovate datasource serves.
    */
   #[DataProvider('dataProviderRenovateTracksEveryVersion')]
-  public function testRenovateTracksEveryVersion(string $file, int $expected_digests, array $untracked = []): void {
+  public function testRenovateTracksEveryVersion(string $file, int $expected_digests): void {
     $manager = self::renovateCommentManager();
 
     $file_patterns = array_filter((array) ($manager['managerFilePatterns'] ?? []), static fn(mixed $pattern): bool => is_string($pattern) && preg_match('#' . str_replace('#', '\#', trim($pattern, '/')) . '#', $file) === 1);
@@ -352,10 +350,8 @@ final class DevcontainerTest extends UnitTestCase {
       $this->assertMatchesRegularExpression('/^(v?\d+(\.\d+)*|latest)$/', $value, 'The custom manager must read a version.');
     }
 
-    preg_match_all('/^\s*(?<name>sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
-    $names = array_map(static fn(string $name): string => (string) preg_replace('/[=:].*$/', '', $name), $matches['name']);
-    $this->assertSame($untracked, array_values(array_intersect($names, $untracked)), sprintf('%s must pin every untracked checksum that the test lists.', $file));
-    $pins = count(array_diff($names, $untracked));
+    preg_match_all('/^\s*(?:sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
+    $pins = count($matches[0]);
     $this->assertSame($expected_digests, $pins, sprintf('%s must pin %d checksums and image digests that Renovate updates.', $file, $expected_digests));
     $this->assertCount($pins, $digests, sprintf('Every checksum and image digest pinned in %s must follow a version that a "# renovate:" comment marks.', $file));
 
@@ -368,9 +364,7 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile', 2];
     yield 'audit workflow' => ['.github/workflows/audit.yml', 1];
     yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml', 2];
-    // sqlite.org has no Renovate datasource, and the version is the lowest
-    // that Drupal 12 supports.
-    yield 'test workflow' => ['.github/workflows/eddy-test.yml', 2, ['SQLITE_SHA256']];
+    yield 'test workflow' => ['.github/workflows/eddy-test.yml', 2];
     yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start', 0];
   }
 
