@@ -181,6 +181,8 @@ A new PHP version that a major supports needs a stage in the `Dockerfile`, an en
 
 `build/` sits on a volume in the dev container, so `eddy-assemble` empties it when it can't remove it.
 
+**Neither part of the dev container belongs in the tooling.** The tool configuration files live in `.eddy/tooling/assets/` because `eddy-assemble` can generate them (see [Tool defaults](#tool-defaults)). `devcontainer.json` can't be generated: Codespaces, DevPod and VS Code read it from the checkout to create the container, and the tooling installs inside that container. Renovate also updates the image tag only in a committed file. An asset that `eddy-eject` writes would be a second copy, since the installer renders the file before the project has the tooling. `.eddy/devcontainer/` stays out of the package too: projects pull the built images and never read their source, and the images are released with Eddy, not with the tooling.
+
 ## Workflow branches
 
 The scaffold builds from `main`, so the branch filters of `.github/workflows/test.yml`, `draft-release-notes.yml` and `audit.yml` list `main`. A generated project builds from the branch it releases from on Drupal.org instead, so `WorkflowBranches::apply()` in `install.php` replaces every `- main` line in those 3 files:
