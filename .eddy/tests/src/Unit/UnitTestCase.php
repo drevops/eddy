@@ -18,6 +18,16 @@ abstract class UnitTestCase extends ToolingUnitTestCase {
     return dirname(__DIR__, 4);
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Starts with rootDir(), so on Windows both build the same path string for
+   * a tooling file.
+   */
+  protected static function toolingDir(): string {
+    return self::rootDir() . '/.eddy/tooling';
+  }
+
   protected static function fixturesDir(): string {
     return dirname(__DIR__, 2) . '/fixtures';
   }
