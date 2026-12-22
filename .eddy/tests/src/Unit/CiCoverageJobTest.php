@@ -100,8 +100,8 @@ final class CiCoverageJobTest extends UnitTestCase {
   /**
    * Tests that the Codecov upload runs only once the repository opts in.
    *
-   * An organization secret gives every repository a token, and Codecov rejects
-   * the upload of a repository it doesn't know, which fails a required job.
+   * Codecov rejects the upload of a repository it doesn't know, which fails a
+   * required job.
    */
   #[DataProvider('dataProviderCodecovUploadIsOptIn')]
   public function testCodecovUploadIsOptIn(string $step_name, string $expected): void {

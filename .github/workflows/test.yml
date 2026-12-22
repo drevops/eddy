@@ -351,8 +351,6 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-      # An organization secret reaches every repository, including one that
-      # Codecov doesn't know yet, which rejects the upload.
       - name: Report skipped Codecov upload
         if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage && env.CODECOV_TOKEN != '' && vars.CODECOV_ENABLED != '1' }}
         run: echo "::notice::Skipped the Codecov upload. Add the repository on Codecov, then set the CODECOV_ENABLED repository variable to 1."

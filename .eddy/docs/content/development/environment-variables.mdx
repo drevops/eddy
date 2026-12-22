@@ -111,8 +111,8 @@ The following variables configure the `Test` workflow. Here, **Workflow** means 
 
 | Variable                     | Set as     | What it does                                                                                                           |
 |------------------------------|------------|------------------------------------------------------------------------------------------------------------------------|
-| `CODECOV_TOKEN`              | Secret     | The token that uploads code coverage to [Codecov](https://codecov.io). An organization secret of this name works too.  |
-| `CODECOV_ENABLED`            | Variable   | `1` turns on the Codecov upload, which also needs `CODECOV_TOKEN`. Set it after you add the repository on Codecov. A repository variable overrides an organization variable of this name. See [Upload coverage to Codecov](../continuous-integration/configuration.mdx#upload-coverage-to-codecov). |
+| `CODECOV_TOKEN`              | Secret     | The token that uploads code coverage to [Codecov](https://codecov.io).                                                 |
+| `CODECOV_ENABLED`            | Variable   | `1` turns on the Codecov upload, which also needs `CODECOV_TOKEN`. Set it after you add the repository on Codecov. See [Upload coverage to Codecov](../continuous-integration/configuration.mdx#upload-coverage-to-codecov). |
 | `CI_<TOOL>_IGNORE_FAILURE`   | Variable   | `1` lets that lint or test step fail without failing its job. See [Allow a CI step to fail](../continuous-integration/configuration.mdx#allow-a-ci-step-to-fail). |
 | `CI_RUNNER_INDEX`            | Workflow   | The position of the job among the legs of its matrix, counting from 0. The workflow takes it from `strategy.job-index`. See [Distribute tools across CI runners](../continuous-integration/configuration.mdx#distribute-tools-across-ci-runners). |
 | `CI_RUNNER_TOTAL`            | Workflow   | The number of legs in the matrix. The workflow takes it from `strategy.job-total`.                                    |

@@ -63,7 +63,7 @@ class Codecov {
   public function apply(): string {
     $path = 'repos/' . $this->repository;
     $response = $this->client->request('GET', $path . '/actions/variables/' . self::VARIABLE);
-    $value = $response['status'] === 404 ? $this->organizationValue() : Client::field((array) Client::expect($response, 'Variables: read'), 'value');
+    $value = $response['status'] === 404 ? NULL : Client::field((array) Client::expect($response, 'Variables: read'), 'value');
 
     if ($value === '1') {
       return 'unchanged';
@@ -85,72 +85,26 @@ class Codecov {
   }
 
   /**
-   * Read the variable from the organization variables of the repository.
-   *
-   * A repository variable overrides an organization variable of the same name,
-   * so this applies only when the repository has none.
-   *
-   * @return string|null
-   *   The value, or NULL when the organization shares no such variable or the
-   *   token can't list the variables.
-   */
-  public function organizationValue(): ?string {
-    try {
-      foreach ($this->client->list('repos/' . $this->repository . '/actions/organization-variables', 'Variables: read', 'variables') as $variable) {
-        if (Client::field($variable, 'name') === self::VARIABLE) {
-          return Client::field($variable, 'value');
-        }
-      }
-    }
-    catch (\RuntimeException $exception) {
-      self::rethrowUnlessUnreadable($exception);
-    }
-
-    return NULL;
-  }
-
-  /**
-   * Check whether the repository or its organization holds the token.
-   *
-   * @return bool
-   *   Whether either holds it, or FALSE when the token can't list the secrets.
-   */
-  public function hasToken(): bool {
-    $path = 'repos/' . $this->repository;
-    $environments = new Environments($this->client, $this->repository);
-
-    foreach (['/actions/secrets', '/actions/organization-secrets'] as $list) {
-      try {
-        if (in_array(self::TOKEN, $environments->secretNames($path . $list, 'Secrets: read'), TRUE)) {
-          return TRUE;
-        }
-      }
-      catch (\RuntimeException $exception) {
-        self::rethrowUnlessUnreadable($exception);
-      }
-    }
-
-    return FALSE;
-  }
-
-  /**
-   * Rethrow a failed read unless the token or the plan rules it out.
+   * Check whether the repository holds the token.
    *
    * GitHub answers 404 to a token without administrator access that lists
    * secrets. Any other failure, such as a rate limit, reaches the setup.
    *
-   * @param \RuntimeException $exception
-   *   The failure of a read.
-   *
-   * @throws \RuntimeException
-   *   The same exception, when it's another failure.
+   * @return bool
+   *   Whether the repository holds it, or FALSE when the token can't list the
+   *   secrets.
    */
-  protected static function rethrowUnlessUnreadable(\RuntimeException $exception): void {
-    if (in_array($exception->getCode(), [Client::SKIPPED, Client::FORBIDDEN], TRUE) || str_starts_with($exception->getMessage(), 'HTTP 404')) {
-      return;
+  public function hasToken(): bool {
+    try {
+      return in_array(self::TOKEN, (new Environments($this->client, $this->repository))->secretNames('repos/' . $this->repository . '/actions/secrets', 'Secrets: read'), TRUE);
     }
+    catch (\RuntimeException $exception) {
+      if (in_array($exception->getCode(), [Client::SKIPPED, Client::FORBIDDEN], TRUE) || str_starts_with($exception->getMessage(), 'HTTP 404')) {
+        return FALSE;
+      }
 
-    throw $exception;
+      throw $exception;
+    }
   }
 
 }
