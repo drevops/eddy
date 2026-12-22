@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tests\Traits\VersionReplacerTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\VersionReplacerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the replacer that the install snapshots go through.
@@ -15,7 +14,6 @@ use PHPUnit\Framework\Attributes\Group;
  * A value that the replacer leaves in a fixture fails the snapshot as soon as
  * Renovate or an upstream release moves it.
  */
-#[Group('p0')]
 final class VersionReplacerTest extends UnitTestCase {
 
   use VersionReplacerTrait;

@@ -8,15 +8,13 @@
     ],
     "finder": [
         {
-            "in": "vendor",
+            "in": "vendor/alexskrypnyk/prompty",
             "name": "*.php",
             "notName": [
                 "embed.php",
                 "starter.php"
             ],
             "exclude": [
-                "bin",
-                "composer",
                 "playground"
             ]
         }

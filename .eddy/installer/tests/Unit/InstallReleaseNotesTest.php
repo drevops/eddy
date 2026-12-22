@@ -2,19 +2,17 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tests\Traits\GithubApiServerTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 use function write_release_notes;
 
 /**
  * Tests that 'install.php' writes the notes of its release into the project.
  */
-#[Group('p0')]
 final class InstallReleaseNotesTest extends UnitTestCase {
 
   use GithubApiServerTrait;

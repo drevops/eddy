@@ -37,6 +37,7 @@
         "*.cast",
         "LICENSE.txt",
         "LICENSE",
+        ".eddy/installer/tests/Fixtures/",
         ".eddy/tests/fixtures/",
         ".eddy/tests/vendor/",
         ".eddy/assets/node_modules/",

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Traits;
+namespace DrevOps\Eddy\Installer\Tests\Traits;
 
 use AlexSkrypnyk\File\File;
 use Symfony\Component\Process\Process;

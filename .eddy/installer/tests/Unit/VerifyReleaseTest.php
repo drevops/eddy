@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use Laravel\SerializableClosure\SerializableClosure;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 use function DrevOps\Eddy\Installer\is_signed_by;
 use function DrevOps\Eddy\Installer\main;
@@ -21,7 +20,6 @@ use function DrevOps\Eddy\Installer\verify_release;
  * first. Each test runs gpg with its own empty home directory, so it never
  * reads or changes the home directory of the user.
  */
-#[Group('p0')]
 final class VerifyReleaseTest extends UnitTestCase {
 
   protected const string TEST_FINGERPRINT = 'E07D1352460C577ED3162319193A7081645B6D4B';

@@ -73,7 +73,7 @@ jobs:
           version="$(git describe --tags --always)"
           jq --arg version "${version}" '.replacements["eddy-version"] = $version' box.json > "${RUNNER_TEMP}/box.json"
           mv "${RUNNER_TEMP}/box.json" box.json
-          composer install --no-interaction
+          composer install --no-interaction --no-dev
           composer build
 
       - name: Setup Node.js

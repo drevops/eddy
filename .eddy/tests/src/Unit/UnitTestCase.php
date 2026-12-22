@@ -127,6 +127,21 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
   }
 
   /**
+   * Load the functions of the installer.
+   *
+   * The autoloader of the installer would put its own development packages,
+   * such as PHPUnit, ahead of the packages of this suite.
+   */
+  protected static function loadInstaller(): void {
+    $dir = self::rootDir() . '/.eddy/installer';
+    require_once $dir . '/vendor/alexskrypnyk/prompty/Prompty.php';
+
+    foreach (glob($dir . '/src/*.php') ?: [] as $source) {
+      require_once $source;
+    }
+  }
+
+  /**
    * The entry script of the installer source, which loads 'src/'.
    */
   protected static function installerPath(): string {

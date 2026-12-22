@@ -33,8 +33,7 @@ final class TemplateMarkersTest extends UnitTestCase {
   protected const array NAMED_TOKENS = ['DEV_AHOY', 'DEV_MAKEFILE', 'DEV_COMMAND_WRAPPER', 'DEV_NO_COMMAND_WRAPPER', 'DEV_NO_RELEASE_DRAFTER', 'DEV_NODEJS_LINT', 'DEV_LINT', 'DEV_NPM', 'DEV_DEVCONTAINER', 'DEV_AGENTS', 'META'];
 
   public static function setUpBeforeClass(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
+    self::loadInstaller();
     parent::setUpBeforeClass();
   }
 

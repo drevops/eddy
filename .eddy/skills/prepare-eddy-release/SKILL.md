@@ -260,20 +260,24 @@ The images of `VERSION` are released before this pull request, as the "Release t
 
 ## Step 6: Regenerate the snapshots
 
-The 3 changes reach every generated project, so the snapshot fixtures change too. Follow "Regenerating snapshot fixtures" in `.eddy/CLAUDE.md`: with the changes committed, run `composer update-snapshots` from inside `.eddy/tests`. Then check that the fixture commit touches only the files the 3 changes explain:
+The 3 changes reach every generated project, so the snapshot fixtures change too. Follow "Regenerating snapshot fixtures" in `.eddy/CLAUDE.md`: with the changes committed, run `composer update-snapshots` from inside `.eddy/installer`. Then check that the fixture commit touches only the files the 3 changes explain:
 
 ```bash
 git show --stat HEAD
 ```
 
-Still in `.eddy/tests`, run the unit tests and the scaffold lint:
+From the repository root, run the unit tests of the scaffold and of the installer, and the scaffold lint:
 
 ```bash
-composer test -- --group=p0
+composer --working-dir=.eddy/tests test -- --group=p0
 ```
 
 ```bash
-composer lint
+composer --working-dir=.eddy/installer test -- --testsuite=unit
+```
+
+```bash
+composer --working-dir=.eddy/tests lint
 ```
 
 ## Step 7: Open the pull request

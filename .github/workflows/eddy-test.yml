@@ -130,12 +130,12 @@ jobs:
         working-directory: .eddy/tests
         run: composer install --no-interaction
 
-      # Installs the dependencies of the installer, which the unit tests load,
+      # Installs Prompty, which the unit tests load with the installer source,
       # and builds the installer that the functional tests run.
       - name: Build installer
         working-directory: .eddy/tests
-
         run: composer build-installer
+
       - name: Validate composer.json
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
@@ -156,24 +156,13 @@ jobs:
         working-directory: .eddy/tests
         run: composer normalize --dry-run ../tooling/composer.json
 
-      - name: Validate installer composer.json
-        if: matrix.group == 'p0'
-        working-directory: .eddy/installer
-
-        run: composer validate --strict
-      - name: Check installer composer.json is normalized
-        if: matrix.group == 'p0'
-        working-directory: .eddy/tests
-
-        run: composer normalize --dry-run ../installer/composer.json
       - name: Lint PHP tests
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
         run: composer lint
 
-      # The unit tests are split between p0 and p6, so both collect coverage.
       - name: Run PHP tests with coverage
-        if: matrix.group == 'p0' || matrix.group == 'p6'
+        if: matrix.group == 'p0'
         shell: bash
         working-directory: .eddy/tests
         run: composer test-coverage -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
@@ -187,7 +176,7 @@ jobs:
       # would hold only the static analysis of files they never load, which
       # counts lines such as the shebang as missed.
       - name: Run PHP tests
-        if: matrix.group != 'p0' && matrix.group != 'p6'
+        if: matrix.group != 'p0'
         shell: bash
         working-directory: .eddy/tests
         run: composer test -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
@@ -199,7 +188,7 @@ jobs:
           WEBDRIVER_BACKEND: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7') && matrix.backend || '' }}
 
       - name: Upload coverage report as an artifact
-        if: matrix.group == 'p0' || matrix.group == 'p6'
+        if: matrix.group == 'p0'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ github.job }}-code-coverage-report-${{ matrix.os }}-${{ matrix.group }}-${{ matrix.backend }}
@@ -221,10 +210,127 @@ jobs:
       # without a token, as the repository is public, but rate-limits it, so
       # a failed tokenless upload doesn't fail the job.
       - name: Upload coverage report to Codecov
-        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && (matrix.group == 'p0' || matrix.group == 'p6') }}
+        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           directory: .eddy/tests/.logs
+          fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  # Tests the installer from its source and as the single file that Box builds.
+  eddy-test-installer:
+    name: Test installer (${{ matrix.os }}, ${{ matrix.suite }})
+
+    runs-on: ${{ matrix.os }}
+
+    permissions:
+      contents: read # Read repository contents; coverage is uploaded to external Codecov.
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        suite: ['unit', 'functional']
+
+    steps:
+      # Git checks out text files with CRLF line endings on Windows, so the
+      # snapshot fixtures would differ from the generated files.
+      - name: Keep LF line endings (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      # The tests build every project under the system temp directory, which is
+      # on the slower C: drive of a Windows runner. RUNNER_TEMP is on D:.
+      - name: Move temporary files to the D drive (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          {
+            echo "TEMP=${RUNNER_TEMP}"
+            echo "TMP=${RUNNER_TEMP}"
+            echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}\\composer-cache"
+          } >> "$GITHUB_ENV"
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: 8.3
+          coverage: pcov
+
+      - name: Install dependencies
+        working-directory: .eddy/installer
+        run: composer install --no-interaction
+
+      - name: Validate composer.json
+        if: matrix.suite == 'unit'
+        working-directory: .eddy/installer
+        run: composer validate --strict
+
+      - name: Check composer.json is normalized
+        if: matrix.suite == 'unit'
+        working-directory: .eddy/installer
+        run: composer normalize --dry-run
+
+      - name: Check coding standards
+        if: matrix.suite == 'unit'
+        working-directory: .eddy/installer
+        run: composer lint
+
+      - name: Run unit tests with coverage
+        if: matrix.suite == 'unit'
+        shell: bash
+        working-directory: .eddy/installer
+        run: composer test-coverage -- --testsuite=unit ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        env:
+          # Windows has no POSIX file modes or shell, which the posix group tests.
+          EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
+
+      # The functional tests run the build as a subprocess, where pcov records
+      # nothing.
+      - name: Build installer
+        if: matrix.suite == 'functional'
+        working-directory: .eddy/installer
+        run: composer build
+
+      - name: Run functional tests
+        if: matrix.suite == 'functional'
+        working-directory: .eddy/installer
+        run: composer test -- --testsuite=functional
+
+      - name: Upload coverage report as an artifact
+        if: matrix.suite == 'unit'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ github.job }}-code-coverage-report-${{ matrix.os }}
+          path: .eddy/installer/.logs
+          include-hidden-files: true
+          if-no-files-found: error
+
+      # The JUnit results hold the time of each test, so a failed job uploads
+      # them too.
+      - name: Upload test results as an artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ github.job }}-test-results-${{ matrix.os }}-${{ matrix.suite }}
+          path: .eddy/installer/.logs/test_results
+          if-no-files-found: warn
+
+      # A pull request from a fork uploads without a token, as the upload of
+      # the tooling job describes.
+      - name: Upload coverage report to Codecov
+        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.suite == 'unit' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          directory: .eddy/installer/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
           token: ${{ secrets.CODECOV_TOKEN }}
         env:

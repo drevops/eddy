@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use DrevOps\Eddy\Tests\Traits\GithubApiServerTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 use function github_command;
@@ -25,7 +24,6 @@ use function main;
  * resolves to the repository copy, which 'true' would delete.
  */
 #[RunTestsInSeparateProcesses]
-#[Group('p0')]
 final class InstallMainTest extends UnitTestCase {
 
   use GithubApiServerTrait;

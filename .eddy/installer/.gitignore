@@ -1,3 +1,5 @@
+/.logs
+/.phpunit.cache
 /build
 /vendor
 /vendor-bin/*/vendor

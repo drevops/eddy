@@ -76,7 +76,7 @@ final class MakeTest extends ToolingTestCase {
   /**
    * Tests building, provisioning and logging into the site, then linting it.
    */
-  #[Group('p1')]
+  #[Group('p6')]
   public function testLifecycle(): void {
     $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();

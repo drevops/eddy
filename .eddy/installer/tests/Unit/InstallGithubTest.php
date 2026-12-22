@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
-use DrevOps\Eddy\Tests\Traits\GithubApiServerTrait;
+use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 use function github_api_url;
@@ -71,7 +70,6 @@ use function workflow_job_name;
  * Each setting takes the function that sends a request, so the tests pass a
  * fake that answers from a map of canned responses and records every request.
  */
-#[Group('p0')]
 final class InstallGithubTest extends UnitTestCase {
 
   use CiJobsTrait;
