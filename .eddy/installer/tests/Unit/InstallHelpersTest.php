@@ -728,6 +728,9 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'months' => ['2 months', NULL];
     yield 'several parts' => ['1 week 2 days', NULL];
     yield 'no wait' => ['0 days', NULL];
+    yield 'capitalized unit' => ['14 Days', NULL];
+    yield 'decimal' => ['1.5 weeks', NULL];
+    yield 'decimal months' => ['1.5 months', $invalid];
     yield 'empty' => ['', 'Minimum release age is required.'];
     yield 'no unit' => ['12', $invalid];
     yield 'no number' => ['days', $invalid];

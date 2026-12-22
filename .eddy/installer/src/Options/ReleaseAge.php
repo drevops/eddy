@@ -18,8 +18,9 @@ class ReleaseAge {
    * Check a minimum release age.
    *
    * Renovate ignores a duration that it can't parse, so the check accepts only
-   * units that it reads: whole numbers of minutes to years, in full or
-   * abbreviated, such as '12 hours', '3d' or '1 week 2 days'.
+   * what it reads: minutes to years in any letter case, in full or abbreviated,
+   * such as '12 hours', '3d', '1.5 weeks' or '1 week 2 days'. Renovate reads
+   * months as whole numbers only.
    *
    * @param string $age
    *   The age.
@@ -32,9 +33,9 @@ class ReleaseAge {
       return 'Minimum release age is required.';
     }
 
-    $part = '\d+ *(?:minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|years?|yrs?|y)';
+    $part = '(?:\d+(?:\.\d+)? *(?:minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)|\d+ *months?)';
 
-    if (preg_match('/^' . $part . '(?: *' . $part . ')*$/D', $age) !== 1) {
+    if (preg_match('/^' . $part . '(?: *' . $part . ')*$/Di', $age) !== 1) {
       return 'Minimum release age must be a number and a unit, such as 12 hours or 3 days.';
     }
 
