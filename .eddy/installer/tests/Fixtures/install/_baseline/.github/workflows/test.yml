@@ -302,3 +302,68 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  comment-coverage:
+    name: Comment coverage
+
+    runs-on: ubuntu-__VERSION__
+    needs: test
+    # A failed leg still leaves the reports of the other legs to post. A fork
+    # pull request gets a read-only token, so the comment would fail. A
+    # Renovate pull request can move the digests of the actions, so it would
+    # run unreviewed code with the write token.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'renovate[bot]' }}
+
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Download coverage reports
+        uses: actions/download-artifact@__HASH__ # __VERSION__
+        with:
+          pattern: test-code-coverage-report-*
+          path: .logs/coverage
+
+      # The reports come from pull request code, so the step only reads them
+      # with awk.
+      - name: Render coverage summary
+        run: |
+          shopt -s nullglob
+          table=.logs/coverage-table.md
+          details=.logs/coverage-details.md
+          comment=.logs/coverage-comment.md
+          printf '### Code coverage\n\n| Job | Classes | Methods | Lines |\n|-----|---------|---------|-------|\n' > "${table}"
+          : > "${details}"
+
+          for report in .logs/coverage/test-code-coverage-report-*/phpunit/coverage.txt; do
+            leg="${report#.logs/coverage/test-code-coverage-report-}"
+            leg="${leg%%/*}"
+            awk -v leg="${leg}" '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s {key = $1; $1 = ""; v[key] = substr($0, 2)} END {printf "| `%s` | %s | %s | %s |\n", leg, v["Classes:"], v["Methods:"], v["Lines:"]}' "${report}" >> "${table}"
+            {
+              printf '\n<details>\n<summary>Per-class coverage of %s</summary>\n\n```\n' "${leg}"
+              awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' "${report}"
+              printf '```\n\n</details>\n'
+            } >> "${details}"
+          done
+
+          if [ ! -s "${details}" ]; then
+            echo 'Found no coverage report, so no comment is posted.'
+            exit 0
+          fi
+
+          cat "${table}" "${details}" > "${comment}"
+
+          # GitHub rejects a comment over 65,536 characters.
+          if [ "$(wc -c < "${comment}")" -gt 60000 ]; then
+            cp "${table}" "${comment}"
+            printf '\nThe per-class coverage is too long for a comment.\n' >> "${comment}"
+          fi
+
+          printf '\nThe coverage reports of each job are in the artifacts of the [workflow run](%s/%s/actions/runs/%s).\n' "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID}" >> "${comment}"
+
+      - name: Post coverage summary as PR comment
+        uses: marocchino/sticky-pull-request-comment@__HASH__ # __VERSION__
+        with:
+          header: coverage
+          path: .logs/coverage-comment.md
+          ignore_empty: true
