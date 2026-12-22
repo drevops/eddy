@@ -103,15 +103,20 @@ final class SkillsTest extends UnitTestCase {
   #[DataProvider('dataProviderUpdateSkillReleaseNotes')]
   #[Group('posix')]
   public function testUpdateSkillReleaseNotes(string $from, string $to, ?string $expected): void {
-    preg_match("/^ *(php -r '[^']+') <project_root>\\S+releases\\.json <last_version> <version> > \\S+release-notes\\.md$/m", File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md'), $matches);
+    preg_match("/^ *(php -r '[^']+') <last_version> <version> \\S+releases-\\*\\.json > \\S+release-notes\\.md$/m", File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md'), $matches);
     $command = $matches[1] ?? '';
     $this->assertNotSame('', $command, 'The skill has no command that collects the release notes.');
 
     $releases = array_map(static fn(string $version): array => ['tag_name' => $version, 'body' => 'Notes of ' . $version . '.'], ['5.10.0', '5.4.1', '5.6.0', '5.5.0', '5.5.0-rc1', '5.4.0', '9.x-3.3']);
-    $file = self::$tmp . '/releases.json';
-    File::dump($file, (string) json_encode($releases));
+    $pages = [];
 
-    $process = Process::fromShellCommandline($command . ' "$FILE" "$FROM" "$TO"', NULL, ['FILE' => $file, 'FROM' => $from, 'TO' => $to]);
+    foreach ([...array_chunk($releases, 4), []] as $index => $page) {
+      $file = self::$tmp . '/releases-' . ($index + 1) . '.json';
+      File::dump($file, (string) json_encode($page));
+      $pages[] = $file;
+    }
+
+    $process = Process::fromShellCommandline($command . ' ' . implode(' ', array_map(self::shellQuote(...), [$from, $to, ...$pages])));
     $process->run();
 
     if ($expected === NULL) {
@@ -135,15 +140,15 @@ final class SkillsTest extends UnitTestCase {
     yield 'version without a release' => ['from' => '5.4.9', 'to' => '5.6.0', 'expected' => NULL];
   }
 
-  public function testUpdateSkillReadsNotesBeforeAnswers(): void {
+  public function testUpdateSkillReadsNotesBeforeInstaller(): void {
     $skill = File::read(self::toolingDir() . '/skills/update-consumer-eddy/SKILL.md');
 
-    $notes = strpos($skill, 'release-notes.md');
-    $answers = strpos($skill, '### Answer the rest from the project');
+    $notes = strpos($skill, '> .artifacts/tmp/eddy-update/release-notes.md');
+    $run = strpos($skill, '### Run the installer');
 
     $this->assertIsInt($notes);
-    $this->assertIsInt($answers);
-    $this->assertLessThan($answers, $notes, 'The skill reads the release notes after it answers the questions of the installer.');
+    $this->assertIsInt($run);
+    $this->assertLessThan($run, $notes, 'The skill reads the release notes after it runs the installer.');
   }
 
   public function testProjectPageTemplate(): void {
