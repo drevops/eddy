@@ -65,7 +65,7 @@ function remove_tools(array $tools_remove): void {
     remove_tokens_with_content('DEV_NODEJS_LINT');
   }
 
-  $php_lint = array_diff(['phpcs', 'phpstan', 'rector', 'twigcs'], $tools_remove) !== [];
+  $php_lint = array_diff(['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize'], $tools_remove) !== [];
 
   if (!$php_lint && !$nodejs_lint && in_array('cspell', $tools_remove, TRUE)) {
     remove_tokens_with_content('DEV_LINT');
@@ -168,6 +168,11 @@ function tool_specs(): array {
       'files' => [],
       'dirs' => [],
       'commands' => ['lint-sdc'],
+    ],
+    'composer_normalize' => [
+      'token' => 'DEV_COMPOSER_NORMALIZE',
+      'files' => [],
+      'dirs' => [],
     ],
     'eslint' => [
       'token' => 'DEV_ESLINT',

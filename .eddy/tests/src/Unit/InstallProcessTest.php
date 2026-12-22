@@ -466,10 +466,16 @@ final class InstallProcessTest extends UnitTestCase {
       ['eddy-lint-sdc', 'lint-sdc', 'CI_IS_SDC_RUNNER', 'CI_SDC_DEVEL_IGNORE_FAILURE'],
     ];
 
+    yield 'composer_normalize' => [
+      ['composer_normalize'],
+      [],
+      ['composer normalize', 'Composer Normalize', 'CI_COMPOSER_NORMALIZE_IGNORE_FAILURE'],
+    ];
+
     yield 'all php lint tools' => [
-      ['phpcs', 'phpstan', 'rector', 'twigcs'],
+      ['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize'],
       ['phpcs.xml', 'phpstan.neon', 'rector.php', '.twig-cs-fixer.php'],
-      ['vendor/bin/phpcs', 'vendor/bin/phpcbf', 'vendor/bin/phpstan', 'vendor/bin/rector', 'vendor/bin/twig-cs-fixer'],
+      ['vendor/bin/phpcs', 'vendor/bin/phpcbf', 'vendor/bin/phpstan', 'vendor/bin/rector', 'vendor/bin/twig-cs-fixer', 'composer normalize'],
     ];
 
     yield 'eslint' => [
@@ -688,10 +694,11 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessRendersLintIntro(): \Iterator {
-    $linters = ['phpcs', 'phpstan', 'rector', 'twigcs', 'eslint', 'stylelint', 'cspell'];
+    $linters = ['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize', 'eslint', 'stylelint', 'cspell'];
 
     yield 'all tools' => [[], TRUE];
     yield 'only a PHP linter' => [array_values(array_diff($linters, ['phpstan'])), TRUE];
+    yield 'only Composer Normalize' => [array_values(array_diff($linters, ['composer_normalize'])), TRUE];
     yield 'only a Node.js linter' => [array_values(array_diff($linters, ['stylelint'])), TRUE];
     yield 'only CSpell' => [array_values(array_diff($linters, ['cspell'])), TRUE];
     yield 'no linters' => [$linters, FALSE];
@@ -717,7 +724,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessRendersToolchainNotes(): \Iterator {
-    $php_lint = ['phpcs', 'phpstan', 'rector', 'twigcs'];
+    $php_lint = ['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize'];
     $npm = ['eslint', 'stylelint', 'cspell', 'jest'];
 
     yield 'every tool' => [[], 'PHP and JavaScript', 'Composer, npm, Drush'];
@@ -726,6 +733,7 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'no ESLint and Stylelint' => [['eslint', 'stylelint'], 'PHP', 'Composer, npm, Drush'];
     yield 'no npm tools' => [$npm, 'PHP', 'Composer, Drush'];
     yield 'no PHPCS' => [['phpcs'], 'PHP and JavaScript', 'Composer, npm, Drush'];
+    yield 'only Composer Normalize of the PHP lint tools' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'eslint', 'stylelint'], 'PHP', 'Composer, npm, Drush'];
     yield 'no PHP lint tools' => [$php_lint, 'JavaScript', 'Composer, npm, Drush'];
     yield 'no PHP or JavaScript lint tools' => [[...$php_lint, 'eslint', 'stylelint'], '', 'Composer, npm, Drush'];
     yield 'no tools' => [[...$php_lint, ...$npm, 'sdc_devel', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'], '', 'Composer, Drush'];
@@ -967,7 +975,7 @@ final class InstallProcessTest extends UnitTestCase {
     $wrapper_step = static fn(string $lint, string $test): string => sprintf('3. Check the coding standards with %s, and run the tests with %s.', $lint, $test);
 
     $ahoy_step = $wrapper_step('`ahoy lint`', '`ahoy test`');
-    $lint_tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'eslint', 'stylelint', 'cspell'];
+    $lint_tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize', 'eslint', 'stylelint', 'cspell'];
 
     yield 'both wrappers' => [['ahoy', 'makefile'], [], $wrapper_step('`make lint` or `ahoy lint`', '`make test` or `ahoy test`'), TRUE, TRUE, TRUE, TRUE, TRUE];
     yield 'ahoy only' => [['ahoy'], [], $ahoy_step, TRUE, TRUE, TRUE, TRUE, TRUE];
@@ -1132,7 +1140,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessLeavesNoDoubleBlankLines(): \Iterator {
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'composer_normalize', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'both wrappers' => [['11', '12'], ['ahoy', 'makefile'], []];
     yield 'ahoy only' => [['11', '12'], ['ahoy'], []];
@@ -1144,7 +1152,8 @@ final class InstallProcessTest extends UnitTestCase {
     yield 'no PHPUnit' => [['11', '12'], ['ahoy', 'makefile'], ['phpunit']];
     yield 'd11 only, no PHPUnit' => [['11'], ['ahoy', 'makefile'], ['phpunit']];
     yield 'no Jest' => [['11', '12'], ['ahoy', 'makefile'], ['jest']];
-    yield 'no PHP lint tools' => [['11', '12'], ['ahoy', 'makefile'], ['phpcs', 'phpstan', 'rector', 'twigcs']];
+    yield 'no PHP lint tools' => [['11', '12'], ['ahoy', 'makefile'], ['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize']];
+    yield 'no Composer Normalize' => [['11', '12'], ['ahoy', 'makefile'], ['composer_normalize']];
     yield 'no npm tools' => [['11', '12'], ['ahoy', 'makefile'], ['eslint', 'stylelint', 'cspell', 'jest']];
     yield 'no tools' => [['11', '12'], ['ahoy', 'makefile'], $tools];
     yield 'no tools, no wrappers' => [['11', '12'], [], $tools];
@@ -1354,7 +1363,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function dataProviderProcessRemovesNpm(): \Iterator {
     yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest'], FALSE];
-    yield 'every tool' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'], FALSE];
+    yield 'every tool' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'composer_normalize', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'], FALSE];
     yield 'all npm tools but ESLint' => [['stylelint', 'cspell', 'jest'], TRUE];
     yield 'all npm tools but Stylelint' => [['eslint', 'cspell', 'jest'], TRUE];
     yield 'all npm tools but CSpell' => [['eslint', 'stylelint', 'jest'], TRUE];
@@ -1409,7 +1418,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   public static function dataProviderProcessRemovesRenovateNpm(): \Iterator {
     yield 'every npm tool' => [['eslint', 'stylelint', 'cspell', 'jest']];
-    yield 'every tool but Renovate' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript']];
+    yield 'every tool but Renovate' => [['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'composer_normalize', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript']];
     yield 'all npm tools but ESLint' => [['stylelint', 'cspell', 'jest']];
     yield 'no npm tool' => [['phpcs', 'phpstan']];
     yield 'no tool' => [[]];
@@ -1864,7 +1873,7 @@ final class InstallProcessTest extends UnitTestCase {
     // The tooling supplies the tool configuration, which it renders for the
     // extension type when it assembles the build.
     $configs = ['AGENTS.md', 'CONTRIBUTING.md'];
-    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
+    $tools = ['phpcs', 'phpstan', 'rector', 'twigcs', 'sdc_devel', 'composer_normalize', 'eslint', 'stylelint', 'cspell', 'jest', 'phpunit', 'functional_javascript', 'renovate', 'audit', 'release_drafter', 'assign_author', 'pr_template'];
 
     yield 'module' => ['module', [], $configs];
     yield 'theme' => ['theme', [], $configs];

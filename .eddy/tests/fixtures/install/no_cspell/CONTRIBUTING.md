@@ -1,5 +1,5 @@
-@@ -156,7 +156,6 @@
- - Twig CS Fixer checks Twig templates.
+@@ -157,7 +157,6 @@
+ - Composer Normalize checks the key order and formatting of `composer.json`.
  - ESLint checks JavaScript code.
  - Stylelint checks CSS code.
 -- CSpell checks the spelling.

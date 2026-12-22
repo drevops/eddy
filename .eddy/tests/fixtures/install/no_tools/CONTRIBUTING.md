@@ -81,7 +81,7 @@
  ahoy debug      # restart with XDebug enabled
  ahoy start      # restart without XDebug
  ```
-@@ -149,24 +176,12 @@
+@@ -149,25 +176,12 @@
  
  ## Coding standards
  
@@ -90,6 +90,7 @@
 -- PHPStan analyzes PHP code statically.
 -- Drupal Rector finds deprecated PHP code and fixes it.
 -- Twig CS Fixer checks Twig templates.
+-- Composer Normalize checks the key order and formatting of `composer.json`.
 -- ESLint checks JavaScript code.
 -- Stylelint checks CSS code.
 -- CSpell checks the spelling.
@@ -108,7 +109,7 @@
  ```bash
  ahoy lint
  ```
-@@ -176,112 +191,25 @@
+@@ -177,112 +191,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -225,7 +226,7 @@
  ## Submit a change
  
  To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/force_crystal/force_crystal/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
-@@ -292,14 +220,8 @@
+@@ -293,14 +220,8 @@
  
  1. Fork the repository, or create a branch in it if you have write access.
  2. Make the change and add its tests.

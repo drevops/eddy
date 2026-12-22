@@ -1,4 +1,4 @@
-@@ -294,7 +294,6 @@
+@@ -295,7 +295,6 @@
  2. Make the change and add its tests.
  3. Check the coding standards with `ahoy lint`, and run the tests with `ahoy test`.
  4. Open a pull request against the default branch.

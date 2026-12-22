@@ -355,6 +355,14 @@ final class MakeTest extends ToolingTestCase {
     $this->assertProcessAnyOutputContains('your_extension.js');
     $this->assertProcessAnyOutputNotContains('your_extension.css');
 
+    // Composer: a fixable key order violation in composer.json.
+    File::replaceContentInFile(self::$sut . '/composer.json', '"license": "GPL-2.0-or-later",' . "\n" . '    "type": "drupal-module",', '"type": "drupal-module",' . "\n" . '    "license": "GPL-2.0-or-later",');
+
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains('composer.json is not normalized');
+    $this->assertProcessAnyOutputNotContains('your_extension.js');
+
     // Twig: the assemble command symlinks each top-level extension item into
     // the build, so a real templates/ directory becomes a symlink in the tree
     // twig-cs-fixer scans. Recreate that layout with a template carrying a
@@ -366,7 +374,7 @@ final class MakeTest extends ToolingTestCase {
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputContains('your_extension.html.twig');
-    $this->assertProcessAnyOutputNotContains('your_extension.js');
+    $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
 
     // PHP: a fixable PHPCS violation. PHPCS runs first.
     File::append(self::$sut . '/your_extension.module', '$a=123;echo $a;' . "\n");

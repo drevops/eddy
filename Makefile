@@ -200,6 +200,10 @@ lint:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer && popd >/dev/null || exit 1
 	@#;> DEV_TWIGCS
+	@#;< DEV_COMPOSER_NORMALIZE
+	$(call title,Running Composer Normalize)
+	pushd "build" >/dev/null || exit 1 && composer normalize --dry-run ../composer.json && popd >/dev/null || exit 1
+	@#;> DEV_COMPOSER_NORMALIZE
 	@#;< DEV_ESLINT
 	$(call title,Running ESLint)
 	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-js) && popd >/dev/null || exit 1
@@ -226,6 +230,10 @@ lint-fix:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer --no-cache --fix && popd >/dev/null || exit 1
 	@#;> DEV_TWIGCS
+	@#;< DEV_COMPOSER_NORMALIZE
+	$(call title,Running Composer Normalize)
+	pushd "build" >/dev/null || exit 1 && composer normalize ../composer.json && popd >/dev/null || exit 1
+	@#;> DEV_COMPOSER_NORMALIZE
 	@#;< DEV_ESLINT
 	$(call title,Running ESLint)
 	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-fix-js) && popd >/dev/null || exit 1

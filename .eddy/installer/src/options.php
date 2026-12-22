@@ -72,6 +72,7 @@ function tool_options(): array {
     'rector' => 'Rector',
     'twigcs' => 'Twig CS Fixer',
     'sdc_devel' => 'SDC Devel',
+    'composer_normalize' => 'Composer Normalize',
     'eslint' => 'ESLint',
     'stylelint' => 'Stylelint',
     'cspell' => 'CSpell',
@@ -99,6 +100,7 @@ function tool_hints(): array {
     'rector' => 'Rewrites deprecated Drupal code and applies PHP upgrade and code quality sets.',
     'twigcs' => 'Checks and fixes the formatting of Twig templates.',
     'sdc_devel' => 'Validates the Single Directory Components in components/ on the provisioned site.',
+    'composer_normalize' => 'Checks and fixes the key order and formatting of composer.json.',
     'eslint' => 'Checks and fixes JavaScript, with Prettier formatting.',
     'stylelint' => 'Checks and fixes CSS.',
     'cspell' => 'Checks spelling across the code and documentation.',
@@ -387,8 +389,8 @@ Environment variables (to pre-fill prompts):
                           default, apart from sdc_devel for a module; list
                           only the ones to keep to drop the rest. One or more
                           of: phpcs, phpstan, rector, twigcs, sdc_devel,
-                          eslint, stylelint, cspell, jest, phpunit,
-                          functional_javascript, renovate, audit,
+                          composer_normalize, eslint, stylelint, cspell, jest,
+                          phpunit, functional_javascript, renovate, audit,
                           release_drafter, assign_author, pr_template.
   INSTALL_RENOVATE_AUTOMERGE
                           Automerge Renovate updates: true or false. Defaults

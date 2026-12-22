@@ -274,6 +274,9 @@ The following tools check the codebase. The `drevops/eddy-tooling` package suppl
 <!-- #;< DEV_TWIGCS -->
 - Twig CS Fixer checks Twig templates.
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_COMPOSER_NORMALIZE -->
+- Composer Normalize checks the key order and formatting of `composer.json`.
+<!-- #;> DEV_COMPOSER_NORMALIZE -->
 <!-- #;< DEV_ESLINT -->
 - ESLint checks JavaScript code.
 <!-- #;> DEV_ESLINT -->
@@ -338,6 +341,9 @@ vendor/bin/rector --clear-cache --dry-run
 #;< DEV_TWIGCS
 vendor/bin/twig-cs-fixer
 #;> DEV_TWIGCS
+#;< DEV_COMPOSER_NORMALIZE
+composer normalize --dry-run ../composer.json
+#;> DEV_COMPOSER_NORMALIZE
 #;< DEV_ESLINT
 npm run lint-js
 #;> DEV_ESLINT
@@ -379,6 +385,9 @@ vendor/bin/phpcbf
 #;< DEV_TWIGCS
 vendor/bin/twig-cs-fixer --no-cache --fix
 #;> DEV_TWIGCS
+#;< DEV_COMPOSER_NORMALIZE
+composer normalize ../composer.json
+#;> DEV_COMPOSER_NORMALIZE
 #;< DEV_ESLINT
 npm run lint-fix-js
 #;> DEV_ESLINT

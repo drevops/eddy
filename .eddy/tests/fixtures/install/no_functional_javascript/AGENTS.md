@@ -1,4 +1,4 @@
-@@ -48,10 +48,7 @@
+@@ -49,10 +49,7 @@
  - `ahoy test-unit` - Run unit tests only
  - `ahoy test-kernel` - Run kernel tests only
  - `ahoy test-functional` - Run functional tests only
@@ -9,7 +9,7 @@
  
  ### Drupal Commands
  
-@@ -60,7 +57,7 @@
+@@ -61,7 +58,7 @@
  
  ### Diagnostics
  
@@ -18,7 +18,7 @@
  
  ## Project Structure
  
-@@ -85,9 +82,6 @@
+@@ -86,9 +83,6 @@
  - `DRUPAL_VERSION` - Target Drupal version (e.g., `11`, `12`, `__VERSION__`, `12@beta`). Defaults to the highest major in the `core_version_requirement` of the `.info.yml` file that has a stable release
  - `WEBSERVER_HOST` - Development server host (default: localhost)
  - `WEBSERVER_PORT` - Development server port. Auto-discovered from range 8000-8099 and written to `.env` if not already set

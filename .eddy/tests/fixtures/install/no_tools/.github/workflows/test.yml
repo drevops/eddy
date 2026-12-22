@@ -14,7 +14,7 @@
        - name: Setup PHP
          uses: shivammathur/setup-php@__HASH__ # __VERSION__
          with:
-@@ -85,38 +76,6 @@
+@@ -85,43 +76,6 @@
          env:
            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
  
@@ -42,6 +42,11 @@
 -        run: vendor/bin/twig-cs-fixer
 -        continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
 -
+-      - name: Lint composer.json with Composer Normalize
+-        working-directory: build
+-        run: composer normalize --dry-run ../composer.json
+-        continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
+-
 -      - name: Lint code with NodeJS linters
 -        if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}
 -        working-directory: build
@@ -53,7 +58,7 @@
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -174,12 +133,6 @@
+@@ -179,12 +133,6 @@
              php-bound: max
              stability: canary
  
@@ -66,7 +71,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -189,9 +142,6 @@
+@@ -194,9 +142,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -76,7 +81,7 @@
  
      steps:
        - name: Checkout code
-@@ -249,51 +199,3 @@
+@@ -254,51 +199,3 @@
  
        - name: Provision site
          run: vendor/bin/eddy-provision

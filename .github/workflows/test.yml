@@ -125,6 +125,13 @@ jobs:
         continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
       #;> DEV_TWIGCS
 
+      #;< DEV_COMPOSER_NORMALIZE
+      - name: Lint composer.json with Composer Normalize
+        working-directory: build
+        run: composer normalize --dry-run ../composer.json
+        continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
+      #;> DEV_COMPOSER_NORMALIZE
+
       #;< DEV_NODEJS_LINT
       - name: Lint code with NodeJS linters
         if: ${{ hashFiles('build/node_modules/.package-lock.json') != '' }}
