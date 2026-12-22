@@ -143,7 +143,7 @@ final class DeployTest extends UnitTestCase {
     // A destination branch no longer stands in for the branch being deployed.
     self::envSet('DEPLOY_BRANCH', '1.x');
 
-    $this->mockProcOpenOutputs([self::gitKey('symbolic-ref', '--quiet', '--short', 'HEAD') => [[], 128]]);
+    $this->mockProcOpenOutputs([self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [[], 128]]);
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
@@ -163,7 +163,7 @@ final class DeployTest extends UnitTestCase {
     self::envSet('DEPLOY_PROCEED', '1');
 
     $this->mockProcOpenOutputs($git + self::localGit() + [
-      self::gitKey('symbolic-ref', '--quiet', '--short', 'HEAD') => [['main'], 0],
+      self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [['refs/heads/main'], 0],
       self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
       self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
     ]);
@@ -217,7 +217,7 @@ final class DeployTest extends UnitTestCase {
 
     $this->mockProcOpenOutputs($origin_head + [
       self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 0],
-      self::gitKey('symbolic-ref', '--quiet', '--short', 'HEAD') => [['develop'], 0],
+      self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [['refs/heads/develop'], 0],
       self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
       self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
       self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/develop') => [[self::COMMIT], 0],
@@ -245,13 +245,13 @@ final class DeployTest extends UnitTestCase {
   }
 
   public static function dataProviderDeployLocalDefaultBranch(): \Iterator {
-    $origin_head = self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD');
+    $origin_head = self::gitKey('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD');
     $unknown = 'Unable to determine the default branch of origin. Set DEPLOY_DEFAULT_BRANCH, or run "git remote set-head origin --auto".';
 
     yield 'set by the variable' => ['develop', [], NULL];
-    yield 'read from origin' => [NULL, [$origin_head => [['origin/develop'], 0]], NULL];
+    yield 'read from origin' => [NULL, [$origin_head => [['refs/remotes/origin/develop'], 0]], NULL];
     yield 'origin has no HEAD' => [NULL, [$origin_head => [[], 1]], $unknown];
-    yield 'origin HEAD outside origin' => [NULL, [$origin_head => [['upstream/develop'], 0]], $unknown];
+    yield 'origin HEAD outside origin' => [NULL, [$origin_head => [['refs/remotes/upstream/develop'], 0]], $unknown];
   }
 
   #[DataProvider('dataProviderDeployTag')]
@@ -380,7 +380,7 @@ final class DeployTest extends UnitTestCase {
     // A CI run that passes an empty ref must not deploy as a run by hand.
     yield 'ref' => ['DEPLOY_REF', [], 'Missing required value for DEPLOY_REF.'];
     yield 'commit' => ['DEPLOY_COMMIT', [], 'Missing required value for DEPLOY_COMMIT.'];
-    yield 'default branch, with no origin HEAD to read it from' => ['DEPLOY_DEFAULT_BRANCH', [self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 1], self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => [[], 1]], 'Unable to determine the default branch of origin.', TRUE];
+    yield 'default branch, with no origin HEAD to read it from' => ['DEPLOY_DEFAULT_BRANCH', [self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 1], self::gitKey('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD') => [[], 1]], 'Unable to determine the default branch of origin.', TRUE];
   }
 
   /**
@@ -416,7 +416,7 @@ final class DeployTest extends UnitTestCase {
    */
   protected function mockLocalBranch(string $branch = 'main', string $deploy_branch = ''): void {
     $git = self::localGit() + [
-      self::gitKey('symbolic-ref', '--quiet', '--short', 'HEAD') => [[$branch], 0],
+      self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [['refs/heads/' . $branch], 0],
       self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
       self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
       self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $branch) => [[self::COMMIT], 0],
@@ -452,7 +452,7 @@ final class DeployTest extends UnitTestCase {
   protected static function localGit(): array {
     return [
       self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 0],
-      self::gitKey('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => [['origin/main'], 0],
+      self::gitKey('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD') => [['refs/remotes/origin/main'], 0],
     ];
   }
 

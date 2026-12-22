@@ -557,6 +557,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       'commit' => self::gitRun($repository, ['-c', 'user.name=Test User', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '--quiet', '--message', 'Local commit']),
       'advance' => self::changeOrigin(self::DEFAULT_BRANCH, 'advance'),
       'local-branch' => self::gitRun($repository, ['checkout', '--quiet', '-b', 'local-only']),
+      'tags-named-like-branches' => self::tagLikeBranches($repository),
       default => $this->fail(sprintf('Unknown change "%s".', $change)),
     };
 
@@ -579,6 +580,7 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
 
   public static function dataProviderRunByHand(): \Iterator {
     yield 'branch with every commit pushed' => ['none', '', ['DEPLOY_BRANCH' => self::DEFAULT_BRANCH, 'DEPLOY_TAG' => ''], NULL];
+    yield 'branch and origin HEAD sharing names with tags' => ['tags-named-like-branches', '', ['DEPLOY_BRANCH' => self::DEFAULT_BRANCH, 'DEPLOY_TAG' => ''], NULL];
     yield 'version tag' => ['none', self::LIGHTWEIGHT_TAG, ['DEPLOY_BRANCH' => '', 'DEPLOY_TAG' => self::LIGHTWEIGHT_TAG], NULL];
     yield 'commit not pushed' => ['commit', '', NULL, sprintf("Branch '%s' has commits that are not on origin. Push them, then deploy again.", self::DEFAULT_BRANCH)];
     yield 'branch behind origin' => ['advance', '', NULL, sprintf("Branch '%s' is behind origin. Pull it, then deploy again.", self::DEFAULT_BRANCH)];
@@ -744,6 +746,18 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     self::gitRun(self::$tmp, ['init', '--quiet', '--bare', self::destinationDir()]);
 
     return $repository;
+  }
+
+  /**
+   * Tag an older commit with the names of the default branch and 'origin/HEAD'.
+   *
+   * @param string $repository
+   *   The clone to tag.
+   */
+  protected static function tagLikeBranches(string $repository): void {
+    foreach ([self::DEFAULT_BRANCH, 'origin/' . self::DEFAULT_BRANCH] as $tag) {
+      self::gitRun($repository, ['tag', $tag, 'HEAD~1']);
+    }
   }
 
   /**

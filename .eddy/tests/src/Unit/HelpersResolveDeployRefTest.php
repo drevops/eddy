@@ -226,14 +226,16 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
   }
 
   public static function dataProviderLocalDeployRef(): \Iterator {
-    $head = self::git('symbolic-ref', '--quiet', '--short', 'HEAD');
+    $head = self::git('symbolic-ref', '--quiet', 'HEAD');
     $commit = self::git('rev-parse', 'HEAD');
     $tag = self::git('rev-parse', '--verify', '--quiet', 'refs/tags/1.2.3^{commit}');
     $detached = 'Unable to determine the branch to deploy because HEAD is detached. Check out a branch, or set DEPLOY_REF and DEPLOY_COMMIT.';
 
-    yield 'branch' => ['', [$head => [['feature/x'], 0], $commit => [[self::COMMIT], 0]], ['ref' => 'feature/x', 'commit' => self::COMMIT], NULL];
+    yield 'branch' => ['', [$head => [['refs/heads/feature/x'], 0], $commit => [[self::COMMIT], 0]], ['ref' => 'feature/x', 'commit' => self::COMMIT], NULL];
+    yield 'branch named like a tag' => ['', [$head => [['refs/heads/main'], 0], $commit => [[self::COMMIT], 0]], ['ref' => 'main', 'commit' => self::COMMIT], NULL];
     yield 'detached HEAD' => ['', [$head => [[], 128]], NULL, $detached];
-    yield 'empty branch name' => ['', [$head => [[''], 0]], NULL, $detached];
+    yield 'empty branch name' => ['', [$head => [['refs/heads/'], 0]], NULL, $detached];
+    yield 'ref outside the branches' => ['', [$head => [['refs/remotes/origin/main'], 0]], NULL, $detached];
     yield 'tag' => ['1.2.3', [$tag => [[self::COMMIT], 0]], ['ref' => '1.2.3', 'commit' => self::COMMIT], NULL];
     yield 'missing tag' => ['1.2.3', [$tag => [[], 1]], NULL, "Tag '1.2.3' does not exist."];
   }
@@ -245,7 +247,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
   public function testOriginDefaultBranch(array $result, ?string $expected, int $refresh_exit_code = 0): void {
     $this->mockProcOpenOutputs([
       self::git('remote', 'set-head', 'origin', '--auto') => [[], $refresh_exit_code],
-      self::git('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') => $result,
+      self::git('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD') => $result,
     ]);
 
     if ($expected !== NULL) {
@@ -262,13 +264,13 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
   }
 
   public static function dataProviderOriginDefaultBranch(): \Iterator {
-    yield 'main' => [[['origin/main'], 0], 'main'];
-    yield 'branch below a directory' => [[['origin/release/5.x'], 0], 'release/5.x'];
+    yield 'main' => [[['refs/remotes/origin/main'], 0], 'main'];
+    yield 'branch below a directory' => [[['refs/remotes/origin/release/5.x'], 0], 'release/5.x'];
     yield 'no origin HEAD' => [[[], 1], NULL];
-    yield 'another remote' => [[['upstream/main'], 0], NULL];
-    yield 'empty branch' => [[['origin/'], 0], NULL];
+    yield 'another remote' => [[['refs/remotes/upstream/main'], 0], NULL];
+    yield 'empty branch' => [[['refs/remotes/origin/'], 0], NULL];
     // An unreachable origin keeps the 'origin/HEAD' of the clone.
-    yield 'refresh fails' => [[['origin/main'], 0], 'main', 128];
+    yield 'refresh fails' => [[['refs/remotes/origin/main'], 0], 'main', 128];
   }
 
   public function testFailAnnotatedOutsideGithubActions(): void {

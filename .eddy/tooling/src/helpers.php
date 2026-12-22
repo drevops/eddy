@@ -372,13 +372,15 @@ function local_deploy_ref(string $tag): array {
     return ['ref' => $tag, 'commit' => (string) $commit];
   }
 
-  $branch = git_output(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  // '--short' prints 'heads/main' for a branch that shares its name with a
+  // tag, so the full ref is read instead.
+  $ref = (string) git_output(['symbolic-ref', '--quiet', 'HEAD']);
 
-  if ($branch === NULL || $branch === '') {
+  if (!str_starts_with($ref, 'refs/heads/') || $ref === 'refs/heads/') {
     fail_annotated('Unable to determine the branch to deploy because HEAD is detached. Check out a branch, or set DEPLOY_REF and DEPLOY_COMMIT.');
   }
 
-  return ['ref' => (string) $branch, 'commit' => (string) git_output(['rev-parse', 'HEAD'])];
+  return ['ref' => substr($ref, strlen('refs/heads/')), 'commit' => (string) git_output(['rev-parse', 'HEAD'])];
 }
 
 /**
@@ -392,13 +394,14 @@ function origin_default_branch(): string {
   // the repository changes its default branch. A failed refresh keeps it.
   git_output(['remote', 'set-head', 'origin', '--auto']);
 
-  $head = (string) git_output(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+  // '--short' prints 'remotes/origin/main' when a tag is named 'origin/main'.
+  $head = (string) git_output(['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']);
 
-  if (!str_starts_with($head, 'origin/') || $head === 'origin/') {
+  if (!str_starts_with($head, 'refs/remotes/origin/') || $head === 'refs/remotes/origin/') {
     fail_annotated('Unable to determine the default branch of origin. Set DEPLOY_DEFAULT_BRANCH, or run "git remote set-head origin --auto".');
   }
 
-  return substr($head, strlen('origin/'));
+  return substr($head, strlen('refs/remotes/origin/'));
 }
 
 /**
