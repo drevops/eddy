@@ -152,10 +152,18 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    * 'composer build-installer' builds it, as the CI jobs that run it do.
    */
   protected static function builtInstallerPath(): string {
-    $path = self::rootDir() . '/.eddy/installer/build/install.php';
+    $dir = self::rootDir() . '/.eddy/installer';
+    $path = $dir . '/build/install.php';
 
     if (!File::exists($path)) {
       throw new \RuntimeException(sprintf('%s is missing. Build it with "composer --working-dir=.eddy/tests build-installer".', $path));
+    }
+
+    $sources = [$dir . '/installer.php', $dir . '/box.json', $dir . '/composer.json', $dir . '/composer.lock', ...(glob($dir . '/src/*.php') ?: [])];
+    $newest = max(array_map(static fn(string $source): int => (int) filemtime($source), $sources));
+
+    if ((int) filemtime($path) < $newest) {
+      throw new \RuntimeException(sprintf('%s is older than its source. Build it again with "composer --working-dir=.eddy/tests build-installer".', $path));
     }
 
     return $path;

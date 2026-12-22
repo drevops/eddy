@@ -829,6 +829,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'stamped archive with an uppercase checksum' => [[], '5.0.0', $url, strtoupper($sha256), [$url, $sha256]];
     yield 'stamped archive with a malformed checksum' => [[], '5.0.0', $url, 'abc', NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "abc".'];
     yield 'stamped archive without a checksum' => [[], '5.0.0', $url, $no_sha256, NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "@eddy-template-archive-sha256@".'];
+    yield 'stamped archive with an empty checksum' => [[], '5.0.0', $url, '', NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "".'];
     yield 'release version without a stamped archive' => [[], '5.0.0', $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/5.0.0.tar.gz', NULL]];
     yield 'development version' => [[], NULL, $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/main.tar.gz', NULL]];
     yield 'development build' => [[], NULL, '', '', ['https://github.com/drevops/eddy/archive/main.tar.gz', NULL]];
@@ -1116,25 +1117,35 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path));
   }
 
-  public function testInstallFromArchiveInstallException(): void {
+  #[DataProvider('dataProviderInstallFromArchiveInstallThrows')]
+  public function testInstallFromArchiveInstallThrows(\Throwable $thrown): void {
     self::envSet('INSTALL_TEMPLATE_ARCHIVE', self::templateArchive(['your_extension.info.yml' => 'name: Your Extension', 'src/Example.php' => '<?php']));
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
     chdir(self::$sut);
 
-    $install = static function (): int {
-      throw new \Exception('The install failed.');
+    $install = static function () use ($thrown): int {
+      File::dump(self::$sut . '/installer.php', 'Rewritten.');
+
+      throw $thrown;
     };
+
+    $caught = NULL;
 
     try {
       $this->capture(fn(): int => install_from_archive(self::$sut, self::$sut . '/installer.php', $install));
-      $this->fail('No exception was thrown.');
     }
-    catch (\Exception $exception) {
-      $this->assertSame('The install failed.', $exception->getMessage());
+    catch (\Throwable $throwable) {
+      $caught = $throwable;
     }
 
+    $this->assertSame($thrown, $caught, 'The install rethrows what the install threw.');
     $this->assertSame(['.', '..', 'installer.php'], scandir(self::$sut), 'An install that throws leaves nothing of the template.');
-    $this->assertSame('<?php // Downloaded installer.', File::read(self::$sut . '/installer.php'));
+    $this->assertSame('<?php // Downloaded installer.', File::read(self::$sut . '/installer.php'), 'An install that throws writes the installer back.');
+  }
+
+  public static function dataProviderInstallFromArchiveInstallThrows(): \Iterator {
+    yield 'exception' => [new \Exception('The install failed.')];
+    yield 'error' => [new \TypeError('The install failed.')];
   }
 
   public function testInstallFromArchiveMoveFailure(): void {

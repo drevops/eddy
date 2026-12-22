@@ -198,7 +198,8 @@ function install_from_archive(string $dir, string $installer, ?\Closure $install
     $flow->run(intro: 'Eddy - Drupal extension scaffold', failed: 'Failed.');
     $exit_code = $install();
   }
-  catch (\Exception $exception) {
+  // The install runs in this process, so it can throw an \Error too.
+  catch (\Throwable $exception) {
     restore_directory($dir, $entries, $installer, $installer_content);
 
     if (!Prompty::isDrawn($exception)) {
