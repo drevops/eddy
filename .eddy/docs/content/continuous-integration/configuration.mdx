@@ -80,12 +80,13 @@ To collect coverage on another job, move the `coverage: true` line to that job's
 
 ## Upload coverage to Codecov
 
-The coverage job uploads its coverage reports as a workflow artifact. To also upload them to [Codecov](https://codecov.io), set the `CODECOV_TOKEN` secret:
+The coverage job uploads its coverage reports as a workflow artifact. To also upload them to [Codecov](https://codecov.io), add your repository on Codecov, then turn the upload on in GitHub:
 
 1. Copy the upload token from your repository's settings on Codecov.
 2. Add the token as the `CODECOV_TOKEN` secret under **Settings > Secrets and variables > Actions > Secrets**.
+3. On the **Variables** tab of the same page, add a `CODECOV_ENABLED` repository variable, set to `1`.
 
-After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI.
+After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI. Until `CODECOV_ENABLED` is `1`, the coverage job skips the upload. Codecov rejects the upload of a repository it doesn't know, so add the variable only after the repository is on Codecov.
 
 ## Deprecations on newer PHP
 

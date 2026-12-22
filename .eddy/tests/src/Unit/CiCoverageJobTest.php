@@ -97,6 +97,24 @@ final class CiCoverageJobTest extends UnitTestCase {
   }
 
   /**
+   * Tests that the Codecov upload runs only once the repository opts in.
+   *
+   * Codecov rejects the upload of a repository it doesn't know, which fails a
+   * required job.
+   */
+  public function testCodecovUploadIsOptIn(): void {
+    $steps = self::job()['steps'] ?? [];
+    $this->assertIsArray($steps);
+
+    $steps = array_values(array_filter($steps, static fn(mixed $step): bool => is_array($step) && ($step['name'] ?? NULL) === 'Upload coverage report to Codecov'));
+    $this->assertCount(1, $steps, 'The test job has no Codecov upload step.');
+
+    $condition = $steps[0]['if'] ?? NULL;
+    $this->assertIsString($condition, 'The Codecov upload step has no "if".');
+    $this->assertStringContainsString("vars.CODECOV_ENABLED == '1'", $condition, 'The Codecov upload step must run only when the CODECOV_ENABLED repository variable is 1.');
+  }
+
+  /**
    * Get the path of the test workflow.
    */
   protected static function workflowPath(): string {

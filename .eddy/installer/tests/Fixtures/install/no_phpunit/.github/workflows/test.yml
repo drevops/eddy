@@ -55,7 +55,7 @@
 -          if-no-files-found: error
 -
 -      - name: Upload coverage report to Codecov
--        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage && env.CODECOV_TOKEN != '' }}
+-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && matrix.coverage && env.CODECOV_TOKEN != '' && vars.CODECOV_ENABLED == '1' }}
 -        uses: codecov/codecov-action@__HASH__ # __VERSION__
 -        with:
 -          directory: ./.logs/coverage

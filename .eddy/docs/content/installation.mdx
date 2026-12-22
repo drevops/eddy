@@ -273,7 +273,8 @@ Replace `github_pat_xxx` with your token. The installer sends only this token an
 | Administration: write | The general settings, the security settings, immutable releases, the `release` and `canary` environments, the rulesets and creating the repository |
 | Issues: write | The labels |
 | Actions: read | Reading the `release` and `canary` environments |
-| Secrets: read | Reading the names of the repository secrets, to report deploy secrets left in the repository |
+| Secrets: read | Reading the names of the repository secrets, to report deploy secrets left in the repository and a `CODECOV_TOKEN` |
+| Variables: read | Reading the `CODECOV_ENABLED` repository variable |
 | Environments: read | Reading the names of the secrets in `release` and `canary` |
 | Contents: write and Workflows: write | Pushing a new repository |
 
@@ -314,6 +315,8 @@ Each setting reads the repository first and changes only what differs, so you ca
 The default branch ruleset requires every job that `test.yml` and `audit.yml` run on a pull request to the default branch, read from the workflow files in your project. When one of those workflows runs CodeQL, as `audit.yml` does, the ruleset also requires [CodeQL results](continuous-integration/audit.mdx#block-merges-on-codeql-alerts). On a private repository, it leaves out the `Audit code with CodeQL and Semgrep` job and the CodeQL results, which need GitHub Advanced Security. [Branch protection](continuous-integration/branch-protection.mdx) lists the jobs for each Drupal major.
 
 The installer finds each ruleset by its name. It keeps the rules and bypass actors that it doesn't manage, so a rule you add to `default-branch` stays. In the pull request rule, it sets only **Require review from Code Owners** and keeps your other settings, such as the required approvals. In the required checks, it replaces the checks of GitHub Actions with the jobs of your workflows, so a renamed or removed job leaves the ruleset. It keeps the checks of other apps, such as `codecov/patch` from Codecov. A check that names no app stays too, unless 1 of your jobs has its name. In the code scanning rule, it adds CodeQL and keeps your other tools and thresholds.
+
+A required test job fails when Codecov rejects its upload. So, when your `test.yml` uploads coverage to Codecov, the default branch ruleset setting adds a `Codecov upload` line, which names the `CODECOV_ENABLED` variable until it's `1`. The installer leaves the variable for you to set after you [add your repository on Codecov](continuous-integration/configuration.mdx#upload-coverage-to-codecov).
 
 Each setting reports its result on its own line. A setting that the token or the plan doesn't allow reports `skipped` and names the missing permission, and the other settings still run. Any other failure, such as a rate limit, reports `failed`. After a failure, an install keeps your project and ends with the command to run again, and the `github` command exits with code 1.
 
@@ -360,6 +363,7 @@ A line starts with what it's about, then the name of the item, then the action. 
 | `ENVIRONMENT <name> ADD`, `SET` or `REMOVE` | The command creates the environment, changes its protection or edits its deployment branch rules |
 | `RULESET <name> ADD`, `SET` or `REMOVE` | The command creates the ruleset or changes its refs, rules, required checks, code scanning tools or bypass actors |
 | `SECRET <name> MOVE` or `ADD` | You move the deploy secret or add it to the environments it names. The command reads only secret names, so it can't do this for you |
+| `VARIABLE CODECOV_ENABLED ADD repository` | The repository holds a `CODECOV_TOKEN` secret, and CI skips the Codecov upload until you set this variable to `1` |
 | `<kind> <name> KEEP ...` | The command keeps the item as it is, such as the `codecov/patch` check, a label outside the list or a stricter pull request setting |
 | `UNMANAGED <kind> <name> ...` | The command leaves the item alone, though it covers the same branches or secrets. The item is a ruleset of another name, classic branch protection, another environment with a deploy secret or an organization deploy secret |
 | `UNREADABLE <setting> (<reason>)` | The token can't read the setting. GitHub answers 404 to a token without administrator access that reads branch protection or secrets, so the dry run reports the 404 |

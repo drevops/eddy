@@ -6,6 +6,7 @@ namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Installer\Github\Client;
+use DrevOps\Eddy\Installer\Github\Codecov;
 use DrevOps\Eddy\Installer\Github\Environments;
 use DrevOps\Eddy\Installer\Github\GithubPrompts;
 use DrevOps\Eddy\Installer\Github\GithubSetup;
@@ -967,6 +968,77 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   /**
+   * @param array<string, array{int, mixed}> $responses
+   * @param list<string> $expected_plan
+   */
+  #[DataProvider('dataProviderCodecovApply')]
+  public function testCodecovApply(array $responses, string $expected, array $expected_plan): void {
+    $plan = new Plan();
+
+    $this->assertSame($expected, (new Codecov(new Client($this->fakeRequest($responses)), 'acme/widgets', $plan))->apply());
+    $this->assertSame($expected_plan, $plan->lines());
+    $this->assertSame([], $this->writes());
+  }
+
+  public static function dataProviderCodecovApply(): \Iterator {
+    $path = 'repos/acme/widgets';
+    $variable = 'GET ' . $path . '/actions/variables/CODECOV_ENABLED';
+    $repository = 'GET ' . $path . '/actions/secrets?per_page=100&page=1';
+    $secrets = static fn(array $names): array => [200, ['total_count' => count($names), 'secrets' => array_map(static fn(string $name): array => ['name' => $name], $names)]];
+    $add = 'set the CODECOV_ENABLED repository variable to 1 after you add the repository on Codecov; CI skips the upload until then';
+    $off = 'off; to upload coverage, add the repository on Codecov, add the CODECOV_TOKEN secret and set the CODECOV_ENABLED repository variable to 1';
+
+    yield 'enabled' => [[$variable => [200, ['name' => 'CODECOV_ENABLED', 'value' => '1']]], 'unchanged', []];
+    yield 'set to another value' => [[$variable => [200, ['name' => 'CODECOV_ENABLED', 'value' => '0']]], 'off, since CODECOV_ENABLED is 0; set it to 1 to upload coverage', ['VARIABLE CODECOV_ENABLED KEEP 0']];
+    yield 'token' => [[$repository => $secrets(['DEPLOY_REMOTE', 'CODECOV_TOKEN'])], $add, ['VARIABLE CODECOV_ENABLED ADD repository']];
+    yield 'no token' => [[$repository => $secrets(['DEPLOY_REMOTE'])], $off, []];
+    yield 'unreadable secrets' => [[$repository => [403, ['message' => 'Resource not accessible by personal access token']]], $off, []];
+    yield 'secrets hidden from a token without administrator access' => [[$repository => [404, ['message' => 'Not Found']]], $off, []];
+  }
+
+  public function testCodecovApplyRateLimited(): void {
+    $request = $this->fakeRequest(['GET repos/acme/widgets/actions/secrets?per_page=100&page=1' => [403, ['message' => 'API rate limit exceeded']]]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('rate limited (HTTP 403 API rate limit exceeded), so run the setup again later');
+
+    (new Codecov(new Client($request), 'acme/widgets'))->apply();
+  }
+
+  public function testCodecovApplyForbidden(): void {
+    $request = $this->fakeRequest(['GET repos/acme/widgets/actions/variables/CODECOV_ENABLED' => [403, ['message' => 'Resource not accessible by personal access token']]]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionCode(Client::FORBIDDEN);
+    $this->expectExceptionMessage('token lacks Variables: read');
+
+    (new Codecov(new Client($request), 'acme/widgets'))->apply();
+  }
+
+  #[DataProvider('dataProviderCodecovIsGated')]
+  public function testCodecovIsGated(?string $workflow, bool $expected): void {
+    chdir(self::$sut);
+
+    if ($workflow !== NULL) {
+      File::dump(self::$sut . '/' . Codecov::WORKFLOW, $workflow);
+    }
+
+    $this->assertSame($expected, Codecov::isGated());
+  }
+
+  public static function dataProviderCodecovIsGated(): \Iterator {
+    yield 'no workflow' => [NULL, FALSE];
+    yield 'upload without the variable' => ["      - name: Upload coverage report to Codecov\n        if: \${{ env.CODECOV_TOKEN != '' }}\n", FALSE];
+    yield 'upload gated on the variable' => ["      - name: Upload coverage report to Codecov\n        if: \${{ env.CODECOV_TOKEN != '' && vars.CODECOV_ENABLED == '1' }}\n", TRUE];
+  }
+
+  public function testCodecovIsGatedInTestWorkflow(): void {
+    chdir(self::rootDir());
+
+    $this->assertTrue(Codecov::isGated(), sprintf('%s must gate the Codecov upload on the %s variable.', Codecov::WORKFLOW, Codecov::VARIABLE));
+  }
+
+  /**
    * @param array{body: array<string, mixed>, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
    * @param array<int, array<string, mixed>> $list
    * @param array<string, mixed>|null $existing
@@ -1239,12 +1311,18 @@ final class InstallGithubTest extends UnitTestCase {
    * @param array<string, array{int, mixed}> $responses
    * @param list<string> $settings
    * @param array<int, string> $expected
+   * @param array<string, string> $files
    */
   #[DataProvider('dataProviderConfigure')]
-  public function testConfigure(array $responses, array $settings, array $expected, ?string $expected_exception): void {
-    // No workflow files and no git repository, so the branch ruleset requires
-    // no checks and no 'origin' remote applies.
+  public function testConfigure(array $responses, array $settings, array $expected, ?string $expected_exception, array $files = []): void {
+    // No git repository, so no 'origin' remote applies. Without workflow files,
+    // the branch ruleset requires no checks.
     chdir(self::$sut);
+
+    foreach ($files as $file => $content) {
+      File::dump(self::$sut . '/' . $file, $content);
+    }
+
     $request = $this->fakeRequest($responses + self::configuredResponses());
 
     if ($expected_exception !== NULL) {
@@ -1278,6 +1356,31 @@ final class InstallGithubTest extends UnitTestCase {
       NULL,
     ];
     yield 'selected settings only' => [[], ['tag_ruleset', 'general'], ['General settings: unchanged', 'Tag ruleset: unchanged'], NULL];
+
+    $gated = [Codecov::WORKFLOW => "      - name: Upload coverage report to Codecov\n        if: \${{ vars.CODECOV_ENABLED == '1' }}\n"];
+
+    yield 'codecov upload enabled' => [
+      ['GET repos/acme/widgets/actions/variables/CODECOV_ENABLED' => [200, ['name' => 'CODECOV_ENABLED', 'value' => '1']]],
+      ['branch_ruleset'],
+      ['Default branch ruleset: unchanged', 'Codecov upload: unchanged'],
+      NULL,
+      $gated,
+    ];
+    yield 'codecov token without the variable' => [
+      ['GET repos/acme/widgets/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 1, 'secrets' => [['name' => 'CODECOV_TOKEN']]]]],
+      ['branch_ruleset'],
+      ['Default branch ruleset: unchanged', 'Codecov upload: set the CODECOV_ENABLED repository variable to 1 after you add the repository on Codecov; CI skips the upload until then'],
+      NULL,
+      $gated,
+    ];
+    yield 'codecov variable unreadable' => [
+      ['GET repos/acme/widgets/actions/variables/CODECOV_ENABLED' => [403, ['message' => 'Resource not accessible by personal access token']]],
+      ['branch_ruleset'],
+      ['Default branch ruleset: unchanged', 'Codecov upload: skipped (token lacks Variables: read)'],
+      NULL,
+      $gated,
+    ];
+    yield 'codecov upload without the ruleset' => [[], ['general'], ['General settings: unchanged'], NULL, $gated];
     yield 'plan without environments' => [
       [
         'GET repos/acme/widgets/environments/release' => [404, ['message' => 'Not Found']],
@@ -1957,6 +2060,30 @@ final class InstallGithubTest extends UnitTestCase {
       ['immutable_releases', 'general'],
       FALSE,
       ['UNREADABLE immutable_releases (token lacks Administration: read)'],
+    ];
+
+    $gated = [Codecov::WORKFLOW => "      - name: Upload coverage report to Codecov\n        if: \${{ vars.CODECOV_ENABLED == '1' }}\n"];
+
+    yield 'codecov token without the variable' => [
+      ['GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 1, 'secrets' => $names(['CODECOV_TOKEN'])]]],
+      ['branch_ruleset'],
+      FALSE,
+      ['VARIABLE CODECOV_ENABLED ADD repository'],
+      $gated,
+    ];
+    yield 'codecov variable set to another value' => [
+      ['GET ' . $path . '/actions/variables/CODECOV_ENABLED' => [200, ['name' => 'CODECOV_ENABLED', 'value' => 'no']]],
+      ['branch_ruleset'],
+      FALSE,
+      ['VARIABLE CODECOV_ENABLED KEEP no'],
+      $gated,
+    ];
+    yield 'codecov variable unreadable' => [
+      ['GET ' . $path . '/actions/variables/CODECOV_ENABLED' => [403, ['message' => 'Resource not accessible by personal access token']]],
+      ['branch_ruleset'],
+      FALSE,
+      ['UNREADABLE codecov_upload (token lacks Variables: read)'],
+      $gated,
     ];
     yield 'rate limited' => [
       ['GET ' . $path . '/actions/permissions/workflow' => [403, ['message' => 'API rate limit exceeded']]],
