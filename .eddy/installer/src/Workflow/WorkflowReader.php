@@ -129,10 +129,11 @@ class WorkflowReader {
    *   The condition, or an empty string for none.
    *
    * @return bool
-   *   Whether the condition compares the event name as not 'pull_request'.
+   *   Whether the condition is a literal 'false' or compares the event name as
+   *   not 'pull_request'.
    */
   public static function conditionSkipsPullRequest(string $condition): bool {
-    return preg_match("/github\.event_name\s*!=\s*'pull_request'/", $condition) === 1;
+    return preg_match("/^(?:false|\\\$\{\{\s*false\s*\}\})$|github\.event_name\s*!=\s*'pull_request'/", $condition) === 1;
   }
 
   /**

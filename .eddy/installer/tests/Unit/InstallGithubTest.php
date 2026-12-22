@@ -327,6 +327,10 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'upload of another category before Semgrep' => [['audit.yml' => $on . $job . str_replace('category: semgrep', 'category: scorecard', $semgrep) . $semgrep], ['Semgrep OSS']];
     yield 'Semgrep category on another action' => [['audit.yml' => $on . $job . str_replace('github/codeql-action/upload-sarif', 'acme/upload', $semgrep)], []];
     yield 'Semgrep step skipped on pull requests' => [['audit.yml' => $on . $job . $analyze . $semgrep . "        if: github.event_name != 'pull_request'\n"], ['CodeQL']];
+    yield 'Semgrep step turned off' => [['audit.yml' => $on . $job . $analyze . $semgrep . "        if: false\n"], ['CodeQL']];
+    yield 'Semgrep step turned off with an expression' => [['audit.yml' => $on . $job . $analyze . $semgrep . "        if: \${{ false }} # Off.\n"], ['CodeQL']];
+    yield 'Semgrep step with another condition' => [['audit.yml' => $on . $job . $analyze . $semgrep . "        if: always() && env.SKIP != 'false'\n"], ['CodeQL', 'Semgrep OSS']];
+    yield 'audit job turned off' => [['audit.yml' => $on . "jobs:\n  audit:\n    name: Audit\n    if: false\n    steps:\n" . $analyze . $semgrep], []];
     yield 'tools in 2 workflows' => [['test.yml' => $on . $job . $semgrep, 'audit.yml' => $on . $job . $analyze], ['Semgrep OSS', 'CodeQL']];
     yield 'the same tool in 2 workflows' => [['test.yml' => $on . $job . $analyze, 'audit.yml' => $on . $job . $analyze], ['CodeQL']];
     yield 'CodeQL after the jobs' => [['audit.yml' => $on . $job . "      - run: echo\nenv:\n  uses: github/codeql-action/analyze@v4\n"], []];
