@@ -85,6 +85,8 @@ class Installer {
    *   The exit code.
    */
   public function install(bool $downloaded = FALSE): int {
+    self::loadClasses();
+
     $branches = BranchFilter::parseList((string) getenv('INSTALL_BRANCHES'));
     $repository = RepositoryName::parse((string) getenv('INSTALL_GITHUB_REPOSITORY'));
 
@@ -198,6 +200,23 @@ class Installer {
     }
 
     return $results === NULL ? 1 : 0;
+  }
+
+  /**
+   * Load every class of the installer.
+   *
+   * 'CleanupStep' deletes the running PHAR, and PHP can't read a class from a
+   * deleted PHAR, so the classes of the later steps load before it runs.
+   */
+  protected static function loadClasses(): void {
+    $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__, \FilesystemIterator::SKIP_DOTS));
+
+    foreach ($files as $file) {
+      if ($file instanceof \SplFileInfo && $file->getExtension() === 'php') {
+        $name = substr($file->getPathname(), strlen(__DIR__) + 1, -strlen('.php'));
+        class_exists(__NAMESPACE__ . '\\' . str_replace('/', '\\', $name));
+      }
+    }
   }
 
   /**
