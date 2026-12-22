@@ -119,15 +119,15 @@ jobs:
       - name: Build installer
         working-directory: .eddy/installer
         run: |
-          archive_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
-          filter='.replacements["eddy-version"] = $version | .replacements["eddy-template-archive-url"] = $url | .replacements["eddy-template-archive-sha256"] = $sha256'
-          jq --arg version "${RELEASE_VERSION}" --arg url "${archive_url}" --arg sha256 "${RELEASE_ARCHIVE_SHA256}" "${filter}" box.json > "${RUNNER_TEMP}/box.json"
+          export ARCHIVE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_VERSION}/${RELEASE_ARCHIVE}"
+          filter='.replacements["eddy-version"] = env.RELEASE_VERSION | .replacements["eddy-template-archive-url"] = env.ARCHIVE_URL | .replacements["eddy-template-archive-sha256"] = env.RELEASE_ARCHIVE_SHA256'
+          jq "${filter}" box.json > "${RUNNER_TEMP}/box.json"
           mv "${RUNNER_TEMP}/box.json" box.json
           composer install --no-interaction
           composer build
           reported="$(php build/install.php --version)"
           [ "${reported}" = "${RELEASE_VERSION}" ] || { echo "::error::The installer reports version '${reported}', not '${RELEASE_VERSION}'."; exit 1; }
-          grep -qaF "const TEMPLATE_ARCHIVE_URL = '${archive_url}';" build/install.php || { echo "::error::The installer does not hold the archive URL ${archive_url}."; exit 1; }
+          grep -qaF "const TEMPLATE_ARCHIVE_URL = '${ARCHIVE_URL}';" build/install.php || { echo "::error::The installer does not hold the archive URL ${ARCHIVE_URL}."; exit 1; }
           grep -qaF "const TEMPLATE_ARCHIVE_SHA256 = '${RELEASE_ARCHIVE_SHA256}';" build/install.php || { echo "::error::The installer does not hold the archive checksum ${RELEASE_ARCHIVE_SHA256}."; exit 1; }
           cp build/install.php "${GITHUB_WORKSPACE}/.release/install.php"
 
