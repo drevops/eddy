@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
-use AlexSkrypnyk\PhpunitHelpers\Traits\ProcessTrait;
-use DrevOps\Eddy\Installer\Github\GithubPrompts;
-use DrevOps\Eddy\Installer\Options\DrupalVersions;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -29,8 +27,8 @@ use PHPUnit\Framework\Attributes\Group;
  * tooling, and 'AGENTS.md' and the deployment guide name the path of each
  * skill in the package, so a skill can move without them.
  *
- * The update skill sets only variables that 'install.php' reads, so a
- * variable can be renamed in 'install.php' alone. It runs the 'github'
+ * The update skill sets only variables that the help of 'install.php' lists,
+ * so a variable can be renamed in 'install.php' alone. It runs the 'github'
  * command of a kept installer copy with settings that the command offers, so
  * a setting can be renamed in 'install.php' alone.
  *
@@ -59,7 +57,7 @@ use PHPUnit\Framework\Attributes\Group;
 final class DocumentationTest extends UnitTestCase {
 
   use CiJobsTrait;
-  use ProcessTrait;
+  use InstallerTrait;
 
   /**
    * Variables that the shell, the CI runner, git or the SSH agent set.
@@ -222,14 +220,16 @@ final class DocumentationTest extends UnitTestCase {
 
     $this->assertNotSame([], $matches[1], 'The update skill runs the github command with no setting.');
 
+    $settings = self::installerHelpOptions(self::installerHelp(), 'INSTALL_GITHUB_SETTINGS');
+
     foreach ($matches[1] as $setting) {
-      $this->assertArrayHasKey($setting, GithubPrompts::options(), sprintf('The update skill selects the %s setting, which the github command does not offer.', $setting));
+      $this->assertContains($setting, $settings, sprintf('The update skill selects the %s setting, which the github command does not offer.', $setting));
     }
   }
 
   #[DataProvider('dataProviderUpdateSkillVariableIsInstallVariable')]
   public function testUpdateSkillVariableIsInstallVariable(string $variable): void {
-    $this->assertContains($variable, self::installVariables(), sprintf('The update skill sets %s, which install.php does not read.', $variable));
+    $this->assertContains($variable, self::installerHelpVariables(self::installerHelp()), sprintf('The update skill sets %s, which the help of install.php does not list.', $variable));
   }
 
   public static function dataProviderUpdateSkillVariableIsInstallVariable(): \Iterator {
@@ -508,15 +508,14 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testHomePageListsDrupalMajors(): void {
-    $majors = array_map(strval(...), array_keys(DrupalVersions::options()));
+    $majors = self::installerHelpOptions(self::installerHelp(), 'INSTALL_DRUPAL_VERSION');
 
     $this->assertSame($majors, self::homePageList('DRUPAL_MAJORS'), 'The home page of the documentation site does not list the Drupal majors that install.php offers.');
   }
 
   public function testHomePageListsPhpVersions(): void {
-    // The 'test' jobs run each major on its lowest and highest PHP version.
-    $tested = array_map(static fn(array $versions): array => [reset($versions), end($versions)], DrupalVersions::phpVersions());
-    $versions = DrupalVersions::sortPhpVersions(array_merge(...array_values($tested)));
+    $versions = array_unique(array_column(self::ciJobs(['test']), 'php'));
+    sort($versions, SORT_NATURAL);
 
     $this->assertSame($versions, self::homePageList('PHP_VERSIONS'), 'The home page of the documentation site does not list the PHP versions that CI tests the Drupal majors on.');
   }
@@ -563,44 +562,6 @@ final class DocumentationTest extends UnitTestCase {
 
       yield $name => ['name' => $name];
     }
-  }
-
-  /**
-   * List the variables that answer the prompts of 'install.php'.
-   *
-   * @return array<int, string>
-   *   The variable names, such as 'INSTALL_NAME'.
-   */
-  protected static function installPromptVariables(): array {
-    $install = self::installerSource();
-
-    preg_match("/env_prefix: '(\w+)'/", $install, $matches);
-    $prefix = $matches[1] ?? '';
-
-    self::assertNotSame('', $prefix, 'install.php sets no prefix for its prompt variables.');
-
-    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)'/m", $install, $keys);
-
-    self::assertNotSame([], $keys[1], 'install.php declares no prompts.');
-
-    // Prompty reads the answer to each step from the variable named by the
-    // prefix and the step key in upper case.
-    return array_map(static fn(string $key): string => $prefix . strtoupper($key), $keys[1]);
-  }
-
-  /**
-   * List the variables that 'install.php' reads.
-   *
-   * @return array<int, string>
-   *   The variable names: those that answer the prompts, then those that
-   *   'install.php' reads with 'getenv()'.
-   */
-  protected static function installVariables(): array {
-    $install = self::installerSource();
-
-    preg_match_all("/getenv\('(INSTALL_\w+)'\)/", $install, $matches);
-
-    return array_values(array_unique([...self::installPromptVariables(), ...$matches[1]]));
   }
 
   /**

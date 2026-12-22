@@ -126,49 +126,6 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
     return dirname(__DIR__, 4);
   }
 
-  /**
-   * The entry script of the installer source, which loads 'src/'.
-   */
-  protected static function installerPath(): string {
-    return self::rootDir() . '/.eddy/installer/bin/installer.php';
-  }
-
-  /**
-   * The code of the installer: the entry script, then each file of 'src/'.
-   */
-  protected static function installerSource(): string {
-    $source = File::read(self::installerPath());
-
-    foreach (File::scandir(self::rootDir() . '/.eddy/installer/src') as $file) {
-      $source .= File::read($file);
-    }
-
-    return $source;
-  }
-
-  /**
-   * The installer that Box builds, which a release ships.
-   *
-   * 'composer build-installer' builds it, as the CI jobs that run it do.
-   */
-  protected static function builtInstallerPath(): string {
-    $dir = self::rootDir() . '/.eddy/installer';
-    $path = $dir . '/build/install.php';
-
-    if (!File::exists($path)) {
-      throw new \RuntimeException(sprintf('%s is missing. Build it with "composer --working-dir=.eddy/tests build-installer".', $path));
-    }
-
-    $sources = [$dir . '/bin/installer.php', $dir . '/box.json', $dir . '/composer.json', $dir . '/composer.lock', ...File::scandir($dir . '/src')];
-    $newest = max(array_map(static fn(string $source): int => (int) filemtime($source), $sources));
-
-    if ((int) filemtime($path) < $newest) {
-      throw new \RuntimeException(sprintf('%s is older than its source. Build it again with "composer --working-dir=.eddy/tests build-installer".', $path));
-    }
-
-    return $path;
-  }
-
   protected static function toolingDir(): string {
     return self::rootDir() . '/.eddy/tooling';
   }

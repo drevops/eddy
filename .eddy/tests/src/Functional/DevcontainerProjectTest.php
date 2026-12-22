@@ -6,6 +6,7 @@ namespace DrevOps\Eddy\Tests\Functional;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\ComposerHomeTrait;
+use DrevOps\Eddy\Tests\Traits\InstallerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
@@ -27,6 +28,7 @@ use Symfony\Component\Process\Process;
 final class DevcontainerProjectTest extends ToolingTestCase {
 
   use ComposerHomeTrait;
+  use InstallerTrait;
 
   protected int $longTimeout = 1800;
 
@@ -34,10 +36,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
 
   #[DataProvider('dataProviderDevcontainerProject')]
   public function testDevcontainerProject(string $drupal_version, string $php_version): void {
-    // A copy of the template holds no installer, so the built one runs from
-    // the root of the copy.
-    File::copy(self::builtInstallerPath(), self::$sut . '/install.php');
-    $this->processRun('php', [self::$sut . '/install.php'], [], [
+    $this->installerRun([
       'INSTALL_NAME' => 'Force Crystal',
       'INSTALL_MACHINE_NAME' => 'force_crystal',
       'INSTALL_TYPE' => 'module',
@@ -48,7 +47,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
       'INSTALL_DEVCONTAINER' => 'true',
       'INSTALL_REMOVE_SELF' => 'true',
       'INSTALL_PROCEED' => 'true',
-    ], $this->defaultTimeout, $this->defaultIdleTimeout);
+    ]);
     $this->assertProcessSuccessful();
 
     // A checkout has no template version, so the project names the release

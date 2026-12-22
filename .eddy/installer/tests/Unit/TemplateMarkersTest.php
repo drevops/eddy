@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace DrevOps\Eddy\Tests\Unit;
+namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Installer\Options\DrupalVersions;
 use DrevOps\Eddy\Installer\Options\ExtensionTypes;
 use DrevOps\Eddy\Installer\Options\Tools;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the marker blocks that 'install.php' strips from the template.
@@ -19,7 +18,6 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * '.eddy/CLAUDE.md' documents the rules checked here.
  */
-#[Group('p0')]
 final class TemplateMarkersTest extends UnitTestCase {
 
   /**

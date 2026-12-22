@@ -7,6 +7,7 @@ namespace DrevOps\Eddy\Installer\Tests\Unit;
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Installer\Config\ClaudeSettings;
 use DrevOps\Eddy\Installer\Config\RenovateConfig;
+use DrevOps\Eddy\Installer\Github\GithubPrompts;
 use DrevOps\Eddy\Installer\Github\RepositoryName;
 use DrevOps\Eddy\Installer\InstallSettings;
 use DrevOps\Eddy\Installer\Installation;
@@ -35,6 +36,7 @@ use DrevOps\Eddy\Installer\Workflow\WorkflowBranches;
 use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Tests\Traits\InstallerHelpTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\Group;
@@ -44,6 +46,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   use CiJobsTrait;
   use GitTrait;
+  use InstallerHelpTrait;
 
   #[DataProvider('dataProviderConvertString')]
   public function testConvertString(string $input, string $type, string $expected): void {
@@ -145,6 +148,43 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_GITHUB_URL' => ['INSTALL_GITHUB_URL'];
     yield 'INSTALL_TEMPLATE_ARCHIVE' => ['INSTALL_TEMPLATE_ARCHIVE'];
     yield 'INSTALL_TEMPLATE_ARCHIVE_SHA256' => ['INSTALL_TEMPLATE_ARCHIVE_SHA256'];
+  }
+
+  public function testPrintHelpListsEveryVariable(): void {
+    $source = '';
+
+    foreach (File::scandir(self::installerDir() . '/src') as $file) {
+      $source .= File::read($file);
+    }
+
+    // Prompty reads the answer to each step from the variable named by the
+    // prefix and the step key in upper case.
+    preg_match_all("/^ +->(?:text|select|multiselect|confirm)\(\s*'(\w+)'/m", $source, $prompts);
+    preg_match_all("/getenv\('(INSTALL_\w+)'\)/", $source, $direct);
+    $this->assertNotSame([], $prompts[1], 'The installer declares no prompts.');
+
+    $read = array_unique([...array_map(static fn(string $key): string => 'INSTALL_' . strtoupper($key), $prompts[1]), ...$direct[1]]);
+    $listed = self::installerHelpVariables($this->capture(fn() => Installer::printHelp()));
+    sort($read);
+    sort($listed);
+
+    $this->assertSame($read, $listed, 'The help must list every variable that the installer reads, and no other.');
+  }
+
+  /**
+   * @param array<int|string, string> $options
+   */
+  #[DataProvider('dataProviderPrintHelpListsEveryOption')]
+  public function testPrintHelpListsEveryOption(string $variable, array $options): void {
+    $listed = self::installerHelpOptions($this->capture(fn() => Installer::printHelp()), $variable);
+
+    $this->assertSame(array_map(strval(...), array_keys($options)), $listed);
+  }
+
+  public static function dataProviderPrintHelpListsEveryOption(): \Iterator {
+    yield 'Drupal majors' => ['INSTALL_DRUPAL_VERSION', DrupalVersions::options()];
+    yield 'tools' => ['INSTALL_TOOLS', Tools::options()];
+    yield 'GitHub settings' => ['INSTALL_GITHUB_SETTINGS', GithubPrompts::options()];
   }
 
   #[DataProvider('dataProviderPrintHelpUsage')]

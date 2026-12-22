@@ -250,7 +250,11 @@ The images of `VERSION` are released before this pull request, as the "Release t
    "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:VERSION@DIGEST",
    ```
 
-5. Run the dev container tests:
+5. Build the installer, which the tests run, then run the dev container tests:
+
+   ```bash
+   composer --working-dir=.eddy/tests build-installer
+   ```
 
    ```bash
    composer --working-dir=.eddy/tests test -- --filter=DevcontainerTest
