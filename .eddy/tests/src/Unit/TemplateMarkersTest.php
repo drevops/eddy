@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Installer\Options\DrupalVersions;
+use DrevOps\Eddy\Installer\Options\ExtensionTypes;
+use DrevOps\Eddy\Installer\Options\Tools;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-
-use function drupal_version_options;
-use function extension_type_specs;
-use function tool_specs;
 
 /**
  * Tests the marker blocks that 'install.php' strips from the template.
@@ -26,16 +25,11 @@ final class TemplateMarkersTest extends UnitTestCase {
   /**
    * The tokens 'install.php' strips by name.
    *
-   * The 'DRUPAL_<major>' tokens follow 'drupal_version_options()', the
-   * 'EXTENSION_<TYPE>' tokens follow 'extension_type_specs()' and the tool
-   * tokens follow 'tool_specs()'.
+   * The 'DRUPAL_<major>' tokens follow 'DrupalVersions::options()', the
+   * 'EXTENSION_<TYPE>' tokens follow 'ExtensionTypes::specs()' and the tool
+   * tokens follow 'Tools::specs()'.
    */
   protected const array NAMED_TOKENS = ['DEV_AHOY', 'DEV_MAKEFILE', 'DEV_COMMAND_WRAPPER', 'DEV_NO_COMMAND_WRAPPER', 'DEV_NO_RELEASE_DRAFTER', 'DEV_NODEJS_LINT', 'DEV_LINT', 'DEV_NPM', 'DEV_DEVCONTAINER', 'DEV_AGENTS', 'META'];
-
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
 
   #[DataProvider('dataProviderMarkersHaveTheirOwnLine')]
   public function testMarkersHaveTheirOwnLine(string $path): void {
@@ -86,7 +80,7 @@ final class TemplateMarkersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderDrupalBlocksCoverEveryMajor')]
   public function testDrupalBlocksCoverEveryMajor(string $path): void {
-    $supported = array_map(strval(...), array_keys(drupal_version_options()));
+    $supported = array_map(strval(...), array_keys(DrupalVersions::options()));
     sort($supported, SORT_NUMERIC);
 
     $this->assertSame($supported, self::drupalMajors(self::markers(File::read($path))), sprintf('%s has DRUPAL_<major> blocks for only some majors, so a selected major can miss its block.', basename($path)));
@@ -184,7 +178,7 @@ final class TemplateMarkersTest extends UnitTestCase {
   /**
    * List the template files that hold '#;'.
    *
-   * Walks the project tree without the directories that 'get_files()' in
+   * Walks the project tree without the directories that 'Files::all()' in
    * 'install.php' skips, '.eddy' among them, and local build output.
    *
    * @return \Iterator<string, array{path: string}>
@@ -281,7 +275,7 @@ final class TemplateMarkersTest extends UnitTestCase {
   /**
    * Find the markers that break the open and close order of their token.
    *
-   * 'remove_tokens_with_content()' strips 1 token at a time, so blocks of
+   * 'Files::removeBlocks()' strips 1 token at a time, so blocks of
    * different tokens may nest or overlap.
    *
    * @param array<int, array{direction: string, token: string}|null> $markers
@@ -330,10 +324,10 @@ final class TemplateMarkersTest extends UnitTestCase {
    *   The tokens.
    */
   protected static function strippedTokens(): array {
-    $majors = array_map(static fn(int $major): string => 'DRUPAL_' . $major, array_keys(drupal_version_options()));
-    $types = array_map(static fn(string $type): string => 'EXTENSION_' . strtoupper($type), array_keys(extension_type_specs()));
+    $majors = array_map(static fn(int $major): string => 'DRUPAL_' . $major, array_keys(DrupalVersions::options()));
+    $types = array_map(static fn(string $type): string => 'EXTENSION_' . strtoupper($type), array_keys(ExtensionTypes::specs()));
 
-    return [...self::NAMED_TOKENS, ...$majors, ...$types, ...array_column(tool_specs(), 'token')];
+    return [...self::NAMED_TOKENS, ...$majors, ...$types, ...array_column(Tools::specs(), 'token')];
   }
 
   /**

@@ -23,12 +23,6 @@ parameters:
     - ../tooling/src/eddy-stop
     - ../../scripts/eddy-tooling
 
-  scanFiles:
-    - ../installer/vendor/alexskrypnyk/prompty/Prompty.php
-
-  scanDirectories:
-    - ../installer/src
-
   excludePaths:
     - vendor/*
     - node_modules/*

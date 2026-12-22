@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Installer\Template\Downloader;
 use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-
-use function write_release_notes;
 
 /**
  * Tests that 'install.php' writes the notes of its release into the project.
@@ -29,7 +28,7 @@ final class InstallReleaseNotesTest extends UnitTestCase {
     $dir = self::$sut . '/project';
     File::mkdir($dir);
 
-    $this->assertSame($expected, write_release_notes($dir, $version));
+    $this->assertSame($expected, (new Downloader($dir, ''))->writeReleaseNotes($version));
 
     $file = $dir . '/.artifacts/eddy-release-notes.md';
 

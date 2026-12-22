@@ -6,6 +6,8 @@ namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use AlexSkrypnyk\PhpunitHelpers\Traits\ProcessTrait;
+use DrevOps\Eddy\Installer\Github\GithubPrompts;
+use DrevOps\Eddy\Installer\Options\DrupalVersions;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -68,11 +70,6 @@ final class DocumentationTest extends UnitTestCase {
    * The URL of the update skill on the main branch.
    */
   protected const string UPDATE_SKILL_URL = 'https://raw.githubusercontent.com/drevops/eddy/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md';
-
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
 
   #[DataProvider('dataProviderToolingCommandIsDocumented')]
   public function testToolingCommandIsDocumented(string $name, string $path): void {
@@ -221,14 +218,12 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testUpdateSkillGithubSettingIsInstallerSetting(): void {
-    self::loadInstaller();
-
     preg_match_all('/INSTALL_GITHUB_SETTINGS=(\w+)/', File::read(self::updateSkillPath()), $matches);
 
     $this->assertNotSame([], $matches[1], 'The update skill runs the github command with no setting.');
 
     foreach ($matches[1] as $setting) {
-      $this->assertArrayHasKey($setting, github_settings_options(), sprintf('The update skill selects the %s setting, which the github command does not offer.', $setting));
+      $this->assertArrayHasKey($setting, GithubPrompts::options(), sprintf('The update skill selects the %s setting, which the github command does not offer.', $setting));
     }
   }
 
@@ -513,15 +508,15 @@ final class DocumentationTest extends UnitTestCase {
   }
 
   public function testHomePageListsDrupalMajors(): void {
-    $majors = array_map(strval(...), array_keys(drupal_version_options()));
+    $majors = array_map(strval(...), array_keys(DrupalVersions::options()));
 
     $this->assertSame($majors, self::homePageList('DRUPAL_MAJORS'), 'The home page of the documentation site does not list the Drupal majors that install.php offers.');
   }
 
   public function testHomePageListsPhpVersions(): void {
     // The 'test' jobs run each major on its lowest and highest PHP version.
-    $tested = array_map(static fn(array $versions): array => [reset($versions), end($versions)], drupal_version_php_versions());
-    $versions = sort_php_versions(array_merge(...array_values($tested)));
+    $tested = array_map(static fn(array $versions): array => [reset($versions), end($versions)], DrupalVersions::phpVersions());
+    $versions = DrupalVersions::sortPhpVersions(array_merge(...array_values($tested)));
 
     $this->assertSame($versions, self::homePageList('PHP_VERSIONS'), 'The home page of the documentation site does not list the PHP versions that CI tests the Drupal majors on.');
   }

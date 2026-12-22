@@ -130,8 +130,7 @@ jobs:
         working-directory: .eddy/tests
         run: composer install --no-interaction
 
-      # Installs Prompty, which the unit tests load with the installer source,
-      # and builds the installer that the functional tests run.
+      # Builds the installer that the functional tests run.
       - name: Build installer
         working-directory: .eddy/tests
         run: composer build-installer

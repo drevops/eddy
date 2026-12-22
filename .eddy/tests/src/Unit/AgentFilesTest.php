@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Installer\InstallSettings;
+use DrevOps\Eddy\Installer\Installation;
+use DrevOps\Eddy\Installer\Step\AgentsStep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-
-use function install_agents;
-use function process;
 
 /**
  * Tests the "Keep AI agent files" answer of 'install.php'.
@@ -22,11 +22,6 @@ final class AgentFilesTest extends UnitTestCase {
   protected const array FILES = ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json'];
 
   protected const array GITATTRIBUTES_LINES = ["\nAGENTS.md          export-ignore\n", "\nCLAUDE.md          export-ignore\n", "\n.claude            export-ignore\n"];
-
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
 
   protected function setUp(): void {
     parent::setUp();
@@ -49,7 +44,7 @@ final class AgentFilesTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderOptOut')]
   public function testOptOut(bool $remove, array $command_wrapper): void {
-    process('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE, remove_agents: $remove);
+    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE, removeAgents: $remove));
 
     foreach (self::FILES as $file) {
       $this->assertSame(!$remove, File::exists(self::$sut . '/' . $file), $file . ' presence mismatch.');
@@ -90,7 +85,7 @@ final class AgentFilesTest extends UnitTestCase {
     File::dump(self::$sut . '/.claude/settings.local.json', '{}');
     File::dump(self::$sut . '/.claude/skills/project-skill/SKILL.md', 'skill');
 
-    $this->assertSame('No agent files', install_agents(['remove_agents' => TRUE]));
+    $this->assertSame('No agent files', (new AgentsStep())->run(new InstallSettings('My Extension', 'my_extension', 'module', ['11'], [], [], FALSE, FALSE, removeAgents: TRUE)));
 
     $this->assertFileDoesNotExist(self::$sut . '/.claude/settings.json');
     $this->assertFileExists(self::$sut . '/.claude/settings.local.json');
@@ -128,7 +123,7 @@ final class AgentFilesTest extends UnitTestCase {
   }
 
   public function testKeep(): void {
-    $this->assertSame('Kept the agent files', install_agents(['remove_agents' => FALSE]));
+    $this->assertSame('Kept the agent files', (new AgentsStep())->run(new InstallSettings('My Extension', 'my_extension', 'module', ['11'], [], [], FALSE, FALSE, removeAgents: FALSE)));
 
     foreach (self::FILES as $file) {
       $this->assertFileExists(self::$sut . '/' . $file);

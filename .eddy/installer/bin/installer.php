@@ -31,8 +31,8 @@
  *   the URL git pushes to. Default to GitHub.com.
  * - INSTALL_TEMPLATE_ARCHIVE: The '.tar.gz' archive that an installer in an
  *   empty directory downloads, as a URL or a path. Defaults to the archive in
- *   'TEMPLATE_ARCHIVE_URL', or to the GitHub archive of the version in
- *   'TEMPLATE_VERSION'.
+ *   'Release::TEMPLATE_ARCHIVE_URL', or to the GitHub archive of the version in
+ *   'Release::TEMPLATE_VERSION'.
  * - INSTALL_TEMPLATE_ARCHIVE_SHA256: The SHA-256 checksum that the archive in
  *   'INSTALL_TEMPLATE_ARCHIVE' must match.
  *
@@ -47,9 +47,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../vendor/autoload.php';
+use DrevOps\Eddy\Installer\Installer;
+use DrevOps\Eddy\Installer\Utils\ErrorHandler;
 
 // @codeCoverageIgnoreStart
+require_once __DIR__ . '/../vendor/autoload.php';
+
 ini_set('display_errors', 1);
 
 if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
@@ -58,11 +61,11 @@ if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
 
 // Allow to skip the script run.
 if (getenv('SCRIPT_RUN_SKIP') != 1) {
-  set_error_handler(handle_error(...));
+  set_error_handler(ErrorHandler::handle(...));
 
   try {
     $argv = is_array($_SERVER['argv'] ?? NULL) ? array_filter($_SERVER['argv'], is_string(...)) : [];
-    exit(main($argv));
+    exit((new Installer())->run($argv));
   }
   catch (\ErrorException $exception) {
     print "\n" . 'RUNTIME ERROR: ' . $exception->getMessage() . "\n";

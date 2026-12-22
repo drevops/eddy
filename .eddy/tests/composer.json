@@ -39,6 +39,7 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
+            "DrevOps\\Eddy\\Installer\\": "../installer/src",
             "DrevOps\\Eddy\\Tests\\": "src"
         }
     },

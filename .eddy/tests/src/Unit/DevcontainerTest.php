@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Unit;
 
-use Opis\JsonSchema\Errors\ValidationError;
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Installer\InstallSettings;
+use DrevOps\Eddy\Installer\Installation;
+use DrevOps\Eddy\Installer\Options\DrupalVersions;
+use DrevOps\Eddy\Installer\Step\DevcontainerStep;
 use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
-
-use function devcontainer_image;
-use function drupal_version_php_versions;
-use function process;
-use function replace_devcontainer_image;
-use function sort_php_versions;
 
 /**
  * Tests the dev container against the files that it has to agree with.
@@ -39,11 +37,6 @@ use function sort_php_versions;
 final class DevcontainerTest extends UnitTestCase {
 
   protected const string IMAGE_PREFIX = 'ghcr.io/drevops/eddy-devcontainer-php';
-
-  public static function setUpBeforeClass(): void {
-    self::loadInstaller();
-    parent::setUpBeforeClass();
-  }
 
   protected function setUp(): void {
     parent::setUp();
@@ -82,7 +75,7 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     $this->assertNotSame([], $versions, 'test.yml has no test-php-min-* job.');
-    $lowest = sort_php_versions(array_unique($versions))[0];
+    $lowest = DrupalVersions::sortPhpVersions(array_unique($versions))[0];
 
     // A checkout has no template version, so its project names the release
     // that the template names.
@@ -94,14 +87,14 @@ final class DevcontainerTest extends UnitTestCase {
    *
    * 'canary' moves on every push to 'main', so a project that names it gets
    * a different image each time its container is created. Renovate may pin a
-   * digest after the tag, which 'replace_devcontainer_image()' drops.
+   * digest after the tag, which 'DevcontainerStep::replaceImage()' drops.
    */
   public function testTemplateNamesRelease(): void {
     $image = self::jsonc(File::read(self::rootDir() . '/.devcontainer/devcontainer.json'))['image'] ?? NULL;
     $this->assertIsString($image);
 
     $this->assertMatchesRegularExpression('#^' . preg_quote(self::IMAGE_PREFIX, '#') . '8\.3:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(@sha256:[0-9a-f]{64})?$#', $image, 'The template must name the image of a release.');
-    $this->assertMatchesRegularExpression(DEVCONTAINER_IMAGE_PATTERN, $image);
+    $this->assertMatchesRegularExpression(DevcontainerStep::IMAGE_PATTERN, $image);
   }
 
   /**
@@ -111,7 +104,7 @@ final class DevcontainerTest extends UnitTestCase {
   public function testReplaceImage(string $template, array $majors, string $expected): void {
     File::dump(self::$sut . '/.devcontainer/devcontainer.json', '{' . "\n" . '  "image": "' . $template . '"' . "\n" . '}' . "\n");
 
-    replace_devcontainer_image($majors);
+    DevcontainerStep::replaceImage($majors);
 
     $this->assertSame($expected, self::devcontainer()['image'] ?? NULL);
   }
@@ -133,7 +126,7 @@ final class DevcontainerTest extends UnitTestCase {
    * and its own version has no image then.
    */
   public function testProjectKeepsTemplateTag(): void {
-    process('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
+    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11'], ['ahoy'], [], FALSE, FALSE, removeDevcontainer: FALSE));
 
     $this->assertSame(self::IMAGE_PREFIX . '8.3:' . self::templateTag(), self::devcontainer()['image'] ?? NULL);
   }
@@ -141,7 +134,7 @@ final class DevcontainerTest extends UnitTestCase {
   public function testReplaceImageWithoutDevcontainer(): void {
     File::remove(self::$sut . '/.devcontainer/devcontainer.json');
 
-    replace_devcontainer_image(['11']);
+    DevcontainerStep::replaceImage(['11']);
 
     $this->assertFileDoesNotExist(self::$sut . '/.devcontainer/devcontainer.json');
   }
@@ -157,7 +150,7 @@ final class DevcontainerTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderImageName')]
   public function testImageName(array $majors, string $tag, string $expected): void {
-    $this->assertSame($expected, devcontainer_image($majors, $tag));
+    $this->assertSame($expected, DrupalVersions::devcontainerImage($majors, $tag));
   }
 
   public static function dataProviderImageName(): \Iterator {
@@ -171,7 +164,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $this->assertSame(self::IMAGE_PREFIX, self::value($workflow, 'env', 'IMAGE_PREFIX'), 'The workflow must publish the images that the dev container names.');
 
-    $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
+    $php_versions = DrupalVersions::sortPhpVersions(array_values(array_unique(array_merge(...array_values(DrupalVersions::phpVersions())))));
 
     foreach (['eddy-publish-devcontainer-build-image', 'eddy-publish-devcontainer-push-image'] as $job) {
       $this->assertSame($php_versions, self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'php'), sprintf('The %s job must cover every PHP version that a Drupal major supports.', $job));
@@ -290,17 +283,17 @@ final class DevcontainerTest extends UnitTestCase {
 
     $named = [];
 
-    foreach (array_keys(drupal_version_php_versions()) as $major) {
-      preg_match('/-php([\d.]+):/', devcontainer_image([(string) $major], self::templateTag()), $matches);
+    foreach (array_keys(DrupalVersions::phpVersions()) as $major) {
+      preg_match('/-php([\d.]+):/', DrupalVersions::devcontainerImage([(string) $major], self::templateTag()), $matches);
       $named[] = $matches[1] ?? '';
     }
 
-    $this->assertSame(sort_php_versions(array_values(array_unique($named))), sort_php_versions($tested), 'Each image that a project can name needs a leg that tests a project in it.');
+    $this->assertSame(DrupalVersions::sortPhpVersions(array_values(array_unique($named))), DrupalVersions::sortPhpVersions($tested), 'Each image that a project can name needs a leg that tests a project in it.');
   }
 
   public function testDockerfileHasStageOfEveryPhpVersion(): void {
     $dockerfile = File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile');
-    $php_versions = sort_php_versions(array_values(array_unique(array_merge(...array_values(drupal_version_php_versions())))));
+    $php_versions = DrupalVersions::sortPhpVersions(array_values(array_unique(array_merge(...array_values(DrupalVersions::phpVersions())))));
 
     foreach ($php_versions as $php_version) {
       $this->assertMatchesRegularExpression('#^FROM mcr\.microsoft\.com/devcontainers/php:' . preg_quote($php_version, '#') . '-trixie@sha256:[0-9a-f]{64} AS php' . preg_quote($php_version, '#') . '$#m', $dockerfile, sprintf('The Dockerfile must have a digest-pinned stage for PHP %s.', $php_version));
@@ -557,7 +550,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderOptIn')]
   public function testOptIn(bool $remove): void {
-    process('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: $remove);
+    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, removeDevcontainer: $remove));
 
     $renovate = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
     $this->assertIsArray($renovate);
@@ -580,7 +573,7 @@ final class DevcontainerTest extends UnitTestCase {
 
   #[DataProvider('dataProviderName')]
   public function testName(string $name): void {
-    process($name, 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, remove_devcontainer: FALSE);
+    Installation::run(new InstallSettings($name, 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, removeDevcontainer: FALSE));
 
     $this->assertSame($name, self::devcontainer()['name'] ?? NULL, 'The dev container names the extension.');
   }
@@ -606,7 +599,7 @@ final class DevcontainerTest extends UnitTestCase {
    *   The command wrappers.
    */
   protected function install(array $drupal_versions, array $command_wrapper): void {
-    process('My Extension', 'my_extension', 'module', $drupal_versions, $command_wrapper, [], FALSE, FALSE, remove_devcontainer: FALSE);
+    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, $command_wrapper, [], FALSE, FALSE, removeDevcontainer: FALSE));
   }
 
   /**
@@ -650,7 +643,7 @@ final class DevcontainerTest extends UnitTestCase {
    *   The tag, such as '5.3.0'.
    */
   protected static function templateTag(): string {
-    if (preg_match(DEVCONTAINER_IMAGE_PATTERN, File::read(self::rootDir() . '/.devcontainer/devcontainer.json'), $matches) !== 1) {
+    if (preg_match(DevcontainerStep::IMAGE_PATTERN, File::read(self::rootDir() . '/.devcontainer/devcontainer.json'), $matches) !== 1) {
       self::fail('The template names no dev container image.');
     }
 

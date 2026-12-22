@@ -4,106 +4,50 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Installer\Tests\Unit;
 
-use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Installer\Config\ClaudeSettings;
+use DrevOps\Eddy\Installer\Config\RenovateConfig;
+use DrevOps\Eddy\Installer\Github\RepositoryName;
+use DrevOps\Eddy\Installer\InstallSettings;
+use DrevOps\Eddy\Installer\Installation;
+use DrevOps\Eddy\Installer\Installer;
+use DrevOps\Eddy\Installer\Options\CommandWrappers;
+use DrevOps\Eddy\Installer\Options\DrupalVersions;
+use DrevOps\Eddy\Installer\Options\ExtensionTypes;
+use DrevOps\Eddy\Installer\Options\MachineName;
+use DrevOps\Eddy\Installer\Options\Tools;
+use DrevOps\Eddy\Installer\Step\CleanupStep;
+use DrevOps\Eddy\Installer\Step\CommandWrapperStep;
+use DrevOps\Eddy\Installer\Step\DrupalVersionsStep;
+use DrevOps\Eddy\Installer\Step\ExtensionStep;
+use DrevOps\Eddy\Installer\Step\ToolsStep;
+use DrevOps\Eddy\Installer\Template\Downloader;
+use DrevOps\Eddy\Installer\Template\Files;
+use DrevOps\Eddy\Installer\Template\Release;
+use DrevOps\Eddy\Installer\Utils\ErrorHandler;
+use DrevOps\Eddy\Installer\Utils\Filesystem;
+use DrevOps\Eddy\Installer\Utils\Git;
+use DrevOps\Eddy\Installer\Utils\Gitignore;
+use DrevOps\Eddy\Installer\Utils\Json;
+use DrevOps\Eddy\Installer\Utils\Strings;
+use DrevOps\Eddy\Installer\Workflow\BranchFilter;
+use DrevOps\Eddy\Installer\Workflow\WorkflowBranches;
+use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
-
-use function add_dependent_tools;
-use function command_wrapper_text;
-use function committed_workflow_branches;
-use function convert_string;
-use function core_version_requirement;
-use function current_git_branch;
-use function directory_entries;
-use function download_template;
-use function drupal_version_constraints;
-use function drupal_version_default;
-use function drupal_version_options;
-use function drupal_version_php_versions;
-use function extension_type_specs;
-use function get_files;
-use function github_repository_from_url;
-use function gitignore_rules;
-use function handle_error;
-use function inline_json_lists;
-use function install_drupal_versions;
-use function install_from_archive;
-use function is_binary_file;
-use function is_gitignored;
-use function is_template_path;
-use function join_list;
-use function machine_name_error;
-use function main;
-use function move_entries;
-use function next_steps;
-use function origin_default_branch;
-use function origin_github_repository;
-use function parse_branch_list;
-use function parse_github_repository;
-use function php_badges;
-use function print_help;
-use function process;
-use function process_command_wrapper_text;
-use function process_drupal_version_text;
-use function process_extension_type_text;
-use function quality_tools_note;
-use function read_json_file;
-use function remove_claude_settings_commands;
-use function remove_dir;
-use function remove_installer;
-use function remove_drupal_versions;
-use function remove_extension_types;
-use function remove_file;
-use function remove_lines;
-use function remove_npm;
-use function remove_renovate_eddy_managers;
-use function remove_renovate_manager;
-use function remove_special_comments;
-use function remove_string_content;
-use function remove_tokens_with_content;
-use function remove_tools;
-use function renovate_file_pattern_matches;
-use function renovate_match_string_dep_names;
-use function replace_string_content;
-use function restore_directory;
-use function scaffold_paths;
-use function scope_renovate_regex_managers;
-use function set_renovate_automerge;
-use function set_workflow_branches;
-use function sort_drupal_majors;
-use function sort_php_versions;
-use function template_archive;
-use function template_archive_sha256;
-use function template_archive_url;
-use function template_version;
-use function tool_default;
-use function tool_options;
-use function tool_specs;
-use function uncomment_line;
-use function workflow_branches_match;
-use function workflow_glob_escape;
-use function workflow_push_branches;
-use function workflow_scalar;
-use function write_json_file;
 
 final class InstallHelpersTest extends UnitTestCase {
 
   use CiJobsTrait;
   use GitTrait;
 
-  public static function setUpBeforeClass(): void {
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
-    parent::setUpBeforeClass();
-  }
-
   #[DataProvider('dataProviderConvertString')]
   public function testConvertString(string $input, string $type, string $expected): void {
-    $this->assertSame($expected, convert_string($input, $type));
+    $this->assertSame($expected, Strings::convert($input, $type));
   }
 
   public static function dataProviderConvertString(): \Iterator {
@@ -127,14 +71,14 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testConvertStringInvalidType(): void {
     $this->expectException(\InvalidArgumentException::class);
     $this->expectExceptionMessage('Invalid conversion type: dummy_type');
-    convert_string('test', 'dummy_type');
+    Strings::convert('test', 'dummy_type');
   }
 
   #[DataProvider('dataProviderIsBinaryFile')]
   public function testIsBinaryFile(string $content, bool $expected): void {
     $file = self::$sut . '/test_file';
     File::dump($file, $content);
-    $this->assertSame($expected, is_binary_file($file));
+    $this->assertSame($expected, Filesystem::isBinary($file));
   }
 
   public static function dataProviderIsBinaryFile(): \Iterator {
@@ -148,13 +92,13 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testIsBinaryFileMissing(): void {
-    // The only caller, 'get_files()', passes files it has just found, so the
+    // The only caller, 'Files::all()', passes files it has just found, so the
     // defensive 'fopen() === FALSE' branch is unreachable from production
     // code. 'fopen()' is allowed to warn, so the handler discards 'E_WARNING'
     // to keep PHPUnit's 'failOnWarning' from aborting the test.
     set_error_handler(static fn(): bool => TRUE, E_WARNING);
     try {
-      $this->assertTrue(is_binary_file(self::$sut . '/nonexistent_file'));
+      $this->assertTrue(Filesystem::isBinary(self::$sut . '/nonexistent_file'));
     }
     finally {
       restore_error_handler();
@@ -163,7 +107,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderPrintHelp')]
   public function testPrintHelp(string $needle): void {
-    $output = $this->capture(fn() => print_help());
+    $output = $this->capture(fn() => Installer::printHelp());
 
     $this->assertStringContainsString($needle, $output);
   }
@@ -205,7 +149,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderPrintHelpUsage')]
   public function testPrintHelpUsage(?string $script, string $expected): void {
-    $output = $this->capture(fn() => $script === NULL ? print_help() : print_help($script));
+    $output = $this->capture(fn() => $script === NULL ? Installer::printHelp() : Installer::printHelp($script));
 
     $this->assertStringContainsString("Usage:\n  php " . $expected . "\n", $output);
   }
@@ -217,13 +161,13 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testMainHelpUsage(): void {
-    $output = $this->capture(fn(): int => main(['eddy.php', '--help']));
+    $output = $this->capture(fn(): int => (new Installer())->run(['eddy.php', '--help']));
 
     $this->assertStringContainsString("Usage:\n  php eddy.php\n", $output);
   }
 
   public function testMainVersion(): void {
-    $output = $this->capture(fn(): int => main(['install.php', '--version']));
+    $output = $this->capture(fn(): int => (new Installer())->run(['install.php', '--version']));
 
     // Code that runs from 'src/' keeps the placeholder that Box replaces.
     $this->assertSame('development' . "\n", $output);
@@ -235,7 +179,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::mkdir(self::$sut . '/.git');
     chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(1, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString('Downloading Eddy development', $output);
     $this->assertStringContainsString(self::withoutLayout('Unable to download the template from ' . $archive), self::withoutLayout($output));
@@ -255,7 +199,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer from the root of a copy of the template, or in an empty directory to download the template there.', $expected));
 
-    main(['install.php']);
+    (new Installer())->run(['install.php']);
   }
 
   public static function dataProviderMainWithoutTemplate(): \Iterator {
@@ -275,10 +219,10 @@ final class InstallHelpersTest extends UnitTestCase {
    * normalised to strings, so the assertion holds without driving the widget.
    */
   public function testDrupalVersionDefault(): void {
-    $default = drupal_version_default();
+    $default = DrupalVersions::defaults();
 
     $checked = [];
-    foreach (array_keys(drupal_version_options()) as $key) {
+    foreach (array_keys(DrupalVersions::options()) as $key) {
       $checked[(string) $key] = in_array((string) $key, $default, TRUE);
     }
 
@@ -291,9 +235,9 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderToolDefault')]
   public function testToolDefault(string $type, array $expected_unchecked): void {
-    $expected = array_values(array_diff(array_keys(tool_options()), $expected_unchecked));
+    $expected = array_values(array_diff(array_keys(Tools::options()), $expected_unchecked));
 
-    $this->assertSame($expected, tool_default($type));
+    $this->assertSame($expected, Tools::defaults($type));
   }
 
   public static function dataProviderToolDefault(): \Iterator {
@@ -304,33 +248,24 @@ final class InstallHelpersTest extends UnitTestCase {
   /**
    * Each selectable option of a prompt has a hint, and each hint an option.
    *
-   * The providers hold function names, because they run before
-   * 'setUpBeforeClass()' loads 'install.php'.
-   *
-   * @param callable-string $options_function
-   *   The function that returns the options, keyed by value.
-   * @param callable-string $hints_function
-   *   The function that returns the hints, keyed by value.
+   * @param array<string, string> $options
+   *   The options, keyed by value.
+   * @param array<string, string> $hints
+   *   The hints, keyed by value.
    */
   #[DataProvider('dataProviderOptionHints')]
-  public function testOptionHints(string $options_function, string $hints_function): void {
-    $options = $options_function();
-    $hints = $hints_function();
-
-    $this->assertIsArray($options);
-    $this->assertIsArray($hints);
+  public function testOptionHints(array $options, array $hints): void {
     $this->assertSame(array_keys($options), array_keys($hints));
 
     foreach ($hints as $key => $hint) {
-      $this->assertIsString($hint);
       $this->assertNotSame('', trim($hint), sprintf('The hint for "%s" is empty.', $key));
     }
   }
 
   public static function dataProviderOptionHints(): \Iterator {
-    yield 'extension types' => ['extension_type_options', 'extension_type_hints'];
-    yield 'command wrappers' => ['command_wrapper_options', 'command_wrapper_hints'];
-    yield 'tools' => ['tool_options', 'tool_hints'];
+    yield 'extension types' => [ExtensionTypes::options(), ExtensionTypes::hints()];
+    yield 'command wrappers' => [CommandWrappers::options(), CommandWrappers::hints()];
+    yield 'tools' => [Tools::options(), Tools::hints()];
   }
 
   /**
@@ -341,7 +276,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   public function testDrupalVersionStableMajor(): void {
     require_once self::rootDir() . '/.eddy/tooling/src/helpers.php';
-    $shipped_default = max(array_map(intval(...), drupal_version_default()));
+    $shipped_default = max(array_map(intval(...), DrupalVersions::defaults()));
 
     $this->assertSame($shipped_default, constant('DrevOps\Eddy\Tooling\DRUPAL_STABLE_MAJOR'));
   }
@@ -352,7 +287,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSortDrupalMajors')]
   public function testSortDrupalMajors(array $majors, array $expected): void {
-    $this->assertSame($expected, sort_drupal_majors($majors));
+    $this->assertSame($expected, DrupalVersions::sort($majors));
   }
 
   public static function dataProviderSortDrupalMajors(): \Iterator {
@@ -369,7 +304,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSortPhpVersions')]
   public function testSortPhpVersions(array $versions, array $expected): void {
-    $this->assertSame($expected, sort_php_versions($versions));
+    $this->assertSame($expected, DrupalVersions::sortPhpVersions($versions));
   }
 
   public static function dataProviderSortPhpVersions(): \Iterator {
@@ -385,7 +320,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderCoreVersionRequirement')]
   public function testCoreVersionRequirement(array $majors, string $expected): void {
-    $this->assertSame($expected, core_version_requirement($majors));
+    $this->assertSame($expected, DrupalVersions::coreVersionRequirement($majors));
   }
 
   public static function dataProviderCoreVersionRequirement(): \Iterator {
@@ -401,15 +336,15 @@ final class InstallHelpersTest extends UnitTestCase {
    * the template's 'core_version_requirement' holds every constraint.
    */
   public function testDrupalVersionConstraints(): void {
-    $constraints = drupal_version_constraints();
+    $constraints = DrupalVersions::constraints();
 
-    $this->assertSame(array_keys(drupal_version_options()), array_keys($constraints), 'The constraints do not list every supported major.');
+    $this->assertSame(array_keys(DrupalVersions::options()), array_keys($constraints), 'The constraints do not list every supported major.');
 
     foreach ($constraints as $major => $constraint) {
       $this->assertMatchesRegularExpression('/^\^' . $major . '(\.\d+)?$/', $constraint, sprintf('The constraint of Drupal %s does not start at a release of that major.', $major));
     }
 
-    $this->assertStringContainsString("\n" . core_version_requirement(array_keys($constraints)) . "\n", File::read(self::rootDir() . '/your_extension.info.yml'), 'your_extension.info.yml does not hold the constraint of every supported major.');
+    $this->assertStringContainsString("\n" . DrupalVersions::coreVersionRequirement(array_keys($constraints)) . "\n", File::read(self::rootDir() . '/your_extension.info.yml'), 'your_extension.info.yml does not hold the constraint of every supported major.');
   }
 
   /**
@@ -417,7 +352,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderPhpBadges')]
   public function testPhpBadges(array $majors, string $expected): void {
-    $this->assertSame($expected, php_badges($majors));
+    $this->assertSame($expected, DrupalVersions::phpBadges($majors));
   }
 
   public static function dataProviderPhpBadges(): \Iterator {
@@ -441,7 +376,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   public function testPhpBadgesTemplate(): void {
     $readme = File::read(self::rootDir() . '/README.dist.md');
-    $badges = php_badges(array_keys(drupal_version_options()));
+    $badges = DrupalVersions::phpBadges(array_keys(DrupalVersions::options()));
 
     preg_match_all('/^!\[PHP .*$/m', $readme, $matches);
 
@@ -462,7 +397,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump(self::$sut . '/' . $name, $content);
     }
 
-    process_drupal_version_text($majors);
+    DrupalVersionsStep::processText($majors);
 
     foreach ($expected as $name => $content) {
       $this->assertSame($content, File::read(self::$sut . '/' . $name), $name . ' content mismatch.');
@@ -502,7 +437,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump(self::$sut . '/' . $name, $content);
     }
 
-    remove_drupal_versions($majors);
+    DrupalVersionsStep::removeVersions($majors);
 
     foreach ($expected as $name => $content) {
       $path = self::$sut . '/' . $name;
@@ -541,7 +476,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump(self::$sut . '/' . $name, $content);
     }
 
-    remove_extension_types($types);
+    ExtensionStep::removeTypes($types);
 
     foreach ($expected as $name => $content) {
       $path = self::$sut . '/' . $name;
@@ -602,9 +537,9 @@ final class InstallHelpersTest extends UnitTestCase {
    * 'CONTRIBUTING.dist.md' name its lowest version.
    */
   public function testDrupalVersionPhpVersions(): void {
-    $php_versions = drupal_version_php_versions();
+    $php_versions = DrupalVersions::phpVersions();
 
-    $this->assertSame(array_keys(drupal_version_options()), array_keys($php_versions), 'The PHP versions do not list every supported major.');
+    $this->assertSame(array_keys(DrupalVersions::options()), array_keys($php_versions), 'The PHP versions do not list every supported major.');
 
     $tested = [];
 
@@ -616,9 +551,9 @@ final class InstallHelpersTest extends UnitTestCase {
     $contributing = File::read(self::rootDir() . '/CONTRIBUTING.dist.md');
 
     foreach ($php_versions as $major => $versions) {
-      $tested_versions = sort_php_versions($tested[$major] ?? []);
+      $tested_versions = DrupalVersions::sortPhpVersions($tested[$major] ?? []);
 
-      $this->assertSame(sort_php_versions($versions), $versions, sprintf('The PHP versions of Drupal %s are not unique and in ascending order.', $major));
+      $this->assertSame(DrupalVersions::sortPhpVersions($versions), $versions, sprintf('The PHP versions of Drupal %s are not unique and in ascending order.', $major));
       $this->assertSame([], array_diff($tested_versions, $versions), sprintf('test.yml tests Drupal %s on a PHP version it does not list.', $major));
       $this->assertSame(self::phpVersionRange($tested_versions), self::phpVersionRange($versions), sprintf('The PHP versions of Drupal %s do not span the PHP versions of its test jobs.', $major));
       $this->assertStringContainsString("\n  - Drupal " . $major . ' on PHP ' . self::phpVersionRange($versions) . "\n", $agents, sprintf('AGENTS.md does not state the PHP range of Drupal %s.', $major));
@@ -639,9 +574,9 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public function testExtensionTypeSpecsNameTemplateFiles(): void {
-    $this->assertSame(['module', 'theme'], array_keys(extension_type_specs()));
+    $this->assertSame(['module', 'theme'], array_keys(ExtensionTypes::specs()));
 
-    foreach (extension_type_specs() as $type => $spec) {
+    foreach (ExtensionTypes::specs() as $type => $spec) {
       foreach ($spec['files'] as $file) {
         $this->assertFileExists(self::rootDir() . '/' . $file, sprintf('The %s type lists "%s", which the template does not have.', $type, $file));
       }
@@ -653,7 +588,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderCommandWrapperText')]
   public function testCommandWrapperText(array $command_wrapper, string $command, string $expected): void {
-    $this->assertSame($expected, command_wrapper_text($command_wrapper, $command));
+    $this->assertSame($expected, CommandWrappers::text($command_wrapper, $command));
   }
 
   public static function dataProviderCommandWrapperText(): \Iterator {
@@ -675,7 +610,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/AGENTS.md', self::wrapperText('`make` or `ahoy`', '`make build` or `ahoy build`', '`make lint` or `ahoy lint`', '`make test` or `ahoy test`', 'The command wrappers and CI run it'));
 
-    process_command_wrapper_text($command_wrapper);
+    CommandWrapperStep::processText($command_wrapper);
 
     $this->assertSame($expected, File::read(self::$sut . '/AGENTS.md'));
   }
@@ -694,7 +629,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderJoinList')]
   public function testJoinList(array $items, string $conjunction, string $expected): void {
-    $this->assertSame($expected, join_list($items, $conjunction));
+    $this->assertSame($expected, Strings::joinList($items, $conjunction));
   }
 
   public static function dataProviderJoinList(): \Iterator {
@@ -712,7 +647,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderNextSteps')]
   public function testNextSteps(array $command_wrapper, bool $committed, array $expected): void {
-    $this->assertSame(implode("\n", $expected), next_steps($command_wrapper, $committed));
+    $this->assertSame(implode("\n", $expected), Installer::nextSteps($command_wrapper, $committed));
   }
 
   public static function dataProviderNextSteps(): \Iterator {
@@ -730,12 +665,12 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage('At least one Drupal version is required.');
 
-    install_drupal_versions(['drupal_versions' => []]);
+    (new DrupalVersionsStep())->run(new InstallSettings('My Extension', 'my_extension', 'module', [], [], [], FALSE, FALSE));
   }
 
   #[DataProvider('dataProviderMachineNameError')]
   public function testMachineNameError(string $machine_name, ?string $expected): void {
-    $this->assertSame($expected, machine_name_error($machine_name));
+    $this->assertSame($expected, MachineName::error($machine_name));
   }
 
   public static function dataProviderMachineNameError(): \Iterator {
@@ -748,7 +683,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderTemplateVersion')]
   public function testTemplateVersion(string $describe, ?string $expected): void {
-    $this->assertSame($expected, template_version($describe));
+    $this->assertSame($expected, Release::version($describe));
   }
 
   public static function dataProviderTemplateVersion(): \Iterator {
@@ -776,7 +711,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
     $source = File::read(self::installerPath());
 
-    foreach (glob(self::rootDir() . '/.eddy/installer/src/*.php') ?: [] as $file) {
+    foreach (File::scandir(self::rootDir() . '/.eddy/installer/src') as $file) {
       $source .= File::read($file);
     }
 
@@ -784,13 +719,13 @@ final class InstallHelpersTest extends UnitTestCase {
       $this->assertSame(1, substr_count($source, '@' . $placeholder . '@'), sprintf('The installer source holds @%s@ once.', $placeholder));
     }
 
-    $this->assertNull(template_version('development'), 'The default version of a build reads as no version.');
-    $this->assertSame([template_archive_url(NULL), NULL], template_archive(NULL, '', ''), 'The default archive of a build is the GitHub archive.');
+    $this->assertNull(Release::version('development'), 'The default version of a build reads as no version.');
+    $this->assertSame([Release::archiveUrl(NULL), NULL], Release::archive(NULL, '', ''), 'The default archive of a build is the GitHub archive.');
   }
 
   #[DataProvider('dataProviderTemplateArchiveUrl')]
   public function testTemplateArchiveUrl(?string $version, string $expected): void {
-    $this->assertSame($expected, template_archive_url($version));
+    $this->assertSame($expected, Release::archiveUrl($version));
   }
 
   public static function dataProviderTemplateArchiveUrl(): \Iterator {
@@ -817,7 +752,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $this->expectExceptionMessage($expected_exception);
     }
 
-    $this->assertSame($expected, template_archive($version, $url, $sha256));
+    $this->assertSame($expected, Release::archive($version, $url, $sha256));
   }
 
   public static function dataProviderTemplateArchive(): \Iterator {
@@ -847,7 +782,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $this->expectExceptionMessage(sprintf('The value is not a SHA-256 checksum: "%s".', $sha256));
     }
 
-    $this->assertSame($expected, template_archive_sha256($sha256, 'The value'));
+    $this->assertSame($expected, Release::archiveSha256($sha256, 'The value'));
   }
 
   public static function dataProviderTemplateArchiveSha256(): \Iterator {
@@ -870,7 +805,7 @@ final class InstallHelpersTest extends UnitTestCase {
       str_ends_with($entry, '/') ? File::mkdir(self::$sut . '/' . $entry) : File::dump(self::$sut . '/' . $entry, '');
     }
 
-    $this->assertSame($expected, directory_entries(self::$sut, self::$sut . '/' . $installer));
+    $this->assertSame($expected, (new Downloader(self::$sut, self::$sut . '/' . $installer))->entries());
   }
 
   public static function dataProviderDirectoryEntries(): \Iterator {
@@ -898,7 +833,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$sut . '/install.php', '<?php // Downloaded installer.');
     File::dump(self::$sut . '/.claude/settings.local.json', '{"local": true}');
 
-    download_template($archive, self::$sut);
+    (new Downloader(self::$sut, ''))->download($archive);
 
     $this->assertSame('<?php // Template installer.', File::read(self::$sut . '/.eddy/installer/install.php'));
     $this->assertSame('<?php // Downloaded installer.', File::read(self::$sut . '/install.php'));
@@ -914,7 +849,7 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testDownloadTemplateChecksum(): void {
     $archive = self::templateArchive(['install.php' => '<?php // Template installer.']);
 
-    download_template($archive, self::$sut, hash_file('sha256', $archive) ?: '');
+    (new Downloader(self::$sut, ''))->download($archive, hash_file('sha256', $archive) ?: '');
 
     $this->assertSame('<?php // Template installer.', File::read(self::$sut . '/install.php'));
   }
@@ -925,7 +860,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$sut . '/install.php', '<?php // Downloaded installer.');
 
     try {
-      download_template($archive, self::$sut, $sha256);
+      (new Downloader(self::$sut, ''))->download($archive, $sha256);
       $this->fail('An archive that does not match its checksum was extracted.');
     }
     catch (\Exception $exception) {
@@ -942,7 +877,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessageMatches('/^Unable to download the template from ' . preg_quote($archive, '/') . '\.( Failed to open stream: No such file or directory)?$/');
 
-    download_template($archive, self::$sut);
+    (new Downloader(self::$sut, ''))->download($archive);
   }
 
   public function testDownloadTemplateInvalid(): void {
@@ -950,7 +885,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump($archive, 'Not an archive.');
 
     try {
-      download_template($archive, self::$sut);
+      (new Downloader(self::$sut, ''))->download($archive);
       $this->fail('A file that is not an archive was extracted.');
     }
     catch (\Exception $exception) {
@@ -971,7 +906,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump($archive, substr(File::read($archive), 0, 100000));
 
     try {
-      download_template($archive, self::$sut);
+      (new Downloader(self::$sut, ''))->download($archive);
       $this->fail('A truncated archive was extracted.');
     }
     catch (\Exception $exception) {
@@ -997,7 +932,7 @@ final class InstallHelpersTest extends UnitTestCase {
     }
 
     File::mkdir(self::$tmp . '/src');
-    move_entries(self::$tmp . '/src', self::$sut);
+    Filesystem::moveEntries(self::$tmp . '/src', self::$sut);
 
     foreach ($expected as $path => $content) {
       $this->assertSame($content, File::read(self::$sut . '/' . $path));
@@ -1026,7 +961,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump($installer_path, '<?php // Downloaded installer.');
     chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, $installer_path, self::stubInstall())));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Downloader(self::$sut, $installer_path))->install(self::stubInstall())));
 
     self::assertDownloadOutput($output, TRUE);
     $this->assertContains('your_extension.info.yml', self::stubInstallEntries(self::$sut), 'The install runs on the extracted template.');
@@ -1046,7 +981,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
     chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Downloader(self::$sut, self::$sut . '/installer.php'))->install(self::stubInstall())));
 
     self::assertDownloadOutput($output, FALSE);
     $this->assertContains('your_extension.info.yml', self::stubInstallEntries(self::$sut));
@@ -1059,7 +994,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$sut . '/installer.php', '<?php // Downloaded installer.');
     chdir(self::$sut);
 
-    $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
+    $output = $this->capture(fn() => $this->assertSame(1, (new Downloader(self::$sut, self::$sut . '/installer.php'))->install(self::stubInstall())));
 
     $message = sprintf('The template from %s does not match its SHA-256 checksum: expected %s, got %s.', $archive, str_repeat('a', 64), hash_file('sha256', $archive));
     $this->assertStringContainsString(self::withoutLayout($message), self::withoutLayout($output));
@@ -1093,7 +1028,7 @@ final class InstallHelpersTest extends UnitTestCase {
       return 3;
     };
 
-    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, $install)));
+    $this->capture(fn() => $this->assertSame(3, (new Downloader(self::$sut, $installer_path))->install($install)));
 
     $this->assertSame($expected_entries, array_values(array_diff(scandir(self::$sut) ?: [], ['.', '..'])), 'A failed installation removes the entries the download added.');
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path), 'A failed installation writes the installer back.');
@@ -1112,7 +1047,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump($installer_path, '<?php // Downloaded installer.');
     chdir(self::$sut);
 
-    $this->capture(fn() => $this->assertSame(3, install_from_archive(self::$sut, $installer_path, self::stubInstall(3))));
+    $this->capture(fn() => $this->assertSame(3, (new Downloader(self::$sut, $installer_path))->install(self::stubInstall(3))));
 
     $this->assertSame(['.', '..'], scandir(self::$sut), 'A failed installation leaves the directory empty.');
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path));
@@ -1133,7 +1068,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $caught = NULL;
 
     try {
-      $this->capture(fn(): int => install_from_archive(self::$sut, self::$sut . '/installer.php', $install));
+      $this->capture(fn(): int => (new Downloader(self::$sut, self::$sut . '/installer.php'))->install($install));
     }
     catch (\Throwable $throwable) {
       $caught = $throwable;
@@ -1158,10 +1093,10 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
 
     // The entrypoint of the installer turns warnings into exceptions.
-    set_error_handler(handle_error(...));
+    set_error_handler(ErrorHandler::handle(...));
 
     try {
-      $output = $this->capture(fn() => $this->assertSame(1, install_from_archive(self::$sut, self::$sut . '/installer.php', self::stubInstall())));
+      $output = $this->capture(fn() => $this->assertSame(1, (new Downloader(self::$sut, self::$sut . '/installer.php'))->install(self::stubInstall())));
     }
     finally {
       restore_error_handler();
@@ -1189,7 +1124,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $content === '' ? File::remove(self::$sut . '/' . $path) : File::dump(self::$sut . '/' . $path, $content);
     }
 
-    restore_directory(self::$sut, $entries, self::$sut . '/install.php', $installer_content);
+    (new Downloader(self::$sut, self::$sut . '/install.php'))->restore($entries, $installer_content);
 
     $actual = [];
 
@@ -1228,7 +1163,7 @@ final class InstallHelpersTest extends UnitTestCase {
     symlink(self::$tmp . '/target/a.txt', self::$sut . '/file_link');
     symlink(self::$tmp . '/missing', self::$sut . '/dangling_link');
 
-    restore_directory(self::$sut, [], self::$sut . '/install.php', NULL);
+    (new Downloader(self::$sut, self::$sut . '/install.php'))->restore([], NULL);
 
     $this->assertSame(['.', '..'], scandir(self::$sut));
     $this->assertSame('a', File::read(self::$tmp . '/target/a.txt'), 'A link is removed without what it points to.');
@@ -1248,7 +1183,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
     chdir(self::$sut);
 
-    $this->capture(fn() => $this->assertSame(0, install_from_archive(self::$sut, self::$sut . '/install.php', self::stubInstall())));
+    $this->capture(fn() => $this->assertSame(0, (new Downloader(self::$sut, self::$sut . '/install.php'))->install(self::stubInstall())));
 
     $this->assertFileDoesNotExist(self::$sut . '/SHA256SUMS');
     $this->assertFileDoesNotExist(self::$sut . '/SHA256SUMS.asc');
@@ -1330,7 +1265,7 @@ final class InstallHelpersTest extends UnitTestCase {
    *   The exit code of the install.
    *
    * @return \Closure
-   *   The install, for 'install_from_archive()'.
+   *   The install, for 'Downloader::install()'.
    */
   protected static function stubInstall(int $exit_code = 0): \Closure {
     return static function () use ($exit_code): int {
@@ -1362,7 +1297,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderWorkflowPushBranches')]
   public function testWorkflowPushBranches(string $content, array $expected): void {
-    $this->assertSame($expected, workflow_push_branches($content));
+    $this->assertSame($expected, WorkflowReader::pushBranches($content));
   }
 
   public static function dataProviderWorkflowPushBranches(): \Iterator {
@@ -1394,7 +1329,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump('workflow.yml', $content);
     }
 
-    set_workflow_branches('workflow.yml', $branches);
+    WorkflowBranches::set('workflow.yml', $branches);
 
     if ($expected === NULL) {
       $this->assertFileDoesNotExist('workflow.yml');
@@ -1461,7 +1396,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$sut . '/' . $directory . '/.github/workflows/test.yml', "on:\n  push:\n    branches:\n      - main\n");
     chdir(self::$sut . '/' . $directory);
 
-    $this->assertSame($expected, committed_workflow_branches('.github/workflows/test.yml'));
+    $this->assertSame($expected, WorkflowBranches::committed('.github/workflows/test.yml'));
   }
 
   public static function dataProviderCommittedWorkflowBranches(): \Iterator {
@@ -1486,7 +1421,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderParseBranchList')]
   public function testParseBranchList(string $list, array $expected): void {
-    $this->assertSame($expected, parse_branch_list($list));
+    $this->assertSame($expected, BranchFilter::parseList($list));
   }
 
   public static function dataProviderParseBranchList(): \Iterator {
@@ -1508,7 +1443,7 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testParseBranchListInvalid(string $list, string $expected_message): void {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage($expected_message);
-    parse_branch_list($list);
+    BranchFilter::parseList($list);
   }
 
   public static function dataProviderParseBranchListInvalid(): \Iterator {
@@ -1526,7 +1461,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/AGENTS.md', "- `DEBUG` - Stream the output (Composer, npm, Drush)\n#;< DEV_NPM\nnpm ci\n#;> DEV_NPM\n");
 
-    remove_npm($tools_remove);
+    ToolsStep::removeNpm($tools_remove);
 
     $this->assertSame($expected, File::read(self::$sut . '/AGENTS.md'));
   }
@@ -1547,7 +1482,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump('renovate.json', $content);
     }
 
-    remove_renovate_manager($manager);
+    RenovateConfig::removeManager($manager);
 
     if ($expected === NULL) {
       $this->assertFileDoesNotExist('renovate.json');
@@ -1628,9 +1563,9 @@ final class InstallHelpersTest extends UnitTestCase {
       File::copy(self::rootDir() . '/.github/workflows/audit.yml', self::$sut . '/.github/workflows/audit.yml');
     }
 
-    remove_renovate_eddy_managers();
+    RenovateConfig::removeEddyManagers();
 
-    $config = read_json_file('renovate.json');
+    $config = Json::read('renovate.json');
     $this->assertIsArray($config);
     $this->assertSame($audit ? ['github-actions', 'npm', 'devcontainer', 'custom.regex'] : ['github-actions', 'npm', 'devcontainer'], $config['enabledManagers'] ?? NULL);
     $this->assertArrayHasKey('lockFileMaintenance', $config, 'npm keeps its lock file maintenance.');
@@ -1677,10 +1612,10 @@ final class InstallHelpersTest extends UnitTestCase {
     }
 
     if ($content !== NULL) {
-      write_json_file('renovate.json', $content, inline_lists: TRUE);
+      Json::write('renovate.json', $content, inline_lists: TRUE);
     }
 
-    scope_renovate_regex_managers();
+    RenovateConfig::scopeRegexManagers();
 
     if ($expected === NULL) {
       $this->assertFileDoesNotExist('renovate.json');
@@ -1688,7 +1623,7 @@ final class InstallHelpersTest extends UnitTestCase {
       return;
     }
 
-    $this->assertSame($expected, read_json_file('renovate.json'));
+    $this->assertSame($expected, Json::read('renovate.json'));
   }
 
   public static function dataProviderScopeRenovateRegexManagers(): \Iterator {
@@ -1787,14 +1722,14 @@ final class InstallHelpersTest extends UnitTestCase {
     $content = '{"enabledManagers": ["custom.regex"], "customManagers": [{"customType": "regex", "managerFilePatterns": ["/^audit\\\\.yml$/"], "matchStrings": ["depName=(?<depName>\\\\S+)"]}]}';
     File::dump('renovate.json', $content);
 
-    scope_renovate_regex_managers();
+    RenovateConfig::scopeRegexManagers();
 
     $this->assertSame($content, File::read('renovate.json'));
   }
 
   #[DataProvider('dataProviderRenovateFilePatternMatches')]
   public function testRenovateFilePatternMatches(string $pattern, string $path, bool $expected): void {
-    $this->assertSame($expected, renovate_file_pattern_matches($pattern, $path));
+    $this->assertSame($expected, RenovateConfig::filePatternMatches($pattern, $path));
   }
 
   public static function dataProviderRenovateFilePatternMatches(): \Iterator {
@@ -1823,7 +1758,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderRenovateMatchStringDepNames')]
   public function testRenovateMatchStringDepNames(string $match_string, array $contents, ?array $expected): void {
-    $this->assertSame($expected, renovate_match_string_dep_names($match_string, $contents));
+    $this->assertSame($expected, RenovateConfig::matchStringDepNames($match_string, $contents));
   }
 
   public static function dataProviderRenovateMatchStringDepNames(): \Iterator {
@@ -1839,15 +1774,16 @@ final class InstallHelpersTest extends UnitTestCase {
   /**
    * The template's 'renovate.json' survives a read and an inline-list write.
    *
-   * 'remove_renovate_manager()' writes the file this way, so any other layout
-   * of the template would reformat the whole file in a project without npm.
+   * 'RenovateConfig::removeManager()' writes the file this way, so any other
+   * layout of the template would reformat the whole file in a project without
+   * npm.
    */
   public function testRenovateJsonKeepsLayout(): void {
     $template = self::rootDir() . '/renovate.json';
-    $config = read_json_file($template);
+    $config = Json::read($template);
     $this->assertIsArray($config);
 
-    write_json_file(self::$sut . '/renovate.json', $config, inline_lists: TRUE);
+    Json::write(self::$sut . '/renovate.json', $config, inline_lists: TRUE);
 
     $this->assertSame(File::read($template), File::read(self::$sut . '/renovate.json'), 'renovate.json must keep each list of scalars on 1 line and lay out everything else as JSON_PRETTY_PRINT does, so a project without npm gets only the npm lines removed.');
   }
@@ -1860,7 +1796,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump('renovate.json', $content);
     }
 
-    set_renovate_automerge($automerge);
+    RenovateConfig::setAutomerge($automerge);
 
     if ($expected === NULL) {
       $this->assertFileDoesNotExist('renovate.json');
@@ -1890,7 +1826,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $template = File::read(self::rootDir() . '/renovate.json');
     File::dump('renovate.json', $template);
 
-    set_renovate_automerge(FALSE);
+    RenovateConfig::setAutomerge(FALSE);
 
     $this->assertSame(str_replace("\n    \"automerge\": true,\n", "\n    \"automerge\": false,\n", $template), File::read('renovate.json'));
     $this->assertNotSame($template, File::read('renovate.json'), 'The template turns automerge on at the top level.');
@@ -1901,7 +1837,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderInlineJsonLists')]
   public function testInlineJsonLists(array $content, string $expected): void {
-    $this->assertSame($expected, inline_json_lists((string) json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)));
+    $this->assertSame($expected, Json::inlineLists((string) json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)));
   }
 
   public static function dataProviderInlineJsonLists(): \Iterator {
@@ -1919,7 +1855,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderParseGithubRepository')]
   public function testParseGithubRepository(string $value, ?string $expected): void {
-    $this->assertSame($expected, parse_github_repository($value));
+    $this->assertSame($expected, RepositoryName::parse($value));
   }
 
   public static function dataProviderParseGithubRepository(): \Iterator {
@@ -1936,7 +1872,7 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testParseGithubRepositoryInvalid(string $value): void {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage(sprintf('Invalid GitHub repository: "%s". Use the owner/name form, such as drevops/eddy.', trim($value)));
-    parse_github_repository($value);
+    RepositoryName::parse($value);
   }
 
   public static function dataProviderParseGithubRepositoryInvalid(): \Iterator {
@@ -1952,7 +1888,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderGithubRepositoryFromUrl')]
   public function testGithubRepositoryFromUrl(string $url, ?string $expected): void {
-    $this->assertSame($expected, github_repository_from_url($url));
+    $this->assertSame($expected, RepositoryName::fromUrl($url));
   }
 
   public static function dataProviderGithubRepositoryFromUrl(): \Iterator {
@@ -1987,7 +1923,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::mkdir(self::$sut . '/' . $directory, 0755);
     chdir(self::$sut . '/' . $directory);
 
-    $this->assertSame($expected, origin_github_repository());
+    $this->assertSame($expected, RepositoryName::fromOrigin());
   }
 
   public static function dataProviderOriginGithubRepository(): \Iterator {
@@ -2014,7 +1950,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::mkdir(self::$sut . '/' . $directory, 0755);
     chdir(self::$sut . '/' . $directory);
 
-    $this->assertSame($expected, current_git_branch());
+    $this->assertSame($expected, Git::currentBranch());
   }
 
   /**
@@ -2029,7 +1965,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::mkdir(self::$sut . '/' . $directory, 0755);
     chdir(self::$sut . '/' . $directory);
 
-    $this->assertSame($expected, origin_default_branch());
+    $this->assertSame($expected, Git::originDefaultBranch());
   }
 
   public static function dataProviderOriginDefaultBranch(): \Iterator {
@@ -2047,7 +1983,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderWorkflowScalar')]
   public function testWorkflowScalar(string $value, string $expected): void {
-    $this->assertSame($expected, workflow_scalar($value));
+    $this->assertSame($expected, WorkflowReader::scalar($value));
   }
 
   public static function dataProviderWorkflowScalar(): \Iterator {
@@ -2066,11 +2002,11 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderWorkflowGlobEscape')]
   public function testWorkflowGlobEscape(string $branch, string $expected, string $other): void {
-    $pattern = workflow_glob_escape($branch);
+    $pattern = BranchFilter::escape($branch);
 
     $this->assertSame($expected, $pattern);
-    $this->assertTrue(workflow_branches_match([$pattern], $branch), 'The pattern matches the branch.');
-    $this->assertFalse(workflow_branches_match([$pattern], $other), 'The pattern matches only the branch.');
+    $this->assertTrue(BranchFilter::matches([$pattern], $branch), 'The pattern matches the branch.');
+    $this->assertFalse(BranchFilter::matches([$pattern], $other), 'The pattern matches only the branch.');
   }
 
   public static function dataProviderWorkflowGlobEscape(): \Iterator {
@@ -2104,7 +2040,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump(self::$sut . '/' . $name, $content);
     }
 
-    process_extension_type_text($type);
+    ExtensionStep::processTypeText($type);
 
     foreach ($expected as $name => $content) {
       $this->assertSame($content, File::read(self::$sut . '/' . $name), $name . ' content mismatch.');
@@ -2152,7 +2088,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $dir = self::$sut . '/' . $dir_name;
     $setup($dir);
     $this->assertDirectoryExists($dir);
-    remove_dir($dir);
+    Filesystem::removeDir($dir);
     $this->assertDirectoryDoesNotExist($dir);
   }
 
@@ -2184,7 +2120,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DoesNotPerformAssertions]
   public function testRemoveDirMissing(): void {
-    remove_dir(self::$sut . '/nonexistent');
+    Filesystem::removeDir(self::$sut . '/nonexistent');
   }
 
   /**
@@ -2199,7 +2135,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
     File::dump(self::$tmp . '/elsewhere/install.php', 'content');
 
-    remove_dir(self::$sut . '/.eddy', str_starts_with($keep, '/') ? self::$tmp . $keep : self::$sut . '/' . $keep);
+    Filesystem::removeDir(self::$sut . '/.eddy', str_starts_with($keep, '/') ? self::$tmp . $keep : self::$sut . '/' . $keep);
 
     $actual = array_map(static fn(string $file): string => str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen(self::$sut) + 1)), File::scandir(self::$sut));
     sort($actual);
@@ -2231,7 +2167,7 @@ final class InstallHelpersTest extends UnitTestCase {
     File::dump(self::$tmp . '/elsewhere/install.php', 'content');
     chdir(self::$sut);
 
-    remove_installer(str_starts_with($installer, '/') ? self::$tmp . $installer : self::$sut . '/' . $installer);
+    CleanupStep::removeInstaller(str_starts_with($installer, '/') ? self::$tmp . $installer : self::$sut . '/' . $installer);
 
     $actual = array_map(static fn(string $file): string => str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen(self::$sut) + 1)), File::scandir(self::$sut));
     sort($actual);
@@ -2255,7 +2191,7 @@ final class InstallHelpersTest extends UnitTestCase {
     symlink(self::$sut . '/.eddy/installer/install.php', self::$sut . '/.eddy/file_link');
     symlink(self::$sut . '/.eddy/installer', self::$sut . '/.eddy/directory_link');
 
-    remove_dir(self::$sut . '/.eddy', self::$sut . '/.eddy/installer/install.php');
+    Filesystem::removeDir(self::$sut . '/.eddy', self::$sut . '/.eddy/installer/install.php');
 
     $this->assertSame(['.', '..', 'installer'], scandir(self::$sut . '/.eddy'), 'A link to the kept installer is removed.');
     $this->assertSame('content', File::read(self::$sut . '/.eddy/installer/install.php'));
@@ -2271,8 +2207,8 @@ final class InstallHelpersTest extends UnitTestCase {
     symlink(self::$tmp . '/missing', self::$sut . '/dir/dangling_link');
     symlink(self::$tmp . '/target', self::$sut . '/link');
 
-    remove_dir(self::$sut . '/dir');
-    remove_dir(self::$sut . '/link');
+    Filesystem::removeDir(self::$sut . '/dir');
+    Filesystem::removeDir(self::$sut . '/link');
 
     $this->assertSame(['.', '..'], scandir(self::$sut));
     $this->assertSame('a', File::read(self::$tmp . '/target/a.txt'), 'A link is removed without what it points to.');
@@ -2291,7 +2227,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump(self::$sut . '/' . $name, $content);
     }
 
-    remove_file($file);
+    Filesystem::removeFile($file);
 
     foreach ($expected_absent as $path) {
       $this->assertFileDoesNotExist(self::$sut . '/' . $path);
@@ -2318,7 +2254,7 @@ final class InstallHelpersTest extends UnitTestCase {
     try {
       if ($expected_exception) {
         try {
-          handle_error($severity, 'The message.', '/path/to/file.php', 12);
+          ErrorHandler::handle($severity, 'The message.', '/path/to/file.php', 12);
           $this->fail('No exception was thrown.');
         }
         catch (\ErrorException $exception) {
@@ -2331,7 +2267,7 @@ final class InstallHelpersTest extends UnitTestCase {
         return;
       }
 
-      $this->assertFalse(handle_error($severity, 'The message.', '/path/to/file.php', 12));
+      $this->assertFalse(ErrorHandler::handle($severity, 'The message.', '/path/to/file.php', 12));
     }
     finally {
       error_reporting($previous);
@@ -2353,7 +2289,7 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testGetFiles(callable $setup, array $expected_present, array $expected_absent = []): void {
     chdir(self::$sut);
     $setup(self::$sut);
-    $files = get_files();
+    $files = Files::all();
     $basenames = array_map(static fn(string $file): string => str_replace(self::$sut . '/', '', $file), $files);
 
     foreach ($expected_present as $expected_filename) {
@@ -2458,9 +2394,9 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderIsTemplatePath')]
   public function testIsTemplatePath(string $path, bool $is_dir, bool $expected): void {
-    $rules = gitignore_rules("/build\n/.env\n");
+    $rules = Gitignore::rules("/build\n/.env\n");
 
-    $this->assertSame($expected, is_template_path($path, $is_dir, $rules));
+    $this->assertSame($expected, Files::isTemplatePath($path, $is_dir, $rules));
   }
 
   public static function dataProviderIsTemplatePath(): \Iterator {
@@ -2496,13 +2432,13 @@ final class InstallHelpersTest extends UnitTestCase {
 
     foreach (explode("\n", File::read(self::rootDir() . '/.gitattributes')) as $line) {
       // A pattern without a leading '/' also matches nested paths of the same
-      // name, which 'scaffold_paths()' leaves in the template.
+      // name, which 'Files::scaffoldPaths()' leaves in the template.
       if (preg_match('#^/(\S+?)\s+export-ignore$#', $line, $matches) === 1) {
         $ignored[] = $matches[1];
       }
     }
 
-    $expected = scaffold_paths();
+    $expected = Files::scaffoldPaths();
     sort($expected);
     sort($ignored);
 
@@ -2511,7 +2447,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DataProvider('dataProviderIsGitignored')]
   public function testIsGitignored(string $gitignore, string $path, bool $is_dir, bool $expected): void {
-    $this->assertSame($expected, is_gitignored($path, $is_dir, gitignore_rules($gitignore)));
+    $this->assertSame($expected, Gitignore::isIgnored($path, $is_dir, Gitignore::rules($gitignore)));
   }
 
   public static function dataProviderIsGitignored(): \Iterator {
@@ -2578,9 +2514,9 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderIsGitignoredTemplate')]
   public function testIsGitignoredTemplate(string $path, bool $is_dir, bool $expected): void {
-    $rules = gitignore_rules(File::read(self::rootDir() . '/.gitignore'));
+    $rules = Gitignore::rules(File::read(self::rootDir() . '/.gitignore'));
 
-    $this->assertSame($expected, is_gitignored($path, $is_dir, $rules));
+    $this->assertSame($expected, Gitignore::isIgnored($path, $is_dir, $rules));
   }
 
   public static function dataProviderIsGitignoredTemplate(): \Iterator {
@@ -2617,7 +2553,7 @@ final class InstallHelpersTest extends UnitTestCase {
       File::dump(self::$sut . '/' . $name, $content);
     }
 
-    replace_string_content($needle, $replacement);
+    Files::replace($needle, $replacement);
 
     foreach ($expected_contents as $name => $expected) {
       $this->assertSame($expected, File::read(self::$sut . '/' . $name));
@@ -2659,7 +2595,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/file.txt', $content);
 
-    remove_string_content($token);
+    Files::removeLinesStartingWith($token);
 
     $this->assertSame($expected, File::read(self::$sut . '/file.txt'));
   }
@@ -2707,7 +2643,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/' . $file, $content);
 
-    remove_tokens_with_content($token);
+    Files::removeBlocks($token);
 
     $this->assertSame($expected, File::read(self::$sut . '/' . $file));
   }
@@ -2807,7 +2743,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderRemoveLines')]
   public function testRemoveLines(array $lines, array $removed, array $expected): void {
-    $this->assertSame($expected, remove_lines($lines, $removed));
+    $this->assertSame($expected, Files::removeLines($lines, $removed));
   }
 
   public static function dataProviderRemoveLines(): \Iterator {
@@ -2829,7 +2765,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $file = self::$sut . '/testfile';
     File::dump($file, $content);
 
-    uncomment_line($file, $start_string);
+    Files::uncommentLine($file, $start_string);
 
     $this->assertSame($expected, File::read($file));
   }
@@ -2868,7 +2804,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   #[DoesNotPerformAssertions]
   public function testUncommentLineMissingFile(): void {
-    uncomment_line(self::$sut . '/nonexistent', 'test');
+    Files::uncommentLine(self::$sut . '/nonexistent', 'test');
   }
 
   #[DataProvider('dataProviderRemoveSpecialComments')]
@@ -2876,7 +2812,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump(self::$sut . '/' . $file, $content);
 
-    remove_special_comments();
+    Files::removeMarkerLines();
 
     $this->assertSame($expected, File::read(self::$sut . '/' . $file));
   }
@@ -2931,7 +2867,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderAddDependentTools')]
   public function testAddDependentTools(array $tools_remove, array $expected): void {
-    $this->assertSame($expected, add_dependent_tools($tools_remove));
+    $this->assertSame($expected, Tools::withDependents($tools_remove));
   }
 
   public static function dataProviderAddDependentTools(): \Iterator {
@@ -2950,7 +2886,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump('file.txt', "start\n#;< DEV_PHPCS\nphpcs\n#;> DEV_PHPCS\nend\n");
 
-    remove_tools($tools_remove);
+    ToolsStep::removeTools($tools_remove);
 
     $this->assertSame($expected, File::read('file.txt'));
   }
@@ -2970,7 +2906,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
     File::dump('.claude/settings.json', (string) json_encode(['permissions' => ['allow' => $allow, 'deny' => []]]));
 
-    remove_claude_settings_commands($commands);
+    ClaudeSettings::removeCommands($commands);
 
     $this->assertSame(['permissions' => ['allow' => $expected, 'deny' => []]], json_decode(File::read('.claude/settings.json'), TRUE));
   }
@@ -2988,13 +2924,13 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testRemoveClaudeSettingsCommandsSkipsMissingFile(): void {
     chdir(self::$sut);
 
-    remove_claude_settings_commands(['lint-sdc']);
+    ClaudeSettings::removeCommands(['lint-sdc']);
 
     $this->assertFileDoesNotExist(self::$sut . '/.claude/settings.json');
   }
 
   /**
-   * The 'commands' of each tool in 'tool_specs()' are the commands that its
+   * The 'commands' of each tool in 'Tools::specs()' are the commands that its
    * blocks define in the template wrappers, so a removed tool takes the
    * permissions of exactly those commands.
    */
@@ -3002,7 +2938,7 @@ final class InstallHelpersTest extends UnitTestCase {
     $ahoy = File::read(self::rootDir() . '/.ahoy.yml');
     $makefile = File::read(self::rootDir() . '/Makefile');
 
-    foreach (tool_specs() as $tool => $spec) {
+    foreach (Tools::specs() as $tool => $spec) {
       $expected = $spec['commands'] ?? [];
       sort($expected);
 
@@ -3011,12 +2947,12 @@ final class InstallHelpersTest extends UnitTestCase {
       preg_match_all('/^    aliases: \[(.+)\]$/m', $ahoy_block, $aliases);
       $ahoy_commands = [...$names[1], ...array_merge(...array_map(static fn(string $list): array => explode(', ', $list), $aliases[1]))];
       sort($ahoy_commands);
-      $this->assertSame($expected, $ahoy_commands, sprintf('The commands of "%s" in tool_specs() differ from its blocks in .ahoy.yml.', $tool));
+      $this->assertSame($expected, $ahoy_commands, sprintf('The commands of "%s" in Tools::specs() differ from its blocks in .ahoy.yml.', $tool));
 
       preg_match_all('/^TARGETS \+= (.+)$/m', self::tokenBlocks($makefile, $spec['token']), $targets);
       $make_commands = array_merge(...array_map(static fn(string $list): array => explode(' ', $list), $targets[1]));
       sort($make_commands);
-      $this->assertSame($expected, $make_commands, sprintf('The commands of "%s" in tool_specs() differ from its TARGETS in the Makefile.', $tool));
+      $this->assertSame($expected, $make_commands, sprintf('The commands of "%s" in Tools::specs() differ from its TARGETS in the Makefile.', $tool));
     }
   }
 
@@ -3042,7 +2978,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderQualityToolsNote')]
   public function testQualityToolsNote(array $languages, string $expected): void {
-    $this->assertSame($expected, quality_tools_note($languages));
+    $this->assertSame($expected, ToolsStep::qualityToolsNote($languages));
   }
 
   public static function dataProviderQualityToolsNote(): \Iterator {
@@ -3060,7 +2996,7 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testQualityToolsNoteTemplate(): void {
     $agents = File::read(self::rootDir() . '/AGENTS.md');
 
-    $this->assertSame(1, substr_count($agents, quality_tools_note(['PHP', 'JavaScript'])), 'AGENTS.md does not hold the quality tools note for PHP and JavaScript exactly once.');
+    $this->assertSame(1, substr_count($agents, ToolsStep::qualityToolsNote(['PHP', 'JavaScript'])), 'AGENTS.md does not hold the quality tools note for PHP and JavaScript exactly once.');
   }
 
   /**
@@ -3071,7 +3007,7 @@ final class InstallHelpersTest extends UnitTestCase {
   public function testProcessValidation(string $name, string $machine_name, string $type, array $drupal_versions, array $command_wrapper, string $expected_message): void {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage($expected_message);
-    process($name, $machine_name, $type, $drupal_versions, $command_wrapper, [], FALSE, FALSE);
+    Installation::run(new InstallSettings($name, $machine_name, $type, $drupal_versions, $command_wrapper, [], FALSE, FALSE));
   }
 
   public static function dataProviderProcessValidation(): \Iterator {

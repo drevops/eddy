@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Installer\Github;
+
+use DrevOps\Eddy\Installer\Workflow\BranchFilter;
+use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
+
+/**
+ * Reads the checks that a ruleset requires from the project's workflows.
+ */
+class RequiredChecks {
+
+  /**
+   * The workflows whose pull request jobs the default branch ruleset requires.
+   */
+  public const WORKFLOWS = ['.github/workflows/test.yml', '.github/workflows/audit.yml'];
+
+  /**
+   * List the checks that the default branch ruleset requires.
+   *
+   * They are the jobs that the project's workflows run on a pull request to the
+   * default branch, read from the workflow files, so they match the jobs of the
+   * project as it is.
+   *
+   * @param bool $private
+   *   Whether the repository is private.
+   * @param string $default_branch
+   *   The default branch, which the ruleset protects.
+   *
+   * @return list<string>
+   *   The check names.
+   */
+  public static function names(bool $private, string $default_branch): array {
+    $checks = [];
+
+    foreach (self::WORKFLOWS as $file) {
+      $checks = [...$checks, ...self::workflowChecks($file, $private, $default_branch)];
+    }
+
+    return array_values(array_unique($checks));
+  }
+
+  /**
+   * List the code scanning tools that the default branch ruleset requires.
+   *
+   * A workflow that reports required checks and runs the CodeQL analysis in a
+   * job of those checks uploads CodeQL results on every pull request to the
+   * default branch. A private repository needs GitHub Advanced Security for the
+   * upload, so it requires no tool.
+   *
+   * @param bool $private
+   *   Whether the repository is private.
+   * @param string $default_branch
+   *   The default branch, which the ruleset protects.
+   *
+   * @return list<string>
+   *   The tool names, as code scanning reports them.
+   */
+  public static function codeScanningTools(bool $private, string $default_branch): array {
+    if ($private) {
+      return [];
+    }
+
+    foreach (self::WORKFLOWS as $file) {
+      if (self::workflowChecks($file, $private, $default_branch) === []) {
+        continue;
+      }
+
+      if (WorkflowReader::runsActionOnPullRequest((string) file_get_contents($file), 'github/codeql-action/analyze')) {
+        return ['CodeQL'];
+      }
+    }
+
+    return [];
+  }
+
+  /**
+   * List the checks that a workflow reports on a pull request to a branch.
+   *
+   * @param string $file
+   *   The workflow file.
+   * @param bool $private
+   *   Whether the repository is private.
+   * @param string $branch
+   *   The branch that the pull request targets.
+   *
+   * @return list<string>
+   *   The check names, or an empty list when the workflow can't be shown to
+   *   report them on every such pull request.
+   */
+  public static function workflowChecks(string $file, bool $private, string $branch): array {
+    // The code scanning upload on a private repository needs GitHub Advanced
+    // Security, so its job would fail and block every merge.
+    if (!is_file($file) || ($private && $file === '.github/workflows/audit.yml')) {
+      return [];
+    }
+
+    $content = (string) file_get_contents($file);
+
+    // A required check that never runs on a pull request to the branch blocks
+    // every merge.
+    $included = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request'));
+    $ignored = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request', 'branches-ignore'));
+
+    if (!BranchFilter::matches($included, $branch) || ($ignored !== [] && BranchFilter::matches($ignored, $branch))) {
+      return [];
+    }
+
+    // A path filter skips the workflow on a pull request that changes no
+    // matching file, so its checks would never report there.
+    if (WorkflowReader::eventBranches($content, 'pull_request', 'paths') !== [] || WorkflowReader::eventBranches($content, 'pull_request', 'paths-ignore') !== []) {
+      return [];
+    }
+
+    // A trigger written as an inline mapping holds filters that this reader
+    // doesn't parse, so its checks can't be shown to run.
+    if (!in_array(WorkflowReader::eventValue($content, 'pull_request'), ['', '{}', 'null', '~'], TRUE)) {
+      return [];
+    }
+
+    // A check reports on the head of a pull request only when the workflow
+    // runs on both its opening and every push to it.
+    $types = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request', 'types'));
+
+    if ($types !== [] && array_diff(['opened', 'synchronize'], $types) !== []) {
+      return [];
+    }
+
+    return WorkflowReader::checkNames($content);
+  }
+
+  /**
+   * Check whether a pull request to a major branch reports the required checks.
+   *
+   * A ruleset requires its checks on every branch it covers, so a major branch
+   * whose pull requests run no 'test.yml' would never merge. 1 branch of each
+   * of 'Rulesets::MAJOR_BRANCH_PATTERNS' stands in for the rest, such as
+   * '11.x'.
+   *
+   * @param bool $private
+   *   Whether the repository is private.
+   * @param list<string> $checks
+   *   The checks of the default branch, as 'names()' lists
+   *   them.
+   *
+   * @return bool
+   *   Whether every major branch reports the same checks.
+   */
+  public static function coverMajorBranches(bool $private, array $checks): bool {
+    foreach (Rulesets::MAJOR_BRANCH_PATTERNS as $pattern) {
+      if (self::names($private, str_replace('[0-9]', '1', $pattern)) !== $checks) {
+        return FALSE;
+      }
+    }
+
+    return TRUE;
+  }
+
+}

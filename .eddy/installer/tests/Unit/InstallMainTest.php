@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
+use DrevOps\Eddy\Installer\Github\GithubCommand;
+use DrevOps\Eddy\Installer\Installer;
 use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-
-use function github_command;
-use function main;
 
 /**
  * Tests the installation flow of 'install.php' with answers in the environment.
@@ -30,8 +29,6 @@ final class InstallMainTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    self::envSet('SCRIPT_RUN_SKIP', '1');
-    require_once self::installerPath();
     self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build']);
     chdir(self::$sut);
     self::envUnsetPrefix('INSTALL_');
@@ -47,7 +44,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMainGithubHiddenWithoutToken(): void {
     self::envSetMultiple(self::answers());
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringNotContainsString('Configure the GitHub repository', $output);
   }
@@ -55,7 +52,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMainGithubDeclined(): void {
     self::envSetMultiple(self::answers() + ['EDDY_GITHUB_TOKEN' => 'secret']);
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString('Configure the GitHub repository', $output);
     $this->assertStringNotContainsString('Configuring the GitHub repository', $output);
@@ -70,7 +67,7 @@ final class InstallMainTest extends UnitTestCase {
     ]);
     self::envSetMultiple(self::answers(['github' => 'true', 'github_repository' => 'acme/widgets', 'github_settings' => 'general']) + ['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url]);
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString('General settings: updated allow_merge_commit', $output);
     $this->assertStringContainsString('Configured the GitHub repository', $output);
@@ -85,7 +82,7 @@ final class InstallMainTest extends UnitTestCase {
 
     // An installer in an empty directory removes the project of a failed
     // install, so a failed GitHub step keeps the exit code at 0.
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString('HTTP 500 Server Error', $output);
     $this->assertStringContainsString('GitHub repository setup finished with errors', $output);
@@ -107,7 +104,7 @@ final class InstallMainTest extends UnitTestCase {
     $files = ['README.md', 'your_extension.info.yml', '.github/workflows/test.yml'];
     $before = array_map(static fn(string $file): string => File::read(self::$sut . '/' . $file), $files);
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php', 'github'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php', 'github'])));
 
     $this->assertStringContainsString('Eddy - GitHub repository setup', $output);
     $this->assertStringContainsString('Workflow token: unchanged', $output);
@@ -119,7 +116,7 @@ final class InstallMainTest extends UnitTestCase {
     $url = $this->githubApiStart([]);
     self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets']);
 
-    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php', 'github'])));
+    $output = $this->capture(fn() => $this->assertSame(1, (new Installer())->run(['install.php', 'github'])));
 
     $this->assertStringContainsString('Create the repository', $output);
     $this->assertStringContainsString('does not exist, holds no commits', $output);
@@ -130,7 +127,7 @@ final class InstallMainTest extends UnitTestCase {
     $url = $this->githubApiStart(['GET repos/acme/widgets' => [200, ['private' => FALSE, 'default_branch' => '1.x']], 'GET repos/acme/widgets/branches?per_page=1' => [200, [['name' => '1.x']]]]);
     self::envSetMultiple(['EDDY_GITHUB_TOKEN' => 'secret', 'INSTALL_GITHUB_API_URL' => $url, 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets', 'INSTALL_GITHUB_SETTINGS' => 'immutable_releases']);
 
-    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php', 'github'])));
+    $output = $this->capture(fn() => $this->assertSame(1, (new Installer())->run(['install.php', 'github'])));
 
     $this->assertStringContainsString('Immutable releases: failed', $output);
   }
@@ -148,7 +145,7 @@ final class InstallMainTest extends UnitTestCase {
     $progress = '';
 
     $output = $this->capture(function () use ($expected_code, &$progress): void {
-      $this->assertSame($expected_code, github_command(['--dry-run'], static function (string $chunk) use (&$progress): void {
+      $this->assertSame($expected_code, (new GithubCommand())->run(['--dry-run'], static function (string $chunk) use (&$progress): void {
         $progress .= $chunk;
       }));
     });
@@ -189,7 +186,7 @@ final class InstallMainTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage($expected);
 
-    main(['install.php', 'github', ...$arguments]);
+    (new Installer())->run(['install.php', 'github', ...$arguments]);
   }
 
   public static function dataProviderGithubCommandArguments(): \Iterator {
@@ -201,7 +198,7 @@ final class InstallMainTest extends UnitTestCase {
     $this->expectException(\Exception::class);
     $this->expectExceptionMessage('Set EDDY_GITHUB_TOKEN to a GitHub token to configure the GitHub repository.');
 
-    main(['install.php', 'github']);
+    (new Installer())->run(['install.php', 'github']);
   }
 
   /**
@@ -218,7 +215,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMain(array $answers, array $expected_present, array $expected_absent, array $expected_output): void {
     self::envSetMultiple(self::answers($answers));
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString('Eddy - Drupal extension scaffold', $output);
 
@@ -305,7 +302,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMainRenovateAutomerge(array $answers, ?bool $expected, bool $expected_prompt): void {
     self::envSetMultiple(self::answers($answers));
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertSame($expected_prompt, str_contains($output, 'Automerge Renovate updates'), 'The automerge prompt shows only with Renovate.');
 
@@ -330,7 +327,7 @@ final class InstallMainTest extends UnitTestCase {
     self::envSetMultiple(self::answers());
     self::envUnsetMultiple(['INSTALL_RENOVATE_AUTOMERGE']);
 
-    $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
     $this->assertIsArray($config);
@@ -340,7 +337,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMainReadsBranchesAndRepository(): void {
     self::envSetMultiple(self::answers() + ['INSTALL_BRANCHES' => '2.x,3.x', 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets']);
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString('Set to 2.x and 3.x', $output);
 
@@ -365,7 +362,7 @@ final class InstallMainTest extends UnitTestCase {
     self::envSetMultiple(self::answers());
     self::envUnsetMultiple(array_map(static fn(string $prompt): string => 'INSTALL_' . strtoupper($prompt), $unanswered));
 
-    $output = $this->capture(fn() => $this->assertSame(0, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
 
     $this->assertStringNotContainsString('Cancelled.', $output);
 
@@ -402,7 +399,7 @@ final class InstallMainTest extends UnitTestCase {
   public function testMainAborts(array $answers, string $expected_output): void {
     self::envSetMultiple(self::answers($answers));
 
-    $output = $this->capture(fn() => $this->assertSame(1, main(['install.php'])));
+    $output = $this->capture(fn() => $this->assertSame(1, (new Installer())->run(['install.php'])));
 
     $this->assertStringContainsString($expected_output, $output);
     $this->assertFileExists(self::$sut . '/your_extension.info.yml', 'The project is left as it was.');
