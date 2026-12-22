@@ -151,6 +151,9 @@ jobs:
 
     permissions:
       contents: read
+      #;< DEV_PHPUNIT
+      pull-requests: write
+      #;> DEV_PHPUNIT
 
     strategy:
       fail-fast: false
@@ -346,76 +349,32 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  comment-coverage:
-    name: Comment coverage
-
-    runs-on: ubuntu-26.04
-    needs: test
-    # A failed leg still leaves the reports of the other legs to post. A fork
-    # pull request gets a read-only token, so the comment would fail. A
-    # Renovate pull request can move the digests of the actions, so it would
-    # run unreviewed code with the write token.
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'renovate[bot]' }}
-
-    permissions:
-      pull-requests: write
-
-    steps:
-      - name: Download coverage reports
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: test-code-coverage-report-*
-          path: .logs/coverage
-
-      # The reports come from pull request code, so the step only reads them
-      # with awk.
-      - name: Render coverage summary
+      # PHPUnit 12 writes the colors of the 'colors' setting into the report.
+      - name: Extract code coverage
+        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
         run: |
-          shopt -s nullglob
-          table=.logs/coverage-table.md
-          details=.logs/coverage-details.md
-          comment=.logs/coverage-comment.md
-          text=.logs/coverage-text.txt
-          esc=$'\033'
-          mkdir -p .logs
-          printf '### Code coverage\n\n| Job | Classes | Methods | Lines |\n|-----|---------|---------|-------|\n' > "${table}"
-          : > "${details}"
+          sed "s/$(printf '\033')\[[0-9;]*m//g" .logs/coverage/phpunit/coverage.txt > .logs/coverage.txt
+          {
+            echo "### Code coverage of \`${COVERAGE_JOB}\`"
+            echo '```'
+            awk '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s' .logs/coverage.txt
+            echo '```'
+            echo '<details>'
+            echo '<summary>Per-class coverage</summary>'
+            echo
+            echo '```'
+            awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' .logs/coverage.txt
+            echo '```'
+            echo '</details>'
+          } > .logs/coverage-comment.md
+        env:
+          COVERAGE_JOB: ${{ matrix.name }}
 
-          # A single artifact downloads into the path itself, with no directory
-          # named after the matrix leg.
-          for report in .logs/coverage/phpunit/coverage.txt .logs/coverage/test-code-coverage-report-*/phpunit/coverage.txt; do
-            [ -f "${report}" ] || continue
-            leg='test'
-            if [[ "${report}" == .logs/coverage/test-code-coverage-report-* ]]; then
-              leg="${report#.logs/coverage/test-code-coverage-report-}"
-              leg="${leg%%/*}"
-            fi
-            # PHPUnit 12 writes the colors of the 'colors' setting into the file.
-            sed "s/${esc}\[[0-9;]*m//g" "${report}" > "${text}"
-            awk -v leg="${leg}" '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s {key = $1; $1 = ""; v[key] = substr($0, 2)} END {printf "| `%s` | %s | %s | %s |\n", leg, v["Classes:"], v["Methods:"], v["Lines:"]}' "${text}" >> "${table}"
-            {
-              printf '\n<details>\n<summary>Per-class coverage of %s</summary>\n\n```\n' "${leg}"
-              awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' "${text}"
-              printf '```\n\n</details>\n'
-            } >> "${details}"
-          done
-
-          if [ ! -s "${details}" ]; then
-            echo 'Found no coverage report, so no comment is posted.'
-            exit 0
-          fi
-
-          cat "${table}" "${details}" > "${comment}"
-
-          # GitHub rejects a comment over 65,536 characters.
-          if [ "$(wc -c < "${comment}")" -gt 60000 ]; then
-            cp "${table}" "${comment}"
-            printf '\nThe per-class coverage is too long for a comment.\n' >> "${comment}"
-          fi
-
-          printf '\nThe coverage reports of each job are in the artifacts of the [workflow run](%s/%s/actions/runs/%s).\n' "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID}" >> "${comment}"
-
+      # Every leg tests the same code, so the first one posts for all of them.
+      # A fork pull request gets a read-only token, and a Renovate pull request
+      # can move the action's digest, so both skip the step.
       - name: Post coverage summary as PR comment
+        if: ${{ github.event_name == 'pull_request' && env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CI_RUNNER_INDEX == '0' && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'renovate[bot]' }}
         uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           header: coverage

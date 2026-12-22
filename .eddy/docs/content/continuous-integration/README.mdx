@@ -40,8 +40,7 @@ A `lint` job assembles the codebase and runs every [linter](../development/codin
 2. With SDC Devel, validates your [Single Directory Components](../development/coding-standards.mdx#single-directory-components).
 3. Runs the [tests](../testing/README.mdx).
 4. Uploads the browser output and the coverage reports as workflow artifacts.
-
-On a pull request, the `Comment coverage` job then posts the coverage of every `test` job as a comment. See [Coverage comment on pull requests](configuration.mdx#coverage-comment-on-pull-requests).
+5. On a pull request, posts the coverage as a comment from the first job. See [Coverage comment on pull requests](configuration.mdx#coverage-comment-on-pull-requests).
 
 Each job caches Composer downloads under a key that changes every month. Builds resolve without a lock file, so the monthly key keeps the cache warm while it picks up newer releases.
 

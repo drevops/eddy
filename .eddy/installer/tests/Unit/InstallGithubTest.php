@@ -275,7 +275,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testWorkflowCheckNamesMatchTestWorkflow(): void {
-    $labels = [...array_values(array_unique(array_column(self::ciJobs(), 'label'))), 'Comment coverage'];
+    $labels = array_values(array_unique(array_column(self::ciJobs(), 'label')));
 
     $this->assertSame($labels, workflow_check_names(File::read(self::rootDir() . '/.github/workflows/test.yml')));
   }
@@ -311,7 +311,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertNotContains('Audit repository with OpenSSF Scorecard', $public);
     $this->assertNotContains('Assign author', $public);
     $this->assertSame(array_values(array_diff($public, ['Audit code with CodeQL and Semgrep'])), $private);
-    $this->assertSame([...array_values(array_unique(array_column(self::ciJobs(), 'label'))), 'Comment coverage'], $private);
+    $this->assertSame(array_values(array_unique(array_column(self::ciJobs(), 'label'))), $private);
   }
 
   public function testRequiredChecksWithoutWorkflows(): void {

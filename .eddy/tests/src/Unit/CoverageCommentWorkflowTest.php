@@ -10,24 +10,35 @@ use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Tests the coverage comment job of the test workflow.
+ * Tests the coverage comment step of the test workflow.
  *
- * The job holds a `pull-requests: write` token, runs third-party actions from
- * the pull request's merge ref and reads coverage reports that pull request
- * code wrote.
+ * The step runs a third-party action from the pull request's merge ref with
+ * the `pull-requests: write` token of the test job.
  */
 #[Group('p0')]
 final class CoverageCommentWorkflowTest extends UnitTestCase {
 
-  #[DataProvider('dataProviderJobIsGated')]
-  public function testJobIsGated(string $condition, string $message): void {
-    $this->assertStringContainsString($condition, self::jobCondition(), $message);
+  protected const string STEP = 'Post coverage summary as PR comment';
+
+  #[DataProvider('dataProviderStepIsGated')]
+  public function testStepIsGated(string $condition, string $message): void {
+    $this->assertStringContainsString($condition, self::stepCondition(), $message);
   }
 
-  public static function dataProviderJobIsGated(): \Iterator {
+  public static function dataProviderStepIsGated(): \Iterator {
     yield 'pull request' => [
       'condition' => "github.event_name == 'pull_request'",
       'message' => 'Only a pull request has a conversation to comment on.',
+    ];
+
+    yield 'PHPUnit runner' => [
+      'condition' => "env.CI_IS_PHPUNIT_RUNNER == 'true'",
+      'message' => 'Only a runner that runs PHPUnit has a coverage report.',
+    ];
+
+    yield 'first runner' => [
+      'condition' => "env.CI_RUNNER_INDEX == '0'",
+      'message' => 'Every leg would otherwise overwrite the same comment.',
     ];
 
     yield 'opt-out' => [
@@ -37,74 +48,57 @@ final class CoverageCommentWorkflowTest extends UnitTestCase {
 
     yield 'own repository' => [
       'condition' => 'github.event.pull_request.head.repo.full_name == github.repository',
-      'message' => 'A fork pull request gets a read-only token, so the job must skip it.',
+      'message' => 'A fork pull request gets a read-only token, so the step must skip it.',
     ];
 
     yield 'not Renovate' => [
       'condition' => "github.event.pull_request.user.login != 'renovate[bot]'",
-      'message' => 'A Renovate pull request can move the action digests, so the job must skip it, otherwise unreviewed code runs with the write token.',
+      'message' => 'A Renovate pull request can move the action digest, so the step must skip it, otherwise unreviewed code runs with the write token.',
     ];
   }
 
   public function testConditionHasNoDisjunction(): void {
-    $this->assertStringNotContainsString('||', self::jobCondition(), 'Every gate of the coverage comment condition must hold on its own, so the condition cannot contain a disjunction.');
+    $this->assertStringNotContainsString('||', self::stepCondition(), 'Every gate of the coverage comment condition must hold on its own, so the condition cannot contain a disjunction.');
   }
 
-  public function testJobPermissions(): void {
-    $this->assertSame(['pull-requests' => 'write'], self::job('comment-coverage')['permissions'] ?? NULL);
-  }
-
-  public function testJobRunsNoRepositoryCode(): void {
-    $steps = self::job('comment-coverage')['steps'] ?? NULL;
-    $this->assertIsArray($steps);
-
-    foreach ($steps as $step) {
-      $this->assertIsArray($step);
-      $uses = is_string($step['uses'] ?? NULL) ? $step['uses'] : '';
-
-      $this->assertStringStartsNotWith('actions/checkout@', $uses, 'The job holds a write token, so it must not check out the pull request.');
-      $this->assertStringStartsNotWith('./', $uses, 'The job holds a write token, so it must not run a local action of the pull request.');
-    }
-  }
-
-  public function testTestJobHasNoPullRequestWrite(): void {
-    $permissions = self::job('test')['permissions'] ?? NULL;
-    $this->assertIsArray($permissions);
-
-    $this->assertArrayNotHasKey('pull-requests', $permissions, 'The test job runs pull request code, so the comment job must hold the pull request token instead.');
+  public function testTestJobPermissions(): void {
+    $this->assertSame(['contents' => 'read', 'pull-requests' => 'write'], self::testJob()['permissions'] ?? NULL);
   }
 
   /**
-   * Read the condition guarding the coverage comment job.
+   * Read the condition guarding the coverage comment step.
    *
    * @return string
    *   The condition, with its whitespace collapsed.
    */
-  protected static function jobCondition(): string {
-    $condition = self::job('comment-coverage')['if'] ?? NULL;
+  protected static function stepCondition(): string {
+    $steps = self::testJob()['steps'] ?? NULL;
 
-    if (!is_string($condition)) {
-      self::fail('The comment-coverage job of test.yml declares no condition.');
+    if (!is_array($steps)) {
+      self::fail('The test job of test.yml has no steps.');
     }
 
-    return trim((string) preg_replace('/\s+/', ' ', $condition));
+    foreach ($steps as $step) {
+      if (is_array($step) && ($step['name'] ?? NULL) === self::STEP && is_string($step['if'] ?? NULL)) {
+        return trim((string) preg_replace('/\s+/', ' ', $step['if']));
+      }
+    }
+
+    self::fail(sprintf('The test job of test.yml has no "%s" step with a condition.', self::STEP));
   }
 
   /**
-   * Read a job of the test workflow.
-   *
-   * @param string $name
-   *   The job ID.
+   * Read the test job of the test workflow.
    *
    * @return array<mixed>
    *   The job.
    */
-  protected static function job(string $name): array {
+  protected static function testJob(): array {
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/test.yml'));
-    $job = is_array($workflow) && is_array($workflow['jobs'] ?? NULL) ? ($workflow['jobs'][$name] ?? NULL) : NULL;
+    $job = is_array($workflow) && is_array($workflow['jobs'] ?? NULL) ? ($workflow['jobs']['test'] ?? NULL) : NULL;
 
     if (!is_array($job)) {
-      self::fail(sprintf('test.yml has no %s job.', $name));
+      self::fail('test.yml has no test job.');
     }
 
     return $job;
