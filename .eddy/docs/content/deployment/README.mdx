@@ -28,7 +28,9 @@ The 2 kinds of push deploy differently:
 - **A branch push** force-pushes the commit that CI tested to the branch of the same name in the destination repository. The first deployment of a branch creates it there. It pushes no tags, so a tag whose own `Test` run fails stays off the destination (see [Tags that don't deploy](#tags-that-dont-deploy)).
 - **A tag** pushes only that tag and leaves the destination branches unchanged, so a tag behind a branch's tip can't rewind the branch.
 
-To send the default branch to a destination branch of another name, set the `DEPLOY_BRANCH` repository variable to that name. For example, when you develop on `main`, set `DEPLOY_BRANCH` to `1.x`. Every other branch, such as `2.x`, deploys to the branch of its own name, so no 2 branches push to the same destination branch. Tags still deploy as tags.
+Develop on versioned branches, such as `1.x` and `2.x`, so each branch deploys under the name that Drupal.org expects. On a first install, the installer [offers to rename](../installation.mdx#use-a-versioned-default-branch) a default branch such as `main`.
+
+To keep a default branch of another name, set the `DEPLOY_BRANCH` repository variable to the destination branch. For example, when you develop on `main`, set `DEPLOY_BRANCH` to `1.x`. Every other branch, such as `2.x`, deploys to the branch of its own name, so no 2 branches push to the same destination branch. Tags still deploy as tags. After you rename the default branch to a versioned one, delete `DEPLOY_BRANCH`.
 
 Set `DEPLOY_BRANCH` to a name that no other branch of your repository has. With `DEPLOY_BRANCH` set to `1.x` and a `1.x` branch beside `main`, both branches would deploy to `1.x`, and the later deployment would replace the other's code. So the deployments of `main` and of `1.x` both fail with an error that names the collision. To fix it, delete the `1.x` branch or rename `DEPLOY_BRANCH`.
 

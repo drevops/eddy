@@ -382,6 +382,30 @@ final class InstallTest extends FunctionalTestCase {
     yield 'kept installer' => ['install.php', $none, ['remove_self' => 'false'], [...$installed, 'install.php'], $template];
   }
 
+  /**
+   * @param array<string, string> $answers
+   * @param array<int, string> $expected_output
+   */
+  #[DataProvider('dataProviderInstallDownloadDefaultBranch')]
+  public function testInstallDownloadDefaultBranch(array $answers, string $expected_branch, string $expected_filter, array $expected_output): void {
+    $answers = array_replace(self::defaultAnswers(), $answers, ['template_archive' => self::$archiveDir . '/eddy.tar.gz']);
+    $project = $this->createProject('install.php', static function (string $dir): void {
+      self::gitInit($dir, ['--initial-branch=main']);
+    });
+
+    $this->processRun('php', ['install.php'], [], self::installEnv($answers));
+
+    $this->assertProcessSuccessful();
+    $this->assertProcessOutputContains($expected_output);
+    $this->assertSame('refs/heads/' . $expected_branch, self::gitRun($project, ['symbolic-ref', 'HEAD']));
+    $this->assertStringContainsString("    branches:\n" . $expected_filter . "  pull_request:\n", File::read($project . '/.github/workflows/test.yml'));
+  }
+
+  public static function dataProviderInstallDownloadDefaultBranch(): \Iterator {
+    yield 'renamed' => [['default_branch' => '1.x'], '1.x', "      - '[0-9]+.x'\n", ['Renamed main to 1.x']];
+    yield 'without the variable' => [[], 'main', "      - 'main'\n      - '[0-9]+.x'\n", ['The default branch main is not versioned.', 'git branch -m main 1.x']];
+  }
+
   public function testInstallDownloadToFile(): void {
     $archive = self::$archiveDir . '/eddy.tar.gz';
     $project = $this->createProject('install.php', static function (string $dir): void {});

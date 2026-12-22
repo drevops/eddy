@@ -43,6 +43,9 @@ final readonly class InstallSettings {
    *   Whether Renovate merges its updates automatically.
    * @param bool $removeAgents
    *   Whether to remove the agent files.
+   * @param string|null $defaultBranch
+   *   The versioned branch that the default branch is renamed to, or NULL when
+   *   it keeps its name.
    */
   public function __construct(
     public string $name,
@@ -58,6 +61,7 @@ final readonly class InstallSettings {
     public bool $removeDevcontainer = TRUE,
     public bool $renovateAutomerge = TRUE,
     public bool $removeAgents = FALSE,
+    public ?string $defaultBranch = NULL,
   ) {}
 
   /**
@@ -95,6 +99,8 @@ final readonly class InstallSettings {
       renovateAutomerge: ($answers['renovate_automerge'] ?? TRUE) !== FALSE,
       // The prompt asks whether to keep the agent files.
       removeAgents: !$answers['agents'],
+      // A versioned default branch skips the prompt, which answers NULL.
+      defaultBranch: isset($answers['default_branch']) ? (string) $answers['default_branch'] : NULL,
     );
   }
 

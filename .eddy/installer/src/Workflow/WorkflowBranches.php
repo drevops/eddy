@@ -21,6 +21,15 @@ class WorkflowBranches {
   public const MAJOR_BRANCHES = '[0-9]+.x';
 
   /**
+   * The workflows that filter on branches.
+   */
+  public const FILES = [
+    '.github/workflows/test.yml',
+    '.github/workflows/draft-release-notes.yml',
+    '.github/workflows/audit.yml',
+  ];
+
+  /**
    * Set the branches that the shipped workflows run on.
    *
    * The template's workflows filter on 'main', the template's own branch. They
@@ -31,16 +40,19 @@ class WorkflowBranches {
    * @param array<int, string> $branches
    *   The branches, unquoted, or an empty array to read them from the committed
    *   workflow.
+   * @param bool $is_versioned
+   *   Whether the project moves to a versioned default branch, so the defaults
+   *   name no other branch.
    *
    * @return array<int, string>
    *   The branches the workflows run on.
    */
-  public static function apply(array $branches): array {
-    $branches = $branches ?: self::committed('.github/workflows/test.yml') ?: self::defaults();
+  public static function apply(array $branches, bool $is_versioned = FALSE): array {
+    $branches = $branches ?: self::committed('.github/workflows/test.yml') ?: ($is_versioned ? [self::MAJOR_BRANCHES] : self::defaults());
 
-    self::set('.github/workflows/test.yml', $branches);
-    self::set('.github/workflows/draft-release-notes.yml', $branches);
-    self::set('.github/workflows/audit.yml', $branches);
+    foreach (self::FILES as $file) {
+      self::set($file, $branches);
+    }
 
     return $branches;
   }
@@ -76,6 +88,33 @@ class WorkflowBranches {
    *   no commit that holds a project copy of the workflow.
    */
   public static function committed(string $file): array {
+    $content = self::committedContent($file);
+
+    return $content === NULL ? [] : array_values(array_filter(array_map(WorkflowReader::scalar(...), WorkflowReader::pushBranches($content)), static fn(string $branch): bool => $branch !== ''));
+  }
+
+  /**
+   * Check whether the current directory holds a committed project.
+   *
+   * @return bool
+   *   Whether 'HEAD' holds a project copy of the test workflow, as it does when
+   *   the installer runs again in an existing project.
+   */
+  public static function isProject(): bool {
+    return self::committedContent('.github/workflows/test.yml') !== NULL;
+  }
+
+  /**
+   * Read the committed project copy of a workflow.
+   *
+   * @param string $file
+   *   The workflow path, relative to the current directory.
+   *
+   * @return string|null
+   *   The content, or NULL when the current directory has no commit that holds
+   *   a project copy of the workflow.
+   */
+  protected static function committedContent(string $file): ?string {
     $output = [];
     $exit_code = 0;
     // './' resolves the path against the current directory rather than the
@@ -83,16 +122,12 @@ class WorkflowBranches {
     exec(sprintf('git show %s 2>%s', escapeshellarg('HEAD:./' . $file), Filesystem::nullDevice()), $output, $exit_code);
 
     if ($exit_code !== 0) {
-      return [];
+      return NULL;
     }
 
     $content = implode("\n", $output);
 
-    if (str_contains($content, '#;')) {
-      return [];
-    }
-
-    return array_values(array_filter(array_map(WorkflowReader::scalar(...), WorkflowReader::pushBranches($content)), static fn(string $branch): bool => $branch !== ''));
+    return str_contains($content, '#;') ? NULL : $content;
   }
 
   /**

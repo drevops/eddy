@@ -121,6 +121,19 @@ class Git {
   }
 
   /**
+   * Check whether the git repository holds a ref that names a commit.
+   *
+   * @param string $ref
+   *   The full name of the ref, such as 'refs/heads/main', or 'HEAD'.
+   *
+   * @return bool
+   *   Whether it does. The 'HEAD' of a repository with no commits doesn't.
+   */
+  public static function hasRef(string $ref): bool {
+    return self::run(['rev-parse', '--verify', '--quiet', $ref], FALSE)[0] === 0;
+  }
+
+  /**
    * Check whether the current directory is the root of a git repository.
    *
    * @return bool
