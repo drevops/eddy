@@ -50,6 +50,16 @@ final class HelpersPhpMinimumTest extends UnitTestCase {
     yield 'alternatives with a single pipe' => ['^8.5 | ^8.4', '8.4'];
     yield 'ranges as alternatives' => ['>=8.5 <9 || >=8.3 <8.4', '8.3'];
     yield 'surrounding whitespace' => ['  >=8.4  ', '8.4'];
+    yield 'single version between inclusive bounds' => ['>=8.5 <=8.5', '8.5'];
+    yield 'patch range' => ['>=8.5 <8.5.1', '8.5'];
+    yield 'greater than below a higher upper bound' => ['>8.3 <8.3.1', '8.3'];
+    yield 'lowest of several upper bounds' => ['>=8.4 <9 <8.5', '8.4'];
+    yield 'exclusive upper bound wins a tie' => ['>=8.4 <=8.4 <8.4 || >=8.5', '8.5'];
+    yield 'exclusive lower bound wins a tie' => ['>=8.4 >8.4 <=8.4 || >=8.5', '8.5'];
+    yield 'impossible alternative with an exclusive upper bound' => ['>=8.4 <8.4 || >=8.5', '8.5'];
+    yield 'impossible alternative with an exclusive lower bound' => ['>8.4 <=8.4 || ^8.5', '8.5'];
+    yield 'impossible alternative with crossed bounds' => ['>=8.4 <8.3 || >=8.5', '8.5'];
+    yield 'every alternative impossible' => ['>=9 <8', NULL];
     yield 'upper bound only' => ['<9', NULL];
     yield 'at most only' => ['<=8.5', NULL];
     yield 'alternative without a lower bound' => ['>=8.4 || <8', NULL];

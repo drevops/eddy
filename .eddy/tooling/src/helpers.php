@@ -2880,35 +2880,61 @@ const PHP_FLOOR = '8.3';
  *
  * @return string|null
  *   The major and minor version, such as '8.4', or NULL when an alternative
- *   has no lower bound, such as '<9' or '*', or holds another form.
+ *   has no lower bound, such as '<9' or '*', when no alternative allows any
+ *   version, or when the constraint holds another form.
  */
 function php_minimum(string $constraint): ?string {
   // An operator may stand apart from its version, as in '>= 8.3'.
   $constraint = preg_replace('/(\^|~|<>|!=|>=?|<=?|==?)\s+/', '$1', trim($constraint)) ?? '';
   $constraint = preg_replace('/(\S+)\s+-\s+(\S+)/', '>=$1 <=$2', $constraint) ?? '';
+  $pad = static fn(string $version): string => implode('.', array_pad(array_map(static fn(string $part): int => is_numeric($part) ? (int) $part : 0, explode('.', $version)), 4, 0));
   $minimum = NULL;
 
   foreach (preg_split('/\s*\|\|?\s*/', $constraint) ?: [] as $alternative) {
+    // Each bound is a padded version and whether it is exclusive.
     $lower = NULL;
+    $upper = NULL;
 
     foreach (preg_split('/\s*,\s*|\s+/', $alternative) ?: [] as $comparison) {
-      if (preg_match('/^(\^|~|<>|!=|>=|<=|>|<|==|=)?v?(\d+)(?:\.(\d+|\*|x))?(?:\.(?:\d+|\*|x)){0,2}$/i', $comparison, $matches) !== 1) {
+      if (preg_match('/^(\^|~|<>|!=|>=|<=|>|<|==|=)?v?(\d+(?:\.(?:\d+|\*|x)){0,3})$/i', $comparison, $matches) !== 1) {
         return NULL;
       }
 
-      if (in_array($matches[1], ['<>', '!=', '<=', '<'], TRUE)) {
+      if (in_array($matches[1], ['<>', '!='], TRUE)) {
         continue;
       }
 
-      $bound = $matches[2] . '.' . (is_numeric($matches[3] ?? '') ? (int) $matches[3] : 0);
-      $lower = $lower === NULL || version_compare($bound, $lower, '>') ? $bound : $lower;
+      $version = $pad($matches[2]);
+
+      if (in_array($matches[1], ['<', '<='], TRUE)) {
+        $bound = [$version, $matches[1] === '<'];
+
+        if ($upper === NULL || version_compare($version, $upper[0], '<') || ($version === $upper[0] && $bound[1])) {
+          $upper = $bound;
+        }
+
+        continue;
+      }
+
+      $bound = [$version, $matches[1] === '>'];
+
+      if ($lower === NULL || version_compare($version, $lower[0], '>') || ($version === $lower[0] && $bound[1])) {
+        $lower = $bound;
+      }
     }
 
     if ($lower === NULL) {
       return NULL;
     }
 
-    $minimum = $minimum === NULL || version_compare($lower, $minimum, '<') ? $lower : $minimum;
+    // Crossed bounds, such as '>=8.4 <8.4', allow no version.
+    if ($upper !== NULL && (version_compare($lower[0], $upper[0], '>') || ($lower[0] === $upper[0] && ($lower[1] || $upper[1])))) {
+      continue;
+    }
+
+    [$major, $minor] = explode('.', $lower[0]);
+    $candidate = $major . '.' . $minor;
+    $minimum = $minimum === NULL || version_compare($candidate, $minimum, '<') ? $candidate : $minimum;
   }
 
   return $minimum;
