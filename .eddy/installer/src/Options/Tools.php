@@ -209,6 +209,51 @@ class Tools {
   }
 
   /**
+   * Define the marks that show which development tools a project has.
+   *
+   * 1 mark is enough. A project of an earlier release holds the configuration
+   * file of a tool, and a later one only its CI step or its line in the docs.
+   * 'paths' lists files and directories, 'steps' the names of the steps in
+   * '.github/workflows/test.yml', 'lines' the lines of 'CONTRIBUTING.md' and
+   * 'packages' the 'require-dev' packages of 'composer.dev.json'.
+   *
+   * @return array<string, array{
+   *   paths?: list<string>,
+   *   steps?: list<string>,
+   *   lines?: list<string>,
+   *   packages?: list<string>,
+   *   }>
+   *   Map of tool machine name to its marks.
+   */
+  public static function marks(): array {
+    return [
+      'phpcs' => ['paths' => ['phpcs.xml'], 'steps' => ['Lint code with PHPCS']],
+      'phpstan' => ['paths' => ['phpstan.neon'], 'steps' => ['Lint code with PHPStan']],
+      'rector' => ['paths' => ['rector.php'], 'steps' => ['Lint code with Rector']],
+      'twigcs' => ['paths' => ['.twig-cs-fixer.php'], 'steps' => ['Lint code with Twig CS Fixer']],
+      'sdc_devel' => ['steps' => ['Validate Single Directory Components'], 'packages' => ['drupal/sdc_devel']],
+      'composer_normalize' => ['steps' => ['Lint composer.json with Composer Normalize']],
+      'eslint' => [
+        'paths' => ['.eslintrc.json', 'eslint.config.mjs'],
+        'lines' => ['- ESLint checks JavaScript code.', '- JavaScript code analysis with ESLint.'],
+      ],
+      'stylelint' => [
+        'paths' => ['.stylelintrc.js'],
+        'lines' => ['- Stylelint checks CSS code.', '- CSS code analysis with Stylelint.'],
+      ],
+      'cspell' => ['paths' => ['.cspell.json'], 'steps' => ['Lint code with CSpell']],
+      'jest' => ['paths' => ['jest.config.js'], 'steps' => ['Run JavaScript tests']],
+      'phpunit' => ['paths' => ['phpunit.xml'], 'steps' => ['Run tests']],
+      'functional_javascript' => ['paths' => ['tests/src/FunctionalJavascript']],
+      'renovate' => ['paths' => ['renovate.json']],
+      'audit' => ['paths' => ['.github/workflows/audit.yml']],
+      'release_drafter' => ['paths' => ['.github/workflows/draft-release-notes.yml']],
+      'assign_author' => ['paths' => ['.github/workflows/assign-author.yml']],
+      'pr_template' => ['paths' => ['.github/PULL_REQUEST_TEMPLATE.md']],
+    ];
+  }
+
+  /**
    * List the tools that run on npm.
    *
    * @return list<string>

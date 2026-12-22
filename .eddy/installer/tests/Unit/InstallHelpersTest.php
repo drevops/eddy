@@ -238,7 +238,7 @@ final class InstallHelpersTest extends UnitTestCase {
     chdir(self::$sut);
 
     $this->expectException(\Exception::class);
-    $this->expectExceptionMessage(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer from the root of a copy of the template, or in an empty directory to download the template there.', $expected));
+    $this->expectExceptionMessage(sprintf('The current directory holds no copy of the template and is not empty: %s. Run the installer from the root of a copy of the template, from the root of an Eddy project to update it, or in an empty directory to download the template there.', $expected));
 
     (new Installer())->run(['install.php']);
   }

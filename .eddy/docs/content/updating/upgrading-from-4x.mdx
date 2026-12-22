@@ -29,7 +29,7 @@ Prepare the following before you upgrade:
 
 ## Upgrade with Claude Code
 
-The `update-consumer-eddy` skill does most of the work. It renders the latest release with your project's answers and copies it over your project. Then it goes through every changed file and keeps your changes to the template's files, such as the versions Renovate bumped. Your own code stays as it is. On a project without a GitHub Actions workflow, the skill finds your Drupal versions in `.circleci/config.yml`.
+The `update-consumer-eddy` skill does most of the work. It runs the installer of the latest release in your project, which finds your answers in its files and writes the release over them. Then it goes through every changed file and keeps your changes to the template's files, such as the versions Renovate bumped. Your own code stays as it is. On a project without a GitHub Actions workflow, the skill finds your Drupal versions in `.circleci/config.yml`.
 
 A 4.x project can't fetch the skill, so fetch it once yourself, from the project root:
 
@@ -74,8 +74,9 @@ The upgrade rewrites `AGENTS.md`, so from then on "update Eddy" works the way it
 Follow the manual steps in [Update your extension](README.mdx#update-by-hand), with these differences for a 4.x project:
 
 - The installer is `install.php`. In 4.x, it was `init.php`, apart from `init.sh` in 4.8.0 to 4.11.x. It asks no question about a CI provider or the Cloudflare hooks. It reads pre-filled answers from `INSTALL_*` variables, where 4.19.0 read `DEX_*` and 4.14.0 to 4.18.0 read `PROMPTY_*`. Earlier releases took them as positional arguments. `php install.php --help` lists the variables.
-- Before you copy the new files in, delete whichever of these your project has: `.devtools/`, `.circleci/`, `phpmd.xml`, `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh`, `scripts/stop-cloudflared.sh` and `.claude/skills/update-consumer-drupal-extension-scaffold/`. This replaces the comparison that finds the template files the new release dropped, which needs an install of the release your project is on.
+- After you run the installer, delete whichever of these your project has: `.devtools/`, `.circleci/`, `phpmd.xml`, `scripts/provision-cloudflared.sh`, `scripts/start-cloudflared.sh`, `scripts/stop-cloudflared.sh` and `.claude/skills/update-consumer-drupal-extension-scaffold/`. The installer already removes the ones that your 4.x release shipped when it knows that release, such as with `INSTALL_INSTALLED_VERSION=4.18.0`.
 - With `phpmd.xml`, which 4.4.0 to 4.11.x shipped, also remove the `phpmd/phpmd` entry from `composer.dev.json`. Delete the `CI_PHPMD_IGNORE_FAILURE` repository variable too if it exists, because nothing reads it.
+- On a project without `.github/workflows/test.yml`, the installer can't find your Drupal majors, so select them when it asks.
 - `scripts/` holds your own hooks, but take `scripts/eddy-tooling` from the release. It's the installer of the tooling package, which 5.x adds.
 - 5.x ships no `composer.dev.json` and no tool configuration file. Keep your own entries in `composer.dev.json`, as [`.devtools/` is a package now](#devtools-is-a-package-now) describes. Delete each configuration file that the [tooling supplies](../development/tooling.mdx#tool-defaults) unless it holds a setting you need: your copy replaces the tooling's.
 

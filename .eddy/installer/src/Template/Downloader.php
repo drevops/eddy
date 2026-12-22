@@ -81,7 +81,7 @@ class Downloader {
     $flow = Prompty::flow();
 
     if ($sha256 === NULL) {
-      $flow->note(sprintf('No SHA-256 checksum is known for %s, so the template is not verified.', $archive), 'warning');
+      $flow->note(self::unverifiedMessage($archive), 'warning');
     }
 
     $download = function () use ($archive, $sha256): bool {
@@ -130,6 +130,19 @@ class Downloader {
     $this->writeReleaseNotes($version);
 
     return 0;
+  }
+
+  /**
+   * Render the warning about an archive without a checksum.
+   *
+   * @param string $archive
+   *   The URL or the path of the archive.
+   *
+   * @return string
+   *   The warning.
+   */
+  public static function unverifiedMessage(string $archive): string {
+    return sprintf('No SHA-256 checksum is known for %s, so the template is not verified.', $archive);
   }
 
   /**
@@ -210,15 +223,7 @@ class Downloader {
    *   cannot be extracted.
    */
   public function download(string $archive, ?string $sha256 = NULL): void {
-    error_clear_last();
-    $content = @file_get_contents($archive);
-
-    if ($content === FALSE) {
-      $reason = (string) preg_replace('/^file_get_contents\(.*?\): /', '', error_get_last()['message'] ?? '');
-
-      throw new \Exception(rtrim(sprintf('Unable to download the template from %s. %s', $archive, $reason)));
-    }
-
+    $content = $this->fetch($archive);
     $actual = hash('sha256', $content);
 
     if ($sha256 !== NULL && $actual !== $sha256) {
@@ -233,15 +238,7 @@ class Downloader {
     Filesystem::removeDir($staging);
     mkdir($staging);
 
-    $output = [];
-    $exit_code = 0;
-    // GNU tar, such as the one in Git for Windows, reads a drive letter in the
-    // archive path as a remote host, so the paths are relative to the
-    // directory.
-    $cwd = (string) getcwd();
-    chdir($this->dir);
-    exec(sprintf('tar -xzf %s --strip-components=1 -C %s 2>&1', escapeshellarg(basename($file)), escapeshellarg(basename($staging))), $output, $exit_code);
-    chdir($cwd);
+    [$exit_code, $output] = $this->tar(sprintf('-xzf %s --strip-components=1 -C %s', escapeshellarg(basename($file)), escapeshellarg(basename($staging))));
     unlink($file);
 
     if ($exit_code !== 0) {
@@ -252,6 +249,91 @@ class Downloader {
 
     Filesystem::moveEntries($staging, $this->dir);
     rmdir($staging);
+  }
+
+  /**
+   * List the files of a template archive without extracting it.
+   *
+   * @param string $archive
+   *   The URL or the path of the '.tar.gz' archive.
+   *
+   * @return list<string>
+   *   The file paths, without the top-level directory of the archive.
+   *
+   * @throws \Exception
+   *   When the archive cannot be downloaded or read.
+   */
+  public function listFiles(string $archive): array {
+    $file = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template.tar.gz';
+    file_put_contents($file, $this->fetch($archive));
+    [$exit_code, $output] = $this->tar('-tzf ' . escapeshellarg(basename($file)));
+    unlink($file);
+
+    if ($exit_code !== 0) {
+      throw new \Exception(sprintf('Unable to read the template from %s: %s', $archive, implode("\n", $output)));
+    }
+
+    $files = [];
+
+    foreach ($output as $path) {
+      [, $relative] = [...explode('/', $path, 2), ''];
+
+      // A directory ends with a '/'.
+      if ($relative !== '' && !str_ends_with($relative, '/')) {
+        $files[] = $relative;
+      }
+    }
+
+    return $files;
+  }
+
+  /**
+   * Fetch a template archive.
+   *
+   * @param string $archive
+   *   The URL or the path of the archive.
+   *
+   * @return string
+   *   The content of the archive.
+   *
+   * @throws \Exception
+   *   When the archive cannot be downloaded.
+   */
+  protected function fetch(string $archive): string {
+    error_clear_last();
+    $content = @file_get_contents($archive);
+
+    if ($content === FALSE) {
+      $reason = (string) preg_replace('/^file_get_contents\(.*?\): /', '', error_get_last()['message'] ?? '');
+
+      throw new \Exception(rtrim(sprintf('Unable to download the template from %s. %s', $archive, $reason)));
+    }
+
+    return $content;
+  }
+
+  /**
+   * Run 'tar' in the directory.
+   *
+   * GNU tar, such as the one in Git for Windows, reads a drive letter in the
+   * archive path as a remote host, so the paths in the arguments are relative
+   * to the directory.
+   *
+   * @param string $arguments
+   *   The arguments, escaped for the shell.
+   *
+   * @return array{int, list<string>}
+   *   The exit code and the lines of the output.
+   */
+  protected function tar(string $arguments): array {
+    $output = [];
+    $exit_code = 0;
+    $cwd = (string) getcwd();
+    chdir($this->dir);
+    exec('tar ' . $arguments . ' 2>&1', $output, $exit_code);
+    chdir($cwd);
+
+    return [$exit_code, $output];
   }
 
 }

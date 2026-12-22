@@ -28,10 +28,6 @@ use PHPUnit\Framework\Attributes\Group;
  * command of a kept installer copy with settings that the command offers, so
  * a setting can be renamed in 'install.php' alone.
  *
- * The update skill renders the release in a scratch directory, so it passes
- * the workflow branches and the GitHub repository that 'install.php' would
- * read from git. The installer command can stop passing them.
- *
  * Step 0 of the update skill lists a permission for each command the skill
  * runs, so a command can be added without its permission.
  *
@@ -123,14 +119,10 @@ final class DocumentationTest extends UnitTestCase {
     $this->assertStringContainsString('`vendor/drevops/eddy-tooling/skills/create-drupalorg-project-page/SKILL.md`', File::read(self::rootDir() . '/.eddy/docs/content/installation.mdx'), 'The installation guide does not name the project page skill in the package.');
   }
 
-  public function testUpdateSkillSkipsGithubSetup(): void {
-    $this->assertStringContainsString('`INSTALL_GITHUB=false`', File::read(self::updateSkillPath()), "The update skill renders without INSTALL_GITHUB=false, so a render can change the project's GitHub repository.");
-  }
-
   public function testUpdateSkillKeepsInstallerForGithubCommand(): void {
     $skill = File::read(self::updateSkillPath());
 
-    $this->assertStringContainsString('.artifacts/tmp/eddy-update/new/install.php <project_root>/.artifacts/tmp/eddy-update/install.php', $skill, 'The update skill does not keep a copy of the installer, which the render removes.');
+    $this->assertStringContainsString('INSTALL_REMOVE_SELF=false php .artifacts/tmp/eddy-update/install.php', $skill, 'The update skill lets the update remove the installer.');
     $this->assertStringContainsString('php .artifacts/tmp/eddy-update/install.php github', $skill, 'The update skill does not run the github command of the copy it keeps.');
   }
 
@@ -155,18 +147,6 @@ final class DocumentationTest extends UnitTestCase {
     foreach (self::updateSkillInstallVariables() as $variable) {
       yield $variable => ['variable' => $variable];
     }
-  }
-
-  #[DataProvider('dataProviderUpdateSkillPassesRepositoryValue')]
-  public function testUpdateSkillPassesRepositoryValue(string $variable): void {
-    $this->assertContains($variable, self::updateSkillInstallVariables(), sprintf('The update skill renders the release without %s, so install.php falls back to a value that only a run inside the repository gets right.', $variable));
-  }
-
-  public static function dataProviderUpdateSkillPassesRepositoryValue(): \Iterator {
-    // install.php reads the default of each from the git repository it runs
-    // in, and the render runs in a scratch directory that isn't its root.
-    yield 'INSTALL_BRANCHES' => ['variable' => 'INSTALL_BRANCHES'];
-    yield 'INSTALL_GITHUB_REPOSITORY' => ['variable' => 'INSTALL_GITHUB_REPOSITORY'];
   }
 
   #[DataProvider('dataProviderToolingPhpFloorIsDocumented')]

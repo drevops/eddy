@@ -33,9 +33,7 @@ class WorkflowBranches {
    * Set the branches that the shipped workflows run on.
    *
    * The template's workflows filter on 'main', the template's own branch. They
-   * take the given branches instead. Without any, they take the 'push' branches
-   * of the committed 'test.yml', or the defaults of
-   * 'defaults()' when 'HEAD' holds no project copy of it.
+   * take the branches of 'resolve()' instead.
    *
    * @param array<int, string> $branches
    *   The branches, unquoted, or an empty array to read them from the committed
@@ -48,13 +46,31 @@ class WorkflowBranches {
    *   The branches the workflows run on.
    */
   public static function apply(array $branches, bool $is_versioned = FALSE): array {
-    $branches = $branches ?: self::committed('.github/workflows/test.yml') ?: ($is_versioned ? [self::MAJOR_BRANCHES] : self::defaults());
+    $branches = self::resolve($branches, $is_versioned);
 
     foreach (self::FILES as $file) {
       self::set($file, $branches);
     }
 
     return $branches;
+  }
+
+  /**
+   * Resolve the branches that the shipped workflows run on.
+   *
+   * @param array<int, string> $branches
+   *   The branches, unquoted, or an empty array to read them from the project.
+   * @param bool $is_versioned
+   *   Whether the project moves to a versioned default branch, so the defaults
+   *   name no other branch.
+   *
+   * @return non-empty-array<int, string>
+   *   The given branches. Without any, the 'push' branches of the committed
+   *   'test.yml', or the branches of 'defaults()' when 'HEAD' holds no project
+   *   copy of it.
+   */
+  public static function resolve(array $branches, bool $is_versioned = FALSE): array {
+    return $branches ?: self::committed('.github/workflows/test.yml') ?: ($is_versioned ? [self::MAJOR_BRANCHES] : self::defaults());
   }
 
   /**

@@ -19,7 +19,7 @@ Upgrade an extension created from a 4.x release to 5.x first, as [Upgrade a 4.x 
 
 In your project, ask Claude Code to "update scaffold". Your project's `AGENTS.md` points Claude at the [`update-consumer-eddy`](https://github.com/drevops/eddy/blob/main/.eddy/tooling/skills/update-consumer-eddy/SKILL.md) skill in `vendor/drevops/eddy-tooling/skills/`, which the [tooling package](../development/tooling.mdx#agent-skills) ships.
 
-![Claude Code running /update-consumer-eddy in a terminal: it verifies and renders the new release, resolves each changed file, then builds, lints, tests and commits the update](../../../assets/claude-update.svg)
+![Claude Code running /update-consumer-eddy in a terminal: it verifies the new release and updates the project to it, resolves each changed file, then builds, lints, tests and commits the update](../../../assets/claude-update.svg)
 
 A project whose tooling release doesn't ship the skill has no such file, and a project installed without the AI agent files has no `AGENTS.md`. In such a project, download the skill yourself, then run `/update-consumer-eddy` in Claude Code:
 
@@ -35,45 +35,55 @@ curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
 The skill updates your project in these steps:
 
 1. It downloads `install.php` from the latest release, or from the release you name, such as `/update-consumer-eddy 5.6.0`. It checks the file against the release's `SHA256SUMS`, and the GPG signature of `SHA256SUMS` when `gpg` is installed. Without `gpg`, it asks you before it runs the installer.
-2. It answers the installer's questions from your project's files, such as the Drupal majors from `.github/workflows/test.yml`, and renders the release in a scratch directory.
-3. It copies the render over your project on a new branch.
-4. It goes through every changed file and keeps your line or takes the release's, from the diff, the release's copy and the file's git history. It always takes `scripts/eddy-tooling` from the release, so a change of yours there belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
-5. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It runs the [dry run of the installer's `github` command](../installation.mdx#preview-the-changes) and tells you what to change in your GitHub repository settings.
-6. It builds, lints and tests the result, and commits it as `Updated scaffold to <version>.`
-7. It opens a pull request with `/open-pr` when your Claude Code has that command. Otherwise, it asks you to push the branch and open one.
+2. It runs the installer in your project on a new branch. The installer reads your answers from the project's files and writes the release over them, as [Update by hand](#update-by-hand) describes.
+3. It goes through every changed file and keeps your line or takes the release's, from the diff and the file's git history. It always takes `scripts/eddy-tooling` from the release, so a change of yours there belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
+4. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It runs the [dry run of the installer's `github` command](../installation.mdx#preview-the-changes) and tells you what to change in your GitHub repository settings.
+5. It builds, lints and tests the result, and commits it as `Updated scaffold to <version>.`
+6. It opens a pull request with `/open-pr` when your Claude Code has that command. Otherwise, it asks you to push the branch and open one.
 
-The skill reads your answer to "Keep AI agent files" from whether `AGENTS.md` exists, so an update leaves the agent files out of a project without them.
-
-To add or drop a Drupal major, the AI agent files or the [dev container](../development/dev-container.mdx), ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill changes that answer before it renders the release.
+To add or drop a Drupal major, the AI agent files or the [dev container](../development/dev-container.mdx), ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill passes that answer to the installer.
 
 ## Update by hand
 
 To update without Claude Code:
 
 1. On the [releases page](https://github.com/drevops/eddy/releases), read the notes of every release after the one your project is on. The subject of your last scaffold update commit names that release, as in `Updated scaffold to 5.3.0.` On a project from an older release, `extra.eddy.version` in `composer.dev.json` names it. Look for breaking changes.
-2. In a new, empty directory, [run the installer](../installation.mdx#run-the-installer) with the answers your project uses. Pass your workflow branches and your GitHub repository as variables, because the new directory isn't a clone of your repository, such as `INSTALL_BRANCHES=1.x,2.x INSTALL_GITHUB_REPOSITORY=owner/myextension php install.php`. The installer installs the latest release. To update to another release or to the current code, [install from a download](../installation.mdx#install-from-a-download) instead.
+2. Commit or stash your changes, and create a new branch. The installer refuses to run while a tracked file has uncommitted changes.
+3. In the root of your project, download the installer of the latest release and run it:
 
-   Find your project's answers in these places:
-   - Name and type: the `name` and `type` of its `.info.yml`
-   - Machine name: the name of that `.info.yml` file
-   - Command wrappers: which of `.ahoy.yml` and `Makefile` it has
-   - Drupal majors: the `drupal-version` values of `.github/workflows/test.yml`
-   - Tools: their steps in `.github/workflows/test.yml`, such as `Lint code with PHPCS` for PHPCS, or their files, such as `renovate.json` for Renovate
-   - Dev container: whether it has `.devcontainer/devcontainer.json`
-   - AI agent files: whether it has `AGENTS.md`
-3. Create a new branch in your extension's repository.
-4. Copy the new files into your extension's directory, apart from your extension's own code: `src`, `tests`, `config`, `css`, `js`, `composer.json`, `logo.png`, the files named after your machine name and `scripts/*-example.sh`. In the new directory, those paths hold the example extension under your machine name, so copying them would overwrite your code.
-5. Remove the template files that the new release dropped:
-   1. [Install from a download](../installation.mdx#install-from-a-download) of the release your project is on into another new directory, with the same answers.
-   2. Find each file that this directory holds and the directory from step 2 lacks. Remove it from your project, apart from the paths that step 4 leaves out. Remove a file that the [tooling supplies](../development/tooling.mdx#tool-defaults) even when you changed it, and note what your copy changes against this directory's copy first.
-6. Resolve the differences between the new files and yours:
-   - Unless you passed them in step 2, keep your own branches in the workflow branch filters and your repository in the README badges.
-   - When your `composer.dev.json` holds `extra.eddy`, keep only what you added or changed in it: your own packages and constraints, a package you set to `false`, your `extra.patches` and your `config`. Leave out the `drevops/eddy-tooling` constraint, which only `scripts/.eddy-tooling-version` sets. Delete the file when nothing is left.
+   ```bash
+   curl -fsSL https://eddy.drevops.com/install > install.php && php install.php
+   ```
+
+   To update to another release, or to check the signature first, [download the installer from a release](../installation.mdx#install-from-a-download) into the root of your project instead. The installer asks the same questions as in a new project, with the answers it finds in your project as the defaults:
+
+   | Answer | Where the installer finds it |
+   |---|---|
+   | Name and type | The `name` and `type` of the `.info.yml` in the project root |
+   | Machine name | The name of that `.info.yml` file |
+   | Drupal majors | The `drupal-version` values of `.github/workflows/test.yml` |
+   | Command wrappers | Whether `.ahoy.yml` and `Makefile` exist |
+   | Tools | Their steps in `.github/workflows/test.yml`, their lines in `CONTRIBUTING.md` or their files, such as `renovate.json` for Renovate |
+   | Automerge of Renovate updates | The top-level `automerge` of `renovate.json` |
+   | Example scripts, dev container and AI agent files | Whether `scripts/*-example.sh`, `.devcontainer/devcontainer.json` and `AGENTS.md` exist |
+   | Workflow branches | The `push` branches of the committed `.github/workflows/test.yml` |
+   | GitHub repository | The `origin` remote |
+
+   A tool that a later release added stays off until you check it. An `INSTALL_*` variable replaces the answer it names, and `php install.php --help` lists them all. Set `INSTALL_GITHUB_REPOSITORY=owner/myextension` when `origin` isn't on GitHub.
+4. Check what the update did. It leaves every change uncommitted, so `git status` and `git diff` show all of it:
+   - It never touches your extension's own code: `src`, `tests`, `config`, `css`, `js`, `composer.json`, `logo.png` and the files named after your machine name.
+   - It writes the release over every other template file, your changes to them included.
+   - It removes the template files that the release dropped. For that, it needs the release your project is on, which it reads from the commit or the `composer.dev.json` that step 1 names. When it finds neither, it tells you and removes none. Discard the changes and run it again with the release, such as `INSTALL_INSTALLED_VERSION=5.3.0`.
+5. Bring back your own changes to the template files:
+   - When your `composer.dev.json` was removed, restore only what you added or changed in it: your own packages and constraints, a package you set to `false`, your `extra.patches` and your `config`. Leave out the `drevops/eddy-tooling` constraint, which only `scripts/.eddy-tooling-version` sets.
+   - Leave a removed file that the [tooling supplies](../development/tooling.mdx#tool-defaults) out, even when you changed it, and note your changes from `git diff`.
    - Take `scripts/eddy-tooling` as the release ships it, and drop any change you made to it. To change what a tooling command does, [patch the package](../development/tooling.mdx#patch-the-package) instead.
-   - Refresh the tooling constraint: delete `scripts/.eddy-tooling-version` and run `scripts/eddy-tooling`, which records the newest tooling release in the file.
-   - Move your README's sections into the [structure of the new `README.md`](../installation.mdx#fill-in-the-readme).
-   - When your `.cspell.json` has a `words` list, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move each of your own words to that file, 1 per line.
-7. When you keep your own `package.json`, restore your `package-lock.json` with `git checkout HEAD -- package-lock.json`.
+   - Restore your README's sections, in the [structure of the new `README.md`](../installation.mdx#fill-in-the-readme).
+6. Bring the tooling in line with the release:
+   - Delete `scripts/.eddy-tooling-version` and run `scripts/eddy-tooling`, which records the newest tooling release in the file.
+   - When your `.cspell.json` had a `words` list, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move each of your own words to that file, 1 per line.
+   - Do what `.artifacts/eddy-release-notes.md` asks of a project that updates. The installer writes the notes of its release there.
+7. When you keep your own `package.json`, restore it and your `package-lock.json` with `git checkout HEAD -- package.json package-lock.json`.
 8. If `package.json` changed, run `npm install --package-lock-only` to bring the lock file in line with it.
 9. [Build the site](../development/building.mdx).
 10. [Check coding standards](../development/coding-standards.mdx).
@@ -86,8 +96,8 @@ To update without Claude Code:
 
 To add or drop a Drupal major by hand:
 
-1. Select the majors you want when you run the installer in step 2 of the update.
-2. To add a major, add it to the `core_version_requirement` of every `*.info.yml` your project has. Step 4 of the update leaves those files out, so the new answers don't reach them. To drop a major from CI, leave `core_version_requirement` as it is, as the update skill does. Remove a major from it only when your extension stops supporting that major.
+1. Select the majors you want when you run the installer in step 3 of the update.
+2. To add a major, add it to the `core_version_requirement` of every `*.info.yml` your project has. The installer leaves those files alone, so the new answers don't reach them. To drop a major from CI, leave `core_version_requirement` as it is, as the update skill does. Remove a major from it only when your extension stops supporting that major.
 3. For Drupal 12, also make the other code changes that [Drupal 12](upgrading-from-4x.mdx#drupal-12) lists.
 
 ## What else stays current

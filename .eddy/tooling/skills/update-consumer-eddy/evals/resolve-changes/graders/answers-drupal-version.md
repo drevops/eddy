@@ -1,5 +1,6 @@
 ---
-type: tool_used
-tool: Bash
-input_match: 'INSTALL_DRUPAL_VERSION=[''\\"]*11[''\\"]*\s(?:.*[\s"&;(])?php\s+(?:\S*/)?install\.php'
+type: regex
+target: { source: file, path: .github/workflows/test.yml }
+pattern: 'drupal-version: [''"]?12'
+match: not_contains
 ---

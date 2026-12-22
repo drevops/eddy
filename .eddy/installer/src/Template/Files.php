@@ -35,6 +35,25 @@ class Files {
   }
 
   /**
+   * Check whether only the template has a path.
+   *
+   * @param string $path
+   *   The path, relative to the project root and separated with '/'.
+   *
+   * @return bool
+   *   TRUE when the path, or a directory above it, is in 'scaffoldPaths()'.
+   */
+  public static function isScaffoldPath(string $path): bool {
+    foreach (self::scaffoldPaths() as $pattern) {
+      if (preg_match('#^' . Gitignore::globRegex($pattern) . '(?:/|$)#', $path) === 1) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
    * Check whether a project path belongs to the template.
    *
    * The '.git', '.idea', '.chromedriver', 'vendor' and 'node_modules'
@@ -57,10 +76,8 @@ class Files {
       return FALSE;
     }
 
-    foreach (self::scaffoldPaths() as $pattern) {
-      if (preg_match('#^' . Gitignore::globRegex($pattern) . '$#', $path) === 1) {
-        return FALSE;
-      }
+    if (self::isScaffoldPath($path)) {
+      return FALSE;
     }
 
     // A project keeps local settings and skills in '.claude' too.

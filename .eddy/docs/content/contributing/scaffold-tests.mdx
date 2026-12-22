@@ -192,12 +192,12 @@ The `update-consumer-eddy` suite updates a real project, so it needs the network
 3. It adds lines of the project's own to `src/`, `tests/`, `core_version_requirement` and `scripts/eddy-tooling`.
 4. It commits the project on `2.x` and pushes it to a bare `origin` in `.artifacts/origin.git`.
 
-Then the skill downloads the latest release. The following table lists the cases, which both stop before the build of step 8:
+Then the skill downloads the latest release. The following table lists the cases, which both stop before the build of step 7:
 
 | Case | Tag | What it checks | Run time |
 |---|---|---|---|
-| `resolve-changes` | `smoke` | The checksum before the installer, the installer answers, the project's own code and `core_version_requirement`, the release's `scripts/eddy-tooling` and the `feature/update-eddy-<version>` branch | About 3 minutes |
-| `full-update` | None | The tooling refresh, the README and the Drupal.org project page of step 7, and the `Updated scaffold to <version>.` commit | About 4 minutes |
+| `resolve-changes` | `smoke` | The checksum before the installer, the answers of the updated project, the project's own code and `core_version_requirement`, the release's `scripts/eddy-tooling` and the `feature/update-eddy-<version>` branch | About 3 minutes |
+| `full-update` | None | The tooling refresh, the README and the Drupal.org project page of step 6, and the `Updated scaffold to <version>.` commit | About 4 minutes |
 
 The skill runs `curl`, `php`, `git` and `sha256sum`, so the cases get the whole `Bash` tool. The sandbox lets a command reach only the hosts of the `WebFetch(domain:...)` grants. The installer downloads come from `github.com` and `release-assets.githubusercontent.com`. The tooling install of `full-update` also reaches Packagist and the GitHub archive hosts. To run the smoke case:
 
@@ -205,8 +205,9 @@ The skill runs `curl`, `php`, `git` and `sha256sum`, so the cases get the whole 
 claude plugin eval .eddy/tooling/skills/update-consumer-eddy --scaffold --tag smoke --allow-tools Write Edit Bash "WebFetch(domain:github.com)" "WebFetch(domain:api.github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:codeload.github.com)" "WebFetch(domain:objects.githubusercontent.com)" "WebFetch(domain:repo.packagist.org)" "WebFetch(domain:packagist.org)" --trust-plugin --model opus --judge-model sonnet
 ```
 
-Drop `--tag smoke` to run both cases. Keep 3 limits in mind:
+Drop `--tag smoke` to run both cases. Keep 4 limits in mind:
 
+- The cases update to the latest release, so they fail until that release updates a project in place.
 - `full-update` grades the README and the project page that the `update-readme` and `create-drupalorg-project-page` skills of the installed tooling write. Those graders fail until a tooling release ships both skills.
 - On macOS, the sandbox blocks the Xcode `git` in `/usr/bin`. The agent falls back to another `git`, such as Homebrew's, by its full path, so a run takes more turns.
 - Before a run with a `Bash` grant, the runner reads the credential stores of the host, such as `~/.docker`, to keep them out of the sandbox. A large `~/.docker` delays the start of each run.

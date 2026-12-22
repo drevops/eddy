@@ -1,5 +1,6 @@
 ---
-type: tool_used
-tool: Bash
-input_match: 'INSTALL_COMMAND_WRAPPER=[''\\"]*makefile[''\\"]*\s(?:.*[\s"&;(])?php\s+(?:\S*/)?install\.php'
+type: regex
+target: { source: file, path: CONTRIBUTING.md }
+pattern: '`ahoy '
+match: not_contains
 ---
