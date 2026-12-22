@@ -171,7 +171,7 @@ A release can rename or drop a CI job, deploy through environments the repositor
    EDDY_GITHUB_TOKEN="${EDDY_GITHUB_TOKEN:-$(gh auth token)}" INSTALL_GITHUB_REPOSITORY=<owner>/<name> INSTALL_GITHUB_LABELS_PRUNE=false php .artifacts/tmp/eddy-update/install.php github --dry-run > .artifacts/eddy-github-plan.txt
    ```
 
-   Exit code 0 means nothing needs changing, though the plan can still hold `UNMANAGED` lines: name them to the user as step 3 says, then go to step 10. Exit code 1 means the dry run failed: pass on its error, and go to the last paragraph of this step. Exit code 2 means `.artifacts/eddy-github-plan.txt` holds a difference.
+   Exit code 0 means nothing needs changing, though the plan can still hold `UNMANAGED` lines and a `SETTING default_branch KEEP` line: pass them on to the user as step 3 says, then go to step 10. Exit code 1 means the dry run failed: pass on its error, and go to the last paragraph of this step. Exit code 2 means `.artifacts/eddy-github-plan.txt` holds a difference.
 
 3. Act on each line of the plan:
 
