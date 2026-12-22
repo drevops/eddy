@@ -73,6 +73,40 @@ final class ReleaseDrafterConfigTest extends UnitTestCase {
   }
 
   /**
+   * Tests that pull request titles render as plain text in the draft.
+   *
+   * A title holds text from any pull request author, and the draft goes out
+   * with the release once a maintainer publishes it.
+   */
+  #[DataProvider('dataProviderChangeTitleEscapes')]
+  public function testChangeTitleEscapes(string $character): void {
+    $escapes = self::config()['change-title-escapes'] ?? '';
+
+    if (!is_string($escapes)) {
+      $this->fail('The `change-title-escapes` setting is not a string.');
+    }
+
+    $this->assertStringContainsString($character, $escapes, sprintf('The `change-title-escapes` setting must escape "%s".', $character));
+  }
+
+  /**
+   * Data provider for testChangeTitleEscapes().
+   *
+   * @return \Iterator<string, array{string}>
+   *   The characters that a title must not use as markdown.
+   */
+  public static function dataProviderChangeTitleEscapes(): \Iterator {
+    yield 'backslash' => ['\\'];
+    yield 'html tag' => ['<'];
+    yield 'emphasis asterisk' => ['*'];
+    yield 'emphasis underscore' => ['_'];
+    yield 'html entity' => ['&'];
+    yield 'link opening bracket' => ['['];
+    yield 'link closing bracket' => [']'];
+    yield 'mention' => ['@'];
+  }
+
+  /**
    * Tests that change templates use no variable that Release Drafter removed.
    *
    * Release Drafter 8 stops with a configuration error when a change template
