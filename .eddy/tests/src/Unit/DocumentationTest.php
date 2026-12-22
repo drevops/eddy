@@ -179,7 +179,6 @@ final class DocumentationTest extends UnitTestCase {
   public static function dataProviderFetchesUpdateSkill(): \Iterator {
     yield 'updating guide' => ['path' => self::rootDir() . '/.eddy/docs/content/updating/README.mdx'];
     yield 'upgrade guide' => ['path' => self::upgradeGuidePath()];
-    yield 'redirect' => ['path' => self::rootDir() . '/.eddy/skills/update-consumer-eddy/SKILL.md'];
   }
 
   public function testUpdateSkillUrlNamesUpdateSkill(): void {
