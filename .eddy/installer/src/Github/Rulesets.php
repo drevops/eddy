@@ -15,6 +15,14 @@ class Rulesets {
   public const ACTIONS_APP_ID = 15368;
 
   /**
+   * The ID of the GitHub Advanced Security app.
+   *
+   * It reports a check named after each tool whose results code scanning
+   * receives.
+   */
+  public const CODE_SCANNING_APP_ID = 57789;
+
+  /**
    * The IDs of the maintain and admin repository roles in a bypass list.
    */
   public const ROLE_MAINTAIN = 2;
@@ -81,15 +89,20 @@ class Rulesets {
    *
    * A project can have 1 developer, so the pull request rule requires no
    * approval other than a code owner's review of the paths that a CODEOWNERS
-   * file assigns. An update keeps the other parameters of an existing pull
-   * request rule, such as its required approvals.
+   * file assigns. A new commit dismisses the approvals of a pull request. An
+   * update keeps the other parameters of an existing pull request rule, such as
+   * its required approvals and its stale review dismissal.
    *
-   * The code scanning rule blocks a merge on a CodeQL error or a security alert
-   * of high severity or above. An update keeps the tools of an existing code
-   * scanning rule with their thresholds, and adds the missing ones.
+   * The code scanning rule blocks a merge on an error or a security alert of
+   * high severity or above from any of its tools. An update keeps the tools of
+   * an existing code scanning rule with their thresholds, and adds the missing
+   * ones. The check that code scanning reports for each tool is required too,
+   * since GitHub marks only a required status check as required on a pull
+   * request.
    *
    * @param list<string> $checks
-   *   The required checks. Without any, the ruleset keeps the checks it has.
+   *   The required checks of the workflows. Without any, the ruleset keeps the
+   *   workflow checks it has.
    * @param bool $major_branches
    *   Whether the ruleset covers the major branches too. A project whose
    *   workflows run only on the default branch covers that branch alone.
@@ -106,7 +119,7 @@ class Rulesets {
     $refs = ['~DEFAULT_BRANCH', ...$major_refs];
     $pull_request = [
       'required_approving_review_count' => 0,
-      'dismiss_stale_reviews_on_push' => FALSE,
+      'dismiss_stale_reviews_on_push' => TRUE,
       'require_code_owner_review' => TRUE,
       'require_last_push_approval' => FALSE,
       'required_review_thread_resolution' => FALSE,
@@ -118,16 +131,19 @@ class Rulesets {
     ];
     $rule_types = ['deletion', 'non_fast_forward', 'pull_request'];
 
-    if ($checks !== []) {
+    $bind = static fn(string $check, int $app_id): array => ['context' => $check, 'integration_id' => $app_id];
+    $required_checks = [
+      ...array_map(static fn(string $check): array => $bind($check, self::ACTIONS_APP_ID), $checks),
+      ...array_map(static fn(string $tool): array => $bind($tool, self::CODE_SCANNING_APP_ID), $tools),
+    ];
+
+    if ($required_checks !== []) {
       $rules[] = [
         'type' => 'required_status_checks',
         'parameters' => [
           'strict_required_status_checks_policy' => TRUE,
           'do_not_enforce_on_create' => FALSE,
-          'required_status_checks' => array_map(static fn(string $check): array => [
-            'context' => $check,
-            'integration_id' => self::ACTIONS_APP_ID,
-          ], $checks),
+          'required_status_checks' => $required_checks,
         ],
       ];
       $rule_types[] = 'required_status_checks';
@@ -184,10 +200,9 @@ class Rulesets {
    * manage. For a rule type in 'managed_parameters', it also keeps the
    * parameters of the existing rule outside that list, such as the required
    * approvals of a pull request rule. It keeps the required checks that
-   * 'keptChecks()' finds outside the ruleset's integrations too, such
-   * as the 'codecov/patch' check of the Codecov app. For a rule type in
-   * 'merged_lists', it keeps the items of the existing list and adds the items
-   * whose key value it lacks.
+   * 'keptChecks()' lists too, such as the 'codecov/patch' check of the Codecov
+   * app. For a rule type in 'merged_lists', it keeps the items of the existing
+   * list and adds the items whose key value it lacks.
    *
    * @param array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
    *   The ruleset, as 'branch()' defines it.
@@ -475,9 +490,11 @@ class Rulesets {
   /**
    * List the existing required checks that a ruleset doesn't manage.
    *
-   * A ruleset manages the checks of the integrations its own checks are bound
-   * to. A check of another integration, or of none, stays, unless a managed
-   * check has the same context and replaces it.
+   * A ruleset with checks of GitHub Actions manages every check of GitHub
+   * Actions. A check of another integration, or of none, stays, unless a
+   * managed check has the same context and replaces it. That covers code
+   * scanning too, which also reports the checks of tools that the ruleset
+   * doesn't manage.
    *
    * @param list<array<mixed>> $checks
    *   The required checks of the ruleset.
@@ -488,10 +505,10 @@ class Rulesets {
    *   The existing checks to keep, in their order.
    */
   public static function keptChecks(array $checks, array $existing_checks): array {
-    $integrations = array_column($checks, 'integration_id');
+    $manages_actions = in_array(self::ACTIONS_APP_ID, array_column($checks, 'integration_id'), TRUE);
     $contexts = array_column($checks, 'context');
 
-    return array_values(array_filter($existing_checks, static fn(array $check): bool => !in_array($check['integration_id'] ?? NULL, $integrations, TRUE) && !in_array($check['context'] ?? NULL, $contexts, TRUE)));
+    return array_values(array_filter($existing_checks, static fn(array $check): bool => (!$manages_actions || ($check['integration_id'] ?? NULL) !== self::ACTIONS_APP_ID) && !in_array($check['context'] ?? NULL, $contexts, TRUE)));
   }
 
   /**

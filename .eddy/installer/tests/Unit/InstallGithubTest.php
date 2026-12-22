@@ -271,7 +271,7 @@ final class InstallGithubTest extends UnitTestCase {
   public function testCodeScanningTools(): void {
     chdir(self::rootDir());
 
-    $this->assertSame(['CodeQL'], RequiredChecks::codeScanningTools(FALSE, 'main'));
+    $this->assertSame(['CodeQL', 'Semgrep OSS'], RequiredChecks::codeScanningTools(FALSE, 'main'));
     $this->assertSame([], RequiredChecks::codeScanningTools(TRUE, 'main'));
     $this->assertSame([], RequiredChecks::workflowChecks('.github/workflows/audit.yml', TRUE, 'main'));
     // The audit workflow runs on pull requests to 'main' only.
@@ -297,6 +297,7 @@ final class InstallGithubTest extends UnitTestCase {
     $on = "on:\n  pull_request:\n";
     $job = "jobs:\n  audit:\n    name: Audit\n    steps:\n";
     $analyze = "      - name: Analyze\n        uses: github/codeql-action/analyze@0123456789abcdef # v4\n";
+    $semgrep = "      - name: Upload\n        uses: github/codeql-action/upload-sarif@0123456789abcdef # v4\n        with:\n          sarif_file: semgrep.sarif\n          category: semgrep\n";
 
     yield 'audit with CodeQL' => [['audit.yml' => $on . $job . $analyze], ['CodeQL']];
     yield 'audit with CodeQL as a list item' => [['audit.yml' => $on . $job . "      - uses: 'github/codeql-action/analyze@v4'\n"], ['CodeQL']];
@@ -318,6 +319,16 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'CodeQL step after a step with a nested list' => [['audit.yml' => $on . $job . "      - uses: github/codeql-action/init@v4\n        with:\n          config: |\n            paths:\n              - js\n" . $analyze], ['CodeQL']];
     yield 'CodeQL in steps at the indentation of the steps key' => [['audit.yml' => $on . "jobs:\n  audit:\n    name: Audit\n    steps:\n    - uses: github/codeql-action/analyze@v4\n"], ['CodeQL']];
     yield 'CodeQL outside the steps' => [['audit.yml' => $on . $job . "      - run: echo\n    env:\n      uses: github/codeql-action/analyze@v4\n"], []];
+    yield 'audit with CodeQL and Semgrep' => [['audit.yml' => $on . $job . $analyze . $semgrep], ['CodeQL', 'Semgrep OSS']];
+    yield 'audit with Semgrep before CodeQL' => [['audit.yml' => $on . $job . $semgrep . $analyze], ['CodeQL', 'Semgrep OSS']];
+    yield 'audit with Semgrep alone' => [['audit.yml' => $on . $job . $semgrep], ['Semgrep OSS']];
+    yield 'Semgrep with a quoted category and a comment' => [['audit.yml' => $on . $job . str_replace('category: semgrep', "category: 'semgrep' # Tool.", $semgrep)], ['Semgrep OSS']];
+    yield 'upload of another category' => [['audit.yml' => $on . $job . $analyze . str_replace('category: semgrep', 'category: semgrep-custom', $semgrep)], ['CodeQL']];
+    yield 'upload of another category before Semgrep' => [['audit.yml' => $on . $job . str_replace('category: semgrep', 'category: scorecard', $semgrep) . $semgrep], ['Semgrep OSS']];
+    yield 'Semgrep category on another action' => [['audit.yml' => $on . $job . str_replace('github/codeql-action/upload-sarif', 'acme/upload', $semgrep)], []];
+    yield 'Semgrep step skipped on pull requests' => [['audit.yml' => $on . $job . $analyze . $semgrep . "        if: github.event_name != 'pull_request'\n"], ['CodeQL']];
+    yield 'tools in 2 workflows' => [['test.yml' => $on . $job . $semgrep, 'audit.yml' => $on . $job . $analyze], ['Semgrep OSS', 'CodeQL']];
+    yield 'the same tool in 2 workflows' => [['test.yml' => $on . $job . $analyze, 'audit.yml' => $on . $job . $analyze], ['CodeQL']];
     yield 'CodeQL after the jobs' => [['audit.yml' => $on . $job . "      - run: echo\nenv:\n  uses: github/codeql-action/analyze@v4\n"], []];
   }
 
@@ -1096,6 +1107,9 @@ final class InstallGithubTest extends UnitTestCase {
     $reviewed = ['required_approving_review_count' => 1, 'dismiss_stale_reviews_on_push' => TRUE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => TRUE, 'required_review_thread_resolution' => TRUE, 'allowed_merge_methods' => ['squash']];
     $reviewed_rules = $branch['body']['rules'];
     $reviewed_rules[2]['parameters'] = $reviewed;
+    $undismissed_rules = $branch['body']['rules'];
+    $undismissed_rules[2]['parameters']['dismiss_stale_reviews_on_push'] = FALSE;
+    yield 'stale review dismissal kept off' => [$branch, $listed, ['rules' => $undismissed_rules] + $current, 'unchanged', []];
     yield 'pull request parameters kept' => [$branch, $listed, ['rules' => $reviewed_rules] + $current, 'unchanged', []];
     $unowned_rules = $reviewed_rules;
     $unowned_rules[2]['parameters']['require_code_owner_review'] = FALSE;
@@ -1149,7 +1163,7 @@ final class InstallGithubTest extends UnitTestCase {
 
     $scanning = Rulesets::branch(['Lint', 'Test'], TRUE, ['CodeQL']);
     $scanning_current = ['id' => 9, 'source' => 'acme/widgets', 'created_at' => 'x'] + $scanning['body'];
-    $scanning_message = 'updated default-branch with 2 required checks: Lint; Test and code scanning results from CodeQL';
+    $scanning_message = 'updated default-branch with 3 required checks: Lint; Test; CodeQL and code scanning results from CodeQL';
     $codeql = ['tool' => 'CodeQL', 'security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors'];
     $codeql_lenient = ['tool' => 'CodeQL', 'security_alerts_threshold' => 'critical', 'alerts_threshold' => 'none'];
     $semgrep = ['tool' => 'Semgrep OSS', 'security_alerts_threshold' => 'high', 'alerts_threshold' => 'warnings'];
@@ -1160,7 +1174,7 @@ final class InstallGithubTest extends UnitTestCase {
       $scanning,
       [],
       NULL,
-      'created default-branch with 2 required checks: Lint; Test and code scanning results from CodeQL',
+      'created default-branch with 3 required checks: Lint; Test; CodeQL and code scanning results from CodeQL',
       [['POST repos/acme/widgets/rulesets', $scanning['body']]],
     ];
     yield 'code scanning unchanged' => [$scanning, $listed, $scanning_current, 'unchanged', []];
@@ -1189,9 +1203,21 @@ final class InstallGithubTest extends UnitTestCase {
       $scanning,
       $listed,
       ['rules' => $scanning_stale] + $scanning_current,
-      'updated default-branch with 2 required checks: Lint; Test, keeping other checks: codecov/project; codecov/patch and code scanning results from CodeQL',
+      'updated default-branch with 3 required checks: Lint; Test; CodeQL, keeping other checks: codecov/project; codecov/patch and code scanning results from CodeQL',
       [['PUT repos/acme/widgets/rulesets/9', array_replace($scanning['body'], ['rules' => $scanning_with_codecov])]],
     ];
+
+    $both = Rulesets::branch(['Lint', 'Test'], TRUE, ['CodeQL', 'Semgrep OSS']);
+    $both_current = ['id' => 9, 'source' => 'acme/widgets', 'created_at' => 'x'] + $both['body'];
+    $both_message = 'updated default-branch with 4 required checks: Lint; Test; CodeQL; Semgrep OSS and code scanning results from CodeQL, Semgrep OSS';
+    yield 'code scanning checks already required' => [$both, $listed, $both_current, 'unchanged', []];
+    yield 'second code scanning tool added' => [$both, $listed, $scanning_current, $both_message, [['PUT repos/acme/widgets/rulesets/9', $both['body']]]];
+    $unbound_tools = $both['body']['rules'];
+    unset($unbound_tools[3]['parameters']['required_status_checks'][2]['integration_id'], $unbound_tools[3]['parameters']['required_status_checks'][3]['integration_id']);
+    yield 'unbound code scanning checks replaced' => [$both, $listed, ['rules' => $unbound_tools] + $both_current, $both_message, [['PUT repos/acme/widgets/rulesets/9', $both['body']]]];
+    $with_zizmor = $both['body']['rules'];
+    $with_zizmor[3]['parameters']['required_status_checks'][] = ['context' => 'zizmor', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID];
+    yield 'check of another code scanning tool kept' => [$both, $listed, ['rules' => $with_zizmor] + $both_current, 'unchanged', []];
   }
 
   /**
@@ -1200,7 +1226,7 @@ final class InstallGithubTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderKeptChecks')]
   public function testKeptChecks(array $existing_checks, array $expected): void {
-    $checks = [['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID], ['context' => 'Test', 'integration_id' => Rulesets::ACTIONS_APP_ID]];
+    $checks = [['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID], ['context' => 'Test', 'integration_id' => Rulesets::ACTIONS_APP_ID], ['context' => 'CodeQL', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID]];
 
     $this->assertSame($expected, Rulesets::keptChecks($checks, $existing_checks));
   }
@@ -1214,7 +1240,18 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'other integration with a workflow check context' => [[['context' => 'Lint', 'integration_id' => 254], $codecov], [$codecov]];
     yield 'no integration' => [[['context' => 'Preview']], [['context' => 'Preview']]];
     yield 'no integration with a workflow check context' => [[['context' => 'Test'], ['context' => 'Preview']], [['context' => 'Preview']]];
+    yield 'code scanning checks' => [
+      [['context' => 'CodeQL', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID], ['context' => 'zizmor', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID]],
+      [['context' => 'zizmor', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID]],
+    ];
     yield 'order kept' => [[['context' => 'b', 'integration_id' => 1], ['context' => 'a', 'integration_id' => 2]], [['context' => 'b', 'integration_id' => 1], ['context' => 'a', 'integration_id' => 2]]];
+  }
+
+  public function testKeptChecksWithoutActionsChecks(): void {
+    $lint = ['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID];
+    $codeql = ['context' => 'CodeQL', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID];
+
+    $this->assertSame([$lint], Rulesets::keptChecks([$codeql], [$lint, $codeql]));
   }
 
   public function testBranchRulesetChecks(): void {
@@ -1223,7 +1260,7 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'], $ruleset['rule_types']);
     $this->assertSame([['context' => 'Lint', 'integration_id' => 15368]], $ruleset['body']['rules'][3]['parameters']['required_status_checks']);
     $this->assertTrue($ruleset['body']['rules'][3]['parameters']['strict_required_status_checks_policy']);
-    $this->assertSame(['required_approving_review_count' => 0, 'dismiss_stale_reviews_on_push' => FALSE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => FALSE, 'required_review_thread_resolution' => FALSE], $ruleset['body']['rules'][2]['parameters']);
+    $this->assertSame(['required_approving_review_count' => 0, 'dismiss_stale_reviews_on_push' => TRUE, 'require_code_owner_review' => TRUE, 'require_last_push_approval' => FALSE, 'required_review_thread_resolution' => FALSE], $ruleset['body']['rules'][2]['parameters']);
     $this->assertSame(['pull_request' => ['require_code_owner_review']], $ruleset['managed_parameters']);
     $this->assertSame(['code_scanning' => ['code_scanning_tools', 'tool']], $ruleset['merged_lists']);
     $this->assertSame([], Rulesets::tag()['managed_parameters']);
@@ -1235,13 +1272,18 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testBranchRulesetCodeScanning(): void {
-    $ruleset = Rulesets::branch(['Lint'], TRUE, ['CodeQL']);
+    $ruleset = Rulesets::branch(['Lint'], TRUE, ['CodeQL', 'Semgrep OSS']);
+    $codeql = ['context' => 'CodeQL', 'integration_id' => 57789];
+    $semgrep = ['context' => 'Semgrep OSS', 'integration_id' => 57789];
+    $thresholds = ['security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors'];
 
     $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning'], $ruleset['rule_types']);
-    $this->assertSame(['type' => 'code_scanning', 'parameters' => ['code_scanning_tools' => [['tool' => 'CodeQL', 'security_alerts_threshold' => 'high_or_higher', 'alerts_threshold' => 'errors']]]], $ruleset['body']['rules'][4]);
+    $this->assertSame([['context' => 'Lint', 'integration_id' => 15368], $codeql, $semgrep], $ruleset['body']['rules'][3]['parameters']['required_status_checks']);
+    $this->assertSame(['type' => 'code_scanning', 'parameters' => ['code_scanning_tools' => [['tool' => 'CodeQL'] + $thresholds, ['tool' => 'Semgrep OSS'] + $thresholds]]], $ruleset['body']['rules'][4]);
 
     $without_checks = Rulesets::branch([], TRUE, ['CodeQL']);
-    $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'code_scanning'], $without_checks['rule_types']);
+    $this->assertSame(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning'], $without_checks['rule_types']);
+    $this->assertSame([$codeql], $without_checks['body']['rules'][3]['parameters']['required_status_checks']);
   }
 
   /**
@@ -1473,7 +1515,7 @@ final class InstallGithubTest extends UnitTestCase {
   #[DataProvider('dataProviderConfigureCodeScanning')]
   public function testConfigureCodeScanning(bool $private, string $expected, array $expected_rules): void {
     chdir(self::$sut);
-    File::dump(self::$sut . '/.github/workflows/audit.yml', "on:\n  pull_request:\njobs:\n  audit:\n    name: Audit code\n    steps:\n      - uses: github/codeql-action/analyze@v4\n");
+    File::dump(self::$sut . '/.github/workflows/audit.yml', "on:\n  pull_request:\njobs:\n  audit:\n    name: Audit code\n    steps:\n      - uses: github/codeql-action/analyze@v4\n      - uses: github/codeql-action/upload-sarif@v4\n        with:\n          category: semgrep\n");
     $request = $this->fakeRequest(['GET repos/acme/widgets' => [200, ['private' => $private] + self::configuredState()], 'PUT repos/acme/widgets/rulesets/2' => [200, []]] + self::configuredResponses());
 
     $this->assertSame([$expected], (new GithubSetup(new Client($request)))->configure(['repository' => 'acme/widgets', 'create' => FALSE, 'visibility' => NULL, 'settings' => ['branch_ruleset'], 'labels_prune' => FALSE]));
@@ -1481,7 +1523,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public static function dataProviderConfigureCodeScanning(): \Iterator {
-    yield 'public' => [FALSE, 'Default branch ruleset: updated default-branch with 1 required checks: Audit code and code scanning results from CodeQL', ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning']];
+    yield 'public' => [FALSE, 'Default branch ruleset: updated default-branch with 3 required checks: Audit code; CodeQL; Semgrep OSS and code scanning results from CodeQL, Semgrep OSS', ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning']];
     yield 'private' => [TRUE, 'Default branch ruleset: unchanged', []];
   }
 
@@ -1929,13 +1971,13 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'pull request rule added' => [
       ['rules' => array_values(array_filter($base['rules'], static fn(array $rule): bool => $rule['type'] !== 'pull_request'))] + $base,
       $base,
-      [['ADD', 'rule', 'pull_request', 'required_approving_review_count=0', 'dismiss_stale_reviews_on_push=false', 'require_code_owner_review=true', 'require_last_push_approval=false', 'required_review_thread_resolution=false']],
+      [['ADD', 'rule', 'pull_request', 'required_approving_review_count=0', 'dismiss_stale_reviews_on_push=true', 'require_code_owner_review=true', 'require_last_push_approval=false', 'required_review_thread_resolution=false']],
     ];
-    yield 'rule removed' => [$scanning, $base, [['REMOVE', 'rule', 'code_scanning']]];
+    yield 'rule removed' => [$scanning, $base, [['REMOVE', 'required_status_check', 'CodeQL'], ['REMOVE', 'rule', 'code_scanning']]];
     yield 'code scanning rule added' => [
       $base,
       $scanning,
-      [['ADD', 'rule', 'code_scanning'], ['ADD', 'code_scanning_tool', 'CodeQL']],
+      [['ADD', 'required_status_check', 'CodeQL'], ['ADD', 'rule', 'code_scanning'], ['ADD', 'code_scanning_tool', 'CodeQL']],
     ];
     yield 'code scanning threshold' => [
       (static function () use ($scanning): array {
@@ -2183,7 +2225,7 @@ final class InstallGithubTest extends UnitTestCase {
       FALSE,
       [
         'RULESET default-branch KEEP required_status_check codecov/patch',
-        'RULESET default-branch ADD rule pull_request required_approving_review_count=0 dismiss_stale_reviews_on_push=false require_code_owner_review=true require_last_push_approval=false required_review_thread_resolution=false',
+        'RULESET default-branch ADD rule pull_request required_approving_review_count=0 dismiss_stale_reviews_on_push=true require_code_owner_review=true require_last_push_approval=false required_review_thread_resolution=false',
         'RULESET default-branch SET required_status_checks.strict_required_status_checks_policy false -> true',
         'RULESET default-branch ADD required_status_check Lint',
         'UNMANAGED ruleset 2.x target=branch source=Repository',
