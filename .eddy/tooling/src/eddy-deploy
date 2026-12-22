@@ -5,10 +5,19 @@
  * @file
  * Deploy code to a remote repository.
  *
+ * - Fetches the branches of 'origin' and checks what may deploy.
  * - Pins the SSH host keys of the remote and keeps host key checking on.
  * - Configures local git.
- * - Force-pushes code to a remote code repository branch, or only a tag when
- *   DEPLOY_TAG is set.
+ * - Force-pushes the commit to a branch of the remote, or pushes only a tag.
+ *
+ * Every run applies the rules of resolve_deploy_ref(). A tag deploys alone,
+ * and only when it's a version on the default branch or a major branch. A
+ * branch deploys only while its commit is the tip of the branch on 'origin',
+ * so a run by hand fails on commits that aren't pushed. DEPLOY_BRANCH renames
+ * the destination of the default branch only.
+ *
+ * A run by hand deploys the current branch, or DEPLOY_TAG. A CI run passes
+ * DEPLOY_REF and DEPLOY_COMMIT, since it checks out a detached commit.
  *
  * Add the following variables through CI provider UI.
  * - DEPLOY_USER_NAME - name of the user who will be committing to a remote
@@ -20,6 +29,13 @@
  *   testing CI configuration before an actual code push.
  * - DEPLOY_SSH_KNOWN_HOSTS - 'known_hosts' entries of a remote host other than
  *   Drupal.org and GitHub.
+ *
+ * The CI workflow sets the following variables.
+ * - DEPLOY_REF - the branch or tag that the CI run tested.
+ * - DEPLOY_COMMIT - the full SHA of the commit that the CI run tested.
+ * - DEPLOY_DEFAULT_BRANCH - the default branch of the repository. Defaults to
+ *   the default branch of 'origin'.
+ * - GITHUB_TOKEN - the token that the fetch from 'origin' authenticates with.
  */
 
 declare(strict_types=1);
@@ -41,11 +57,11 @@ $deploy_user_email = getenv_or_fail('DEPLOY_USER_EMAIL');
 // Remote repository to push code to.
 $deploy_remote = getenv_or_fail('DEPLOY_REMOTE');
 
-// Git branch to deploy. If not provided - current branch will be used.
+// The destination branch of the default branch. Every other branch deploys
+// to its own name.
 $deploy_branch = getenv_default('DEPLOY_BRANCH', '');
 
-// Git tag to deploy. When set, only this tag is pushed and DEPLOY_BRANCH is
-// ignored.
+// Tag to deploy in a run by hand. A CI run takes its tag from DEPLOY_REF.
 $deploy_tag = getenv_default('DEPLOY_TAG', '');
 
 // Set to 1 if the deployment should proceed. Useful for testing CI
@@ -58,6 +74,15 @@ $deploy_ssh_key_fingerprint = getenv_default('DEPLOY_SSH_KEY_FINGERPRINT', '');
 // 'known_hosts' entries of the remote host, 1 per line or joined by a literal
 // '\n' on a single line.
 $deploy_ssh_known_hosts = getenv_default('DEPLOY_SSH_KNOWN_HOSTS', '');
+
+// The branch or tag that the CI run tested.
+$deploy_ref = getenv_default('DEPLOY_REF', '');
+
+// The full SHA of the commit that the CI run tested.
+$deploy_commit = getenv_default('DEPLOY_COMMIT', '');
+
+// The token that the fetch from 'origin' authenticates with.
+$github_token = getenv_default('GITHUB_TOKEN', '');
 
 // -----------------------------------------------------------------------------
 
@@ -77,6 +102,29 @@ echo '===============================' . "\n";
 echo '           🚚 DEPLOY           ' . "\n";
 echo '===============================' . "\n";
 echo "\n";
+
+// A CI run checks out a detached commit, so the workflow names the ref and the
+// commit. Either value marks a CI run, so a run with an empty ref fails.
+$is_ci_run = $deploy_ref !== '' || $deploy_commit !== '';
+
+if ($is_ci_run) {
+  $deploy_ref = getenv_or_fail('DEPLOY_REF');
+  $deploy_commit = getenv_or_fail('DEPLOY_COMMIT');
+}
+else {
+  ['ref' => $deploy_ref, 'commit' => $deploy_commit] = local_deploy_ref($deploy_tag);
+}
+
+TASK('Fetching the branches of origin.');
+fetch_origin_branches($github_token);
+PASS('Fetched the branches of origin.');
+
+$default_branch = getenv_default('DEPLOY_DEFAULT_BRANCH', '');
+$default_branch = $default_branch !== '' ? $default_branch : origin_default_branch();
+
+$target = resolve_deploy_ref($deploy_ref, $deploy_commit, $default_branch, $deploy_branch, $is_ci_run);
+$deploy_branch = $target['branch'];
+$deploy_tag = $target['tag'];
 
 $is_ssh_remote = is_ssh_remote($deploy_remote);
 
@@ -174,14 +222,6 @@ if ($deploy_proceed !== '1') {
   quit(0);
 }
 
-if ($deploy_tag === '' && $deploy_branch === '') {
-  $deploy_branch = trim((string) shell_exec('git symbolic-ref --quiet --short HEAD'));
-
-  if ($deploy_branch === '') {
-    FAIL('Unable to determine the branch to deploy because HEAD is detached. Set DEPLOY_BRANCH.');
-  }
-}
-
 $git_user_name = trim((string) shell_exec('git config --global user.name'));
 
 if ($git_user_name === '') {
@@ -212,9 +252,10 @@ if ($deploy_tag !== '') {
 }
 else {
   TASK('Pushing code to branch %s.', $deploy_branch);
-  // Git cannot infer a new remote ref's type from a detached HEAD, so the
+  // The checked commit is pushed rather than HEAD, which can name another
+  // commit. Git cannot infer a new remote ref's type from a commit, so the
   // destination is a full refname.
-  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg('HEAD:refs/heads/' . $deploy_branch)), $push_failure, $deploy_remote);
+  passthru_or_fail(sprintf('git push --force deployremote %s', escapeshellarg($deploy_commit . ':refs/heads/' . $deploy_branch)), $push_failure, $deploy_remote);
   PASS('Code pushed to %s:%s.', $deploy_remote, $deploy_branch);
 }
 

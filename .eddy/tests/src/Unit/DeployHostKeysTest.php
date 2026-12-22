@@ -39,6 +39,8 @@ final class DeployHostKeysTest extends UnitTestCase {
     File::dump($clone . '/file.txt', 'content');
     self::gitRun($clone, ['add', '--all']);
     self::gitRun($clone, ['commit', '--quiet', '--message', 'Commit']);
+    // The script deploys only a branch whose commits are all on 'origin'.
+    self::gitCreateOrigin($clone, self::$tmp . '/origin.git');
 
     $process = new Process([PHP_BINARY, self::toolingDir() . '/src/eddy-deploy'], $clone, [
       'HOME' => $home,

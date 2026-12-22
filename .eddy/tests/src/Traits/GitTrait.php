@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Tests\Traits;
 
+use AlexSkrypnyk\File\File;
 use Symfony\Component\Process\Process;
 
 /**
@@ -45,6 +46,29 @@ trait GitTrait {
     self::gitRun($repository, ['init', ...$options]);
     self::gitRun($repository, ['config', 'user.name', 'Test User']);
     self::gitRun($repository, ['config', 'user.email', 'test@example.com']);
+  }
+
+  /**
+   * Push every branch of a repository to a new bare repository as 'origin'.
+   *
+   * The repository then holds the remote-tracking refs and the 'origin/HEAD'
+   * that a clone of 'origin' holds.
+   *
+   * @param string $repository
+   *   Directory of the repository.
+   * @param string $origin
+   *   Directory of the bare repository to create.
+   * @param string $default_branch
+   *   The branch that 'origin/HEAD' points at.
+   */
+  protected static function gitCreateOrigin(string $repository, string $origin, string $default_branch = 'main'): void {
+    File::mkdir($origin, 0755);
+
+    self::gitRun($origin, ['init', '--quiet', '--bare', '--initial-branch=' . $default_branch]);
+    self::gitRun($repository, ['remote', 'add', 'origin', $origin]);
+    self::gitRun($repository, ['push', '--quiet', 'origin', 'refs/heads/*:refs/heads/*']);
+    self::gitRun($repository, ['fetch', '--quiet', 'origin']);
+    self::gitRun($repository, ['remote', 'set-head', 'origin', '--auto']);
   }
 
   /**

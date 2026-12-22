@@ -91,75 +91,14 @@ jobs:
         uses: shimataro/ssh-key-action@__HASH__ # __VERSION__
         with:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          # 'eddy-deploy' pins the host keys and turns on strict checking.
+          # The action requires a value. 'unnecessary' adds no entry, since
+          # 'eddy-deploy' writes the known hosts file that the push checks the
+          # remote against, from its pinned keys and DEPLOY_SSH_KNOWN_HOSTS.
           known_hosts: unnecessary
 
       - name: Deploy to Remote
         if: ${{ env.DEPLOY_REMOTE != '' }}
-        run: |
-          # The checkout keeps no credentials, and a private repository needs
-          # them to fetch.
-          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
-
-          # The branches can move after the checkout, so they are fetched again.
-          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="${AUTH_HEADER}" \
-            git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
-
-          # A tag push reports the tag name as the head branch. A branch can
-          # share a name with an unrelated tag, so match the tags on the
-          # commit that triggered the run rather than the name alone.
-          if git tag --points-at "${HEAD_SHA}" | grep -Fxq "${HEAD_BRANCH}"; then
-            # A tag can point at any commit, so only a version tag on the
-            # default branch or a major branch, such as '2.x', is deployed.
-            if [[ ! "${HEAD_BRANCH}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Tag '${HEAD_BRANCH}' is not a version, such as __VERSION__ or __VERSION__, so it is not deployed."
-              exit 1
-            fi
-            TAG_BRANCH=''
-            while IFS= read -r BRANCH; do
-              if [ "${BRANCH}" != "${DEFAULT_BRANCH}" ] && [[ ! "${BRANCH}" =~ ^[0-9]+\.x$ ]]; then
-                continue
-              fi
-              if git merge-base --is-ancestor "${HEAD_SHA}" "refs/remotes/origin/${BRANCH}" 2>/dev/null; then
-                TAG_BRANCH="${BRANCH}"
-                break
-              fi
-            done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/)
-            if [ -z "${TAG_BRANCH}" ]; then
-              echo "::error::Tag '${HEAD_BRANCH}' is not on the default branch '${DEFAULT_BRANCH}' or a major branch, such as 1.x, so it is not deployed."
-              exit 1
-            fi
-
-            # Pushing the tagged commit to a branch rewinds the branch when the
-            # tag is behind its tip, so only the tag is deployed.
-            DEPLOY_BRANCH='' DEPLOY_TAG="${HEAD_BRANCH}" vendor/bin/eddy-deploy
-            exit 0
-          fi
-
-          # Runs finish out of order and can be re-run, so deploying a commit
-          # that is no longer the branch tip would rewind the remote branch.
-          HEAD_BRANCH_TIP="$(git rev-parse --verify --quiet "refs/remotes/origin/${HEAD_BRANCH}" || true)"
-          if [ "${HEAD_BRANCH_TIP}" != "${HEAD_SHA}" ]; then
-            echo "::notice::Skip deployment because ${HEAD_SHA} is no longer the tip of ${HEAD_BRANCH}."
-            exit 0
-          fi
-
-          # Several branches deploy, so a shared destination branch would let
-          # each one replace the others' code. The runs of the default branch
-          # and of the branch that DEPLOY_BRANCH names both fail on a collision.
-          if [ -n "${DEPLOY_BRANCH}" ] && [ "${DEPLOY_BRANCH}" != "${DEFAULT_BRANCH}" ] && git show-ref --verify --quiet "refs/remotes/origin/${DEPLOY_BRANCH}"; then
-            if [ "${HEAD_BRANCH}" = "${DEFAULT_BRANCH}" ] || [ "${HEAD_BRANCH}" = "${DEPLOY_BRANCH}" ]; then
-              echo "::error::DEPLOY_BRANCH sends the default branch '${DEFAULT_BRANCH}' to '${DEPLOY_BRANCH}', which is also a branch of this repository that deploys to its own name, so the 2 branches would replace each other's code there."
-              echo "Set DEPLOY_BRANCH to a name that no other branch of this repository has, or remove it."
-              exit 1
-            fi
-          fi
-
-          if [ "${HEAD_BRANCH}" != "${DEFAULT_BRANCH}" ]; then
-            DEPLOY_BRANCH=''
-          fi
-
-          DEPLOY_BRANCH="${DEPLOY_BRANCH:-${HEAD_BRANCH}}" vendor/bin/eddy-deploy
+        run: vendor/bin/eddy-deploy
         env:
           # Optional repository variable that renames the destination branch of
           # the default branch. Every other branch deploys to its own name.
@@ -167,6 +106,9 @@ jobs:
           # Optional repository variable with the host keys of a remote other
           # than Drupal.org and GitHub.
           DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          DEPLOY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          DEPLOY_REF: ${{ github.event.workflow_run.head_branch }}
+          DEPLOY_COMMIT: ${{ env.HEAD_SHA }}
+          # The checkout keeps no credentials, and a private repository needs
+          # them to fetch.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

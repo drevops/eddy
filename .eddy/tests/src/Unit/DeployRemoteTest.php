@@ -13,7 +13,8 @@ use Symfony\Component\Process\Process;
  * Tests what the deploy script pushes to a remote repository.
  *
  * The script runs in a clone with HEAD detached at the deployed commit, as the
- * workflow's checkout leaves it. It pushes to a local bare repository, and the
+ * workflow's checkout leaves it, and gets the ref and the commit as the
+ * workflow passes them. It pushes to a local bare repository, and the
  * assertions read the refs that repository received.
  */
 #[Group('p0')]
@@ -32,11 +33,22 @@ final class DeployRemoteTest extends UnitTestCase {
     $remote = self::createRemote();
     self::gitRun($clone, ['checkout', '--quiet', '--detach', 'main']);
 
-    $output = self::runDeploy($clone, $remote, ['DEPLOY_BRANCH' => self::BRANCH]);
+    $output = self::runDeploy($clone, $remote, ['DEPLOY_BRANCH' => self::BRANCH, 'DEPLOY_REF' => 'main', 'DEPLOY_COMMIT' => self::commit($clone, 'tip')]);
 
     $this->assertSame(self::commit($clone, 'tip'), self::remoteCommit($remote, 'refs/heads/' . self::BRANCH));
     $this->assertSame(['refs/heads/' . self::BRANCH], self::remoteRefs($remote), 'A branch deployment must push only its branch, and none of the tags of the clone.');
     $this->assertStringContainsString('Code pushed to', $output);
+  }
+
+  public function testBranchDeploymentPushesCheckedCommit(): void {
+    $clone = self::createClone();
+    $remote = self::createRemote();
+    // HEAD names an older commit than the one the run checks and deploys.
+    self::gitRun($clone, ['checkout', '--quiet', '--detach', 'refs/tags/' . self::RELEASE_TAG . '^{commit}']);
+
+    self::runDeploy($clone, $remote, ['DEPLOY_REF' => 'main', 'DEPLOY_COMMIT' => self::commit($clone, 'tip')]);
+
+    $this->assertSame(self::commit($clone, 'tip'), self::remoteCommit($remote, 'refs/heads/main'), 'The deployment must push the commit it checked, not HEAD.');
   }
 
   public function testTagDeployment(): void {
@@ -50,7 +62,7 @@ final class DeployRemoteTest extends UnitTestCase {
 
     self::gitRun($clone, ['checkout', '--quiet', '--detach', 'refs/tags/' . self::RELEASE_TAG . '^{commit}']);
 
-    $output = self::runDeploy($clone, $remote, ['DEPLOY_TAG' => self::RELEASE_TAG]);
+    $output = self::runDeploy($clone, $remote, ['DEPLOY_REF' => self::RELEASE_TAG, 'DEPLOY_COMMIT' => self::commit($clone, 'released')]);
 
     $this->assertSame(self::commit($clone, 'released'), self::remoteCommit($remote, 'refs/tags/' . self::RELEASE_TAG));
     $this->assertSame(self::commit($clone, 'tip'), self::remoteCommit($remote, 'refs/heads/' . self::BRANCH), 'A tag deployment must leave the remote branches untouched.');
@@ -80,6 +92,8 @@ final class DeployRemoteTest extends UnitTestCase {
       'DEPLOY_PROCEED' => '1',
       'DEPLOY_BRANCH' => '',
       'DEPLOY_TAG' => '',
+      'DEPLOY_DEFAULT_BRANCH' => 'main',
+      'GITHUB_TOKEN' => '',
       // A fingerprint makes the script rewrite ~/.ssh/config, so it is cleared.
       'DEPLOY_SSH_KEY_FINGERPRINT' => '',
       'DEBUG' => '',
@@ -102,7 +116,7 @@ final class DeployRemoteTest extends UnitTestCase {
    * Create a clone with 2 commits on 'main', each with a tag.
    *
    * The first commit holds an annotated release tag and the second holds a
-   * lightweight tag.
+   * lightweight tag. An 'origin' holds 'main', which the deployment checks.
    *
    * @return string
    *   Directory of the clone.
@@ -121,6 +135,8 @@ final class DeployRemoteTest extends UnitTestCase {
     File::dump($clone . '/file.txt', 'second');
     self::gitRun($clone, ['commit', '--quiet', '--all', '--message', 'Second commit']);
     self::gitRun($clone, ['tag', self::LATER_TAG]);
+
+    self::gitCreateOrigin($clone, self::$tmp . '/origin.git');
 
     return $clone;
   }

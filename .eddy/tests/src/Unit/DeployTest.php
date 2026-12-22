@@ -19,12 +19,27 @@ final class DeployTest extends UnitTestCase {
    */
   protected const string REMOTE = 'git@git.drupal.org:project/test.git';
 
+  /**
+   * The commit that the run deploys.
+   */
+  protected const string COMMIT = '1111111111111111111111111111111111111111';
+
+  /**
+   * The fetch of the branches of 'origin' that every run starts with.
+   */
+  protected const string FETCH = "git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'";
+
   protected function setUp(): void {
     parent::setUp();
 
     // The script writes the pinned host keys under the home directory.
     self::envSet('HOME', self::home());
     self::envUnset('GIT_SSH_COMMAND');
+
+    // A run counts as a run by hand unless a test passes the CI values.
+    foreach (['DEPLOY_REF', 'DEPLOY_COMMIT', 'DEPLOY_DEFAULT_BRANCH', 'DEPLOY_BRANCH', 'DEPLOY_TAG', 'GITHUB_TOKEN', 'GITHUB_ACTIONS', 'DEBUG'] as $variable) {
+      self::envUnset($variable);
+    }
   }
 
   #[DataProvider('dataProviderDeploySkipsWhenProceedIsNotOne')]
@@ -37,6 +52,7 @@ final class DeployTest extends UnitTestCase {
       self::envSet('DEPLOY_PROCEED', $deploy_proceed);
     }
 
+    $this->mockLocalBranch();
     $this->mockQuit(0);
 
     $output = $this->runCommand('eddy-deploy', 0);
@@ -63,20 +79,8 @@ final class DeployTest extends UnitTestCase {
       self::envSet('DEPLOY_BRANCH', $deploy_branch);
     }
 
-    $shell_exec_calls = [];
-    $this->mockFunction('shell_exec', function (string $command) use (&$shell_exec_calls, $git_user_name, $git_user_email): string {
-      $shell_exec_calls[] = $command;
-      if (str_contains($command, 'user.name')) {
-        return $git_user_name;
-      }
-      if (str_contains($command, 'user.email')) {
-        return $git_user_email;
-      }
-      if (str_contains($command, 'symbolic-ref')) {
-        return 'main';
-      }
-      return '';
-    });
+    $this->mockShellExecOutputs(['git config --global user.name' => $git_user_name, 'git config --global user.email' => $git_user_email]);
+    $this->mockLocalBranch('main', $deploy_branch);
 
     $passthru_responses = [];
 
@@ -93,7 +97,7 @@ final class DeployTest extends UnitTestCase {
     $passthru_responses[] = ['cmd' => sprintf('git remote add deployremote %s', escapeshellarg($deploy_remote))];
 
     $effective_branch = $deploy_branch !== '' ? $deploy_branch : 'main';
-    $passthru_responses[] = ['cmd' => sprintf('git push --force deployremote %s', escapeshellarg('HEAD:refs/heads/' . $effective_branch))];
+    $passthru_responses[] = ['cmd' => sprintf('git push --force deployremote %s', escapeshellarg(self::COMMIT . ':refs/heads/' . $effective_branch))];
 
     // A push of tags would be an unexpected call.
     $this->mockPassthruMultiple($passthru_responses);
@@ -136,15 +140,118 @@ final class DeployTest extends UnitTestCase {
     self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
     self::envSet('DEPLOY_REMOTE', 'git@git.drupal.org:project/test.git');
     self::envSet('DEPLOY_PROCEED', '1');
+    // A destination branch no longer stands in for the branch being deployed.
+    self::envSet('DEPLOY_BRANCH', '1.x');
 
-    $this->mockShellExecOutputs(['git symbolic-ref --quiet --short HEAD' => NULL]);
-
+    $this->mockProcOpenOutputs([self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [[], 128]]);
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-deploy', 1);
 
-    $this->assertStringContainsString('Unable to determine the branch to deploy because HEAD is detached', $output);
+    $this->assertStringContainsString('[FAIL] Unable to determine the branch to deploy because HEAD is detached. Check out a branch, or set DEPLOY_REF and DEPLOY_COMMIT.', $output);
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderDeployLocalBranchNotPushed')]
+  public function testDeployLocalBranchNotPushed(array $git, string $expected_error): void {
+    self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
+    self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
+    self::envSet('DEPLOY_REMOTE', 'git@git.drupal.org:project/test.git');
+    self::envSet('DEPLOY_PROCEED', '1');
+
+    $this->mockProcOpenOutputs($git + self::localGit() + [
+      self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [['refs/heads/main'], 0],
+      self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
+      self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
+    ]);
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-deploy', 1);
+
+    $this->assertStringContainsString('[FAIL] ' . $expected_error, $output);
+    $this->assertStringNotContainsString('Pushing', $output);
+  }
+
+  public static function dataProviderDeployLocalBranchNotPushed(): \Iterator {
+    $tip = self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main');
+    $ancestor = self::gitKey('merge-base', '--is-ancestor', self::COMMIT, 'refs/remotes/origin/main');
+
+    yield 'commits not pushed' => [[$tip => [['2222222222222222222222222222222222222222'], 0], $ancestor => [[], 1]], "Branch 'main' has commits that are not on origin. Push them, then deploy again."];
+    yield 'behind origin' => [[$tip => [['2222222222222222222222222222222222222222'], 0], $ancestor => [[], 0]], "Branch 'main' is behind origin. Pull it, then deploy again."];
+    yield 'branch not on origin' => [[$tip => [[], 1]], "Branch 'main' is not on origin. Push it, then deploy again."];
+  }
+
+  public function testDeployLocalTagMissing(): void {
+    self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
+    self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
+    self::envSet('DEPLOY_REMOTE', 'git@git.drupal.org:project/test.git');
+    self::envSet('DEPLOY_TAG', '1.2.0');
+
+    $this->mockProcOpenOutputs([self::gitKey('rev-parse', '--verify', '--quiet', 'refs/tags/1.2.0^{commit}') => [[], 1]]);
+    $this->mockPassthruNever();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-deploy', 1);
+
+    $this->assertStringContainsString("[FAIL] Tag '1.2.0' does not exist.", $output);
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $origin_head
+   */
+  #[DataProvider('dataProviderDeployLocalDefaultBranch')]
+  public function testDeployLocalDefaultBranch(?string $default_branch, array $origin_head, ?string $expected_error): void {
+    self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
+    self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
+    self::envSet('DEPLOY_REMOTE', 'git@git.drupal.org:project/test.git');
+    // 'develop' deploys to '1.x' only when it's the default branch.
+    self::envSet('DEPLOY_BRANCH', '1.x');
+
+    if ($default_branch !== NULL) {
+      self::envSet('DEPLOY_DEFAULT_BRANCH', $default_branch);
+    }
+
+    $this->mockProcOpenOutputs($origin_head + [
+      self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 0],
+      self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [['refs/heads/develop'], 0],
+      self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
+      self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
+      self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/develop') => [[self::COMMIT], 0],
+      self::gitKey('show-ref', '--verify', '--quiet', 'refs/remotes/origin/1.x') => [[], 1],
+    ]);
+
+    // The default branch is read after the fetch, which refreshes 'origin'.
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+
+    if ($expected_error !== NULL) {
+      $this->mockQuit(1);
+
+      $output = $this->runCommand('eddy-deploy', 1);
+
+      $this->assertStringContainsString('[FAIL] ' . $expected_error, $output);
+
+      return;
+    }
+
+    $this->mockQuit(0);
+
+    $output = $this->runCommand('eddy-deploy', 0);
+
+    $this->assertStringContainsString(sprintf('Commit %s is the tip of develop, which deploys to branch 1.x.', self::COMMIT), $output);
+  }
+
+  public static function dataProviderDeployLocalDefaultBranch(): \Iterator {
+    $origin_head = self::gitKey('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD');
+    $unknown = 'Unable to determine the default branch of origin. Set DEPLOY_DEFAULT_BRANCH, or run "git remote set-head origin --auto".';
+
+    yield 'set by the variable' => ['develop', [], NULL];
+    yield 'read from origin' => [NULL, [$origin_head => [['refs/remotes/origin/develop'], 0]], NULL];
+    yield 'origin has no HEAD' => [NULL, [$origin_head => [[], 1]], $unknown];
+    yield 'origin HEAD outside origin' => [NULL, [$origin_head => [['refs/remotes/upstream/develop'], 0]], $unknown];
   }
 
   #[DataProvider('dataProviderDeployTag')]
@@ -161,7 +268,9 @@ final class DeployTest extends UnitTestCase {
       self::envSet('DEPLOY_BRANCH', $deploy_branch);
     }
 
-    $this->mockFunction('shell_exec', fn(string $command): string => str_contains($command, 'symbolic-ref') ? throw new \RuntimeException('A tag deployment must not resolve a branch.') : 'Existing');
+    $this->mockShellExecOutputs(['git config --global user.name' => 'Existing', 'git config --global user.email' => 'existing@example.com']);
+    // The checked out branch is never read, so a tag deploys from any branch.
+    $this->mockLocalTag('1.2.0');
 
     // A branch push or a push of every tag would be an unexpected call.
     $this->mockPassthruMultiple([
@@ -188,6 +297,165 @@ final class DeployTest extends UnitTestCase {
     ];
   }
 
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderDeployRef')]
+  public function testDeployRef(string $ref, string $deploy_branch, array $git, string $expected_push, string $expected_output): void {
+    $deploy_remote = 'https://example.com/project.git';
+    $this->setRefEnvironment($deploy_remote, $ref);
+    self::envSet('DEPLOY_BRANCH', $deploy_branch);
+    // A run of a ref decides the tag itself.
+    self::envSet('DEPLOY_TAG', '9.9.9');
+
+    $this->mockProcOpenOutputs($git);
+    $this->mockShellExecOutputs(['git config --global user.name' => 'Existing', 'git config --global user.email' => 'existing@example.com']);
+    $this->mockPassthruMultiple([
+      ['cmd' => self::FETCH],
+      ['cmd' => 'git config --global push.default matching'],
+      ['cmd' => sprintf('git remote add deployremote %s', escapeshellarg($deploy_remote))],
+      ['cmd' => sprintf('git push --force deployremote %s', escapeshellarg($expected_push))],
+    ]);
+
+    $output = $this->runCommand('eddy-deploy');
+
+    $this->assertStringContainsString('[ OK ] Fetched the branches of origin.', $output);
+    $this->assertStringContainsString($expected_output, $output);
+    $this->assertStringContainsString('DEPLOY COMPLETE', $output);
+  }
+
+  public static function dataProviderDeployRef(): \Iterator {
+    yield 'version tag' => [
+      'ref' => '1.2.3',
+      'deploy_branch' => '',
+      'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [['1.2.3'], 0], self::gitKey('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [['main'], 0], self::gitKey('merge-base', '--is-ancestor', self::COMMIT, 'refs/remotes/origin/main') => [[], 0]],
+      'expected_push' => 'refs/tags/1.2.3',
+      'expected_output' => 'Remote tag    : 1.2.3',
+    ];
+    yield 'default branch renamed' => [
+      'ref' => 'main',
+      'deploy_branch' => '1.x',
+      'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main') => [[self::COMMIT], 0], self::gitKey('show-ref', '--verify', '--quiet', 'refs/remotes/origin/1.x') => [[], 1]],
+      'expected_push' => self::COMMIT . ':refs/heads/1.x',
+      'expected_output' => 'Remote branch : 1.x',
+    ];
+    yield 'other branch keeps its name' => [
+      'ref' => 'feature/x',
+      'deploy_branch' => '1.x',
+      'git' => [self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/feature/x') => [[self::COMMIT], 0]],
+      'expected_push' => self::COMMIT . ':refs/heads/feature/x',
+      'expected_output' => 'Remote branch : feature/x',
+    ];
+  }
+
+  public function testDeployRefSkipsMovedBranch(): void {
+    $this->setRefEnvironment('https://example.com/project.git', 'feature/x');
+    $this->mockProcOpenOutputs([self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0], self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/feature/x') => [['2222222222222222222222222222222222222222'], 0]]);
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+    $this->mockQuit(0);
+
+    $output = $this->runCommand('eddy-deploy', 0);
+
+    $this->assertStringContainsString(sprintf('Skip deployment because %s is no longer the tip of feature/x.', self::COMMIT), $output);
+  }
+
+  /**
+   * @param array<string, array{0: list<string>, 1: int}> $git
+   */
+  #[DataProvider('dataProviderDeployRefMissingValue')]
+  public function testDeployRefMissingValue(string $variable, array $git, string $expected_error, bool $fetches = FALSE): void {
+    $this->setRefEnvironment('https://example.com/project.git', 'main');
+    self::envUnset($variable);
+    $this->mockProcOpenOutputs($git);
+    $this->mockPassthruMultiple($fetches ? [['cmd' => self::FETCH]] : []);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-deploy', 1);
+
+    $this->assertStringContainsString($expected_error, $output);
+    $this->assertStringNotContainsString('Pushing', $output);
+  }
+
+  public static function dataProviderDeployRefMissingValue(): \Iterator {
+    // A CI run that passes an empty ref must not deploy as a run by hand.
+    yield 'ref' => ['DEPLOY_REF', [], 'Missing required value for DEPLOY_REF.'];
+    yield 'commit' => ['DEPLOY_COMMIT', [], 'Missing required value for DEPLOY_COMMIT.'];
+    yield 'default branch, with no origin HEAD to read it from' => ['DEPLOY_DEFAULT_BRANCH', [self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 1], self::gitKey('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD') => [[], 1]], 'Unable to determine the default branch of origin.', TRUE];
+  }
+
+  /**
+   * Set the variables that the CI workflow passes for a run of a ref.
+   */
+  protected function setRefEnvironment(string $deploy_remote, string $ref): void {
+    self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
+    self::envSet('DEPLOY_USER_EMAIL', 'deploy@example.com');
+    self::envSet('DEPLOY_REMOTE', $deploy_remote);
+    self::envSet('DEPLOY_PROCEED', '1');
+    self::envSet('DEPLOY_REF', $ref);
+    self::envSet('DEPLOY_COMMIT', self::COMMIT);
+    self::envSet('DEPLOY_DEFAULT_BRANCH', 'main');
+    self::envUnset('GITHUB_TOKEN');
+    self::envUnset('GITHUB_ACTIONS');
+    self::envUnset('DEBUG');
+  }
+
+  /**
+   * Build the key of a git command for mockProcOpenOutputs().
+   */
+  protected static function gitKey(string ...$arguments): string {
+    return implode(' ', ['git', ...$arguments]);
+  }
+
+  /**
+   * Mock git for a run by hand on a branch whose commits are all pushed.
+   *
+   * @param string $branch
+   *   The checked out branch.
+   * @param string $deploy_branch
+   *   The value of DEPLOY_BRANCH, which renames the destination of 'main'.
+   */
+  protected function mockLocalBranch(string $branch = 'main', string $deploy_branch = ''): void {
+    $git = self::localGit() + [
+      self::gitKey('symbolic-ref', '--quiet', 'HEAD') => [['refs/heads/' . $branch], 0],
+      self::gitKey('rev-parse', 'HEAD') => [[self::COMMIT], 0],
+      self::gitKey('tag', '--points-at', self::COMMIT) => [[], 0],
+      self::gitKey('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' . $branch) => [[self::COMMIT], 0],
+    ];
+
+    if ($branch === 'main' && $deploy_branch !== '' && $deploy_branch !== 'main') {
+      $git[self::gitKey('show-ref', '--verify', '--quiet', 'refs/remotes/origin/' . $deploy_branch)] = [[], 1];
+    }
+
+    $this->mockProcOpenOutputs($git);
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+  }
+
+  /**
+   * Mock git for a run by hand of a version tag on 'main'.
+   */
+  protected function mockLocalTag(string $tag): void {
+    $this->mockProcOpenOutputs(self::localGit() + [
+      self::gitKey('rev-parse', '--verify', '--quiet', 'refs/tags/' . $tag . '^{commit}') => [[self::COMMIT], 0],
+      self::gitKey('tag', '--points-at', self::COMMIT) => [[$tag], 0],
+      self::gitKey('for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin/') => [['main'], 0],
+      self::gitKey('merge-base', '--is-ancestor', self::COMMIT, 'refs/remotes/origin/main') => [[], 0],
+    ]);
+    $this->mockPassthruMultiple([['cmd' => self::FETCH]]);
+  }
+
+  /**
+   * The git answers that every run by hand reads.
+   *
+   * @return array<string, array{0: list<string>, 1: int}>
+   *   The git results.
+   */
+  protected static function localGit(): array {
+    return [
+      self::gitKey('remote', 'set-head', 'origin', '--auto') => [[], 0],
+      self::gitKey('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD') => [['refs/remotes/origin/main'], 0],
+    ];
+  }
+
   #[DataProvider('dataProviderDeployPushFailure')]
   public function testDeployPushFailure(string $deploy_remote, string $deploy_tag, bool $expect_hint): void {
     self::envSet('DEPLOY_USER_NAME', 'Deploy Bot');
@@ -202,7 +470,14 @@ final class DeployTest extends UnitTestCase {
 
     $this->mockFunction('shell_exec', fn(): string => 'Existing');
 
-    $refspec = $deploy_tag !== '' ? 'refs/tags/' . $deploy_tag : 'HEAD:refs/heads/1.x';
+    if ($deploy_tag !== '') {
+      $this->mockLocalTag($deploy_tag);
+    }
+    else {
+      $this->mockLocalBranch('main', '1.x');
+    }
+
+    $refspec = $deploy_tag !== '' ? 'refs/tags/' . $deploy_tag : self::COMMIT . ':refs/heads/1.x';
 
     $this->mockPassthruMultiple([
       ['cmd' => 'git config --global push.default matching'],
@@ -285,6 +560,7 @@ final class DeployTest extends UnitTestCase {
 
     $this->mockFunction('is_file', fn(string $file): bool => $file === $key_file);
 
+    $this->mockLocalBranch();
     // The running agent is reused, so 'ssh-agent' never runs.
     self::envSet('SSH_AGENT_PID', '12345');
     $this->mockShellExecOutputs([]);
@@ -358,6 +634,7 @@ final class DeployTest extends UnitTestCase {
 
     $this->mockFunction('is_file', fn(): false => FALSE);
 
+    $this->mockLocalBranch();
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-deploy', 1);
@@ -400,6 +677,7 @@ final class DeployTest extends UnitTestCase {
       return \mkdir($dir, $mode, $recursive);
     });
 
+    $this->mockLocalBranch();
     $this->mockQuit(0);
 
     $output = $this->runCommand('eddy-deploy', 0);
@@ -462,6 +740,7 @@ final class DeployTest extends UnitTestCase {
     self::envSet('DEPLOY_REMOTE', $deploy_remote);
     self::envSet('DEPLOY_SSH_KNOWN_HOSTS', 'not an entry');
 
+    $this->mockLocalBranch();
     $this->mockQuit(0);
 
     $output = $this->runCommand('eddy-deploy', 0);
@@ -483,6 +762,7 @@ final class DeployTest extends UnitTestCase {
     self::envSet('DEPLOY_REMOTE', self::REMOTE);
     self::envSet('DEPLOY_SSH_KNOWN_HOSTS', $known_hosts);
 
+    $this->mockLocalBranch();
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
@@ -503,6 +783,7 @@ final class DeployTest extends UnitTestCase {
     self::envSet('DEPLOY_REMOTE', self::REMOTE);
     self::envUnset('HOME');
 
+    $this->mockLocalBranch();
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
@@ -521,6 +802,7 @@ final class DeployTest extends UnitTestCase {
     $this->mockFunction('mkdir', fn(): bool => $mkdir_succeeds);
     $this->mockFunction('is_dir', fn(): false => FALSE);
     $this->mockFunction('file_put_contents', fn(): int|false => $write_succeeds ? 100 : FALSE);
+    $this->mockLocalBranch();
     $this->mockPassthruNever();
     $this->mockQuit(1);
 
@@ -542,6 +824,7 @@ final class DeployTest extends UnitTestCase {
     self::envSet('DEPLOY_USER_EMAIL', 'test@example.com');
     self::envSet('DEPLOY_REMOTE', self::REMOTE);
 
+    $this->mockLocalBranch();
     $this->mockQuit(0);
 
     $this->runCommand('eddy-deploy', 0);
@@ -588,6 +871,7 @@ final class DeployTest extends UnitTestCase {
     $key_file = '/home/testuser/.ssh/id_rsa_aabbccdd';
     $this->mockFunction('is_file', fn(string $file): bool => $file === $key_file);
 
+    $this->mockLocalBranch();
     $this->mockShellExecOutputs(['ssh-agent -s' => "SSH_AUTH_SOCK=/home/testuser/.ssh/agent/s.started; export SSH_AUTH_SOCK;\nSSH_AGENT_PID=4242; export SSH_AGENT_PID;\necho Agent pid 4242;\n"]);
 
     $this->mockPassthruMultiple([
@@ -625,6 +909,7 @@ final class DeployTest extends UnitTestCase {
     $this->mockFunction('file_put_contents', fn(): int => 100);
     $this->mockFunction('is_file', fn(string $file): bool => $file === '/home/testuser/.ssh/id_rsa_aabbccdd');
 
+    $this->mockLocalBranch();
     $this->mockShellExecOutputs(['ssh-agent -s' => $agent_output]);
     $this->mockPassthruNever();
     $this->mockQuit(1);
