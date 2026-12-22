@@ -215,7 +215,7 @@ final class DefaultBranchTest extends UnitTestCase {
     self::gitRun(self::$sut, ['remote', 'set-branches', '--add', 'origin', 'feature']);
     $rename = new BranchRename('main', '1.x');
 
-    $command = "Run: git config --fixed-value --replace-all remote.origin.fetch '+refs/heads/1.x:refs/remotes/origin/1.x' '+refs/heads/main:refs/remotes/origin/main'";
+    $command = sprintf('Run: git config --fixed-value --replace-all remote.origin.fetch %s %s', escapeshellarg('+refs/heads/1.x:refs/remotes/origin/1.x'), escapeshellarg('+refs/heads/main:refs/remotes/origin/main'));
     $this->assertSame($command, $rename->steps(TRUE, NULL)[2]);
 
     $rename->local(TRUE);
@@ -383,7 +383,7 @@ final class DefaultBranchTest extends UnitTestCase {
     $remote = static fn(string $to): array => ['  2. Run: git branch -m main ' . $to, '  3. Run: git fetch origin', sprintf('  4. Run: git branch -u origin/%1$s %1$s', $to), '  5. Run: git remote set-head origin -a', '  6. ' . $review];
 
     yield 'local only' => ['main', FALSE, [], ['  1. Run: git branch -m main 1.x', $uncovered(2)]];
-    yield 'branch with shell operators' => ['a;b', FALSE, [], ["  1. Run: git branch -m 'a;b' 1.x", $uncovered(2, 'a;b')]];
+    yield 'branch with shell operators' => ['a;b', FALSE, [], ['  1. Run: git branch -m ' . escapeshellarg('a;b') . ' 1.x', $uncovered(2, 'a;b')]];
     yield 'other git host' => ['main', TRUE, [], ['  1. Rename main to 1.x on your git host', ...$remote('1.x'), $uncovered(7)]];
     yield 'GitHub' => ['main', FALSE, ['github_repository' => self::REPOSITORY, 'default_branch' => '2.x'], ['  1. Rename main to 2.x under Default branch at https://github.com/acme/widgets/settings', ...$remote('2.x'), $uncovered(7)]];
   }
