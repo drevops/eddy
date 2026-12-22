@@ -61,7 +61,7 @@ final class VariableNamesTest extends UnitTestCase {
       [
         $root . '/.ahoy.yml',
         $root . '/Makefile',
-        $root . '/.eddy/installer/installer.php',
+        $root . '/.eddy/installer/bin/installer.php',
         $root . '/.eddy/tooling/assets/phpunit.xml',
         $root . '/.eddy/CLAUDE.md',
         $root . '/.eddy/docs/docusaurus.config.js',

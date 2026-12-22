@@ -47,7 +47,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/../vendor/autoload.php';
 
 // @codeCoverageIgnoreStart
 ini_set('display_errors', 1);

@@ -195,5 +195,5 @@ function install_project(bool $downloaded = FALSE): int {
 function installer_file(): string {
   $phar = \Phar::running(FALSE);
 
-  return $phar !== '' ? $phar : dirname(__DIR__) . DIRECTORY_SEPARATOR . 'installer.php';
+  return $phar !== '' ? $phar : implode(DIRECTORY_SEPARATOR, [dirname(__DIR__), 'bin', 'installer.php']);
 }

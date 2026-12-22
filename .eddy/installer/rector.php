@@ -19,7 +19,7 @@ use Rector\Php80\Rector\Switch_\ChangeSwitchToMatchRector;
 
 return RectorConfig::configure()
   ->withPaths([
-    __DIR__ . '/installer.php',
+    __DIR__ . '/bin',
     __DIR__ . '/src',
     __DIR__ . '/tests/Functional',
     __DIR__ . '/tests/Traits',

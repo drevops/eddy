@@ -3,7 +3,7 @@ parameters:
   level: 9
 
   paths:
-    - installer.php
+    - bin
     - src
     - tests/Functional
     - tests/Traits
