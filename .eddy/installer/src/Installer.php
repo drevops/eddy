@@ -17,6 +17,8 @@ use DrevOps\Eddy\Installer\Options\CommandWrappers;
 use DrevOps\Eddy\Installer\Options\DrupalVersions;
 use DrevOps\Eddy\Installer\Options\ExtensionTypes;
 use DrevOps\Eddy\Installer\Options\MachineName;
+use DrevOps\Eddy\Installer\Options\ReleaseAge;
+use DrevOps\Eddy\Installer\Options\SecurityEmail;
 use DrevOps\Eddy\Installer\Options\Tools;
 use DrevOps\Eddy\Installer\Template\Downloader;
 use DrevOps\Eddy\Installer\Template\Release;
@@ -172,6 +174,14 @@ class Installer {
         description: 'GitHub merges each Renovate pull request after it meets the branch protection rules, such as required checks. On a branch with no required checks, it can merge as soon as the pull request opens.',
       )
       ->when(static fn(array $answers): bool => in_array('renovate', (array) $answers['tools'], TRUE))
+      ->text(
+        'renovate_minimum_release_age',
+        'Minimum release age',
+        default: $installed->renovateMinimumReleaseAge ?? ReleaseAge::DEFAULT,
+        description: 'Renovate offers a new version only after it has been public for this long, such as 12 hours or 3 days, so a compromised release has time to be found and pulled first.',
+        validate: ReleaseAge::error(...),
+      )
+      ->when(static fn(array $answers): bool => in_array('renovate', (array) $answers['tools'], TRUE))
       ->confirm(
         'examples',
         'Keep example lifecycle scripts',
@@ -189,6 +199,13 @@ class Installer {
         'Keep AI agent files',
         default: $installed->agents ?? TRUE,
         description: 'AGENTS.md, CLAUDE.md and .claude/settings.json tell AI coding agents, such as Claude Code, how to build, check and update the project.',
+      )
+      ->text(
+        'security_email',
+        'Security contact email',
+        default: $installed->securityEmail ?? '',
+        description: 'SECURITY.md names it as another private way to report a vulnerability. Leave it empty to name none.',
+        validate: SecurityEmail::error(...),
       )
       ->confirm(
         'github',
@@ -477,7 +494,8 @@ Environment variables (to pre-fill prompts):
   the Drupal majors from the drupal-version values of
   .github/workflows/test.yml, the command wrappers from .ahoy.yml and Makefile,
   the tools from the steps of test.yml, the tool list of CONTRIBUTING.md and
-  the files of each tool, the automerge from renovate.json, and the example
+  the files of each tool, the automerge and the minimum release age from
+  renovate.json, the security contact email from SECURITY.md, and the example
   scripts, the dev container and the AI agent files from whether they exist. A
   tool that the project shows no sign of stays off.
 
@@ -500,6 +518,10 @@ Environment variables (to pre-fill prompts):
   INSTALL_RENOVATE_AUTOMERGE
                           Automerge Renovate updates: true or false. Defaults
                           to true. Read only when Renovate is kept.
+  INSTALL_RENOVATE_MINIMUM_RELEASE_AGE
+                          How long a release is public before Renovate offers
+                          it: a number and a unit (e.g. 3 days). Defaults to
+                          12 hours. Read only when Renovate is kept.
   INSTALL_EXAMPLES        Keep example lifecycle scripts: true or false. They
                           are removed by default.
   INSTALL_DEVCONTAINER    Add a dev container: true or false. It is left out
@@ -507,6 +529,8 @@ Environment variables (to pre-fill prompts):
   INSTALL_AGENTS          Keep AI agent files (AGENTS.md, CLAUDE.md and
                           .claude/settings.json): true or false. They are kept
                           by default.
+  INSTALL_SECURITY_EMAIL  Email address that SECURITY.md names for private
+                          vulnerability reports. Defaults to none.
   INSTALL_GITHUB          Configure the GitHub repository: true or false.
                           Defaults to false. Read only when EDDY_GITHUB_TOKEN
                           is set.

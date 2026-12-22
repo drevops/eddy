@@ -27,7 +27,7 @@ final class TemplateMarkersTest extends UnitTestCase {
    * 'EXTENSION_<TYPE>' tokens follow 'ExtensionTypes::specs()' and the tool
    * tokens follow 'Tools::specs()'.
    */
-  protected const array NAMED_TOKENS = ['DEV_AHOY', 'DEV_MAKEFILE', 'DEV_COMMAND_WRAPPER', 'DEV_NO_COMMAND_WRAPPER', 'DEV_NO_RELEASE_DRAFTER', 'DEV_NODEJS_LINT', 'DEV_LINT', 'DEV_NPM', 'DEV_DEVCONTAINER', 'DEV_AGENTS', 'META'];
+  protected const array NAMED_TOKENS = ['DEV_AHOY', 'DEV_MAKEFILE', 'DEV_COMMAND_WRAPPER', 'DEV_NO_COMMAND_WRAPPER', 'DEV_NO_RELEASE_DRAFTER', 'DEV_NODEJS_LINT', 'DEV_LINT', 'DEV_NPM', 'DEV_DEVCONTAINER', 'DEV_AGENTS', 'SECURITY_EMAIL', 'META'];
 
   #[DataProvider('dataProviderMarkersHaveTheirOwnLine')]
   public function testMarkersHaveTheirOwnLine(string $path): void {

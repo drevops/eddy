@@ -16,6 +16,8 @@ use DrevOps\Eddy\Installer\Options\CommandWrappers;
 use DrevOps\Eddy\Installer\Options\DrupalVersions;
 use DrevOps\Eddy\Installer\Options\ExtensionTypes;
 use DrevOps\Eddy\Installer\Options\MachineName;
+use DrevOps\Eddy\Installer\Options\ReleaseAge;
+use DrevOps\Eddy\Installer\Options\SecurityEmail;
 use DrevOps\Eddy\Installer\Options\Tools;
 use DrevOps\Eddy\Installer\Step\CleanupStep;
 use DrevOps\Eddy\Installer\Step\CommandWrapperStep;
@@ -130,9 +132,11 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'INSTALL_COMMAND_WRAPPER' => ['INSTALL_COMMAND_WRAPPER'];
     yield 'INSTALL_TOOLS' => ['INSTALL_TOOLS'];
     yield 'INSTALL_RENOVATE_AUTOMERGE' => ['INSTALL_RENOVATE_AUTOMERGE'];
+    yield 'INSTALL_RENOVATE_MINIMUM_RELEASE_AGE' => ['INSTALL_RENOVATE_MINIMUM_RELEASE_AGE'];
     yield 'INSTALL_EXAMPLES' => ['INSTALL_EXAMPLES'];
     yield 'INSTALL_DEVCONTAINER' => ['INSTALL_DEVCONTAINER'];
     yield 'INSTALL_AGENTS' => ['INSTALL_AGENTS'];
+    yield 'INSTALL_SECURITY_EMAIL' => ['INSTALL_SECURITY_EMAIL'];
     yield 'INSTALL_REMOVE_SELF' => ['INSTALL_REMOVE_SELF'];
     yield 'INSTALL_PROCEED' => ['INSTALL_PROCEED'];
     yield 'INSTALL_BRANCHES' => ['INSTALL_BRANCHES'];
@@ -708,6 +712,46 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'empty' => ['', 'Machine name is required.'];
     yield 'uppercase' => ['Force_Crystal', 'Machine name must start with a lowercase letter and contain only lowercase letters, digits, and underscores.'];
     yield 'leading digit' => ['2crystal', 'Machine name must start with a lowercase letter and contain only lowercase letters, digits, and underscores.'];
+  }
+
+  #[DataProvider('dataProviderReleaseAgeError')]
+  public function testReleaseAgeError(string $age, ?string $expected): void {
+    $this->assertSame($expected, ReleaseAge::error($age));
+  }
+
+  public static function dataProviderReleaseAgeError(): \Iterator {
+    $invalid = 'Minimum release age must be a number and a unit, such as 12 hours or 3 days.';
+
+    yield 'default' => [ReleaseAge::DEFAULT, NULL];
+    yield 'singular' => ['1 day', NULL];
+    yield 'abbreviated' => ['3d', NULL];
+    yield 'months' => ['2 months', NULL];
+    yield 'several parts' => ['1 week 2 days', NULL];
+    yield 'no wait' => ['0 days', NULL];
+    yield 'empty' => ['', 'Minimum release age is required.'];
+    yield 'no unit' => ['12', $invalid];
+    yield 'no number' => ['days', $invalid];
+    yield 'misspelled unit' => ['12 huors', $invalid];
+    yield 'negative' => ['-3 days', $invalid];
+    yield 'text after the age' => ['3 days ago', $invalid];
+    yield 'new line' => ["3 days\n", $invalid];
+  }
+
+  #[DataProvider('dataProviderSecurityEmailError')]
+  public function testSecurityEmailError(string $email, ?string $expected): void {
+    $this->assertSame($expected, SecurityEmail::error($email));
+  }
+
+  public static function dataProviderSecurityEmailError(): \Iterator {
+    $invalid = 'Security contact email must be an email address, such as security@example.com.';
+
+    yield 'none' => ['', NULL];
+    yield 'address' => ['security@example.com', NULL];
+    yield 'address with a tag' => ['jane.doe+security@mail.example.com', NULL];
+    yield 'no domain' => ['security', $invalid];
+    yield 'no local part' => ['@example.com', $invalid];
+    yield 'name and address' => ['Security <security@example.com>', $invalid];
+    yield 'text after the address' => ['security@example.com or call', $invalid];
   }
 
   #[DataProvider('dataProviderTemplateVersion')]
@@ -1859,6 +1903,37 @@ final class InstallHelpersTest extends UnitTestCase {
 
     $this->assertSame(str_replace("\n    \"automerge\": true,\n", "\n    \"automerge\": false,\n", $template), File::read('renovate.json'));
     $this->assertNotSame($template, File::read('renovate.json'), 'The template turns automerge on at the top level.');
+  }
+
+  #[DataProvider('dataProviderSetRenovateMinimumReleaseAge')]
+  public function testSetRenovateMinimumReleaseAge(?string $content, ?string $expected): void {
+    chdir(self::$sut);
+
+    if ($content !== NULL) {
+      File::dump('renovate.json', $content);
+    }
+
+    RenovateConfig::setMinimumReleaseAge('3 days');
+
+    if ($expected === NULL) {
+      $this->assertFileDoesNotExist('renovate.json');
+
+      return;
+    }
+
+    $this->assertSame($expected, File::read('renovate.json'));
+  }
+
+  public static function dataProviderSetRenovateMinimumReleaseAge(): \Iterator {
+    // An unchanged value leaves the file as it is, layout included.
+    $same = '{"minimumReleaseAge": "3 days", "enabledManagers": ["npm"]}';
+    $template = File::read(self::rootDir() . '/renovate.json');
+
+    yield 'missing file' => [NULL, NULL];
+    yield 'unchanged' => [$same, $same];
+    yield 'changed' => ['{"minimumReleaseAge": "12 hours", "enabledManagers": ["npm"]}', "{\n    \"minimumReleaseAge\": \"3 days\",\n    \"enabledManagers\": [\"npm\"]\n}\n"];
+    yield 'added when missing' => ['{"automerge": true}', "{\n    \"automerge\": true,\n    \"minimumReleaseAge\": \"3 days\"\n}\n"];
+    yield 'only 1 line of the template' => [$template, str_replace(sprintf('"minimumReleaseAge": "%s"', ReleaseAge::DEFAULT), '"minimumReleaseAge": "3 days"', $template)];
   }
 
   /**

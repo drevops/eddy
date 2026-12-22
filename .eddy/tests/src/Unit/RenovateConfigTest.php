@@ -40,7 +40,7 @@ final class RenovateConfigTest extends UnitTestCase {
   public function testMinimumReleaseAge(): void {
     $config = self::config();
 
-    $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json must hold every new version back for 3 days.');
+    $this->assertSame('12 hours', $config['minimumReleaseAge'] ?? NULL, 'renovate.json must hold every new version back for 12 hours.');
     $this->assertTrue($config['minimumReleaseAgePackageManagerSync'] ?? NULL, 'renovate.json must pass the release age to npm, so lock file maintenance waits too.');
     $this->assertSame('strict', $config['internalChecksFilter'] ?? NULL, 'renovate.json must hold back an update until the release age passes.');
 

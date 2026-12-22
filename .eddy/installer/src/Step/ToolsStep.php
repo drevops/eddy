@@ -25,7 +25,7 @@ class ToolsStep implements StepInterface {
   }
 
   /**
-   * Remove the unselected development tools, and set Renovate automerge.
+   * Remove the unselected development tools, and configure Renovate.
    *
    * @param \DrevOps\Eddy\Installer\InstallSettings $settings
    *   The settings of the installation.
@@ -37,6 +37,7 @@ class ToolsStep implements StepInterface {
     self::removeTools($settings->toolsRemove);
 
     RenovateConfig::setAutomerge($settings->renovateAutomerge);
+    RenovateConfig::setMinimumReleaseAge($settings->renovateMinimumReleaseAge);
 
     $removed = array_intersect_key(Tools::options(), array_flip(Tools::withDependents($settings->toolsRemove)));
 

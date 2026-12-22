@@ -336,6 +336,47 @@ final class InstallMainTest extends UnitTestCase {
     $this->assertTrue($config['automerge'] ?? NULL, 'Automerge defaults to on.');
   }
 
+  /**
+   * @param array<string, string> $answers
+   *   The answers that replace the defaults, keyed by prompt.
+   * @param string|null $expected
+   *   The expected 'minimumReleaseAge' of 'renovate.json', or NULL when the
+   *   project has no 'renovate.json'.
+   */
+  #[DataProvider('dataProviderMainRenovateMinimumReleaseAge')]
+  public function testMainRenovateMinimumReleaseAge(array $answers, ?string $expected): void {
+    self::envSetMultiple(self::answers($answers));
+
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
+
+    $this->assertSame($expected !== NULL, str_contains($output, 'Minimum release age'), 'The release age prompt shows only with Renovate.');
+
+    if ($expected === NULL) {
+      $this->assertFileDoesNotExist(self::$sut . '/renovate.json');
+
+      return;
+    }
+
+    $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
+    $this->assertIsArray($config);
+    $this->assertSame($expected, $config['minimumReleaseAge'] ?? NULL);
+  }
+
+  public static function dataProviderMainRenovateMinimumReleaseAge(): \Iterator {
+    yield 'unanswered' => [[], '12 hours'];
+    yield 'answered' => [['renovate_minimum_release_age' => '3 days'], '3 days'];
+    yield 'without Renovate' => [['tools' => 'phpcs', 'renovate_minimum_release_age' => '3 days'], NULL];
+  }
+
+  public function testMainSecurityEmail(): void {
+    self::envSetMultiple(self::answers(['security_email' => 'jane@acme.org']));
+
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
+
+    $this->assertStringContainsString('Security contact email', $output);
+    $this->assertStringContainsString("\n- Or email jane@acme.org.\n", File::read(self::$sut . '/SECURITY.md'));
+  }
+
   public function testMainReadsBranchesAndRepository(): void {
     self::envSetMultiple(self::answers() + ['INSTALL_BRANCHES' => '2.x,3.x', 'INSTALL_GITHUB_REPOSITORY' => 'acme/widgets']);
 
@@ -515,6 +556,8 @@ final class InstallMainTest extends UnitTestCase {
   public static function dataProviderMainAborts(): \Iterator {
     yield 'installation declined' => [['proceed' => 'false'], 'Cancelled.'];
     yield 'invalid machine name' => [['machine_name' => 'Acme-Widgets'], 'Failed.'];
+    yield 'invalid release age' => [['renovate_minimum_release_age' => '12 huors'], 'Failed.'];
+    yield 'invalid security email' => [['security_email' => 'security'], 'Failed.'];
   }
 
   /**

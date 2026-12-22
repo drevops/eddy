@@ -33,6 +33,11 @@ final readonly class InstalledAnswers {
    *   Whether the project has the dev container.
    * @param bool $agents
    *   Whether the project has the agent files.
+   * @param string|null $renovateMinimumReleaseAge
+   *   How old a release is before Renovate offers it, or NULL when the project
+   *   doesn't say.
+   * @param string|null $securityEmail
+   *   The email address that the security policy names, or NULL for none.
    */
   public function __construct(
     public ?string $name,
@@ -45,6 +50,8 @@ final readonly class InstalledAnswers {
     public bool $examples,
     public bool $devcontainer,
     public bool $agents,
+    public ?string $renovateMinimumReleaseAge,
+    public ?string $securityEmail,
   ) {}
 
 }

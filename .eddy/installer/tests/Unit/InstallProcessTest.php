@@ -1264,6 +1264,32 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertFileDoesNotExist(self::$sut . '/SECURITY.dist.md');
   }
 
+  #[DataProvider('dataProviderProcessSecurityEmail')]
+  public function testProcessSecurityEmail(?string $email): void {
+    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension', securityEmail: $email));
+
+    $template = File::read(self::rootDir() . '/SECURITY.dist.md');
+    $bullet = $email === NULL ? '' : '- Or email ' . $email . ".\n";
+    $expected = str_replace("<!-- #;< SECURITY_EMAIL -->\n- Or email security@example.com.\n<!-- #;> SECURITY_EMAIL -->\n", $bullet, $template);
+
+    $this->assertNotSame($template, $expected, 'SECURITY.dist.md holds the email block.');
+    $this->assertSame($expected, File::read(self::$sut . '/SECURITY.md'));
+  }
+
+  public static function dataProviderProcessSecurityEmail(): \Iterator {
+    yield 'none' => [NULL];
+    yield 'address' => ['jane@acme.org'];
+    yield 'address that holds placeholders' => ['alexskrypnyk@yourproject.com'];
+  }
+
+  public function testReplaceSecurityEmailWithoutFile(): void {
+    File::remove(self::$sut . '/SECURITY.md');
+
+    ExtensionStep::replaceSecurityEmail('jane@acme.org');
+
+    $this->assertFileDoesNotExist(self::$sut . '/SECURITY.md');
+  }
+
   /**
    * The Scorecard badge goes with the Audit workflow.
    *
@@ -1384,7 +1410,7 @@ final class InstallProcessTest extends UnitTestCase {
     $this->assertSame(self::renovateForProject(), $config, 'renovate.json differs from the template without its image managers and npm.');
     $this->assertSame(['github-actions', 'devcontainer', 'custom.regex'], $config['enabledManagers'] ?? NULL, 'renovate.json enabled managers mismatch.');
     $this->assertContains(['matchPackageNames' => ['*'], 'groupName' => 'all dependencies', 'groupSlug' => 'all'], $rules, 'renovate.json keeps the rule that groups every update.');
-    $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
+    $this->assertSame('12 hours', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 12-hour release age.');
   }
 
   #[DataProvider('dataProviderProcessRenovateAutomerge')]
@@ -1396,7 +1422,7 @@ final class InstallProcessTest extends UnitTestCase {
 
     $this->assertSame($automerge, $config['automerge'] ?? NULL, 'renovate.json automerge mismatch.');
     $this->assertSame(['automerge' => $automerge] + self::renovateForProject(), ['automerge' => $automerge] + $config, 'renovate.json differs from the template in more than its automerge.');
-    $this->assertSame('3 days', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 3-day release age.');
+    $this->assertSame('12 hours', $config['minimumReleaseAge'] ?? NULL, 'renovate.json keeps the 12-hour release age.');
   }
 
   public static function dataProviderProcessRenovateAutomerge(): \Iterator {

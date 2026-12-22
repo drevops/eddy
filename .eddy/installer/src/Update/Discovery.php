@@ -7,6 +7,8 @@ namespace DrevOps\Eddy\Installer\Update;
 use DrevOps\Eddy\Installer\Options\CommandWrappers;
 use DrevOps\Eddy\Installer\Options\DrupalVersions;
 use DrevOps\Eddy\Installer\Options\ExtensionTypes;
+use DrevOps\Eddy\Installer\Options\ReleaseAge;
+use DrevOps\Eddy\Installer\Options\SecurityEmail;
 use DrevOps\Eddy\Installer\Options\Tools;
 use DrevOps\Eddy\Installer\Step\CleanupStep;
 use DrevOps\Eddy\Installer\Template\Release;
@@ -67,6 +69,8 @@ class Discovery {
       examples: array_filter(CleanupStep::EXAMPLE_SCRIPTS, is_file(...)) !== [],
       devcontainer: is_file('.devcontainer/devcontainer.json'),
       agents: is_file('AGENTS.md'),
+      renovateMinimumReleaseAge: self::renovateMinimumReleaseAge(),
+      securityEmail: self::securityEmail(),
     );
   }
 
@@ -174,6 +178,34 @@ class Discovery {
     }
 
     return (self::json('renovate.json')['automerge'] ?? FALSE) === TRUE;
+  }
+
+  /**
+   * Discover how old a release is before Renovate offers it.
+   *
+   * @return string|null
+   *   The top-level 'minimumReleaseAge' of 'renovate.json', or NULL when it is
+   *   missing or is not a duration that 'ReleaseAge::error()' accepts.
+   */
+  public static function renovateMinimumReleaseAge(): ?string {
+    $age = self::json('renovate.json')['minimumReleaseAge'] ?? NULL;
+
+    return is_string($age) && ReleaseAge::error($age) === NULL ? $age : NULL;
+  }
+
+  /**
+   * Discover the email address that the security policy names.
+   *
+   * @return string|null
+   *   The address on the email line of 'SECURITY.md', or NULL when the file has
+   *   no such line or the line holds no valid address.
+   */
+  public static function securityEmail(): ?string {
+    if (preg_match('/^- Or email (\S+)\.\r?$/m', self::read('SECURITY.md'), $matches) !== 1) {
+      return NULL;
+    }
+
+    return SecurityEmail::error($matches[1]) === NULL ? $matches[1] : NULL;
   }
 
   /**

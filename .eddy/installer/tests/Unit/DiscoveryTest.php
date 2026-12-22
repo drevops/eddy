@@ -239,6 +239,39 @@ final class DiscoveryTest extends UnitTestCase {
     yield 'no file' => [NULL, NULL];
   }
 
+  #[DataProvider('dataProviderRenovateMinimumReleaseAge')]
+  public function testRenovateMinimumReleaseAge(?string $content, ?string $expected): void {
+    self::dumpFiles($content === NULL ? [] : ['renovate.json' => $content]);
+
+    $this->assertSame($expected, Discovery::renovateMinimumReleaseAge());
+  }
+
+  public static function dataProviderRenovateMinimumReleaseAge(): \Iterator {
+    yield 'age' => ['{"minimumReleaseAge": "3 days"}', '3 days'];
+    yield 'abbreviated' => ['{"minimumReleaseAge": "7d"}', '7d'];
+    yield 'missing' => ['{"automerge": true}', NULL];
+    yield 'null' => ['{"minimumReleaseAge": null}', NULL];
+    yield 'not a string' => ['{"minimumReleaseAge": 3}', NULL];
+    yield 'not a duration' => ['{"minimumReleaseAge": "soon"}', NULL];
+    yield 'no file' => [NULL, NULL];
+  }
+
+  #[DataProvider('dataProviderSecurityEmail')]
+  public function testSecurityEmail(?string $content, ?string $expected): void {
+    self::dumpFiles($content === NULL ? [] : ['SECURITY.md' => $content]);
+
+    $this->assertSame($expected, Discovery::securityEmail());
+  }
+
+  public static function dataProviderSecurityEmail(): \Iterator {
+    yield 'email line' => ["- Otherwise, use GitHub.\n- Or email security@example.com.\n\nInclude the steps.\n", 'security@example.com'];
+    yield 'Windows line endings' => ["- Or email security@example.com.\r\n", 'security@example.com'];
+    yield 'no email line' => ["- Otherwise, use GitHub.\n", NULL];
+    yield 'address in other text' => ["Write to security@example.com.\n", NULL];
+    yield 'not an address' => ["- Or email us.\n", NULL];
+    yield 'no file' => [NULL, NULL];
+  }
+
   /**
    * @param array<int, string> $subjects
    */
@@ -314,6 +347,8 @@ final class DiscoveryTest extends UnitTestCase {
       'examples' => $discovered->examples,
       'devcontainer' => $discovered->devcontainer,
       'agents' => $discovered->agents,
+      'renovate_minimum_release_age' => $discovered->renovateMinimumReleaseAge,
+      'security_email' => $discovered->securityEmail,
     ]);
   }
 
@@ -329,19 +364,21 @@ final class DiscoveryTest extends UnitTestCase {
       'examples' => TRUE,
       'devcontainer' => TRUE,
       'agents' => TRUE,
+      'renovate_minimum_release_age' => '3 days',
+      'security_email' => 'alexskrypnyk@yourproject.com',
     ];
 
     yield 'everything' => [$answers];
 
     yield 'nothing' => [
-      array_replace($answers, ['drupal_version' => ['12'], 'command_wrapper' => [], 'tools' => [], 'renovate_automerge' => NULL, 'examples' => FALSE, 'devcontainer' => FALSE, 'agents' => FALSE]),
+      array_replace($answers, ['drupal_version' => ['12'], 'command_wrapper' => [], 'tools' => [], 'renovate_automerge' => NULL, 'examples' => FALSE, 'devcontainer' => FALSE, 'agents' => FALSE, 'renovate_minimum_release_age' => NULL, 'security_email' => NULL]),
     ];
 
     yield 'theme without automerge' => [array_replace($answers, ['type' => 'theme', 'drupal_version' => ['11'], 'command_wrapper' => ['ahoy'], 'renovate_automerge' => FALSE])];
 
     // Each tool is in 1 of the 2 sets, so a mark that another tool leaves
     // behind shows up.
-    yield 'first half of the tools' => [array_replace($answers, ['tools' => ['phpcs', 'rector', 'sdc_devel', 'eslint', 'cspell', 'phpunit', 'functional_javascript', 'audit', 'assign_author'], 'renovate_automerge' => NULL])];
+    yield 'first half of the tools' => [array_replace($answers, ['tools' => ['phpcs', 'rector', 'sdc_devel', 'eslint', 'cspell', 'phpunit', 'functional_javascript', 'audit', 'assign_author'], 'renovate_automerge' => NULL, 'renovate_minimum_release_age' => NULL])];
     yield 'second half of the tools' => [array_replace($answers, ['tools' => ['phpstan', 'twigcs', 'composer_normalize', 'stylelint', 'jest', 'renovate', 'release_drafter', 'pr_template']])];
   }
 

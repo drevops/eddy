@@ -255,6 +255,18 @@ final class InstallTest extends FunctionalTestCase {
       ],
     ];
 
+    yield 'renovate_minimum_release_age' => [
+      [
+        'renovate_minimum_release_age' => '3 days',
+      ],
+    ];
+
+    yield 'security_email' => [
+      [
+        'security_email' => 'security@example.com',
+      ],
+    ];
+
     yield 'no_audit' => [
       [
         'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,release_drafter,assign_author,pr_template',
@@ -631,9 +643,11 @@ final class InstallTest extends FunctionalTestCase {
       'command_wrapper' => 'ahoy',
       'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       'renovate_automerge' => 'true',
+      'renovate_minimum_release_age' => '12 hours',
       'examples' => 'false',
       'devcontainer' => 'false',
       'agents' => 'true',
+      'security_email' => '',
       'remove_self' => 'true',
       'proceed' => 'true',
     ];

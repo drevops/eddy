@@ -36,7 +36,7 @@ final class UpdateMainTest extends UnitTestCase {
   }
 
   public function testUpdate(): void {
-    $this->install(['INSTALL_NAME' => 'Blue Heron', 'INSTALL_TYPE' => 'theme', 'INSTALL_DRUPAL_VERSION' => '11', 'INSTALL_COMMAND_WRAPPER' => 'makefile', 'INSTALL_TOOLS' => 'phpcs,renovate', 'INSTALL_RENOVATE_AUTOMERGE' => 'false', 'INSTALL_AGENTS' => 'false', 'INSTALL_BRANCHES' => '2.x', 'INSTALL_GITHUB_REPOSITORY' => 'acme/heron']);
+    $this->install(['INSTALL_NAME' => 'Blue Heron', 'INSTALL_TYPE' => 'theme', 'INSTALL_DRUPAL_VERSION' => '11', 'INSTALL_COMMAND_WRAPPER' => 'makefile', 'INSTALL_TOOLS' => 'phpcs,renovate', 'INSTALL_RENOVATE_AUTOMERGE' => 'false', 'INSTALL_RENOVATE_MINIMUM_RELEASE_AGE' => '3 days', 'INSTALL_AGENTS' => 'false', 'INSTALL_SECURITY_EMAIL' => 'jane@acme.org', 'INSTALL_BRANCHES' => '2.x', 'INSTALL_GITHUB_REPOSITORY' => 'acme/heron']);
     self::gitRun(self::$sut, ['remote', 'add', 'origin', 'https://github.com/acme/heron.git']);
 
     File::dump(self::$sut . '/README.md', 'Changed');
