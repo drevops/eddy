@@ -88,11 +88,6 @@ final class VersionReplacerTest extends UnitTestCase {
       'node-version: __VERSION__',
     ];
 
-    yield 'SQLite tarball' => [
-      'wget https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz && cd /tmp/sqlite-autoconf-3450300',
-      'wget https://www.sqlite.org/2024/sqlite-autoconf-__VERSION__.tar.gz && cd /tmp/sqlite-autoconf-__VERSION__',
-    ];
-
     yield 'composer constraint' => [
       '"drupal/sdc_devel": "^1.1",',
       '"drupal/sdc_devel": "__VERSION__",',
@@ -184,7 +179,6 @@ final class VersionReplacerTest extends UnitTestCase {
         'uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0',
         'node-version: 22.23.5',
         'image: selenium/standalone-chromium:latest@sha256:15e4837078779917bc81dc3815019e0f955e31ac09bd43b07a523d78e7808b46',
-        'wget https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz',
         '"drush/drush": "^12 || ^13",',
         '"drupal/sdc_devel": "^1.1",',
         'drupal-version: 11.1.0',
@@ -196,7 +190,6 @@ final class VersionReplacerTest extends UnitTestCase {
         'uses: actions/checkout@__HASH__ # __VERSION__',
         'node-version: __VERSION__',
         'image: selenium/standalone-chromium:latest@__HASH__',
-        'wget https://www.sqlite.org/2024/sqlite-autoconf-__VERSION__.tar.gz',
         '"drush/drush": "__VERSION__",',
         '"drupal/sdc_devel": "__VERSION__",',
         'drupal-version: __VERSION__',

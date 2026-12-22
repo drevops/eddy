@@ -33,7 +33,6 @@ trait VersionReplacerTrait {
    */
   protected static function versionReplacer(): Replacer {
     $replacer = Replacer::create()
-      ->addReplacement(Replacement::create('sqlite_tarball', '/sqlite-autoconf-\d+/', 'sqlite-autoconf-' . Replacement::VERSION))
       ->addVersionReplacements()
       // Overrides the library 'runner_image' in place, which also replaces
       // 'latest'. A template edit sets a 'latest' label, not Renovate.

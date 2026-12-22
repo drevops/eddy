@@ -85,34 +85,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Upgrade sqlite3 (Linux)
-        if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'Linux'
-        run: |
-          wget "https://www.sqlite.org/${SQLITE_RELEASE_YEAR}/sqlite-autoconf-${SQLITE_VERSION}.tar.gz" -O /tmp/sqlite.tar.gz
-          echo "${SQLITE_SHA256}  /tmp/sqlite.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sqlite.tar.gz -C /tmp
-          cd "/tmp/sqlite-autoconf-${SQLITE_VERSION}"
-          ./configure CFLAGS="-DSQLITE_ENABLE_COLUMN_METADATA=1" --prefix=/usr/local
-          make
-          sudo make install
-          sudo ldconfig
-        env:
-          SQLITE_RELEASE_YEAR: 2024
-          SQLITE_VERSION: 3450300
-          SQLITE_SHA256: b2809ca53124c19c60f42bf627736eae011afdcc205bb48270a5ee9a38191531
-
-      - name: Upgrade sqlite3 (macOS)
-        if: matrix.group != 'p0' && matrix.group != 'p6' && runner.os == 'macOS'
-        run: |
-          brew install sqlite3
-          brew_prefix=$(brew --prefix sqlite3)
-          echo "${brew_prefix}/bin" >> "$GITHUB_PATH"
-          {
-            echo "LDFLAGS=-L${brew_prefix}/lib"
-            echo "CPPFLAGS=-I${brew_prefix}/include"
-            echo "PKG_CONFIG_PATH=${brew_prefix}/lib/pkgconfig"
-          } >> "$GITHUB_ENV"
-
       # p5 swaps the coverage driver for the real xdebug extension so the
       # XDebug toggle can be tested end-to-end.
       - name: Setup PHP
