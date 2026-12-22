@@ -87,7 +87,7 @@ Each configuration file comes from the first of these files that exists:
 3. The package's `assets/<name>.d<major>.<ext>`
 4. The package's `assets/<name>.<ext>`
 
-A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension's type and machine name, and names each project file it uses in its output. The npm files come as a pair: the project's `package.json` with its own `package-lock.json`, or the package's pair.
+A project file replaces the package's copy as a whole. `eddy-assemble` adapts the package's copy to the extension's type and machine name, and to the lowest PHP version that `require.php` in its `composer.json` allows, PHP 8.3 at least, which PHPCS checks against and Rector upgrades to. It names each project file it uses in its output. The npm files come as a pair: the project's `package.json` with its own `package-lock.json`, or the package's pair.
 
 `eddy-assemble` copies each file rather than linking it, because PHPCS, PHPUnit, Rector and Twig CS Fixer resolve their paths from the real location of a linked configuration file. Run `assemble` again after you change a project file.
 

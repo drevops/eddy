@@ -53,6 +53,25 @@ final class EjectTest extends UnitTestCase {
     yield 'dev manifest' => ['module', 'composer.dev.json', '"drupal/coder"', 'drevops/eddy-tooling'];
   }
 
+  #[DataProvider('dataProviderEjectPhpVersion')]
+  public function testEjectPhpVersion(?string $php_requirement, string $expected_test_version, string $expected_php_set): void {
+    $this->createProject('module');
+
+    if ($php_requirement !== NULL) {
+      File::dump($this->dir . '/composer.json', json_encode(['name' => 'drupal/force_crystal', 'require' => ['php' => $php_requirement]], JSON_THROW_ON_ERROR));
+    }
+
+    $this->runCommand('eddy-eject', NULL, ['eddy-eject', 'phpcs.xml', 'rector.php']);
+
+    $this->assertStringContainsString('<config name="testVersion" value="' . $expected_test_version . '"/>', File::read($this->dir . '/phpcs.xml'));
+    $this->assertStringContainsString('->withPhpSets(' . $expected_php_set . ': TRUE)', File::read($this->dir . '/rector.php'));
+  }
+
+  public static function dataProviderEjectPhpVersion(): \Iterator {
+    yield 'no composer.json' => [NULL, '8.3', 'php83'];
+    yield 'PHP 8.4 requirement' => ['>=8.4', '8.4', 'php84'];
+  }
+
   public function testEjectSeveralFiles(): void {
     $this->createProject('module');
 

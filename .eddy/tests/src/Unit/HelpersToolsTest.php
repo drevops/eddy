@@ -304,6 +304,36 @@ final class HelpersToolsTest extends UnitTestCase {
     yield 'description in another file stays' => ['jest.config.js', "// Drupal module scaffold FE example used for template testing.\n", 'module', "// Drupal module scaffold FE example used for template testing.\n"];
   }
 
+  #[DataProvider('dataProviderRenderToolConfigPhpVersion')]
+  public function testRenderToolConfigPhpVersion(string $file, string $content, ?string $php_version, string $expected): void {
+    $actual = $php_version === NULL ? render_tool_config($file, $content, 'module', 'force_crystal') : render_tool_config($file, $content, 'module', 'force_crystal', php_version: $php_version);
+
+    $this->assertSame($expected, $actual);
+  }
+
+  public static function dataProviderRenderToolConfigPhpVersion(): \Iterator {
+    $phpcs = "<ruleset>\n  <config name=\"testVersion\" value=\"8.3\"/>\n</ruleset>\n";
+    $rector = "return RectorConfig::configure()\n  ->withPhpSets(php83: TRUE)\n  ->withPreparedSets(deadCode: TRUE);\n";
+
+    yield 'phpcs.xml at the floor by default' => ['phpcs.xml', $phpcs, NULL, $phpcs];
+    yield 'phpcs.xml for PHP 8.4' => ['phpcs.xml', $phpcs, '8.4', "<ruleset>\n  <config name=\"testVersion\" value=\"8.4\"/>\n</ruleset>\n"];
+    yield 'phpcs.xml for PHP 8.5' => ['phpcs.xml', $phpcs, '8.5', "<ruleset>\n  <config name=\"testVersion\" value=\"8.5\"/>\n</ruleset>\n"];
+    yield 'phpcs.xml with another testVersion' => ['phpcs.xml', "<config name=\"testVersion\" value=\"7.4-\"/>\n", '8.4', "<config name=\"testVersion\" value=\"8.4\"/>\n"];
+    yield 'rector.php at the floor by default' => ['rector.php', $rector, NULL, $rector];
+    yield 'rector.php for PHP 8.4' => ['rector.php', $rector, '8.4', "return RectorConfig::configure()\n  ->withPhpSets(php84: TRUE)\n  ->withPreparedSets(deadCode: TRUE);\n"];
+    yield 'rector.php for PHP 8.5' => ['rector.php', $rector, '8.5', "return RectorConfig::configure()\n  ->withPhpSets(php85: TRUE)\n  ->withPreparedSets(deadCode: TRUE);\n"];
+    yield 'testVersion in another file stays' => ['phpunit.xml', $phpcs, '8.4', $phpcs];
+    yield 'PHP set in another file stays' => ['.twig-cs-fixer.php', $rector, '8.4', $rector];
+  }
+
+  public function testToolingAssetsDefaultToPhpFloor(): void {
+    $floor = constant('DrevOps\Eddy\Tooling\PHP_FLOOR');
+    $this->assertIsString($floor);
+
+    $this->assertStringContainsString('<config name="testVersion" value="' . $floor . '"/>', File::read(self::toolingDir() . '/assets/phpcs.xml'));
+    $this->assertStringContainsString('->withPhpSets(php' . str_replace('.', '', $floor) . ': TRUE)', File::read(self::toolingDir() . '/assets/rector.php'));
+  }
+
   /**
    * The configuration files that the build reads, in copy order.
    *

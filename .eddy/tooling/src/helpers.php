@@ -2864,6 +2864,75 @@ function version_satisfies(string $version, string $constraint): ?bool {
 }
 
 /**
+ * The lowest PHP version of every Drupal major that the tooling supports.
+ */
+const PHP_FLOOR = '8.3';
+
+/**
+ * Get the lowest PHP minor version that a Composer version constraint allows.
+ *
+ * Handles '>=', '>', '^', '~', an exact version, a wildcard such as '8.4.*'
+ * and a hyphen range such as '8.4 - 8.5', alone or combined: with a space or
+ * a comma for AND, and with '||' for OR.
+ *
+ * @param string $constraint
+ *   The constraint, such as '>=8.4' or '^8.3 || ^8.4'.
+ *
+ * @return string|null
+ *   The major and minor version, such as '8.4', or NULL when an alternative
+ *   has no lower bound, such as '<9' or '*', or holds another form.
+ */
+function php_minimum(string $constraint): ?string {
+  // An operator may stand apart from its version, as in '>= 8.3'.
+  $constraint = preg_replace('/(\^|~|<>|!=|>=?|<=?|==?)\s+/', '$1', trim($constraint)) ?? '';
+  $constraint = preg_replace('/(\S+)\s+-\s+(\S+)/', '>=$1 <=$2', $constraint) ?? '';
+  $minimum = NULL;
+
+  foreach (preg_split('/\s*\|\|?\s*/', $constraint) ?: [] as $alternative) {
+    $lower = NULL;
+
+    foreach (preg_split('/\s*,\s*|\s+/', $alternative) ?: [] as $comparison) {
+      if (preg_match('/^(\^|~|<>|!=|>=|<=|>|<|==|=)?v?(\d+)(?:\.(\d+|\*|x))?(?:\.(?:\d+|\*|x)){0,2}$/i', $comparison, $matches) !== 1) {
+        return NULL;
+      }
+
+      if (in_array($matches[1], ['<>', '!=', '<=', '<'], TRUE)) {
+        continue;
+      }
+
+      $bound = $matches[2] . '.' . (is_numeric($matches[3] ?? '') ? (int) $matches[3] : 0);
+      $lower = $lower === NULL || version_compare($bound, $lower, '>') ? $bound : $lower;
+    }
+
+    if ($lower === NULL) {
+      return NULL;
+    }
+
+    $minimum = $minimum === NULL || version_compare($lower, $minimum, '<') ? $lower : $minimum;
+  }
+
+  return $minimum;
+}
+
+/**
+ * Get the PHP version that the tools check the extension against.
+ *
+ * @param string $manifest
+ *   The extension's Composer manifest.
+ *
+ * @return string
+ *   The lowest PHP minor version that 'require.php' allows, such as '8.4',
+ *   and at least PHP_FLOOR. PHP_FLOOR when the manifest sets no requirement
+ *   that php_minimum() reads.
+ */
+function extension_php_version(string $manifest = 'composer.json'): string {
+  $requirement = json_file($manifest)['require']['php'] ?? NULL;
+  $minimum = is_string($requirement) ? php_minimum($requirement) : NULL;
+
+  return $minimum === NULL || version_compare($minimum, PHP_FLOOR, '<') ? PHP_FLOOR : $minimum;
+}
+
+/**
  * Read a field of each package that a Composer lock file installs.
  *
  * @param string $lock_file
@@ -3252,11 +3321,14 @@ function extension_items(string $root, string $build_dir): array {
  *   item name hold just letters, digits, '.', '_' and '-'. Otherwise, and
  *   without items, they name the custom directory of the extension's type by
  *   glob.
+ * @param string $php_version
+ *   The PHP version that the tools check the extension against, such as
+ *   '8.4'. It becomes the 'testVersion' of PHPCS and the PHP set of Rector.
  *
  * @return string
  *   The adapted content.
  */
-function render_tool_config(string $file, string $content, string $extension_type, string $extension_name, array $items = []): string {
+function render_tool_config(string $file, string $content, string $extension_type, string $extension_name, array $items = [], string $php_version = PHP_FLOOR): string {
   $other_type = $extension_type === 'theme' ? 'EXTENSION_MODULE' : 'EXTENSION_THEME';
   $content = strip_marker_blocks($content, [$other_type]);
 
@@ -3274,6 +3346,14 @@ function render_tool_config(string $file, string $content, string $extension_typ
 
   if ($file === 'package.json') {
     $content = str_replace('Drupal module scaffold FE example used for template testing.', 'Provides your_extension functionality.', $content);
+  }
+
+  if ($file === 'phpcs.xml') {
+    $content = (string) preg_replace('/(<config name="testVersion" value=")[^"]*(")/', '${1}' . $php_version . '${2}', $content);
+  }
+
+  if ($file === 'rector.php') {
+    $content = (string) preg_replace('/->withPhpSets\(php\d+: TRUE\)/', '->withPhpSets(php' . str_replace('.', '', $php_version) . ': TRUE)', $content);
   }
 
   return str_replace('your_extension', $extension_name, $content);
