@@ -1,12 +1,12 @@
 ---
 title: Configure CI
 sidebar_position: 1
-description: Spread tools across CI runners, let a lint or test step fail without failing its job, upload coverage to Codecov and post it on pull requests.
+description: Spread tools across CI runners, let a lint or test step fail without failing its job and upload coverage to Codecov.
 ---
 
 # Configure CI
 
-The `Test` workflow in `.github/workflows/test.yml` works as it is. This page covers the settings you're most likely to change: which runner runs which tool, which steps may fail and where the coverage goes. The coverage goes to Codecov and to a pull request comment.
+The `Test` workflow in `.github/workflows/test.yml` works as it is. This page covers the settings you're most likely to change: which runner runs which tool, which steps may fail and where the coverage goes.
 
 ## Distribute tools across CI runners
 
@@ -69,19 +69,6 @@ Every test job that runs PHPUnit uploads its coverage reports as a workflow arti
 2. Add the token as the `CODECOV_TOKEN` secret under **Settings > Secrets and variables > Actions > Secrets**.
 
 After that, a failed upload to Codecov fails the job, so a broken upload shows up in CI.
-
-## Coverage comment on pull requests
-
-The first `test` job, runner 0, posts its PHPUnit coverage as a comment on the pull request. Each run updates that comment. It holds the class, method and line coverage summary, followed by the per-class coverage in a collapsed section.
-
-The comment comes from the `coverage.txt` report that PHPUnit writes to `.logs/coverage/phpunit`. A tooling release that writes no such report leaves the pull request without a comment.
-
-To turn the comment off, create the `CI_CODE_COVERAGE_PR_COMMENT_SKIP` repository variable under **Settings > Secrets and variables > Actions > Variables** and set it to `1`.
-
-The comment step skips these pull requests:
-
-- Pull requests from a fork, whose token can't write a comment.
-- Pull requests that Renovate opens, because they can change the action that posts the comment.
 
 ## Deprecations on newer PHP
 

@@ -40,7 +40,6 @@ A `lint` job assembles the codebase and runs every [linter](../development/codin
 2. With SDC Devel, validates your [Single Directory Components](../development/coding-standards.mdx#single-directory-components).
 3. Runs the [tests](../testing/README.mdx).
 4. Uploads the browser output and the coverage reports as workflow artifacts.
-5. On a pull request, posts the coverage as a comment from the first job. See [Coverage comment on pull requests](configuration.mdx#coverage-comment-on-pull-requests).
 
 Each job caches Composer downloads under a key that changes every month. Builds resolve without a lock file, so the monthly key keeps the cache warm while it picks up newer releases.
 
@@ -89,6 +88,6 @@ To build Drupal 12 locally, see [Drupal versions](../development/drupal-versions
 
 ## Next steps
 
-- [Configure CI](configuration.mdx) - spreading tools across runners, letting a step fail, Codecov and the coverage comment.
+- [Configure CI](configuration.mdx) - spreading tools across runners, letting a step fail and Codecov.
 - [Branch protection](branch-protection.mdx) - the jobs to require before a merge.
 - [Drupal.org CI](drupal-ci.mdx) - the 1 setting that GitLab CI on Drupal.org needs.

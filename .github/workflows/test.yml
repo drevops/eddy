@@ -151,9 +151,6 @@ jobs:
 
     permissions:
       contents: read
-      #;< DEV_PHPUNIT
-      pull-requests: write
-      #;> DEV_PHPUNIT
 
     strategy:
       fail-fast: false
@@ -350,40 +347,12 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
       # PHPUnit 12 writes the colors of the 'colors' setting into the report.
-      - name: Extract code coverage
+      - name: Show code coverage in the job summary
         if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
         run: |
-          sed "s/$(printf '\033')\[[0-9;]*m//g" .logs/coverage/phpunit/coverage.txt > .logs/coverage.txt
           {
-            echo "### Code coverage of \`${COVERAGE_JOB}\`"
             echo '```'
-            awk '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s' .logs/coverage.txt
+            sed "s/$(printf '\033')\[[0-9;]*m//g" .logs/coverage/phpunit/coverage.txt
             echo '```'
-            echo '<details>'
-            echo '<summary>Per-class coverage</summary>'
-            echo
-            echo '```'
-            awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' .logs/coverage.txt
-            echo '```'
-            echo '</details>'
-          } > .logs/coverage-comment.md
-        env:
-          COVERAGE_JOB: ${{ matrix.name }}
-
-      # Every leg tests the same code, so the first one posts for all of them.
-      # A fork pull request gets a read-only token, and a Renovate pull request
-      # can move the action's digest, so both skip the step.
-      - name: Post coverage summary as PR comment
-        if: >-
-          ${{ github.event_name == 'pull_request'
-          && env.CI_IS_PHPUNIT_RUNNER == 'true'
-          && env.CI_RUNNER_INDEX == '0'
-          && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1'
-          && github.event.pull_request.head.repo.full_name == github.repository
-          && github.event.pull_request.user.login != 'renovate[bot]' }}
-        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
-        with:
-          header: coverage
-          path: .logs/coverage-comment.md
-          ignore_empty: true
+          } >> "${GITHUB_STEP_SUMMARY}"
       #;> DEV_PHPUNIT
