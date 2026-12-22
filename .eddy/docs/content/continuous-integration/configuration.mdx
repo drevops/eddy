@@ -65,6 +65,8 @@ Your workflow has only the steps of the tools you kept, and so only their variab
 
 PHPUnit collects code coverage on 1 test job per Drupal major: the `stable` job on the major's highest PHP. Its matrix entry in `test.yml` sets `coverage: true`. That job runs pcov, uploads the coverage reports and shows `coverage.txt` in its job summary. The other test jobs run PHPUnit with `--no-coverage` and load no coverage driver.
 
+The coverage job uploads only the reports of the tools that run on it. When you [distribute tools across runners](#distribute-tools-across-ci-runners), keep PHPUnit and Jest on the coverage job. A sharded PHPUnit reports only the coverage of the shard on that job.
+
 To collect coverage on another job, move the `coverage: true` line to that job's matrix entry:
 
 ```yaml
