@@ -14,16 +14,29 @@ The workflow runs 3 scanners:
 
 | Scanner | Checks | Runs on |
 |---|---|---|
-| [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to your branches, every Monday and every change to the branch protection rules |
-| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches, pull requests that target them and every Monday |
-| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches, pull requests that target them and every Monday |
+| [OpenSSF Scorecard](https://scorecard.dev) | Repository practices, such as branch protection, pinned dependencies and the workflow token's access | Pushes to your branches, every Monday, every change to the branch protection rules and manual runs on the default branch |
+| [CodeQL](https://codeql.github.com) | Your GitHub Actions workflows, plus your JavaScript and TypeScript when the repository has any outside its dot-directories | Pushes to your branches, pull requests that target them, every Monday and manual runs |
+| [Semgrep](https://semgrep.dev) | Your PHP, with the `p/php` rules | Pushes to your branches, pull requests that target them, every Monday and manual runs |
 
-Scorecard publishes each result to the Scorecard API, so the badge in your `README.md` shows the latest score. It skips 2 kinds of run:
+Scorecard publishes each result to the Scorecard API, so the badge in your `README.md` shows the latest score. It skips 3 kinds of run:
 
 - Pull requests, because most of its checks rate repository settings that a pull request can't change.
 - Runs in a fork, which can't publish its results.
+- Manual runs on a branch other than the default one, because Scorecard rates only the default branch.
 
 The installer sets the branch filters of `audit.yml` with those of `test.yml` (see [The workflows](README.mdx#the-workflows)).
+
+## Refresh the results by hand
+
+A change to a ruleset doesn't start the workflow, so your Scorecard results stay the same until the next push or Monday. To refresh them now, start the workflow on your default branch with the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh workflow run audit.yml
+```
+
+In the browser, open **Actions > Audit** and click **Run workflow**. You need write access to the repository.
+
+The Scorecard action calls its support for manual runs [experimental](https://github.com/ossf/scorecard-action#readme). When the Scorecard API accepts the results, the summary of the run says `Results were published to the Scorecard API.`
 
 ## Block merges on CodeQL alerts
 
