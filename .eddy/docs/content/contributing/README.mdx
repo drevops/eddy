@@ -37,6 +37,8 @@ The `.eddy/` directory holds these parts:
   - `update-consumer-eddy` - merges a new Eddy release into a project.
   - `update-readme` - fills in a project's [README](../installation.mdx#fill-in-the-readme) from its code.
 
+  Its `tests/` directory holds the PHPUnit suite of the package, which the package leaves out (see [Test the tooling](scaffold-tests.mdx#test-the-tooling)).
+
   Each skill keeps an eval suite in `evals/` and the plugin manifest that `claude plugin eval` loads in `.claude-plugin/`. The tooling package leaves both out (see [Evaluate the agent skills](scaffold-tests.mdx#evaluate-the-agent-skills)).
 - `.eddy/skills/` - the Claude Code skills that run from a clone of Eddy:
   - `create-eddy-tooling-release-notes` - writes the notes of a [tooling release](tooling-releases.mdx#add-the-release-notes).
@@ -67,7 +69,8 @@ A pull request merges after it passes the checks that the ruleset on `main` requ
 2. Add tests with every new feature and every bug fix:
    - PHPUnit tests for the demo extension go in `tests/src/`.
    - Tests for `install.php` go in `.eddy/installer/tests/`.
-   - Scaffold tests for the tooling, the workflows and the docs go in `.eddy/tests/`.
+   - Unit tests for the tooling commands go in `.eddy/tooling/tests/`.
+   - Scaffold tests for the workflows, the docs and the tooling run end to end go in `.eddy/tests/`.
    - bats tests for the scripts that the `eddy-*` workflows run go in `.eddy/ci/tests/`.
    - Jest tests for these docs go in `.eddy/docs/tests/unit/`.
 3. Run `ahoy lint` and `ahoy test`, or `make lint` and `make test`. Then run the scaffold tests that cover your change, as [Run the self-tests](scaffold-tests.mdx#run-the-self-tests) shows.

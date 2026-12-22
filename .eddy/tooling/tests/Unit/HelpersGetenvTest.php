@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tooling\Tests\Unit;
+
+use function DrevOps\Eddy\Tooling\getenv_default;
+use function DrevOps\Eddy\Tooling\getenv_or_fail;
+use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+#[CoversFunction('DrevOps\Eddy\Tooling\getenv_default')]
+#[CoversFunction('DrevOps\Eddy\Tooling\getenv_or_fail')]
+#[RunTestsInSeparateProcesses]
+final class HelpersGetenvTest extends UnitTestCase {
+
+  #[DataProvider('dataProviderGetenvDefault')]
+  public function testGetenvDefault(array $env_vars, array $args, string $expected): void {
+    self::envSetMultiple($env_vars);
+    $result = getenv_default(...$args);
+    $this->assertSame($expected, $result);
+  }
+
+  public static function dataProviderGetenvDefault(): \Iterator {
+    yield 'first var set' => [
+      'env_vars' => ['FIRST_VAR' => 'first_value'],
+      'args' => ['FIRST_VAR', 'SECOND_VAR', 'default'],
+      'expected' => 'first_value',
+    ];
+    yield 'second var set' => [
+      'env_vars' => ['SECOND_VAR' => 'second_value'],
+      'args' => ['FIRST_VAR', 'SECOND_VAR', 'default'],
+      'expected' => 'second_value',
+    ];
+    yield 'both vars set returns first' => [
+      'env_vars' => ['FIRST_VAR' => 'first_value', 'SECOND_VAR' => 'second_value'],
+      'args' => ['FIRST_VAR', 'SECOND_VAR', 'default'],
+      'expected' => 'first_value',
+    ];
+    yield 'no vars set returns default' => [
+      'env_vars' => [],
+      'args' => ['UNSET_VAR_1', 'UNSET_VAR_2', 'default_value'],
+      'expected' => 'default_value',
+    ];
+    yield 'single var set' => [
+      'env_vars' => ['SINGLE_VAR' => 'single_value'],
+      'args' => ['SINGLE_VAR', 'default'],
+      'expected' => 'single_value',
+    ];
+    yield 'single var not set returns default' => [
+      'env_vars' => [],
+      'args' => ['UNSET_VAR', 'default'],
+      'expected' => 'default',
+    ];
+    yield 'empty string skipped for non-empty' => [
+      'env_vars' => ['EMPTY_VAR' => '', 'NON_EMPTY_VAR' => 'value'],
+      'args' => ['EMPTY_VAR', 'NON_EMPTY_VAR', 'default'],
+      'expected' => 'value',
+    ];
+    yield 'all empty strings returns default' => [
+      'env_vars' => ['EMPTY_VAR_1' => '', 'EMPTY_VAR_2' => ''],
+      'args' => ['EMPTY_VAR_1', 'EMPTY_VAR_2', 'default'],
+      'expected' => 'default',
+    ];
+    yield 'var set to false string' => [
+      'env_vars' => ['FALSE_VAR' => 'false'],
+      'args' => ['FALSE_VAR', 'default'],
+      'expected' => 'false',
+    ];
+    yield 'var set to true string' => [
+      'env_vars' => ['TRUE_VAR' => 'true'],
+      'args' => ['TRUE_VAR', 'default'],
+      'expected' => 'true',
+    ];
+    yield 'no vars set returns null default as empty string' => [
+      'env_vars' => [],
+      'args' => ['UNSET_VAR', NULL],
+      'expected' => '',
+    ];
+    yield 'no vars set returns false default as empty string' => [
+      'env_vars' => [],
+      'args' => ['UNSET_VAR', FALSE],
+      'expected' => '',
+    ];
+    yield 'var set overrides null default' => [
+      'env_vars' => ['SET_VAR' => 'value'],
+      'args' => ['SET_VAR', NULL],
+      'expected' => 'value',
+    ];
+    yield 'var set overrides false default' => [
+      'env_vars' => ['SET_VAR' => 'value'],
+      'args' => ['SET_VAR', FALSE],
+      'expected' => 'value',
+    ];
+  }
+
+  public function testGetenvDefaultInvalidArgumentsThrowsException(): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('getenv_default() requires at least 2 arguments');
+    getenv_default('SINGLE_ARG');
+  }
+
+  #[DataProvider('dataProviderGetenvOrFail')]
+  public function testGetenvOrFail(array $env_vars, array $args, string $expected): void {
+    self::envSetMultiple($env_vars);
+    $result = getenv_or_fail(...$args);
+    $this->assertSame($expected, $result);
+  }
+
+  public static function dataProviderGetenvOrFail(): \Iterator {
+    yield 'first var set' => [
+      'env_vars' => ['FIRST_VAR' => 'first_value'],
+      'args' => ['FIRST_VAR', 'SECOND_VAR'],
+      'expected' => 'first_value',
+    ];
+    yield 'second var set' => [
+      'env_vars' => ['SECOND_VAR' => 'second_value'],
+      'args' => ['FIRST_VAR', 'SECOND_VAR'],
+      'expected' => 'second_value',
+    ];
+    yield 'both vars set returns first' => [
+      'env_vars' => ['FIRST_VAR' => 'first_value', 'SECOND_VAR' => 'second_value'],
+      'args' => ['FIRST_VAR', 'SECOND_VAR'],
+      'expected' => 'first_value',
+    ];
+    yield 'single var set' => [
+      'env_vars' => ['REQUIRED_VAR' => 'required_value'],
+      'args' => ['REQUIRED_VAR'],
+      'expected' => 'required_value',
+    ];
+    yield 'empty string skipped for non-empty' => [
+      'env_vars' => ['EMPTY_VAR' => '', 'NON_EMPTY_VAR' => 'value'],
+      'args' => ['EMPTY_VAR', 'NON_EMPTY_VAR'],
+      'expected' => 'value',
+    ];
+    yield 'var set to false string' => [
+      'env_vars' => ['FALSE_VAR' => 'false'],
+      'args' => ['FALSE_VAR'],
+      'expected' => 'false',
+    ];
+    yield 'var set to true string' => [
+      'env_vars' => ['TRUE_VAR' => 'true'],
+      'args' => ['TRUE_VAR'],
+      'expected' => 'true',
+    ];
+  }
+
+  #[DataProvider('dataProviderGetenvOrFailMissingValue')]
+  public function testGetenvOrFailMissingValue(array $env_vars, array $args, string $expected_message): void {
+    self::envSetMultiple($env_vars);
+    $this->mockQuit(1);
+
+    $output = $this->capture(fn(): string => getenv_or_fail(...$args), 1);
+
+    $this->assertStringContainsString($expected_message, $output);
+  }
+
+  public static function dataProviderGetenvOrFailMissingValue(): \Iterator {
+    yield 'no vars set' => [
+      'env_vars' => [],
+      'args' => ['UNSET_VAR_1', 'UNSET_VAR_2'],
+      'expected_message' => 'Missing required value for UNSET_VAR_1, UNSET_VAR_2',
+    ];
+    yield 'all empty strings' => [
+      'env_vars' => ['EMPTY_VAR_1' => '', 'EMPTY_VAR_2' => ''],
+      'args' => ['EMPTY_VAR_1', 'EMPTY_VAR_2'],
+      'expected_message' => 'Missing required value for EMPTY_VAR_1, EMPTY_VAR_2',
+    ];
+    yield 'single var not set' => [
+      'env_vars' => [],
+      'args' => ['UNSET_VAR'],
+      'expected_message' => 'Missing required value for UNSET_VAR',
+    ];
+  }
+
+  public function testGetenvOrFailInvalidArgumentsThrowsException(): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('getenv_or_fail() requires at least 1 argument');
+    getenv_or_fail();
+  }
+
+}

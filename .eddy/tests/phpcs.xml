@@ -15,19 +15,6 @@
     <file>src</file>
     <file>../assets/record-claude.php</file>
     <file>../assets/update-assets.php</file>
-    <file>../tooling/src/eddy-assemble</file>
-    <file>../tooling/src/eddy-browser-start</file>
-    <file>../tooling/src/eddy-browser-stop</file>
-    <file>../tooling/src/eddy-deploy</file>
-    <file>../tooling/src/helpers.php</file>
-    <file>../tooling/src/eddy-info</file>
-    <file>../tooling/src/eddy-lint-sdc</file>
-    <file>../tooling/src/eddy-phpstan-baseline</file>
-    <file>../tooling/src/eddy-login</file>
-    <file>../tooling/src/eddy-provision</file>
-    <file>../tooling/src/eddy-qrcode</file>
-    <file>../tooling/src/eddy-start</file>
-    <file>../tooling/src/eddy-stop</file>
     <file>../../scripts/eddy-tooling</file>
 
     <rule ref="Drupal.Arrays.Array.LongLineDeclaration">
@@ -45,15 +32,5 @@
     <!-- Allow file description in scripts. -->
     <rule ref="Drupal.Commenting.FileComment.NamespaceNoFileDoc">
         <exclude-pattern>install\.php</exclude-pattern>
-    </rule>
-
-    <!-- Allow a blank line after the section dividers in tooling scripts. -->
-    <rule ref="Drupal.Commenting.InlineComment.SpacingAfter">
-        <exclude-pattern>*/tooling/src/eddy-*</exclude-pattern>
-    </rule>
-
-    <!-- 'eddy-info' is a PHP script, not a Drupal '.info' file. -->
-    <rule ref="Drupal.InfoFiles">
-        <exclude-pattern>*/tooling/src/eddy-info</exclude-pattern>
     </rule>
 </ruleset>

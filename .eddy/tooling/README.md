@@ -154,7 +154,7 @@ Give each remote patch, a URL of any scheme other than `file://`, a `sha256` key
 
 ## Testing
 
-The commands are tested in [`drevops/eddy`](https://github.com/drevops/eddy): unit tests in [`.eddy/tests`](https://github.com/drevops/eddy/tree/main/.eddy/tests) cover every command with its external calls mocked, and functional tests build, run and lint a real extension through the same commands.
+The commands are tested in [`drevops/eddy`](https://github.com/drevops/eddy): unit tests in [`.eddy/tooling/tests`](https://github.com/drevops/eddy/tree/main/.eddy/tooling/tests) cover every command with its external calls mocked, and functional tests in [`.eddy/tests`](https://github.com/drevops/eddy/tree/main/.eddy/tests) build, run and lint a real extension through the same commands. The package that Composer installs leaves the tests out.
 
 ## License
 

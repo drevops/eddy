@@ -39,7 +39,8 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
-            "DrevOps\\Eddy\\Tests\\": "src"
+            "DrevOps\\Eddy\\Tests\\": "src",
+            "DrevOps\\Eddy\\Tooling\\Tests\\": "../tooling/tests"
         }
     },
     "config": {

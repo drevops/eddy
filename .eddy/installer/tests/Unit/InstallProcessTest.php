@@ -10,7 +10,7 @@ use DrevOps\Eddy\Installer\Installation;
 use DrevOps\Eddy\Installer\Installer;
 use DrevOps\Eddy\Installer\Step\ExtensionStep;
 use DrevOps\Eddy\Installer\Template\Files;
-use DrevOps\Eddy\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
 

@@ -145,6 +145,13 @@ jobs:
         working-directory: .eddy/tests
         run: composer normalize --dry-run
 
+      # The unit tests of the tooling package run in the p0 legs, whose checks
+      # the ruleset requires by name.
+      - name: Install tooling dependencies
+        if: matrix.group == 'p0'
+        working-directory: .eddy/tooling
+        run: composer install --no-interaction
+
       - name: Validate tooling composer.json
         if: matrix.group == 'p0'
         working-directory: .eddy/tooling
@@ -152,13 +159,27 @@ jobs:
 
       - name: Check tooling composer.json is normalized
         if: matrix.group == 'p0'
-        working-directory: .eddy/tests
-        run: composer normalize --dry-run ../tooling/composer.json
+        working-directory: .eddy/tooling
+        run: composer normalize --dry-run
 
       - name: Lint PHP tests
         if: matrix.group == 'p0'
         working-directory: .eddy/tests
         run: composer lint
+
+      - name: Lint tooling
+        if: matrix.group == 'p0'
+        working-directory: .eddy/tooling
+        run: composer lint
+
+      - name: Run tooling tests with coverage
+        if: matrix.group == 'p0'
+        shell: bash
+        working-directory: .eddy/tooling
+        run: composer test-coverage -- ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        env:
+          # Windows has no POSIX file modes or shell, which the posix group tests.
+          EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
 
       - name: Run PHP tests with coverage
         if: matrix.group == 'p0'
@@ -191,7 +212,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ github.job }}-code-coverage-report-${{ matrix.os }}-${{ matrix.group }}-${{ matrix.backend }}
-          path: .eddy/tests/.logs
+          path: |
+            .eddy/tests/.logs
+            .eddy/tooling/.logs
           include-hidden-files: true
           if-no-files-found: error
 
@@ -202,7 +225,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ github.job }}-test-results-${{ matrix.os }}-${{ matrix.group }}-${{ matrix.backend }}
-          path: .eddy/tests/.logs/test_results
+          path: |
+            .eddy/tests/.logs/test_results
+            .eddy/tooling/.logs/test_results
           if-no-files-found: warn
 
       # A pull request from a fork gets no secrets. Codecov takes its upload
@@ -213,6 +238,16 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           directory: .eddy/tests/.logs
+          fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Upload tooling coverage report to Codecov
+        if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          directory: .eddy/tooling/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
           token: ${{ secrets.CODECOV_TOKEN }}
         env:

@@ -29,19 +29,6 @@
         <include>
             <file>../assets/record-claude.php</file>
             <file>../assets/update-assets.php</file>
-            <file>../tooling/src/eddy-assemble</file>
-            <file>../tooling/src/eddy-browser-start</file>
-            <file>../tooling/src/eddy-browser-stop</file>
-            <file>../tooling/src/eddy-deploy</file>
-            <file>../tooling/src/eddy-eject</file>
-            <file>../tooling/src/helpers.php</file>
-            <file>../tooling/src/eddy-info</file>
-            <file>../tooling/src/eddy-login</file>
-            <file>../tooling/src/eddy-phpstan-baseline</file>
-            <file>../tooling/src/eddy-provision</file>
-            <file>../tooling/src/eddy-qrcode</file>
-            <file>../tooling/src/eddy-start</file>
-            <file>../tooling/src/eddy-stop</file>
             <file>../../scripts/eddy-tooling</file>
         </include>
     </source>

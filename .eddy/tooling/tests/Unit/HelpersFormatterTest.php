@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tooling\Tests\Unit;
+
+use function DrevOps\Eddy\Tooling\FAIL;
+use function DrevOps\Eddy\Tooling\term_supports_color;
+use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+#[CoversFunction('DrevOps\Eddy\Tooling\NOTE')]
+#[CoversFunction('DrevOps\Eddy\Tooling\TASK')]
+#[CoversFunction('DrevOps\Eddy\Tooling\INFO')]
+#[CoversFunction('DrevOps\Eddy\Tooling\PASS')]
+#[CoversFunction('DrevOps\Eddy\Tooling\FAIL_NO_EXIT')]
+#[CoversFunction('DrevOps\Eddy\Tooling\FAIL')]
+#[CoversFunction('DrevOps\Eddy\Tooling\print_tagged')]
+#[CoversFunction('DrevOps\Eddy\Tooling\term_supports_color')]
+#[RunTestsInSeparateProcesses]
+final class HelpersFormatterTest extends UnitTestCase {
+
+  #[DataProvider('dataProviderOutputFormatters')]
+  public function testOutputFormatters(string $function, ?bool $is_tty, string $expected_output): void {
+    if ($is_tty !== NULL) {
+      self::envSet('TERM', 'xterm-256color');
+      $this->mockStreamIsatty($is_tty);
+    }
+    $callable = 'DrevOps\\Eddy\\Tooling\\' . $function;
+    if (!is_callable($callable)) {
+      $this->fail(sprintf('Function %s is not callable.', $callable));
+    }
+
+    $output = $this->capture(function () use ($callable): void {
+      call_user_func($callable, 'Test message %s', 'arg');
+    });
+
+    $this->assertSame($expected_output, $output);
+  }
+
+  public static function dataProviderOutputFormatters(): \Iterator {
+    yield 'note' => ['function' => 'note', 'is_tty' => NULL, 'expected_output' => "       Test message arg\n"];
+    yield 'task, no color' => ['function' => 'task', 'is_tty' => FALSE, 'expected_output' => "[TASK] Test message arg\n"];
+    yield 'task, with color' => ['function' => 'task', 'is_tty' => TRUE, 'expected_output' => "\033[34m[TASK] Test message arg\033[0m\n"];
+    yield 'info, no color' => ['function' => 'info', 'is_tty' => FALSE, 'expected_output' => "[INFO] Test message arg\n"];
+    yield 'info, with color' => ['function' => 'info', 'is_tty' => TRUE, 'expected_output' => "\033[36m[INFO] Test message arg\033[0m\n"];
+    yield 'pass, no color' => ['function' => 'pass', 'is_tty' => FALSE, 'expected_output' => "[ OK ] Test message arg\n"];
+    yield 'pass, with color' => ['function' => 'pass', 'is_tty' => TRUE, 'expected_output' => "\033[32m[ OK ] Test message arg\033[0m\n"];
+    yield 'fail_no_exit, no color' => ['function' => 'fail_no_exit', 'is_tty' => FALSE, 'expected_output' => "[FAIL] Test message arg\n"];
+    yield 'fail_no_exit, with color' => ['function' => 'fail_no_exit', 'is_tty' => TRUE, 'expected_output' => "\033[31m[FAIL] Test message arg\033[0m\n"];
+  }
+
+  #[DataProvider('dataProviderFail')]
+  public function testFail(bool $is_tty, string $expected_output): void {
+    self::envSet('TERM', 'xterm-256color');
+    $this->mockStreamIsatty($is_tty);
+    $this->mockQuit(1);
+
+    $output = $this->capture(fn() => FAIL('Test failure %s', 'message'), 1);
+
+    $this->assertSame($expected_output, $output);
+  }
+
+  public static function dataProviderFail(): \Iterator {
+    yield 'no color' => ['is_tty' => FALSE, 'expected_output' => "[FAIL] Test failure message\n"];
+    yield 'with color' => ['is_tty' => TRUE, 'expected_output' => "\033[31m[FAIL] Test failure message\033[0m\n"];
+  }
+
+  #[DataProvider('dataProviderTermSupportsColor')]
+  public function testTermSupportsColor(string|bool $term_value, bool $expected): void {
+    if ($term_value === FALSE) {
+      self::envUnset('TERM');
+    }
+    else {
+      self::envSet('TERM', (string) $term_value);
+    }
+    $result = term_supports_color();
+    $this->assertSame($expected, $result);
+  }
+
+  public static function dataProviderTermSupportsColor(): \Iterator {
+    yield 'dumb terminal' => ['term_value' => 'dumb', 'expected' => FALSE];
+    yield 'no terminal' => ['term_value' => FALSE, 'expected' => FALSE];
+  }
+
+}

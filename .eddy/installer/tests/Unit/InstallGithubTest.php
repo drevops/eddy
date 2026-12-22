@@ -20,7 +20,7 @@ use DrevOps\Eddy\Installer\Tests\Traits\GithubApiServerTrait;
 use DrevOps\Eddy\Installer\Workflow\BranchFilter;
 use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
-use DrevOps\Eddy\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 

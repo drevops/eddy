@@ -35,7 +35,7 @@ use DrevOps\Eddy\Installer\Workflow\BranchFilter;
 use DrevOps\Eddy\Installer\Workflow\WorkflowBranches;
 use DrevOps\Eddy\Installer\Workflow\WorkflowReader;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
-use DrevOps\Eddy\Tests\Traits\GitTrait;
+use DrevOps\Eddy\Tooling\Tests\Traits\GitTrait;
 use DrevOps\Eddy\Tests\Traits\InstallerHelpTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
@@ -953,7 +953,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $this->assertStringStartsWith('Unable to extract the template from ' . $archive . ': ', $exception->getMessage());
     }
 
-    $this->assertSame(['.', '..'], scandir(self::$sut));
+    $this->assertSame([], File::scandir(self::$sut, [], TRUE));
   }
 
   /**
@@ -978,7 +978,7 @@ final class InstallHelpersTest extends UnitTestCase {
       $this->assertSame($content, File::read(self::$sut . '/' . $path));
     }
 
-    $this->assertSame(['.', '..'], scandir(self::$tmp . '/src'));
+    $this->assertSame([], File::scandir(self::$tmp . '/src', [], TRUE));
   }
 
   public static function dataProviderMoveEntries(): \Iterator {
@@ -1089,7 +1089,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
     $this->capture(fn() => $this->assertSame(3, (new Downloader(self::$sut, $installer_path))->install(self::stubInstall(3))));
 
-    $this->assertSame(['.', '..'], scandir(self::$sut), 'A failed installation leaves the directory empty.');
+    $this->assertSame([], File::scandir(self::$sut, [], TRUE), 'A failed installation leaves the directory empty.');
     $this->assertSame('<?php // Downloaded installer.', File::read($installer_path));
   }
 
@@ -1205,7 +1205,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
     (new Downloader(self::$sut, self::$sut . '/install.php'))->restore([], NULL);
 
-    $this->assertSame(['.', '..'], scandir(self::$sut));
+    $this->assertSame([], File::scandir(self::$sut, [], TRUE));
     $this->assertSame('a', File::read(self::$tmp . '/target/a.txt'), 'A link is removed without what it points to.');
   }
 
@@ -1309,7 +1309,7 @@ final class InstallHelpersTest extends UnitTestCase {
    */
   protected static function stubInstall(int $exit_code = 0): \Closure {
     return static function () use ($exit_code): int {
-      $entries = array_values(array_diff(scandir((string) getcwd()) ?: [], ['.', '..']));
+      $entries = array_values(array_diff(scandir(File::cwd()) ?: [], ['.', '..']));
       File::dump('run.json', (string) json_encode($entries));
 
       return $exit_code;
@@ -2250,7 +2250,7 @@ final class InstallHelpersTest extends UnitTestCase {
     Filesystem::removeDir(self::$sut . '/dir');
     Filesystem::removeDir(self::$sut . '/link');
 
-    $this->assertSame(['.', '..'], scandir(self::$sut));
+    $this->assertSame([], File::scandir(self::$sut, [], TRUE));
     $this->assertSame('a', File::read(self::$tmp . '/target/a.txt'), 'A link is removed without what it points to.');
   }
 
