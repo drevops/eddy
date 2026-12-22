@@ -1,0 +1,9 @@
+@@ -2,7 +2,7 @@
+     "extends": ["config:recommended"],
+     "automerge": true,
+     "rangeStrategy": "bump",
+-    "minimumReleaseAge": "12 hours",
++    "minimumReleaseAge": "3 days",
+     "minimumReleaseAgePackageManagerSync": true,
+     "internalChecksFilter": "strict",
+     "dependencyDashboard": {
