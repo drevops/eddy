@@ -31,7 +31,7 @@ final class AuditWorkflowTest extends UnitTestCase {
     $this->assertIsArray($workflow['jobs']);
     $this->assertIsArray($workflow['jobs']['audit-repository']);
     $this->assertIsString($workflow['jobs']['audit-repository']['if']);
-    $this->assertStringContainsString("&& (github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch)", $workflow['jobs']['audit-repository']['if'], 'Scorecard fails outside the default branch, so a manual run on another branch must skip it.');
+    $this->assertStringContainsString("&& (github.event_name != 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch))", $workflow['jobs']['audit-repository']['if'], 'Scorecard fails outside the default branch, so a manual run on another branch must skip it.');
 
     $this->assertIsArray($workflow['jobs']['audit-code']);
     $this->assertSame("github.event_name != 'branch_protection_rule'", $workflow['jobs']['audit-code']['if'], 'A manual run must scan the code of any branch.');
