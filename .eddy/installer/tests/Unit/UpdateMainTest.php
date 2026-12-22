@@ -72,6 +72,18 @@ final class UpdateMainTest extends UnitTestCase {
     $this->assertFileExists(self::$sut . '/.github/PULL_REQUEST_TEMPLATE.md');
   }
 
+  public function testUpdateKeepsDefaultBranch(): void {
+    $this->install(['INSTALL_NAME' => 'Blue Heron', 'INSTALL_BRANCHES' => '2.x']);
+    self::gitRun(self::$sut, ['branch', '--move', 'main']);
+    self::envSet('INSTALL_DEFAULT_BRANCH', '1.x');
+
+    $output = $this->capture(fn() => $this->assertSame(0, (new Installer())->run(['install.php'])));
+
+    $this->assertSame('main', self::gitRun(self::$sut, ['branch', '--format=%(refname:short)']));
+    $this->assertStringNotContainsString('default branch', strtolower($output));
+    $this->assertSame('', self::gitRun(self::$sut, ['status', '--porcelain']));
+  }
+
   /**
    * @param array<string, string> $env
    */
