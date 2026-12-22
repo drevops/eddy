@@ -7,8 +7,9 @@
  *
  * In an empty directory, it downloads the template of its own version and
  * installs it there. In the root of a copy of the template, it installs that
- * copy. It deletes itself unless the 'Remove this script' prompt is answered
- * 'no'.
+ * copy. In the root of an existing Eddy project, it updates the project to its
+ * own version. It deletes itself unless the 'Remove this script' prompt is
+ * answered 'no'.
  *
  * Environment variables:
  * - SCRIPT_RUN_SKIP: Set to '1' to skip running of the script. Useful when
@@ -28,6 +29,9 @@
  *   repository that the current directory is the root of, or to the machine
  *   name for both parts. It is also the answer to the 'GitHub repository'
  *   prompt.
+ * - INSTALL_INSTALLED_VERSION: The Eddy release that an existing project was
+ *   installed from or updated to. Defaults to the release that the history of
+ *   the project or its 'composer.dev.json' names.
  * - EDDY_GITHUB_TOKEN: The GitHub token of the repository setup. The
  *   'Configure the GitHub repository' prompt shows only when it is set.
  * - INSTALL_GITHUB_API_URL, INSTALL_GITHUB_URL: The GitHub REST API URL and

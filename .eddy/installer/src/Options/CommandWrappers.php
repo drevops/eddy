@@ -51,6 +51,19 @@ class CommandWrappers {
   }
 
   /**
+   * Map each command wrapper to the file that defines its commands.
+   *
+   * @return array<string, string>
+   *   The files, keyed by wrapper.
+   */
+  public static function files(): array {
+    return [
+      'ahoy' => '.ahoy.yml',
+      'makefile' => 'Makefile',
+    ];
+  }
+
+  /**
    * Render a command for each of the given command wrappers.
    *
    * @param array<string> $command_wrapper

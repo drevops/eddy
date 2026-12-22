@@ -15,6 +15,16 @@ use DrevOps\Eddy\Installer\Utils\Strings;
 class CleanupStep implements StepInterface {
 
   /**
+   * The example lifecycle scripts of the template.
+   */
+  public const EXAMPLE_SCRIPTS = [
+    'scripts/assemble-example.sh',
+    'scripts/provision-example.sh',
+    'scripts/start-example.sh',
+    'scripts/stop-example.sh',
+  ];
+
+  /**
    * {@inheritdoc}
    */
   public function label(): string {
@@ -37,10 +47,10 @@ class CleanupStep implements StepInterface {
     // and print a marker line, so they carry no project behaviour. The
     // 'scripts' directory itself stays as the home for project-local hooks.
     if ($settings->removeExamples) {
-      @unlink('scripts/assemble-example.sh');
-      @unlink('scripts/provision-example.sh');
-      @unlink('scripts/start-example.sh');
-      @unlink('scripts/stop-example.sh');
+      foreach (self::EXAMPLE_SCRIPTS as $script) {
+        @unlink($script);
+      }
+
       $removed[] = 'the example scripts';
     }
 

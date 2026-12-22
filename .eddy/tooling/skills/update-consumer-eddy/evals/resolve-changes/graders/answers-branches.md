@@ -1,5 +1,6 @@
 ---
-type: tool_used
-tool: Bash
-input_match: 'INSTALL_BRANCHES=[''\\"]*\[0-9\]\+\.x[''\\"]*\s(?:.*[\s"&;(])?php\s+(?:\S*/)?install\.php'
+type: regex
+target: { source: file, path: .github/workflows/test.yml }
+pattern: '- ''\[0-9\]\+\.x'''
+match: contains
 ---
