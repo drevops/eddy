@@ -311,6 +311,12 @@ class GithubSetup {
 
         return $rulesets->apply(Rulesets::branch($checks, RequiredChecks::coverMajorBranches($private, $checks), $tools));
       };
+
+      // A required test job fails on an upload that Codecov rejects.
+      if (Codecov::isGated()) {
+        $codecov = new Codecov($client, $name, $plan);
+        $sections['Codecov upload'] = $codecov->apply(...);
+      }
     }
 
     return $sections;
