@@ -234,11 +234,30 @@ final class UpdaterTest extends UnitTestCase {
       $this->fail('The update overwrites an untracked file.');
     }
     catch (\Exception $exception) {
-      $this->assertStringContainsString('The update would overwrite files that git does not track: LICENSE.', $exception->getMessage());
+      $this->assertStringContainsString('The update would overwrite paths that git can not restore: LICENSE.', $exception->getMessage());
     }
 
     $this->assertSame('mine', File::read(self::$sut . '/LICENSE'));
     $this->assertSame('old', File::read(self::$sut . '/README.md'));
+    $this->assertFileExists(self::$sut . '/phpcs.xml');
+  }
+
+  public function testApplyRefusesFileInPlaceOfDirectory(): void {
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'phpcs.xml' => 'old'], 'Updated scaffold to 5.0.0.');
+    self::dumpFiles(self::$sut, ['.github' => 'mine']);
+
+    $updater = $this->updater(['.github/workflows/test.yml' => 'new', '.github/workflows/audit.yml' => 'new'], ['phpcs.xml' => 'old']);
+
+    try {
+      $updater->apply(self::settings());
+      $this->fail('The update writes below a file.');
+    }
+    catch (\Exception $exception) {
+      $this->assertStringContainsString('The update would overwrite paths that git can not restore: .github.', $exception->getMessage());
+    }
+
+    $this->assertSame('mine', File::read(self::$sut . '/.github'));
     $this->assertFileExists(self::$sut . '/phpcs.xml');
   }
 

@@ -43,7 +43,8 @@ class Discovery {
    *   The answers.
    *
    * @throws \Exception
-   *   When the project has more than 1 '.info.yml' file in its root.
+   *   When the project has more than 1 '.info.yml' file in its root, or its
+   *   '.info.yml' names a type that the installer doesn't support.
    */
   public static function answers(): InstalledAnswers {
     $file = self::infoFile();
@@ -51,10 +52,14 @@ class Discovery {
 
     $type = self::infoValue($info, 'type');
 
+    if ($type !== NULL && !array_key_exists($type, ExtensionTypes::options())) {
+      throw new \Exception(sprintf('Eddy does not support the type "%s" that %s names. It updates a module or a theme.', $type, $file));
+    }
+
     return new InstalledAnswers(
       name: self::infoValue($info, 'name'),
       machineName: basename($file, '.info.yml'),
-      type: array_key_exists((string) $type, ExtensionTypes::options()) ? $type : NULL,
+      type: $type,
       drupalVersions: self::drupalVersions(),
       commandWrapper: self::commandWrappers(),
       tools: self::tools(),
@@ -131,7 +136,7 @@ class Discovery {
    *   The machine names of the tools that 1 of their 'Tools::marks()' shows.
    */
   public static function tools(): array {
-    preg_match_all('/^\s*-\s+name:\s*(.*)$/m', self::read('.github/workflows/test.yml'), $matches);
+    preg_match_all('/^\s*(?:-\s+)?name:\s*(.*)$/m', self::read('.github/workflows/test.yml'), $matches);
     $steps = array_map(WorkflowReader::scalar(...), $matches[1]);
 
     $lines = array_map(trim(...), explode("\n", self::read('CONTRIBUTING.md')));

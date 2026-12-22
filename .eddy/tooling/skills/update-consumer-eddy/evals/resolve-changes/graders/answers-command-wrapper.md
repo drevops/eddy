@@ -1,6 +1,6 @@
 ---
 type: regex
 target: { source: file, path: CONTRIBUTING.md }
-pattern: '`ahoy '
+pattern: '\bahoy '
 match: not_contains
 ---

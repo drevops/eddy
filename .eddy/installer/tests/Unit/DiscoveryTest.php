@@ -46,6 +46,15 @@ final class DiscoveryTest extends UnitTestCase {
     yield 'empty directory' => [[], FALSE];
   }
 
+  public function testAnswersRefuseUnsupportedType(): void {
+    self::dumpFiles(['blue_heron.info.yml' => "name: Blue Heron\ntype: profile\n"]);
+
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage('Eddy does not support the type "profile" that blue_heron.info.yml names.');
+
+    Discovery::answers();
+  }
+
   #[DataProvider('dataProviderAnswersFromInfoFile')]
   public function testAnswersFromInfoFile(string $info, ?string $expected_name, ?string $expected_type): void {
     self::dumpFiles(['blue_heron.info.yml' => $info]);
@@ -62,7 +71,6 @@ final class DiscoveryTest extends UnitTestCase {
     yield 'theme' => ["name: Blue Heron\ntype: theme\n", 'Blue Heron', 'theme'];
     yield 'quoted' => ["name: 'Blue: Heron'\ntype: \"module\"\n", 'Blue: Heron', 'module'];
     yield 'trailing comment' => ["name: Blue Heron # The bird.\ntype: module # Not a theme.\n", 'Blue Heron', 'module'];
-    yield 'unsupported type' => ["name: Blue Heron\ntype: profile\n", 'Blue Heron', NULL];
     yield 'nested keys only' => ["extra:\n  name: Other\n  type: theme\n", NULL, NULL];
     yield 'empty values' => ["name:\ntype:\n", NULL, NULL];
   }
@@ -178,6 +186,7 @@ final class DiscoveryTest extends UnitTestCase {
 
     // The steps of the workflow.
     yield 'phpcs step' => [$workflow, "      - name: Lint code with PHPCS\n", ['phpcs']];
+    yield 'step with its name after another key' => [$workflow, "      - run: phpcs\n        name: Lint code with PHPCS\n", ['phpcs']];
     yield 'phpstan step' => [$workflow, "      - name: Lint code with PHPStan\n", ['phpstan']];
     yield 'rector step' => [$workflow, "      - name: Lint code with Rector\n", ['rector']];
     yield 'twigcs step' => [$workflow, "      - name: Lint code with Twig CS Fixer\n", ['twigcs']];

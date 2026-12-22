@@ -172,7 +172,10 @@ class Updater {
    *   overwrite a file that git doesn't track. The project is unchanged then.
    */
   public function apply(InstallSettings $settings): string {
-    // A file can change while the prompts wait for an answer.
+    [$dropped, $message] = $this->droppedFiles();
+
+    // A file can change while the prompts wait for an answer or an archive
+    // downloads.
     self::assertClean();
 
     $rendered = [];
@@ -194,7 +197,6 @@ class Updater {
 
     $this->assertRestorable(array_values(array_diff($rendered, $tracked)));
 
-    [$dropped, $message] = $this->droppedFiles();
     $removed = array_intersect(array_diff([...$dropped, ...$this->turnedOffFiles($settings)], $rendered), $tracked);
     $removed = array_filter($removed, static fn(string $file): bool => !self::isExtensionPath($file, $settings->machineName) && !Files::isScaffoldPath($file));
 
@@ -335,7 +337,8 @@ class Updater {
    *   The rendered files that git doesn't track in the project.
    *
    * @throws \Exception
-   *   When the project holds 1 of them with other content.
+   *   When the project holds 1 of them with other content, or a file or a
+   *   link in place of a directory above it.
    */
   protected function assertRestorable(array $files): void {
     $blocked = [];
@@ -344,10 +347,16 @@ class Updater {
       if (is_dir($file) || is_link($file) || (is_file($file) && file_get_contents($file) !== file_get_contents($this->scratch() . DIRECTORY_SEPARATOR . $file))) {
         $blocked[] = $file;
       }
+
+      for ($parent = dirname($file); $parent !== '.'; $parent = dirname($parent)) {
+        if (is_file($parent) || is_link($parent)) {
+          $blocked[] = $parent;
+        }
+      }
     }
 
     if ($blocked !== []) {
-      throw new \Exception(sprintf('The update would overwrite files that git does not track: %s. Commit, move or remove them, then run the update again.', implode(', ', $blocked)));
+      throw new \Exception(sprintf('The update would overwrite paths that git can not restore: %s. Commit, move or remove them, then run the update again.', implode(', ', array_unique($blocked))));
     }
   }
 

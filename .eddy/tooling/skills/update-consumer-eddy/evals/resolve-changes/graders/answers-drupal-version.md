@@ -1,6 +1,6 @@
 ---
 type: regex
 target: { source: file, path: .github/workflows/test.yml }
-pattern: 'drupal-version: [''"]?12'
-match: not_contains
+pattern: '^(?=[\s\S]*drupal-version: [''"]?11)(?![\s\S]*drupal-version: [''"]?12)'
+match: contains
 ---
