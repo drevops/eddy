@@ -75,7 +75,7 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
   }
 
   protected static function fixturesDir(): string {
-    return dirname(__DIR__) . '/Fixtures';
+    return __DIR__ . '/../Fixtures';
   }
 
 }

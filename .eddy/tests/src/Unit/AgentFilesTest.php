@@ -14,7 +14,7 @@ use function process;
 /**
  * Tests the "Keep AI agent files" answer of 'install.php'.
  *
- * 'remove_self' is always passed as FALSE, since TRUE deletes the installer source.
+ * 'remove_self' is always FALSE, since TRUE deletes the installer source.
  */
 #[Group('p0')]
 final class AgentFilesTest extends UnitTestCase {

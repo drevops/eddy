@@ -33,7 +33,7 @@ use function sort_php_versions;
  * d424cc157e9a110f3bf67d311b46c7306d5a465d, kept in
  * 'fixtures/devcontainer/' so the test needs no network.
  *
- * 'remove_self' is always passed as FALSE, since TRUE deletes the installer source.
+ * 'remove_self' is always FALSE, since TRUE deletes the installer source.
  */
 #[Group('p0')]
 final class DevcontainerTest extends UnitTestCase {

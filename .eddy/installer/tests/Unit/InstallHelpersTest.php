@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Installer\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Tests\Traits\CiJobsTrait;
 use DrevOps\Eddy\Tests\Traits\GitTrait;
@@ -2181,9 +2182,9 @@ final class InstallHelpersTest extends UnitTestCase {
     ];
   }
 
+  #[DoesNotPerformAssertions]
   public function testRemoveDirMissing(): void {
     remove_dir(self::$sut . '/nonexistent');
-    $this->addToAssertionCount(1);
   }
 
   /**
@@ -2865,9 +2866,9 @@ final class InstallHelpersTest extends UnitTestCase {
     ];
   }
 
+  #[DoesNotPerformAssertions]
   public function testUncommentLineMissingFile(): void {
     uncomment_line(self::$sut . '/nonexistent', 'test');
-    $this->addToAssertionCount(1);
   }
 
   #[DataProvider('dataProviderRemoveSpecialComments')]
