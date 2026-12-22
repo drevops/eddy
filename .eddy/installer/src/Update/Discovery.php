@@ -27,6 +27,12 @@ class Discovery {
    *   '.devtools' directory that 4.x projects have in its place.
    */
   public static function isProject(): bool {
+    // A project can keep the machine name of the template, but no project keeps
+    // the template's 'README.dist.md'.
+    if (is_file('your_extension.info.yml') && is_file('README.dist.md')) {
+      return FALSE;
+    }
+
     return (is_file('scripts/eddy-tooling') || is_dir('.devtools')) && self::infoFiles() !== [];
   }
 
@@ -153,12 +159,16 @@ class Discovery {
    * Discover whether Renovate merges its updates automatically.
    *
    * @return bool|null
-   *   The top-level 'automerge' of 'renovate.json', or NULL when it holds none.
+   *   Whether the top-level 'automerge' of 'renovate.json' is on, or NULL
+   *   without the file. A missing or unreadable value counts as off, the
+   *   default of Renovate, so an update never turns automerge on by itself.
    */
   public static function renovateAutomerge(): ?bool {
-    $automerge = self::json('renovate.json')['automerge'] ?? NULL;
+    if (!is_file('renovate.json')) {
+      return NULL;
+    }
 
-    return is_bool($automerge) ? $automerge : NULL;
+    return (self::json('renovate.json')['automerge'] ?? FALSE) === TRUE;
   }
 
   /**

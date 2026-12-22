@@ -45,7 +45,7 @@ final class UpdateTest extends FunctionalTestCase {
     $this->processRun('php', ['install.php'], [], ['INSTALL_TEMPLATE_ARCHIVE' => $archive]);
 
     $this->assertProcessSuccessful();
-    $this->assertProcessOutputContains(['Updated from ' . self::RELEASE, 'Removed this installer', 'Blue Heron (blue_heron) is updated.']);
+    $this->assertProcessOutputContains(['removed 7 (.npmrc, composer.dev.json', self::RELEASE . '. Its file list is not verified', 'Removed this installer', 'Blue Heron (blue_heron) is updated.']);
 
     $changes = explode("\n", self::gitRun($project, ['status', '--porcelain', '--untracked-files=all']));
     $deleted = array_values(array_filter(array_map(static fn(string $line): string => preg_match('/^ ?D (.+)$/', $line, $matches) === 1 ? $matches[1] : '', $changes)));

@@ -65,15 +65,15 @@ class Installer {
       return $downloader->install(fn(): int => $this->install(TRUE));
     }
 
+    if (Discovery::isProject()) {
+      $updater = new Updater((string) getcwd(), self::file());
+
+      return $updater->run(fn(): int => $this->install(updater: $updater));
+    }
+
     // The prompts rewrite the template in place, so a directory without it gets
     // nothing but the placeholder logo.
     if (!is_file('your_extension.info.yml')) {
-      if (Discovery::isProject()) {
-        $updater = new Updater((string) getcwd(), self::file());
-
-        return $updater->run(fn(): int => $this->install(updater: $updater));
-      }
-
       // A large directory, such as a home directory, would flood the message.
       $listed = array_slice($entries, 0, 5);
 
@@ -454,7 +454,7 @@ version. It needs a git repository with no uncommitted changes, writes over
 every template file, removes the ones that the version no longer ships and
 leaves the result uncommitted, so review it with git diff. The extension's own
 code stays: src, tests, config, css, js, composer.json, logo.png and the files
-named after the machine name.
+named after the machine name. So the machine name and the type can't change.
 
 The github command configures the GitHub repository of an existing project
 and leaves its files untouched. It needs EDDY_GITHUB_TOKEN.

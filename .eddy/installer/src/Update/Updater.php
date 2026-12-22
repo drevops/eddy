@@ -51,6 +51,11 @@ class Updater {
   protected array $templateFiles = [];
 
   /**
+   * Whether this update created the scratch directory.
+   */
+  protected bool $isScratchCreated = FALSE;
+
+  /**
    * Constructs the object.
    *
    * @param string $dir
@@ -66,6 +71,7 @@ class Updater {
     protected string $installer,
   ) {
     self::assertClean();
+    $this->assertScratchFree();
     $this->installed = Discovery::answers();
     $this->installedVersion = Discovery::installedVersion();
   }
@@ -94,7 +100,7 @@ class Updater {
       $exit_code = $update();
     }
     finally {
-      Filesystem::removeDir($this->scratch());
+      $this->removeScratch();
     }
 
     return $exit_code;
@@ -107,10 +113,19 @@ class Updater {
    *   The URL or the path of the archive.
    * @param string|null $sha256
    *   The SHA-256 checksum the archive must match, or NULL to skip the check.
+   *
+   * @throws \Exception
+   *   When the scratch directory exists already or can't be created.
    */
   public function download(string $archive, ?string $sha256): void {
-    Filesystem::removeDir($this->scratch());
-    mkdir($this->scratch());
+    $this->removeScratch();
+    $this->assertScratchFree();
+
+    if (!mkdir($this->scratch())) {
+      throw new \Exception(sprintf('Unable to create the directory %s.', self::SCRATCH_DIR));
+    }
+
+    $this->isScratchCreated = TRUE;
     (new Downloader($this->scratch(), $this->installer))->download($archive, $sha256);
     $this->templateFiles = self::listFiles($this->scratch());
   }
@@ -125,8 +140,12 @@ class Updater {
    *
    * @return string
    *   The message of the step.
+   *
+   * @throws \Exception
+   *   When the settings change the machine name or the type of the project.
    */
   public function render(StepInterface $step, InstallSettings $settings): string {
+    $this->assertSameExtension($settings);
     chdir($this->scratch());
 
     try {
@@ -149,16 +168,17 @@ class Updater {
    *   What changed.
    *
    * @throws \Exception
-   *   When the render would overwrite a file that git can't restore. The
-   *   project is unchanged then.
+   *   When a tracked file has uncommitted changes, or the render would
+   *   overwrite a file that git doesn't track. The project is unchanged then.
    */
   public function apply(InstallSettings $settings): string {
-    // The files of the installed name stay when a variable overrides it.
-    $machine_names = [$this->installed->machineName, $settings->machineName];
+    // A file can change while the prompts wait for an answer.
+    self::assertClean();
+
     $rendered = [];
 
     foreach (self::listFiles($this->scratch()) as $file) {
-      if (self::isExtensionPath($file, $machine_names)) {
+      if (self::isExtensionPath($file, $settings->machineName)) {
         unlink($this->scratch() . DIRECTORY_SEPARATOR . $file);
 
         continue;
@@ -176,15 +196,22 @@ class Updater {
 
     [$dropped, $message] = $this->droppedFiles();
     $removed = array_intersect(array_diff([...$dropped, ...$this->turnedOffFiles($settings)], $rendered), $tracked);
-    $removed = array_filter($removed, static fn(string $file): bool => !self::isExtensionPath($file, $machine_names) && !Files::isScaffoldPath($file));
+    $removed = array_filter($removed, static fn(string $file): bool => !self::isExtensionPath($file, $settings->machineName) && !Files::isScaffoldPath($file));
 
-    foreach (array_unique($removed) as $file) {
+    $removed = array_unique($removed);
+    sort($removed);
+
+    foreach ($removed as $file) {
       Filesystem::removeFile($file);
     }
 
     Filesystem::moveEntries($this->scratch(), $this->dir);
 
-    return sprintf('Wrote %d files and removed %d. %s', count($rendered), count(array_unique($removed)), $message);
+    // The file list of the installed release has no checksum to verify, so
+    // name each file that it can remove.
+    $names = $removed === [] ? '' : sprintf(' (%s)', implode(', ', $removed));
+
+    return sprintf('Wrote %d files and removed %d%s. %s', count($rendered), count($removed), $names, $message);
   }
 
   /**
@@ -221,25 +248,65 @@ class Updater {
    *
    * @param string $file
    *   The path, relative to the project root and separated with '/'.
-   * @param array<string> $machine_names
-   *   The machine names of the extension.
+   * @param string $machine_name
+   *   The machine name of the extension.
    *
    * @return bool
    *   TRUE for a path in 'EXTENSION_PATHS' and for a file in the project root
-   *   that is named after a machine name.
+   *   that is named after the machine name.
    */
-  public static function isExtensionPath(string $file, array $machine_names): bool {
+  public static function isExtensionPath(string $file, string $machine_name): bool {
     if (in_array(explode('/', $file)[0], self::EXTENSION_PATHS, TRUE)) {
       return TRUE;
     }
 
-    foreach ($machine_names as $machine_name) {
-      if ($machine_name !== '' && !str_contains($file, '/') && str_starts_with($file, $machine_name . '.')) {
-        return TRUE;
+    return !str_contains($file, '/') && str_starts_with($file, $machine_name . '.');
+  }
+
+  /**
+   * Remove the scratch directory that this update created.
+   */
+  protected function removeScratch(): void {
+    if ($this->isScratchCreated) {
+      Filesystem::removeDir($this->scratch());
+      $this->isScratchCreated = FALSE;
+    }
+  }
+
+  /**
+   * Check that the project holds nothing in place of the scratch directory.
+   *
+   * @throws \Exception
+   *   When the path exists.
+   */
+  protected function assertScratchFree(): void {
+    if (file_exists($this->scratch()) || is_link($this->scratch())) {
+      throw new \Exception(sprintf('The update needs the %s path, which already exists. An interrupted update leaves that directory behind. Check what it holds, remove it and run the update again.', self::SCRATCH_DIR));
+    }
+  }
+
+  /**
+   * Check that the settings name the extension that the project holds.
+   *
+   * The extension's own files keep their names and their type in an update.
+   *
+   * @param \DrevOps\Eddy\Installer\InstallSettings $settings
+   *   The settings of the update.
+   *
+   * @throws \Exception
+   *   When the machine name or the type differs.
+   */
+  protected function assertSameExtension(InstallSettings $settings): void {
+    $identity = [
+      'machine name' => [$this->installed->machineName, $settings->machineName],
+      'type' => [$this->installed->type, $settings->type],
+    ];
+
+    foreach ($identity as $label => [$installed, $answer]) {
+      if ($installed !== NULL && $installed !== $answer) {
+        throw new \Exception(sprintf('An update can not change the %s of the extension from "%s" to "%s". Run it again with "%s".', $label, $installed, $answer, $installed));
       }
     }
-
-    return FALSE;
   }
 
   /**
@@ -287,8 +354,8 @@ class Updater {
   /**
    * List the template files that the release no longer ships.
    *
-   * Only the file names of the installed release's archive are read, so the
-   * archive needs no checksum.
+   * Only the file names of the installed release's archive are read. Its
+   * checksum is not known, and the message says so.
    *
    * @return array{list<string>, string}
    *   The files, and a sentence on why none are listed or an empty string.
@@ -311,7 +378,9 @@ class Updater {
     // file belongs to the project.
     $dropped = array_values(array_diff($installed, $this->templateFiles, ['LICENSE.txt']));
 
-    return [$dropped, 'Updated from ' . $this->installedVersion . '.'];
+    $message = sprintf('Updated from %s. Its file list is not verified, so check the removed files.', $this->installedVersion);
+
+    return [$dropped, $message];
   }
 
   /**

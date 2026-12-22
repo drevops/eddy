@@ -38,6 +38,8 @@ final class DiscoveryTest extends UnitTestCase {
   public static function dataProviderIsProject(): \Iterator {
     yield 'project' => [['scripts/eddy-tooling', 'acme.info.yml'], TRUE];
     yield '4.x project' => [['.devtools/assemble', 'acme.info.yml'], TRUE];
+    yield 'project named as the template' => [['scripts/eddy-tooling', 'your_extension.info.yml'], TRUE];
+    yield 'template' => [['scripts/eddy-tooling', 'your_extension.info.yml', 'README.dist.md'], FALSE];
     yield 'no tooling' => [['acme.info.yml'], FALSE];
     yield 'no info file' => [['scripts/eddy-tooling'], FALSE];
     yield 'info file below the root' => [['scripts/eddy-tooling', 'modules/acme/acme.info.yml'], FALSE];
@@ -220,9 +222,9 @@ final class DiscoveryTest extends UnitTestCase {
   public static function dataProviderRenovateAutomerge(): \Iterator {
     yield 'on' => ['{"automerge": true}', TRUE];
     yield 'off' => ['{"automerge": false}', FALSE];
-    yield 'nested only' => ['{"lockFileMaintenance": {"automerge": false}}', NULL];
-    yield 'not a boolean' => ['{"automerge": "yes"}', NULL];
-    yield 'comments' => ["{\n  // Off.\n  \"automerge\": false\n}", NULL];
+    yield 'nested only' => ['{"lockFileMaintenance": {"automerge": false}}', FALSE];
+    yield 'not a boolean' => ['{"automerge": "yes"}', FALSE];
+    yield 'comments' => ["{\n  // Off.\n  \"automerge\": false\n}", FALSE];
     yield 'no file' => [NULL, NULL];
   }
 

@@ -6,6 +6,7 @@ namespace DrevOps\Eddy\Installer\Tests\Unit;
 
 use AlexSkrypnyk\File\File;
 use DrevOps\Eddy\Installer\InstallSettings;
+use DrevOps\Eddy\Installer\Step\CleanupStep;
 use DrevOps\Eddy\Installer\Step\StepInterface;
 use DrevOps\Eddy\Installer\Tests\Traits\GitTrait;
 use DrevOps\Eddy\Installer\Update\Updater;
@@ -98,7 +99,7 @@ final class UpdaterTest extends UnitTestCase {
     $updater = $this->updater($release, $installed);
     $message = $updater->apply(self::settings());
 
-    $this->assertSame('Wrote 3 files and removed 2. Updated from 5.0.0.', $message);
+    $this->assertSame('Wrote 3 files and removed 2 (old/deep/file.txt, phpcs.xml). Updated from 5.0.0. Its file list is not verified, so check the removed files.', $message);
 
     foreach (['README.md', 'scripts/eddy-tooling', '.github/workflows/new.yml'] as $file) {
       $this->assertSame('new', File::read(self::$sut . '/' . $file), $file);
@@ -122,16 +123,65 @@ final class UpdaterTest extends UnitTestCase {
     $this->assertSame('1', self::gitRun(self::$sut, ['rev-list', '--count', 'HEAD']), 'The update commits nothing.');
   }
 
-  public function testApplyKeepsFilesOfBothMachineNames(): void {
+  /**
+   * @param array<string, mixed> $answers
+   */
+  #[DataProvider('dataProviderRenderRefusesOtherExtension')]
+  public function testRenderRefusesOtherExtension(array $answers, string $expected): void {
     self::gitInit(self::$sut);
-    self::commitFiles(['acme.info.yml' => 'own', 'acme.module' => 'own']);
+    self::commitFiles(['acme.info.yml' => "type: module\n"]);
+    $updater = $this->updater(['README.md' => 'new'], []);
 
-    $updater = $this->updater(['other.info.yml' => 'new', 'acme.module' => 'new', 'README.md' => 'new'], []);
-    $updater->apply(self::settings(['machine_name' => 'other']));
+    $this->expectException(\Exception::class);
+    $this->expectExceptionMessage($expected);
 
-    $this->assertSame('own', File::read(self::$sut . '/acme.module'));
-    $this->assertFileDoesNotExist(self::$sut . '/other.info.yml');
-    $this->assertSame('new', File::read(self::$sut . '/README.md'));
+    $updater->render(new CleanupStep(), self::settings($answers));
+  }
+
+  public static function dataProviderRenderRefusesOtherExtension(): \Iterator {
+    yield 'machine name' => [['machine_name' => 'other'], 'An update can not change the machine name of the extension from "acme" to "other".'];
+    yield 'type' => [['type' => 'theme'], 'An update can not change the type of the extension from "module" to "theme".'];
+  }
+
+  public function testApplyRefusesLateChanges(): void {
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'old']);
+    $updater = $this->updater(['README.md' => 'new'], []);
+    File::dump(self::$sut . '/README.md', 'edited');
+
+    try {
+      $updater->apply(self::settings());
+      $this->fail('The update overwrites an uncommitted change.');
+    }
+    catch (\Exception $exception) {
+      $this->assertStringContainsString('The project has uncommitted changes.', $exception->getMessage());
+    }
+
+    $this->assertSame('edited', File::read(self::$sut . '/README.md'));
+  }
+
+  public function testRefusesExistingScratchDirectory(): void {
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '']);
+    $updater = new Updater(self::$sut, self::installerPath());
+    $notes = self::$sut . '/' . Updater::SCRATCH_DIR . '/notes.txt';
+    File::dump($notes, 'own');
+
+    foreach ([static fn(): Updater => new Updater(self::$sut, self::installerPath()), static fn(): int => $updater->run(static function () use ($updater): int {
+      $updater->download('missing.tar.gz', NULL);
+
+      return 0;
+    })] as $update) {
+      try {
+        $update();
+        $this->fail('The update takes over a directory it did not create.');
+      }
+      catch (\Exception $exception) {
+        $this->assertStringContainsString('The update needs the .eddy-update path, which already exists.', $exception->getMessage());
+      }
+
+      $this->assertSame('own', File::read($notes));
+    }
   }
 
   /**
