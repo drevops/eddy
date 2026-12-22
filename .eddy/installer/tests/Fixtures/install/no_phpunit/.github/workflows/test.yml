@@ -1,4 +1,12 @@
-@@ -179,12 +179,6 @@
+@@ -127,7 +127,6 @@
+ 
+     permissions:
+       contents: read
+-      pull-requests: write
+ 
+     strategy:
+       fail-fast: false
+@@ -180,12 +179,6 @@
              php-bound: max
              stability: canary
  
@@ -11,7 +19,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -195,7 +189,6 @@
+@@ -196,7 +189,6 @@
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
        CI_IS_JEST_RUNNER: true
@@ -19,7 +27,7 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -265,40 +258,3 @@
+@@ -266,72 +258,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}
@@ -60,3 +68,35 @@
 -          token: ${{ secrets.CODECOV_TOKEN }}
 -        env:
 -          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+-
+-      # PHPUnit 12 writes the colors of the 'colors' setting into the report.
+-      - name: Extract code coverage
+-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
+-        run: |
+-          sed "s/$(printf '\033')\[[0-9;]*m//g" .logs/coverage/phpunit/coverage.txt > .logs/coverage.txt
+-          {
+-            echo "### Code coverage of \`${COVERAGE_JOB}\`"
+-            echo '```'
+-            awk '/^ *Summary:/ {s = 1; next} s && /^ *$/ {exit} s' .logs/coverage.txt
+-            echo '```'
+-            echo '<details>'
+-            echo '<summary>Per-class coverage</summary>'
+-            echo
+-            echo '```'
+-            awk '/^ *Summary:/ {s = 1} s == 1 && /^ *$/ {s = 2; next} s == 2' .logs/coverage.txt
+-            echo '```'
+-            echo '</details>'
+-          } > .logs/coverage-comment.md
+-        env:
+-          COVERAGE_JOB: ${{ matrix.name }}
+-
+-      # Every leg tests the same code, so the first one posts for all of them.
+-      # A fork pull request gets a read-only token, and a Renovate pull request
+-      # can move the action's digest, so both skip the step.
+-      - name: Post coverage summary as PR comment
+-        if: ${{ github.event_name == 'pull_request' && env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CI_RUNNER_INDEX == '0' && vars.CI_CODE_COVERAGE_PR_COMMENT_SKIP != '1' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'renovate[bot]' }}
+-        uses: marocchino/sticky-pull-request-comment@__HASH__ # __VERSION__
+-        with:
+-          header: coverage
+-          path: .logs/coverage-comment.md
+-          ignore_empty: true

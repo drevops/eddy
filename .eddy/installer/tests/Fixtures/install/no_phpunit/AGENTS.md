@@ -53,7 +53,7 @@
  - `WEBSERVER_WAIT_TIMEOUT` - Seconds that `start` waits for the development server to accept connections (default: 5)
  - `DRUPAL_PROFILE` - Install profile that `provision` installs the site from (default: `standard`)
  - `XDEBUG` - Set to `1` to start the development server with XDebug step-debugging
-@@ -126,7 +114,6 @@
+@@ -128,7 +116,6 @@
  - **Matrix testing**:
    - Drupal 11 on PHP 8.3-8.5
    - Drupal 12 on PHP 8.5

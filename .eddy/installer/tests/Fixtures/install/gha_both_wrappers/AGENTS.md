@@ -103,7 +103,7 @@
  
  - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
-@@ -149,7 +186,7 @@
+@@ -150,7 +187,7 @@
  
  The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
  

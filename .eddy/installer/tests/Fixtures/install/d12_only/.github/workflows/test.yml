@@ -9,7 +9,7 @@
            - name: lint-d12
              drupal-version: 12
              php-version: 8.5
-@@ -133,32 +129,6 @@
+@@ -134,32 +130,6 @@
  
        matrix:
          include:
