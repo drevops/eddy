@@ -9,4 +9,4 @@
 +      - 'main'
        - '[0-9]+.x'
    branch_protection_rule:
- 
+   workflow_dispatch:
