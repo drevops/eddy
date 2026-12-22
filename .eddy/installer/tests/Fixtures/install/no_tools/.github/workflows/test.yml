@@ -136,7 +136,7 @@
 -
 -      # PHPUnit 12 writes the colors of the 'colors' setting into the report.
 -      - name: Show code coverage in the job summary
--        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
+-        if: ${{ !cancelled() && env.CI_IS_PHPUNIT_RUNNER == 'true' && hashFiles('.logs/coverage/phpunit/coverage.txt') != '' }}
 -        run: |
 -          {
 -            echo '```'
