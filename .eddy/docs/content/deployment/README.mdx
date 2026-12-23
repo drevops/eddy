@@ -82,7 +82,7 @@ To approve a tag's deployment:
 
 ### Who can deploy without a review
 
-When your `test.yml` runs on a branch whose name ends in `.x`, a push to that branch deploys through `canary` without a review. The `Deploy` job runs that branch's code, so let only maintainers create these branches.
+When your `test.yml` runs on a branch whose name ends in `.x` and holds no `-`, a push to that branch deploys through `canary` without a review. The `Deploy` job runs that branch's code, so let only maintainers create these branches.
 
 The installer's **Version branch ruleset** setting limits their creation to the maintain and admin roles. To add it to an existing project, run the [`github` command](../installation.mdx#configure-an-existing-project) with that setting selected. Everyone with write access can still push to an existing `.x` branch that no other ruleset protects. The `default-branch` ruleset [protects the major branches](../continuous-integration/branch-protection.mdx), such as `2.x`.
 
