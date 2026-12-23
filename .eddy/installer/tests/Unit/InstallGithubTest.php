@@ -1282,7 +1282,7 @@ final class InstallGithubTest extends UnitTestCase {
 
     $this->assertSame([['type' => 'creation']], $ruleset['body']['rules'], 'Pushes to an existing branch stay open to every collaborator.');
     $this->assertSame([2, 5], array_column($ruleset['body']['bypass_actors'], 'actor_id'));
-    $this->assertSame(['refs/heads/*.x', 'refs/heads/**/*.x'], $ruleset['body']['conditions']['ref_name']['include']);
+    $this->assertSame(['refs/heads/*.[xX]', 'refs/heads/**/*.[xX]'], $ruleset['body']['conditions']['ref_name']['include']);
   }
 
   public function testBranchRulesetCodeScanning(): void {
@@ -2308,8 +2308,8 @@ final class InstallGithubTest extends UnitTestCase {
       FALSE,
       [
         'RULESET version-branches ADD target=branch enforcement=active',
-        'RULESET version-branches ADD ref_name.include refs/heads/*.x',
-        'RULESET version-branches ADD ref_name.include refs/heads/**/*.x',
+        'RULESET version-branches ADD ref_name.include refs/heads/*.[xX]',
+        'RULESET version-branches ADD ref_name.include refs/heads/**/*.[xX]',
         'RULESET version-branches ADD rule creation',
         'RULESET version-branches ADD bypass_actor RepositoryRole:2',
         'RULESET version-branches ADD bypass_actor RepositoryRole:5',

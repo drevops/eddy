@@ -42,9 +42,10 @@ class Rulesets {
    * The ref patterns of every branch whose name ends in '.x'.
    *
    * A '*' doesn't match a '/', so the second pattern covers names such as
-   * 'feature/2.x'.
+   * 'feature/2.x'. The patterns are case-sensitive, and 'endsWith()' in a
+   * workflow expression isn't, so they match '.X' too.
    */
-  public const VERSION_BRANCH_REFS = ['refs/heads/*.x', 'refs/heads/**/*.x'];
+  public const VERSION_BRANCH_REFS = ['refs/heads/*.[xX]', 'refs/heads/**/*.[xX]'];
 
   /**
    * Constructs the object.
