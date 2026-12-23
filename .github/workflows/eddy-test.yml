@@ -375,7 +375,11 @@ jobs:
         shell: bash
         run: |
           .eddy/ci/run-parallel.sh \
-            "composer --working-dir=.eddy/installer test-coverage -- --testsuite=unit --filter=InstallProcessTest --log-junit=.logs/test_results/phpunit-process/junit.xml --coverage-clover=.logs/coverage/phpunit-process/clover.xml --coverage-html=.logs/coverage/phpunit-process/.coverage-html ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}" \
+            "composer --working-dir=.eddy/installer test-coverage -- --testsuite=unit --filter=InstallProcessTest \
+              --log-junit=.logs/test_results/phpunit-process/junit.xml \
+              --coverage-clover=.logs/coverage/phpunit-process/clover.xml \
+              --coverage-html=.logs/coverage/phpunit-process/.coverage-html \
+              ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}" \
             "composer --working-dir=.eddy/installer test-coverage -- --testsuite=unit --exclude-filter=InstallProcessTest ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}"
         env:
           # Windows has no POSIX file modes or shell, which the posix group tests.
