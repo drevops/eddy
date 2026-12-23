@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\Eddy\Tests\Unit;
+
+use AlexSkrypnyk\File\File;
+use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Tests the concurrency and the installer build of 'eddy-test.yml'.
+ */
+#[Group('p0')]
+final class EddyTestWorkflowTest extends UnitTestCase {
+
+  public function testConcurrency(): void {
+    $this->assertSame([
+      'group' => 'eddy-test-${{ github.event.pull_request.number || github.run_id }}',
+      'cancel-in-progress' => "\${{ github.event_name == 'pull_request' }}",
+    ], self::workflow()['concurrency'] ?? NULL, 'Runs of a pull request must share a group, and each run on main must have its own, since a shared group cancels waiting runs.');
+  }
+
+  /**
+   * Every group with a test that runs the built installer must build it.
+   */
+  public function testInstallerIsBuiltForItsGroups(): void {
+    $expected = [];
+
+    foreach (['Unit', 'Functional'] as $directory) {
+      foreach (glob(__DIR__ . '/../' . $directory . '/*Test.php') ?: [] as $file) {
+        $content = File::read($file);
+
+        if (preg_match('/^  use Installer(Help)?Trait;$/m', $content) !== 1) {
+          continue;
+        }
+
+        preg_match_all("/#\\[Group\\('(p\\d)'\\)\\]/", $content, $matches);
+        $expected = array_merge($expected, $matches[1]);
+      }
+    }
+
+    $expected = array_values(array_unique($expected));
+    sort($expected);
+
+    $condition = self::step('eddy-test-tooling', 'Build installer')['if'] ?? NULL;
+    $this->assertIsString($condition);
+    preg_match_all("/matrix\\.group == '(p\\d)'/", $condition, $matches);
+    $actual = $matches[1];
+    sort($actual);
+
+    $this->assertSame($expected, $actual, 'The step must build the installer for exactly the groups whose tests run it.');
+  }
+
+  /**
+   * @return array<mixed>
+   *   The step.
+   */
+  protected static function step(string $job, string $name): array {
+    $jobs = self::workflow()['jobs'] ?? NULL;
+    $steps = is_array($jobs) && is_array($jobs[$job] ?? NULL) ? $jobs[$job]['steps'] ?? NULL : NULL;
+
+    foreach (is_array($steps) ? $steps : [] as $step) {
+      if (is_array($step) && ($step['name'] ?? NULL) === $name) {
+        return $step;
+      }
+    }
+
+    self::fail(sprintf('The %s job has no "%s" step.', $job, $name));
+  }
+
+  /**
+   * @return array<mixed>
+   *   The workflow.
+   */
+  protected static function workflow(): array {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-test.yml'));
+    self::assertIsArray($workflow);
+
+    return $workflow;
+  }
+
+}
