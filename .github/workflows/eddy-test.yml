@@ -10,6 +10,13 @@ on:
       - main
       - 'feature/**'
 
+# A new push to a pull request cancels its previous run. Each run on 'main' has
+# a group of its own, since a shared group cancels a waiting run even without
+# 'cancel-in-progress'.
+concurrency:
+  group: eddy-test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -130,18 +137,21 @@ jobs:
         working-directory: .eddy/tests
         run: composer install --no-interaction
 
-      # Builds the installer that the functional tests run.
+      # Only the tests of these groups run the built installer.
       - name: Build installer
+        if: matrix.group == 'p0' || matrix.group == 'p7'
         working-directory: .eddy/tests
         run: composer build-installer
 
+      # Validation and linting read the same files on every system, so they
+      # run on Linux only.
       - name: Validate composer.json
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/tests
         run: composer validate --strict
 
       - name: Check composer.json is normalized
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/tests
         run: composer normalize --dry-run
 
@@ -153,12 +163,12 @@ jobs:
         run: composer install --no-interaction
 
       - name: Validate tooling composer.json
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/tooling
         run: composer validate --strict
 
       - name: Check tooling composer.json is normalized
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/tooling
         run: composer normalize --dry-run
 
@@ -168,38 +178,29 @@ jobs:
         run: composer install --no-interaction
 
       - name: Validate assets composer.json
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/assets
         run: composer validate --strict
 
       - name: Check assets composer.json is normalized
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/assets
         run: composer normalize --dry-run
 
       - name: Lint PHP tests
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/tests
         run: composer lint
 
       - name: Lint tooling
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/tooling
         run: composer lint
 
       - name: Lint assets
-        if: matrix.group == 'p0'
+        if: runner.os == 'Linux' && matrix.group == 'p0'
         working-directory: .eddy/assets
         run: composer lint
-
-      - name: Run tooling tests with coverage
-        if: matrix.group == 'p0'
-        shell: bash
-        working-directory: .eddy/tooling
-        run: composer test-coverage -- ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
-        env:
-          # Windows has no POSIX file modes or shell, which the posix group tests.
-          EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
 
       - name: Run assets tests with coverage
         if: matrix.group == 'p0'
@@ -210,11 +211,17 @@ jobs:
           # Windows has no POSIX file modes or shell, which the posix group tests.
           EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
 
-      - name: Run PHP tests with coverage
+      # DeployWorkflowBranchTest takes most of the time of the group on Windows,
+      # so it runs beside the other tests. It runs the deployment in
+      # subprocesses, so it collects no coverage.
+      - name: Run tooling and PHP tests with coverage
         if: matrix.group == 'p0'
         shell: bash
-        working-directory: .eddy/tests
-        run: composer test-coverage -- --group="${GROUP}" ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        run: |
+          .eddy/ci/run-parallel.sh \
+            "env -u GITHUB_TOKEN composer --working-dir=.eddy/tooling test-coverage -- ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}" \
+            "composer --working-dir=.eddy/tests test -- --group=${GROUP} --filter=DeployWorkflowBranchTest --log-junit=.logs/test_results/phpunit-deploy/junit.xml ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}" \
+            "composer --working-dir=.eddy/tests test-coverage -- --group=${GROUP} --exclude-filter=DeployWorkflowBranchTest ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}"
         env:
           GROUP: ${{ matrix.group }}
           # Windows has no POSIX file modes or shell, which the posix group tests.
@@ -344,26 +351,32 @@ jobs:
         working-directory: .eddy/installer
         run: composer install --no-interaction
 
+      # Validation and linting read the same files on every system, so they
+      # run on Linux only.
       - name: Validate composer.json
-        if: matrix.suite == 'unit'
+        if: runner.os == 'Linux' && matrix.suite == 'unit'
         working-directory: .eddy/installer
         run: composer validate --strict
 
       - name: Check composer.json is normalized
-        if: matrix.suite == 'unit'
+        if: runner.os == 'Linux' && matrix.suite == 'unit'
         working-directory: .eddy/installer
         run: composer normalize --dry-run
 
       - name: Check coding standards
-        if: matrix.suite == 'unit'
+        if: runner.os == 'Linux' && matrix.suite == 'unit'
         working-directory: .eddy/installer
         run: composer lint
 
+      # InstallProcessTest takes about half of the time of the suite, so it runs
+      # beside the other tests, with reports of its own.
       - name: Run unit tests with coverage
         if: matrix.suite == 'unit'
         shell: bash
-        working-directory: .eddy/installer
-        run: composer test-coverage -- --testsuite=unit ${EXCLUDE_GROUP:+--exclude-group="${EXCLUDE_GROUP}"}
+        run: |
+          .eddy/ci/run-parallel.sh \
+            "composer --working-dir=.eddy/installer test-coverage -- --testsuite=unit --filter=InstallProcessTest --log-junit=.logs/test_results/phpunit-process/junit.xml --coverage-clover=.logs/coverage/phpunit-process/clover.xml --coverage-html=.logs/coverage/phpunit-process/.coverage-html ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}" \
+            "composer --working-dir=.eddy/installer test-coverage -- --testsuite=unit --exclude-filter=InstallProcessTest ${EXCLUDE_GROUP:+--exclude-group=${EXCLUDE_GROUP}}"
         env:
           # Windows has no POSIX file modes or shell, which the posix group tests.
           EXCLUDE_GROUP: ${{ runner.os == 'Windows' && 'posix' || '' }}
