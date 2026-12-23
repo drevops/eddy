@@ -94,7 +94,7 @@ jobs:
         if: ${{ env.DEPLOY_REMOTE != '' }}
         run: |
           if ! grep -q DEPLOY_REF vendor/drevops/eddy-tooling/src/eddy-deploy; then
-            echo "::error::The tooling of this commit is too old to deploy, because its eddy-deploy ignores DEPLOY_REF. Update the scaffold of the branch, or tag a commit that holds the update. See https://eddy.drevops.com/deployment#branches-and-tags-on-older-tooling"
+            echo "::error::The tooling of this commit is too old to deploy. Update the scaffold of the branch, or tag a commit that holds the update. See https://eddy.drevops.com/deployment#branches-and-tags-on-older-tooling"
             exit 1
           fi
 
