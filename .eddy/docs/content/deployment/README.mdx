@@ -47,6 +47,7 @@ Set `DEPLOY_BRANCH` to a name that no other branch of your repository has. With 
 CI deploys a tag only after the tag's own `Test` run passes. That keeps a tag that fails its tests off Drupal.org, where a tag can't be moved or deleted after a release uses it. CI leaves a tag off the destination in these cases:
 
 - **It isn't a version on the default branch or a major branch.** The `Deploy` run fails for a tag such as `v1.2.3` or `nightly`, and for a tag on a commit that neither the default branch nor a major branch, such as `2.x`, holds. Tag the release commit on one of those branches with a version, such as `1.2.3`.
+- **Its commit uses older tooling.** The `Deploy` run fails, as [Branches and tags on older tooling](#branches-and-tags-on-older-tooling) describes.
 - **Its `Test` run fails.** Fix the code and release the fix under a new tag, such as `1.2.1` after a failed `1.2.0`. When the failure has nothing to do with the code, such as a flaky test, re-run the `Test` run instead.
 - **Deployment was off when its `Test` run passed.** The `DEPLOY_REMOTE` secret wasn't set yet, or the `DEPLOY_PROCEED` variable wasn't `1`.
 - **Its deployment failed.** For example, the `DEPLOY_SSH_KEY` secret was missing, or the destination was unreachable.
@@ -63,6 +64,15 @@ To deploy a tag that CI left off, pick the fix that matches the tag:
 To push a tag yourself, run `git push <remote> refs/tags/<tag>` from a clone that holds the tag, with your own access to the destination. `<remote>` is the address you set as the `DEPLOY_REMOTE` secret, such as `git@git.drupal.org:project/myextension.git`. The command names the tag in full because Git refuses a short name that matches both a branch and a tag. The push skips `Test`, so use it only for a commit that already passed.
 
 To confirm that a tag reached the destination, run `git ls-remote --tags <remote>` or look for "Tag pushed to" in the `Deploy to Remote` step of its `Deploy` run.
+
+### Branches and tags on older tooling
+
+GitHub runs the `Deploy` workflow from your default branch, but the job installs the tooling that the tested commit asks for. Tooling older than 1.6.0 doesn't apply the rules on this page: it would push any branch or tag to the `DEPLOY_BRANCH` destination. So the `Check the tooling` step fails the run before the job installs the SSH key, and nothing reaches the destination.
+
+To fix the run:
+
+- **For a branch,** such as an older `1.x`, [update the scaffold](../updating/README.mdx) on that branch and push it. Update every branch that you still deploy, not only the default one.
+- **For a tag,** release a commit that holds the update under a new tag. A re-run doesn't help, because a tag keeps the tooling of its commit.
 
 ## Approve a release
 
@@ -121,8 +131,9 @@ CI pushes with an SSH key and needs 4 secrets in the `release` and `canary` envi
 The `Deploy` workflow checks its settings in this order:
 
 1. Without `DEPLOY_REMOTE`, it reports a notice and skips its other steps, so the run passes.
-2. Without `DEPLOY_SSH_KEY`, `DEPLOY_USER_NAME` or `DEPLOY_USER_EMAIL`, it fails.
-3. Without the `DEPLOY_PROCEED` variable set to `1`, it stops before the push and passes, so you can test the earlier steps first. It prints "Skip deployment because DEPLOY_PROCEED is not set to 1."
+2. With [tooling older than 1.6.0](#branches-and-tags-on-older-tooling), it fails.
+3. Without `DEPLOY_SSH_KEY`, `DEPLOY_USER_NAME` or `DEPLOY_USER_EMAIL`, it fails.
+4. Without the `DEPLOY_PROCEED` variable set to `1`, it stops before the push and passes, so you can test the earlier steps first. It prints "Skip deployment because DEPLOY_PROCEED is not set to 1."
 
 With the 4 secrets and the variable set, the workflow pushes.
 

@@ -38,6 +38,9 @@ use Symfony\Component\Process\Process;
  * that reach the destination. The same repositories also take runs by hand,
  * which pass no CI values, so 'eddy-deploy' reads them from the clone and
  * fails on a commit that isn't the tip of its branch on 'origin'.
+ *
+ * The tooling comes from the tested commit, so an earlier step fails the job
+ * when the installed 'eddy-deploy' doesn't read DEPLOY_REF.
  */
 #[Group('p0')]
 final class DeployWorkflowBranchTest extends UnitTestCase {
@@ -46,6 +49,8 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
   use GitTrait;
 
   protected const string STEP = 'Deploy to Remote';
+
+  protected const string TOOLING_STEP = 'Check the tooling';
 
   protected const string DEFAULT_BRANCH = 'main';
 
@@ -587,6 +592,56 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
     yield 'branch not on origin' => ['local-branch', '', NULL, "Branch 'local-only' is not on origin. Push it, then deploy again."];
     yield 'tag that is not a version' => ['none', self::NON_VERSION_TAG, NULL, sprintf("Tag '%s' is not a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed.", self::NON_VERSION_TAG)];
     yield 'missing tag' => ['none', '9.9.9', NULL, "Tag '9.9.9' does not exist."];
+  }
+
+  #[DataProvider('dataProviderToolingCheck')]
+  public function testToolingCheck(?string $command, bool $expected): void {
+    $script = self::deployChild(self::deployStep(self::TOOLING_STEP), 'run');
+    $this->assertIsString($script);
+    File::dump(self::$tmp . '/check.sh', $script);
+
+    $project = self::$tmp . '/project';
+    File::mkdir($project, 0755);
+
+    if ($command !== NULL) {
+      File::dump($project . '/vendor/drevops/eddy-tooling/src/eddy-deploy', $command);
+    }
+
+    $process = new Process(['bash', '-e', self::$tmp . '/check.sh'], $project);
+    $process->run();
+
+    $this->assertSame($expected, $process->isSuccessful(), $process->getOutput() . $process->getErrorOutput());
+
+    if ($expected) {
+      $this->assertSame('', $process->getOutput());
+
+      return;
+    }
+
+    $this->assertStringContainsString('::error::The tooling of this commit is too old to deploy', $process->getOutput());
+    $this->assertStringContainsString('Update the scaffold of the branch, or tag a commit that holds the update.', $process->getOutput());
+  }
+
+  public static function dataProviderToolingCheck(): \Iterator {
+    yield 'command of the working tree' => [File::read(self::toolingDir() . '/src/eddy-deploy'), TRUE];
+    yield 'command that ignores the tested ref' => ["<?php\n\n\$branch = getenv('DEPLOY_BRANCH');\n", FALSE];
+    yield 'missing command' => [NULL, FALSE];
+  }
+
+  public function testToolingCheckRunsBeforeKeyIsInstalled(): void {
+    $names = array_map(static fn(mixed $step): mixed => self::deployChild($step, 'name'), array_values(self::deploySteps()));
+    $position = array_search(self::TOOLING_STEP, $names, TRUE);
+
+    $this->assertIsInt($position);
+    $this->assertSame(['Install the tooling', self::TOOLING_STEP, 'Install SSH key'], array_slice($names, $position - 1, 3), 'The check must read the installed tooling before DEPLOY_SSH_KEY reaches the runner.');
+  }
+
+  public function testToolingCheckLinksToDocumentation(): void {
+    $script = self::deployChild(self::deployStep(self::TOOLING_STEP), 'run');
+    $this->assertIsString($script);
+
+    $this->assertStringContainsString('https://eddy.drevops.com/deployment#branches-and-tags-on-older-tooling', $script);
+    $this->assertStringContainsString("\n### Branches and tags on older tooling\n", File::read(self::rootDir() . '/.eddy/docs/content/deployment/README.mdx'), 'The section that the error links to must exist.');
   }
 
   public function testStepTakesEveryValueFromEnvironment(): void {
