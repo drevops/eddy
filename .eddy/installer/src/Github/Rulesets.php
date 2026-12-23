@@ -39,11 +39,12 @@ class Rulesets {
   public const MAJOR_BRANCH_PATTERNS = ['[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x'];
 
   /**
-   * The ref pattern of every branch whose name ends in '.x'.
+   * The ref patterns of every branch whose name ends in '.x'.
    *
-   * It matches names such as '2.x', '1.2.x' and 'feature/2.x'.
+   * A '*' doesn't match a '/', so the second pattern covers names such as
+   * 'feature/2.x'.
    */
-  public const VERSION_BRANCH_REF = 'refs/heads/**/*.x';
+  public const VERSION_BRANCH_REFS = ['refs/heads/*.x', 'refs/heads/**/*.x'];
 
   /**
    * Constructs the object.
@@ -104,7 +105,7 @@ class Rulesets {
         'name' => 'version-branches',
         'target' => 'branch',
         'enforcement' => 'active',
-        'conditions' => ['ref_name' => ['include' => [self::VERSION_BRANCH_REF], 'exclude' => []]],
+        'conditions' => ['ref_name' => ['include' => self::VERSION_BRANCH_REFS, 'exclude' => []]],
         'rules' => [['type' => 'creation']],
         'bypass_actors' => [self::roleActor(self::ROLE_MAINTAIN), self::roleActor(self::ROLE_ADMIN)],
       ],
