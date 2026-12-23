@@ -76,7 +76,7 @@ final class EddyTestWorkflowTest extends UnitTestCase {
     $expected = [];
 
     foreach (['Unit', 'Functional'] as $directory) {
-      foreach (glob(dirname(__DIR__) . '/' . $directory . '/*Test.php') ?: [] as $file) {
+      foreach (glob(__DIR__ . '/../' . $directory . '/*Test.php') ?: [] as $file) {
         $content = File::read($file);
 
         if (preg_match('/^  use Installer(Help)?Trait;$/m', $content) !== 1) {
