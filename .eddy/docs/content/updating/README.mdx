@@ -35,11 +35,12 @@ curl -fsSL -o .claude/skills/update-consumer-eddy/SKILL.md \
 The skill updates your project in these steps:
 
 1. It downloads `install.php` from the latest release, or from the release you name, such as `/update-consumer-eddy 5.6.0`. It checks the file against the release's `SHA256SUMS`, and the GPG signature of `SHA256SUMS` when `gpg` is installed. Without `gpg`, it asks you before it runs the installer.
-2. It runs the installer in your project on a new branch. The installer reads your answers from the project's files and writes the release over them, as [Update by hand](#update-by-hand) describes.
-3. It goes through every changed file and keeps your line or takes the release's, from the diff and the file's git history. It always takes `scripts/eddy-tooling` from the release, so a change of yours there belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
-4. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It runs the [dry run of the installer's `github` command](../installation.mdx#preview-the-changes) and tells you what to change in your GitHub repository settings.
-5. It builds, lints and tests the result, and commits it as `Updated scaffold to <version>.`
-6. It opens a pull request with `/open-pr` when your Claude Code has that command. Otherwise, it asks you to push the branch and open one.
+2. It reads the notes of every release since your last scaffold update, and asks you about each tool or option they introduce that your project doesn't have, such as a new linter. The version in the subject of your last scaffold commit, such as `Updated scaffold to 5.3.0.`, tells it where to start. When it finds no version, it asks about every default tool your project lacks.
+3. It runs the installer in your project on a new branch. The installer reads your other answers from the project's files and writes the release over them, as [Update by hand](#update-by-hand) describes. A tool you dropped stays out.
+4. It goes through every changed file and keeps your line or takes the release's, from the diff and the file's git history. It always takes `scripts/eddy-tooling` from the release, so a change of yours there belongs in a [patch for the package](../development/tooling.mdx#patch-the-package).
+5. It refreshes `scripts/.eddy-tooling-version` to the newest tooling release, then does what the release notes ask of a project that updates. It runs the [dry run of the installer's `github` command](../installation.mdx#preview-the-changes) and tells you what to change in your GitHub repository settings.
+6. It builds, lints and tests the result, and commits it as `Updated scaffold to <version>.`
+7. It opens a pull request with `/open-pr` when your Claude Code has that command. Otherwise, it asks you to push the branch and open one.
 
 To add or drop a Drupal major, the AI agent files or the [dev container](../development/dev-container.mdx), ask for it in the same request, such as `/update-consumer-eddy add Drupal 12`. The skill passes that answer to the installer.
 
