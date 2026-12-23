@@ -45,9 +45,9 @@ class UnmanagedSettings {
     $path = 'repos/' . $this->repository;
     $reads = [];
 
-    if (array_intersect(['tag_ruleset', 'branch_ruleset'], $selected) !== []) {
+    if (array_intersect(['tag_ruleset', 'version_branch_ruleset', 'branch_ruleset'], $selected) !== []) {
       $reads['rulesets'] = function () use ($path): void {
-        $managed = [['tags', 'tag'], ['default-branch', 'branch']];
+        $managed = [['tags', 'tag'], ['version-branches', 'branch'], ['default-branch', 'branch']];
 
         foreach ($this->client->list($path . '/rulesets?includes_parents=true', 'Administration: read') as $ruleset) {
           $source = Client::field($ruleset, 'source_type') === '' ? 'Repository' : Client::field($ruleset, 'source_type');

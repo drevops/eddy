@@ -115,6 +115,13 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
     ];
 
+    // The job skips Renovate's own pull request, so the new action first runs
+    // with the write token after the merge.
+    yield 'GitHub Action of the assign author workflow' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'toshimaru/auto-author-assign', 'updateType' => 'digest', 'packageFile' => '.github/workflows/assign-author.yml'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
+    ];
+
     yield 'npm major update' => [
       ['manager' => 'npm', 'datasource' => 'npm', 'depType' => 'dependencies', 'depName' => 'is-positive', 'updateType' => 'major'],
       ['enabled' => FALSE],

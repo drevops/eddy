@@ -443,6 +443,10 @@ class GithubSetup {
       $sections['Tag ruleset'] = static fn(): string => $rulesets->apply(Rulesets::tag());
     }
 
+    if (isset($selected['version_branch_ruleset'])) {
+      $sections['Version branch ruleset'] = static fn(): string => $rulesets->apply(Rulesets::versionBranch());
+    }
+
     if (isset($selected['branch_ruleset'])) {
       $sections['Default branch ruleset'] = static function () use ($rulesets, $private, $default_branch): string {
         $checks = RequiredChecks::names($private, $default_branch);

@@ -80,6 +80,12 @@ To approve a tag's deployment:
 2. Click **Review deployments**, select `release` and click **Approve and deploy**.
 3. Confirm that the `Deploy to Remote` step shows "Tag pushed to".
 
+### Who can deploy without a review
+
+When your `test.yml` runs on a branch whose name ends in `.x`, a push to that branch deploys through `canary` without a review. The `Deploy` job runs that branch's code, so let only maintainers create these branches.
+
+The installer's **Version branch ruleset** setting limits their creation to the maintain and admin roles. To add it to an existing project, run the [`github` command](../installation.mdx#configure-an-existing-project) with that setting selected. Everyone with write access can still push to an existing `.x` branch that no other ruleset protects. The `default-branch` ruleset [protects the major branches](../continuous-integration/branch-protection.mdx), such as `2.x`.
+
 ## Deployment order
 
 An older commit of a branch never replaces a newer one on the destination. Each deployment of a branch waits for the previous one, then checks the branch on GitHub right before it pushes. When the tested commit is no longer the tip of the branch, the deployment skips the push with a notice, and the run passes. That happens after a newer push, and after a re-run of the `Test` or `Deploy` run of an older commit.
