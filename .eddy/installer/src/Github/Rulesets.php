@@ -39,6 +39,15 @@ class Rulesets {
   public const MAJOR_BRANCH_PATTERNS = ['[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x'];
 
   /**
+   * The ref patterns of every branch whose name ends in '.x'.
+   *
+   * A '*' doesn't match a '/', so the second pattern covers names such as
+   * 'feature/2.x'. The patterns are case-sensitive, and 'endsWith()' in a
+   * workflow expression isn't, so they match '.X' too.
+   */
+  public const VERSION_BRANCH_REFS = ['refs/heads/*.[xX]', 'refs/heads/**/*.[xX]'];
+
+  /**
    * Constructs the object.
    *
    * @param \DrevOps\Eddy\Installer\Github\Client $client
@@ -75,6 +84,33 @@ class Rulesets {
         'bypass_actors' => [self::roleActor(self::ROLE_MAINTAIN), self::roleActor(self::ROLE_ADMIN)],
       ],
       'rule_types' => ['creation', 'update', 'deletion'],
+      'actor_ids' => [self::ROLE_MAINTAIN, self::ROLE_ADMIN],
+      'managed_parameters' => [],
+      'merged_lists' => [],
+    ];
+  }
+
+  /**
+   * Define the version branch ruleset.
+   *
+   * A push to a branch whose name ends in '.x' can deploy without a review, so
+   * only the maintain and admin roles can create one.
+   *
+   * @return array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>}
+   *   The ruleset body, and the rule types, role IDs, rule parameters and rule
+   *   lists it manages.
+   */
+  public static function versionBranch(): array {
+    return [
+      'body' => [
+        'name' => 'version-branches',
+        'target' => 'branch',
+        'enforcement' => 'active',
+        'conditions' => ['ref_name' => ['include' => self::VERSION_BRANCH_REFS, 'exclude' => []]],
+        'rules' => [['type' => 'creation']],
+        'bypass_actors' => [self::roleActor(self::ROLE_MAINTAIN), self::roleActor(self::ROLE_ADMIN)],
+      ],
+      'rule_types' => ['creation'],
       'actor_ids' => [self::ROLE_MAINTAIN, self::ROLE_ADMIN],
       'managed_parameters' => [],
       'merged_lists' => [],

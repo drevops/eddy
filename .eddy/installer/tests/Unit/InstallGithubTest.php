@@ -423,7 +423,7 @@ final class InstallGithubTest extends UnitTestCase {
   }
 
   public function testSettingsOptions(): void {
-    $this->assertSame(['general', 'labels', 'security', 'immutable_releases', 'release_environment', 'tag_ruleset', 'branch_ruleset'], array_keys(GithubPrompts::options()));
+    $this->assertSame(['general', 'labels', 'security', 'immutable_releases', 'release_environment', 'tag_ruleset', 'version_branch_ruleset', 'branch_ruleset'], array_keys(GithubPrompts::options()));
     $this->assertSame(array_keys(GithubPrompts::options()), array_keys(GithubPrompts::hints()), 'Every setting has 1 hint, in the order of the options.');
   }
 
@@ -1082,6 +1082,8 @@ final class InstallGithubTest extends UnitTestCase {
 
     yield 'created' => [$branch, [], NULL, 'created default-branch with 2 required checks: Lint; Test', [['POST repos/acme/widgets/rulesets', $branch['body']]]];
     yield 'created tags' => [$tags, $listed, NULL, 'created tags', [['POST repos/acme/widgets/rulesets', $tags['body']]]];
+    $version = Rulesets::versionBranch();
+    yield 'created version branches' => [$version, $listed, NULL, 'created version-branches', [['POST repos/acme/widgets/rulesets', $version['body']]]];
     yield 'unchanged' => [$branch, $listed, $current, 'unchanged', []];
     yield 'unchanged in another key order' => [$branch, $listed, array_reverse($current, TRUE), 'unchanged', []];
     yield 'foreign rule and actor kept' => [
@@ -1275,6 +1277,14 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertSame([2, 5], Rulesets::tag()['actor_ids']);
   }
 
+  public function testVersionBranchRuleset(): void {
+    $ruleset = Rulesets::versionBranch();
+
+    $this->assertSame([['type' => 'creation']], $ruleset['body']['rules'], 'Pushes to an existing branch stay open to every collaborator.');
+    $this->assertSame([2, 5], array_column($ruleset['body']['bypass_actors'], 'actor_id'));
+    $this->assertSame(['refs/heads/*.[xX]', 'refs/heads/**/*.[xX]'], $ruleset['body']['conditions']['ref_name']['include']);
+  }
+
   public function testBranchRulesetCodeScanning(): void {
     $ruleset = Rulesets::branch(['Lint'], TRUE, ['CodeQL', 'Semgrep OSS']);
     $codeql = ['context' => 'CodeQL', 'integration_id' => 57789];
@@ -1347,9 +1357,10 @@ final class InstallGithubTest extends UnitTestCase {
       'GET ' . $path . '/actions/secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
       'GET ' . $path . '/environments/release/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], Environments::DEPLOY_SECRETS)]],
       'GET ' . $path . '/environments/canary/secrets?per_page=100&page=1' => [200, ['total_count' => 4, 'secrets' => array_map(static fn(string $name): array => ['name' => $name], Environments::DEPLOY_SECRETS)]],
-      'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch']]],
+      'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch'], ['id' => 3, 'name' => 'version-branches', 'target' => 'branch']]],
       'GET ' . $path . '/rulesets/1' => [200, Rulesets::tag()['body']],
       'GET ' . $path . '/rulesets/2' => [200, Rulesets::branch([])['body']],
+      'GET ' . $path . '/rulesets/3' => [200, Rulesets::versionBranch()['body']],
     ];
   }
 
@@ -1397,6 +1408,7 @@ final class InstallGithubTest extends UnitTestCase {
         'Canary environment: unchanged',
         'Deploy secrets: unchanged',
         'Tag ruleset: unchanged',
+        'Version branch ruleset: unchanged',
         'Default branch ruleset: unchanged',
       ],
       NULL,
@@ -2287,6 +2299,22 @@ final class InstallGithubTest extends UnitTestCase {
         'RULESET tags ADD bypass_actor RepositoryRole:5',
       ],
     ];
+    yield 'missing version branch ruleset' => [
+      [
+        'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [200, []],
+        'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, []],
+      ],
+      ['version_branch_ruleset'],
+      FALSE,
+      [
+        'RULESET version-branches ADD target=branch enforcement=active',
+        'RULESET version-branches ADD ref_name.include refs/heads/*.[xX]',
+        'RULESET version-branches ADD ref_name.include refs/heads/**/*.[xX]',
+        'RULESET version-branches ADD rule creation',
+        'RULESET version-branches ADD bypass_actor RepositoryRole:2',
+        'RULESET version-branches ADD bypass_actor RepositoryRole:5',
+      ],
+    ];
     yield 'unreadable rulesets' => [
       [
         'GET ' . $path . '/rulesets?includes_parents=false&per_page=100&page=1' => [403, ['message' => 'Resource not accessible by personal access token']],
@@ -2336,7 +2364,7 @@ final class InstallGithubTest extends UnitTestCase {
     $path = 'repos/acme/widgets';
 
     return [
-      'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag', 'source_type' => 'Repository'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Repository']]],
+      'GET ' . $path . '/rulesets?includes_parents=true&per_page=100&page=1' => [200, [['id' => 1, 'name' => 'tags', 'target' => 'tag', 'source_type' => 'Repository'], ['id' => 2, 'name' => 'default-branch', 'target' => 'branch', 'source_type' => 'Repository'], ['id' => 3, 'name' => 'version-branches', 'target' => 'branch', 'source_type' => 'Repository']]],
       'GET ' . $path . '/branches?protected=true&per_page=100&page=1' => [200, []],
       'GET ' . $path . '/actions/organization-secrets?per_page=100&page=1' => [200, ['total_count' => 0, 'secrets' => []]],
     ] + self::configuredResponses();

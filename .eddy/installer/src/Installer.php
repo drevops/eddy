@@ -551,7 +551,8 @@ Environment variables (to pre-fill prompts):
   INSTALL_GITHUB_SETTINGS Repository settings to apply: comma-separated. All
                           are applied by default. One or more of: general,
                           labels, security, immutable_releases,
-                          release_environment, tag_ruleset, branch_ruleset.
+                          release_environment, tag_ruleset,
+                          version_branch_ruleset, branch_ruleset.
   INSTALL_GITHUB_LABELS_PRUNE
                           Delete labels not in the list: true or false.
                           Defaults to false.

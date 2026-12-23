@@ -93,6 +93,7 @@ class GithubPrompts {
       'immutable_releases' => 'Immutable releases',
       'release_environment' => 'Deployment environments',
       'tag_ruleset' => 'Tag ruleset',
+      'version_branch_ruleset' => 'Version branch ruleset',
       'branch_ruleset' => 'Default branch ruleset with required checks',
     ];
   }
@@ -111,6 +112,7 @@ class GithubPrompts {
       'immutable_releases' => 'Locks the tag and the assets of every published release.',
       'release_environment' => "Creates release, which makes each version tag wait for your approval before it deploys, and canary for branch deployments. Pull requests can't read the deploy secrets in them.",
       'tag_ruleset' => 'Lets only the maintain and admin roles create, move or delete a tag.',
+      'version_branch_ruleset' => 'Lets only the maintain and admin roles create a branch whose name ends in .x, such as 2.x, because its pushes can deploy without a review.',
       'branch_ruleset' => 'Blocks deleting and force-pushing the default branch and the major branches, such as 2.x, and requires the CI checks of your workflows.',
     ];
   }
