@@ -211,21 +211,43 @@ class RenovateConfig {
   /**
    * Set the top-level 'automerge' of 'renovate.json'.
    *
-   * Each list of scalars stays on 1 line, as the template writes it, so the
-   * file changes only on the 'automerge' line.
-   *
    * @param bool $automerge
    *   Whether Renovate merges its updates automatically.
    */
   public static function setAutomerge(bool $automerge): void {
+    self::setValue('automerge', $automerge);
+  }
+
+  /**
+   * Set the top-level 'minimumReleaseAge' of 'renovate.json'.
+   *
+   * @param string $age
+   *   How old a release is before Renovate offers it, such as '12 hours'.
+   */
+  public static function setMinimumReleaseAge(string $age): void {
+    self::setValue('minimumReleaseAge', $age);
+  }
+
+  /**
+   * Set a top-level value of 'renovate.json'.
+   *
+   * Each list of scalars stays on 1 line, as the template writes it, so the
+   * file changes only on the line of the value.
+   *
+   * @param string $key
+   *   The key.
+   * @param bool|string $value
+   *   The value.
+   */
+  protected static function setValue(string $key, bool|string $value): void {
     $file = 'renovate.json';
     $config = Json::read($file);
 
-    if ($config === NULL || ($config['automerge'] ?? NULL) === $automerge) {
+    if ($config === NULL || ($config[$key] ?? NULL) === $value) {
       return;
     }
 
-    $config['automerge'] = $automerge;
+    $config[$key] = $value;
 
     Json::write($file, $config, inline_lists: TRUE);
   }

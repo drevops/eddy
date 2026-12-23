@@ -263,6 +263,10 @@ press "\r"
 expect "Automerge Renovate updates"
 press "\r"
 
+# Text: Minimum release age - keep the default.
+expect "Minimum release age"
+press "\r"
+
 # Confirm: Keep example lifecycle scripts - accept the default "No".
 expect "Keep example lifecycle scripts"
 press "\r"
@@ -273,6 +277,10 @@ press "\r"
 
 # Confirm: Keep AI agent files - accept the default "Yes".
 expect "Keep AI agent files"
+press "\r"
+
+# Text: Security contact email - keep the empty default.
+expect "Security contact email"
 press "\r"
 
 # Confirm: Configure the GitHub repository - "Yes". The stub GitHub API

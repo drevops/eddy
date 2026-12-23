@@ -9,6 +9,7 @@ use DrevOps\Eddy\Installer\Github\RepositoryName;
 use DrevOps\Eddy\Installer\InstallSettings;
 use DrevOps\Eddy\Installer\Installer;
 use DrevOps\Eddy\Installer\Options\ExtensionTypes;
+use DrevOps\Eddy\Installer\Options\SecurityEmail;
 use DrevOps\Eddy\Installer\Template\Files;
 use DrevOps\Eddy\Installer\Utils\Filesystem;
 use DrevOps\Eddy\Installer\Utils\Strings;
@@ -43,10 +44,20 @@ class ExtensionStep implements StepInterface {
 
     self::processTypeText($settings->type);
 
+    if ($settings->securityEmail === NULL) {
+      Files::removeBlocks('SECURITY_EMAIL');
+    }
+
     // The running installer stays until 'CleanupStep::run()' removes it.
     self::processInternal($settings->name, $settings->machineName, $settings->type, $settings->repository ?? RepositoryName::fromOrigin(), Installer::file());
 
     DevcontainerStep::replaceName(DevcontainerStep::NAME_TOKEN, $settings->name);
+
+    // The bulk replacements of 'processInternal()' would rewrite an address
+    // that holds a placeholder, such as 'alexskrypnyk'.
+    if ($settings->securityEmail !== NULL) {
+      self::replaceSecurityEmail($settings->securityEmail);
+    }
 
     return sprintf('Named the %s %s', $settings->type, $settings->machineName);
   }
@@ -127,6 +138,25 @@ class ExtensionStep implements StepInterface {
 
       Files::replace($module_setup, "  protected \$defaultTheme = 'your_extension';");
     }
+  }
+
+  /**
+   * Write the security contact email into 'SECURITY.md'.
+   *
+   * 'Files::replace()' skips 'SECURITY.md', since the template has its own.
+   *
+   * @param string $email
+   *   The email address.
+   */
+  public static function replaceSecurityEmail(string $email): void {
+    $file = 'SECURITY.md';
+    $content = @file_get_contents($file);
+
+    if ($content === FALSE) {
+      return;
+    }
+
+    file_put_contents($file, str_replace(SecurityEmail::PLACEHOLDER, $email, $content));
   }
 
   /**

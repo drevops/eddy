@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Installer;
 
 use DrevOps\Eddy\Installer\Github\RepositoryName;
+use DrevOps\Eddy\Installer\Options\ReleaseAge;
 use DrevOps\Eddy\Installer\Options\Tools;
 
 /**
@@ -46,6 +47,10 @@ final readonly class InstallSettings {
    * @param string|null $defaultBranch
    *   The versioned branch that the default branch is renamed to, or NULL when
    *   it keeps its name.
+   * @param string $renovateMinimumReleaseAge
+   *   How old a release is before Renovate offers it, such as '12 hours'.
+   * @param string|null $securityEmail
+   *   The email address that the security policy names, or NULL for none.
    */
   public function __construct(
     public string $name,
@@ -62,6 +67,8 @@ final readonly class InstallSettings {
     public bool $renovateAutomerge = TRUE,
     public bool $removeAgents = FALSE,
     public ?string $defaultBranch = NULL,
+    public string $renovateMinimumReleaseAge = ReleaseAge::DEFAULT,
+    public ?string $securityEmail = NULL,
   ) {}
 
   /**
@@ -101,6 +108,9 @@ final readonly class InstallSettings {
       removeAgents: !$answers['agents'],
       // A versioned default branch skips the prompt, which answers NULL.
       defaultBranch: isset($answers['default_branch']) ? (string) $answers['default_branch'] : NULL,
+      // A project without Renovate skips the prompt, which answers NULL.
+      renovateMinimumReleaseAge: (string) ($answers['renovate_minimum_release_age'] ?? ReleaseAge::DEFAULT),
+      securityEmail: (string) ($answers['security_email'] ?? '') ?: NULL,
     );
   }
 
