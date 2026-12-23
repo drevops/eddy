@@ -361,12 +361,12 @@ The tooling suite has the test suites `unit` and `functional`. `functional` hold
 
 The installer suite in `.eddy/installer/tests/` has 2 test suites, which CI runs as separate jobs:
 
-- `unit` - The classes of the installer in-process, with coverage. `InstallProcessTest` takes about half of its time, so CI runs it beside the other tests (see [CI](#ci)).
+- `unit` - The classes of the installer in-process, with coverage. `InstallProcessTest` takes most of its time.
 - `functional` - `InstallTest`, the snapshot comparison of `install.php` output, and the download into an empty directory. It runs the build, so build the installer first.
 
 The PHPUnit tests of `.eddy/tests` are tagged with `#[Group('p0'..'p7')]` so CI can shard them across parallel jobs. The groups are sized so each CI job takes about 10 minutes on the Windows runners, the slowest of the 3. `AhoyTest` and `MakeTest` tag each method rather than the class, because PHPUnit adds a class group to every method.
 
-- `p0` - Unit tests in `src/Unit/`. The `p0` jobs run the tooling and assets suites too. `DevcontainerTest`, `AgentFilesTest`, `DocumentationTest`, `ToolingDefaultsTest` and, in the assets suite, `UpdateAssetsTest` run the build of the installer, so build it first. `DeployWorkflowBranchTest` takes most of the time on Windows, so CI runs it beside the other tests (see [CI](#ci)).
+- `p0` - Unit tests in `src/Unit/`. The `p0` jobs run the tooling and assets suites too. `DevcontainerTest`, `AgentFilesTest`, `DocumentationTest`, `ToolingDefaultsTest` and, in the assets suite, `UpdateAssetsTest` run the build of the installer, so build it first.
 - `p1` - `MakeTest::testEnvironment` (the environment commands of the Makefile wrapper), and `AutoPortDiscoveryTest`, which runs real webservers without a wrapper.
 - `p2` - `HiddenProjectPathTest`, which assembles with `.skip_npm_build` and runs the unit tests with coverage in a project below a hidden directory through `make`, plus `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle` (the other commands of the Ahoy wrapper).
 - `p3` - `AhoyTest::testTestCommands` (the test commands of the Ahoy wrapper).
@@ -415,7 +415,7 @@ All commands run from the repository root. Install dependencies once with `compo
 
 ## CI scripts
 
-The steps of the `eddy-*` workflows with complex logic run it from a script in `.eddy/ci/`, so their `run:` line is a single call such as `.eddy/ci/check-devcontainer-tag.sh`. That covers the release and version rules, the release state handling of both release workflows, the signing of the checksums, the mirror push, the Packagist check, the Ahoy install and the test suites that run at the same time. `check-release-tag.sh` serves both `eddy-release.yml` and `eddy-deploy-site.yml`, and `lib.sh` holds the functions that 2 or more scripts use. A simple step stays inline, such as a step summary, a value written to `GITHUB_ENV` or a single tool call. Every step of every workflow lists its `env` after its `run` or `with`, and `WorkflowsEnvPlacementTest` fails otherwise.
+The steps of the `eddy-*` workflows with complex logic run it from a script in `.eddy/ci/`, so their `run:` line is a single call such as `.eddy/ci/check-devcontainer-tag.sh`. That covers the release and version rules, the release state handling of both release workflows, the signing of the checksums, the mirror push, the Packagist check and the Ahoy install. `check-release-tag.sh` serves both `eddy-release.yml` and `eddy-deploy-site.yml`, and `lib.sh` holds the functions that 2 or more scripts use. A simple step stays inline, such as a step summary, a value written to `GITHUB_ENV` or a single tool call. Every step of every workflow lists its `env` after its `run` or `with`, and `WorkflowsEnvPlacementTest` fails otherwise.
 
 A workflow that ships to projects can't call `.eddy/ci/`, which `install.php` removes. A step of one with complex logic runs a command of the tooling instead, such as `eddy-deploy` in `deploy.yml`. Extend the command that owns the task rather than adding a command beside it. Its rules go into `helpers.php` with tests of their own in `.eddy/tooling/tests/Unit/`, with git and other commands mocked through `mockProcOpenOutputs()` and `mockPassthruMultiple()`. The workflow then needs the next tooling release, so raise `.eddy/tooling-version` to it (see [Tooling constraint](#tooling-constraint)), and add a new command to `ToolingConstraintTest`.
 
@@ -603,7 +603,7 @@ The same job runs `npm run lint-workflows` in `.eddy/tests`, which checks with t
 
 A new push to a pull request cancels its previous `eddy-test.yml` run. Each run on `main` has a concurrency group of its own, because a shared group cancels a waiting run even without `cancel-in-progress`.
 
-GitHub runs only a few macOS jobs at a time for the whole organization, so the macOS jobs of a run wait for each other and for other runs. Keep work that gives the same result on every system, such as linting, out of them. The slowest unit suites run in several processes of 1 job through `.eddy/ci/run-parallel.sh`, which adds no job and no required check. The `p0` jobs run the tooling suite, `DeployWorkflowBranchTest` and the other unit tests at the same time, and the installer's `unit` jobs run `InstallProcessTest` beside the other tests. The split passes the class to `--filter` in 1 process and to `--exclude-filter` in the other, so a new test class always runs, and `EddyTestWorkflowTest` checks that both name the same class. Each process writes its JUnit and coverage reports to a directory of its own.
+GitHub runs only a few macOS jobs at a time for the whole organization, so the macOS jobs of a run wait for each other and for other runs. Keep work that gives the same result on every system, such as linting, out of them.
 
 `.github/workflows/eddy-publish-devcontainer.yml` lints, builds, tests and pushes the dev container images, and tests a generated project in them (see [Dev container](#dev-container)).
 
