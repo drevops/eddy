@@ -18,6 +18,16 @@ class RequiredChecks {
   public const WORKFLOWS = ['.github/workflows/test.yml', '.github/workflows/audit.yml'];
 
   /**
+   * The step that uploads the results of each code scanning tool.
+   *
+   * Each tool name maps to the action of the step and the inputs it sets.
+   */
+  public const CODE_SCANNING_STEPS = [
+    'CodeQL' => ['github/codeql-action/analyze', []],
+    'Semgrep OSS' => ['github/codeql-action/upload-sarif', ['category' => 'semgrep']],
+  ];
+
+  /**
    * List the checks that the default branch ruleset requires.
    *
    * They are the jobs that the project's workflows run on a pull request to the
@@ -45,10 +55,10 @@ class RequiredChecks {
   /**
    * List the code scanning tools that the default branch ruleset requires.
    *
-   * A workflow that reports required checks and runs the CodeQL analysis in a
-   * job of those checks uploads CodeQL results on every pull request to the
-   * default branch. A private repository needs GitHub Advanced Security for the
-   * upload, so it requires no tool.
+   * A workflow that reports required checks and runs a step of
+   * 'CODE_SCANNING_STEPS' in a job of those checks uploads the results of that
+   * tool on every pull request to the default branch. A private repository
+   * needs GitHub Advanced Security for the upload, so it requires no tool.
    *
    * @param bool $private
    *   Whether the repository is private.
@@ -63,17 +73,23 @@ class RequiredChecks {
       return [];
     }
 
+    $tools = [];
+
     foreach (self::WORKFLOWS as $file) {
       if (self::workflowChecks($file, $private, $default_branch) === []) {
         continue;
       }
 
-      if (WorkflowReader::runsActionOnPullRequest((string) file_get_contents($file), 'github/codeql-action/analyze')) {
-        return ['CodeQL'];
+      $content = (string) file_get_contents($file);
+
+      foreach (self::CODE_SCANNING_STEPS as $tool => [$action, $inputs]) {
+        if (WorkflowReader::runsActionOnPullRequest($content, $action, $inputs)) {
+          $tools[] = $tool;
+        }
       }
     }
 
-    return [];
+    return array_values(array_unique($tools));
   }
 
   /**

@@ -38,13 +38,15 @@ In the browser, open **Actions > Audit** and click **Run workflow**. You need wr
 
 The Scorecard action calls its support for manual runs [experimental](https://github.com/ossf/scorecard-action#readme). When the Scorecard API accepts the results, the summary of the run says `Results were published to the Scorecard API.`
 
-## Block merges on CodeQL alerts
+## Block merges on code scanning alerts
 
-Each scanner uploads its findings and its job passes, so a finding alone lets a pull request merge. On a public repository, the installer's `default-branch` ruleset adds a [code scanning rule](https://docs.github.com/en/code-security/code-scanning/managing-your-code-scanning-configuration/set-code-scanning-merge-protection) for CodeQL. A pull request then merges only after CodeQL analyzes it. CodeQL also has to report no error and no security alert of high or critical severity on it.
+Each scanner uploads its findings and its job passes, so a finding alone lets a pull request merge. On a public repository, the installer's `default-branch` ruleset adds a [code scanning rule](https://docs.github.com/en/code-security/code-scanning/managing-your-code-scanning-configuration/set-code-scanning-merge-protection) for CodeQL and Semgrep. A pull request then merges only after both scanners analyze it and report no error and no security alert of high or critical severity.
 
-The rule requires CodeQL alone. Code scanning matches the rule to the tool name in the uploaded results, such as `Semgrep OSS`, so a Semgrep release that renames its results would block every pull request.
+The ruleset also requires the `CodeQL` and `Semgrep OSS` checks, which code scanning reports after each upload. The pull request then marks both as required. The installer requires only the scanners that your workflows run.
 
-The installer keeps the tools and thresholds of an existing code scanning rule, and adds CodeQL when the rule lacks it. To add the rule yourself, open the `default-branch` ruleset under **Settings > Rules > Rulesets** and turn on **Require code scanning results** for CodeQL.
+Code scanning matches the rule and the checks to the tool name in the uploaded results. When a Semgrep release renames its results, every pull request waits for `Semgrep OSS` until you change the name in the ruleset. When you remove a scanner from your workflows, remove its check and its tool from the ruleset too.
+
+The installer keeps the tools and thresholds of an existing code scanning rule, and adds the ones that the rule lacks. To set this up yourself, open the `default-branch` ruleset under **Settings > Rules > Rulesets**. Turn on **Require code scanning results** for `CodeQL` and `Semgrep OSS`, then add both to **Require status checks to pass** with **GitHub Advanced Security** as their source.
 
 ## Private repositories
 

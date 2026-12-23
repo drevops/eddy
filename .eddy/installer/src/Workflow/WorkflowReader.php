@@ -129,10 +129,11 @@ class WorkflowReader {
    *   The condition, or an empty string for none.
    *
    * @return bool
-   *   Whether the condition compares the event name as not 'pull_request'.
+   *   Whether the condition is a literal 'false' or compares the event name as
+   *   not 'pull_request'.
    */
   public static function conditionSkipsPullRequest(string $condition): bool {
-    return preg_match("/github\.event_name\s*!=\s*'pull_request'/", $condition) === 1;
+    return preg_match("/^(?:false|\\\$\{\{\s*false\s*\}\})$|github\.event_name\s*!=\s*'pull_request'/", $condition) === 1;
   }
 
   /**
@@ -146,11 +147,13 @@ class WorkflowReader {
    *   The workflow file.
    * @param string $action
    *   The action, as 'owner/repository/path' without a version.
+   * @param array<string, string> $inputs
+   *   The inputs that the step has to set, each to a value on 1 line.
    *
    * @return bool
-   *   Whether a pull request runs the action.
+   *   Whether a pull request runs the action with those inputs.
    */
-  public static function runsActionOnPullRequest(string $content, string $action): bool {
+  public static function runsActionOnPullRequest(string $content, string $action, array $inputs = []): bool {
     $head = preg_match('/^jobs:\s*$/m', $content, $matches, PREG_OFFSET_CAPTURE) === 1 ? substr($content, 0, $matches[0][1]) : $content;
     $uses = '#^\s*(?:-\s+)?uses:\s*[\'"]?' . preg_quote($action, '#') . '@#m';
     $if = '/^\s*(?:-\s+)?if:\s*(.*)$/m';
@@ -163,7 +166,17 @@ class WorkflowReader {
       foreach (self::steps($block) as $step) {
         $condition = preg_match($if, $step, $matches) === 1 ? self::scalar($matches[1]) : '';
 
-        if (preg_match($uses, $step) === 1 && !self::conditionSkipsPullRequest($condition)) {
+        if (preg_match($uses, $step) !== 1 || self::conditionSkipsPullRequest($condition)) {
+          continue;
+        }
+
+        $values = [];
+
+        foreach (array_keys($inputs) as $input) {
+          $values[$input] = preg_match('/^\s*' . preg_quote($input, '/') . ':\s*(.*)$/m', $step, $matches) === 1 ? self::scalar($matches[1]) : NULL;
+        }
+
+        if ($values === $inputs) {
           return TRUE;
         }
       }
