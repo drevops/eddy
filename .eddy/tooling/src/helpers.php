@@ -2144,7 +2144,10 @@ function webserver_listeners(string $port, string $docroot): array {
 }
 
 /**
- * Check whether the project's webserver holds the port.
+ * Check whether the project's webserver, and no other server, holds the port.
+ *
+ * 2 servers can share a port on different addresses, and the tunnel could then
+ * forward to either.
  *
  * 'lsof' lists no process of another user, so a port with no listener of the
  * project belongs to another server. Without 'lsof', the processes are read
@@ -2157,11 +2160,13 @@ function webserver_listeners(string $port, string $docroot): array {
  *   The absolute path of the project's docroot.
  *
  * @return bool
- *   TRUE when the server on the port is the project's.
+ *   TRUE when every listener found on the port is the project's.
  */
 function webserver_owned(string $port, string $docroot): bool {
-  if (webserver_listeners($port, $docroot)['own'] !== []) {
-    return TRUE;
+  $listeners = webserver_listeners($port, $docroot);
+
+  if ($listeners['own'] !== [] || $listeners['other'] !== []) {
+    return $listeners['other'] === [];
   }
 
   if (is_windows() || command_path('lsof') !== FALSE) {
@@ -2172,7 +2177,9 @@ function webserver_owned(string $port, string $docroot): bool {
     return TRUE;
   }
 
-  return array_filter(port_socket_commands($port), static fn(string $command, int $pid): bool => webserver_serves($command, $docroot, $pid), ARRAY_FILTER_USE_BOTH) !== [];
+  $commands = port_socket_commands($port);
+
+  return $commands !== [] && $commands === array_filter($commands, static fn(string $command, int $pid): bool => webserver_serves($command, $docroot, $pid), ARRAY_FILTER_USE_BOTH);
 }
 
 /**

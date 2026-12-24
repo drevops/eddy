@@ -314,9 +314,11 @@ final class HelpersPortListenersTest extends UnitTestCase {
 
     yield 'the project server' => [$own, TRUE, NULL, TRUE];
     yield 'the server of another project' => [$other, TRUE, NULL, FALSE];
+    yield 'the project server and another' => [$own + $other, TRUE, NULL, FALSE];
     yield 'a server that lsof does not list' => [[], TRUE, [], FALSE];
     yield 'no lsof, the project server' => [[], FALSE, [1234 => [$own[1234], 'socket:[12345]']], TRUE];
     yield 'no lsof, the server of another project' => [[], FALSE, [5678 => [$other[5678], 'socket:[12345]']], FALSE];
+    yield 'no lsof, the project server and another' => [[], FALSE, [1234 => [$own[1234], 'socket:[12345]'], 5678 => [$other[5678], 'socket:[12345]']], FALSE];
     yield 'no lsof, the project server on another port' => [[], FALSE, [1234 => [$own[1234], 'socket:[12346]'], 5678 => [$other[5678], 'socket:[12345]']], FALSE];
     yield 'no lsof, a process whose files cannot be read' => [[], FALSE, [1234 => [$own[1234], FALSE]], FALSE];
     yield 'no lsof and no socket table' => [[], FALSE, NULL, TRUE];

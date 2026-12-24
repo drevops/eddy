@@ -151,7 +151,7 @@ if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
   tunnel_write_settings('build/web/sites/default/settings.php');
 
   // Without a webserver, the next start opens the tunnel.
-  if (webserver_owned($webserver_port, $root . '/build/web')) {
+  if ($webserver_answers && webserver_owned($webserver_port, $root . '/build/web')) {
     tunnel_start($webserver_port);
   }
 }

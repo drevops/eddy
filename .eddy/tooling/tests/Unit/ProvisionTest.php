@@ -659,9 +659,12 @@ final class ProvisionTest extends UnitTestCase {
    *   Whether the project's webserver listens on the port.
    * @param bool $running
    *   Whether a tunnel runs before the provision.
+   * @param bool $answers
+   *   Whether the port accepts a connection. Without it, the ownership check
+   *   runs on a host that has nothing to compare.
    */
   #[DataProvider('dataProviderProvisionOpensTunnelAfterInstall')]
-  public function testProvisionOpensTunnelAfterInstall(bool $served, bool $running): void {
+  public function testProvisionOpensTunnelAfterInstall(bool $served, bool $running, bool $answers = TRUE): void {
     self::envSet('CLOUDFLARE_TUNNEL', '1');
 
     $extension_name = 'test_extension';
@@ -677,7 +680,7 @@ final class ProvisionTest extends UnitTestCase {
     $this->mockFunction('getcwd', fn(): string => $cwd);
     $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
 
-    $this->mockFunction('file_get_contents', function (string $file): string {
+    $this->mockFunction('file_get_contents', function (string $file) use ($answers): string|false {
       if (str_ends_with($file, '.info.yml')) {
         return "name: Test\ntype: module\n";
       }
@@ -685,17 +688,17 @@ final class ProvisionTest extends UnitTestCase {
         return json_encode(['suggest' => []], JSON_THROW_ON_ERROR);
       }
       if (str_starts_with($file, 'http://')) {
-        return '<html></html>';
+        return $answers ? '<html></html>' : FALSE;
       }
 
       return (string) \file_get_contents($file);
     });
 
     // '.env' is a real file, so the provision reads back the URL it writes.
-    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE]);
+    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '/proc/net/tcp' => FALSE]);
 
     $tunnel_url = 'https://seasonal-deck-organisms-sf.trycloudflare.com';
-    $this->mockCommandPaths(['cloudflared' => '/usr/bin/cloudflared', 'lsof' => '/usr/bin/lsof']);
+    $this->mockCommandPaths(['cloudflared' => '/usr/bin/cloudflared'] + ($answers ? ['lsof' => '/usr/bin/lsof'] : []));
     $this->mockSleep();
     $this->mockPortListeners('8000', $served ? [1234 => self::webserverCommandLine($cwd)] : [], [
       'ps -p 4141 -o command= 2>/dev/null' => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n",
@@ -730,6 +733,7 @@ final class ProvisionTest extends UnitTestCase {
     yield 'webserver and tunnel running' => [TRUE, TRUE];
     yield 'no webserver' => [FALSE, FALSE];
     yield 'tunnel without a webserver' => [FALSE, TRUE];
+    yield 'closed port on a host without lsof and a socket table' => [FALSE, FALSE, FALSE];
   }
 
 }
