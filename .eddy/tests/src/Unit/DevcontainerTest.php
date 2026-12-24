@@ -385,7 +385,7 @@ final class DevcontainerTest extends UnitTestCase {
   public function testTestWorkflowInstallsImageAhoy(): void {
     $found = preg_match('#depName=ahoy-cli/ahoy\n(?:\#.*\n)*RUN version=(v\d+\.\d+\.\d+) && \\\\\n\s+sha256=([0-9a-f]{64}) #', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
     $this->assertSame(1, $found, 'The image must install a pinned Ahoy release.');
-    $image_release = [$matches[1] ?? '', $matches[2] ?? ''];
+    $image_release = array_slice($matches, 1);
 
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-test.yml'));
     $steps = self::value($workflow, 'jobs', 'eddy-test-tooling', 'steps');

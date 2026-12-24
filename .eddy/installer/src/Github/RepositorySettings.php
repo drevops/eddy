@@ -151,7 +151,8 @@ class RepositorySettings {
 
     // A server resolves a '.' or '..' path segment, even percent-encoded, so a
     // DELETE of such a label can reach another resource of the repository.
-    $removable = $prune ? array_filter($existing, static fn(array $label): bool => !in_array(Client::field($label, 'name'), ['.', '..'], TRUE)) : [];
+    $is_removable = static fn(array $label): bool => !in_array(Client::field($label, 'name'), ['.', '..'], TRUE);
+    $removable = $prune ? array_filter($existing, $is_removable) : [];
 
     foreach ($existing as $key => $label) {
       $this->plan->add(Plan::line('LABEL', Client::field($label, 'name'), isset($removable[$key]) ? 'REMOVE' : 'KEEP'));
