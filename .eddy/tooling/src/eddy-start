@@ -113,12 +113,23 @@ if ($status < 200 || $status >= 500) {
 PASS('Server can serve content.');
 
 if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
+  // A provision that starts after the check would install the site behind an
+  // open tunnel.
+  $lock = provision_lock();
+
+  if ($lock === NULL) {
+    NOTE('A provision of the site is running, so provision opens the tunnel.');
+  }
   // Drupal serves its web installer to anyone until a site is installed.
-  if (site_installed(extension_info()['name'])) {
+  elseif (site_installed(extension_info()['name'])) {
     tunnel_start($webserver_port);
   }
   else {
     NOTE('The site is not installed yet, so provision opens the tunnel.');
+  }
+
+  if ($lock !== NULL) {
+    fclose($lock);
   }
 }
 

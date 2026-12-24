@@ -588,7 +588,7 @@ final class ProvisionTest extends UnitTestCase {
     $output = $this->runCommand('eddy-provision', 1);
     fclose($lock);
 
-    $this->assertStringContainsString('[FAIL] Another provision of this project is running.', $output);
+    $this->assertStringContainsString('[FAIL] Another provision or start of this project is running.', $output);
     $this->assertFileExists($db_file);
   }
 

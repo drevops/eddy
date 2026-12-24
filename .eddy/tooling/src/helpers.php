@@ -1578,7 +1578,12 @@ function process_cwd(int $pid): string {
 
   $output = (string) shell_exec(sprintf('lsof -a -p %d -d cwd -Fn 2>/dev/null', $pid));
 
-  return preg_match('/^n(.+)$/m', $output, $matches) === 1 ? $matches[1] : '';
+  if (preg_match('/^n(.+)$/m', $output, $matches) === 1) {
+    return $matches[1];
+  }
+
+  // Linux links the directory in '/proc', which needs no 'lsof'.
+  return @readlink('/proc/' . $pid . '/cwd') ?: '';
 }
 
 /**
@@ -2167,7 +2172,7 @@ function webserver_owned(string $port, string $docroot): bool {
     return TRUE;
   }
 
-  return array_filter(port_socket_commands($port), static fn(string $command): bool => webserver_serves($command, $docroot)) !== [];
+  return array_filter(port_socket_commands($port), static fn(string $command, int $pid): bool => webserver_serves($command, $docroot, $pid), ARRAY_FILTER_USE_BOTH) !== [];
 }
 
 /**
@@ -2473,13 +2478,15 @@ function site_install_marker(string $extension_name): string {
 }
 
 /**
- * Take the lock that allows 1 provision of the project at a time.
+ * Take the lock that keeps a provision and a tunnel start of the project apart.
+ *
+ * A provision holds it to its end, and 'eddy-start' while it opens the tunnel.
  *
  * The system releases the lock when the process ends, however it ends.
  *
  * @return resource|null
  *   The lock file, which holds the lock until it is closed, or NULL when
- *   another provision holds the lock.
+ *   another process holds the lock.
  */
 function provision_lock() {
   mkdir_or_fail(LOGS_DIR);

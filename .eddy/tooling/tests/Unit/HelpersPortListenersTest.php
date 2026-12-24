@@ -39,6 +39,12 @@ final class HelpersPortListenersTest extends UnitTestCase {
 
   protected const string DOCROOT = '/www/project/build/web';
 
+  protected function setUp(): void {
+    parent::setUp();
+    // A test process ID can match a process of the Linux host.
+    $this->mockFunction('readlink', fn(): false => FALSE);
+  }
+
   #[DataProvider('dataProviderPortListenerPidsCommand')]
   public function testPortListenerPidsCommand(int|string $port, string $expected): void {
     $this->assertSame($expected, port_listener_pids_command($port));
@@ -323,6 +329,31 @@ final class HelpersPortListenersTest extends UnitTestCase {
     $this->mockFunction('file_get_contents', fn(): string => '');
 
     $this->assertFalse(webserver_owned('8000', self::DOCROOT));
+  }
+
+  #[DataProvider('dataProviderWebserverOwnedResolvesRelativeDocroot')]
+  public function testWebserverOwnedResolvesRelativeDocroot(string $cwd, bool $expected): void {
+    File::mkdir(self::$tmp . '/project/build/web');
+    File::mkdir(self::$tmp . '/other/build/web');
+    $files = [
+      '/proc/net/tcp' => '0: 0100007F:1F40 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 12345 1',
+      '/proc/1234/cmdline' => "php\0-S\0localhost:8000\0-t\0build/web\0",
+    ];
+    $links = ['/proc/1234/fd/4' => 'socket:[12345]', '/proc/1234/cwd' => self::$tmp . '/' . $cwd];
+
+    $this->mockPortListeners('8000', [], ['lsof -a -p 1234 -d cwd -Fn 2>/dev/null' => NULL]);
+    $this->mockCommandAvailable('lsof', FALSE);
+    $this->mockIsFile(['/proc/net/tcp' => TRUE, '/proc/net/tcp6' => FALSE, '/proc/1234/cmdline' => TRUE]);
+    $this->mockFunction('file_get_contents', fn(string $file): string => $files[$file]);
+    $this->mockFunction('glob', fn(): array => ['/proc/1234/fd/4']);
+    $this->mockFunction('readlink', fn(string $link): string => $links[$link]);
+
+    $this->assertSame($expected, webserver_owned('8000', self::$tmp . '/project/build/web'));
+  }
+
+  public static function dataProviderWebserverOwnedResolvesRelativeDocroot(): \Iterator {
+    yield 'started from the project root' => ['project', TRUE];
+    yield 'started from the root of another project' => ['other', FALSE];
   }
 
   /**

@@ -50,7 +50,7 @@ $install_marker = site_install_marker($extension_name);
 $lock = provision_lock();
 
 if ($lock === NULL) {
-  FAIL('Another provision of this project is running. Wait for it to finish, then run provision again.');
+  FAIL('Another provision or start of this project is running. Wait for it to finish, then run provision again.');
 }
 
 // Drupal serves its web installer to anyone until the install finishes.
