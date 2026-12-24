@@ -140,21 +140,22 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
     check_dependencies(['asciinema', 'expect', 'node', 'npm', 'claude', 'git', 'curl', 'ahoy']);
   }
 
+  // Recording a job clears the GitHub token, which the request may need.
+  $update_from = !$options['render'] && in_array('update', $options['jobs'], TRUE) ? $options['from'] ?? release_versions(fetch_releases())['from'] : NULL;
+
   foreach ($options['jobs'] as $name) {
     $workspace_dir = $project_dir . '/.artifacts/tmp/eddy-claude-' . $name;
     $cast_file = $casts_dir . '/' . $name . '.cast';
     $replacements_file = $casts_dir . '/' . $name . '.replacements.json';
 
     if (!$options['render']) {
-      $from = $name === 'update' ? $options['from'] ?? release_versions(fetch_releases())['from'] : NULL;
-
       // The replacements of an earlier recording miss the account of a new
       // one, so a failed recording leaves none to render with.
       if (is_file($replacements_file)) {
         unlink($replacements_file);
       }
 
-      record_job($name, $from, $workspace_dir, $cast_file, $assets_dir);
+      record_job($name, $name === 'update' ? $update_from : NULL, $workspace_dir, $cast_file, $assets_dir);
 
       // The replacements are kept with the recording, so a later render hides
       // the account that the recording shows.

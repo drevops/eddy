@@ -212,7 +212,7 @@ function release_download(): string {
   return sprintf('mkdir -p %s %s && for file in install.php SHA256SUMS SHA256SUMS.asc; do curl -fsSL -o %s/"$file" %s"$file" || exit 1; done', $dir, escapeshellarg(BIN_DIR), $dir, $url)
     . sprintf(' && archive="$(grep -oE \'eddy-[0-9A-Za-z.-]+[.]tar[.]gz$\' %1$s/SHA256SUMS)" && curl -fsSL -o %1$s/"$archive" %2$s"$archive"', $dir, $url)
     . sprintf(' && php %s %s', escapeshellarg(__DIR__ . '/../installer/verify-release.php'), $dir)
-    . sprintf(' && printf \'#!/bin/sh\nexec cat "%%s"\n\' "$PWD"/%s/install.php > %s && chmod 0755 %s', $dir, $curl, $curl);
+    . sprintf(' && printf \'%%s\n\' \'#!/bin/sh\' \'exec cat "${0%%/*}/../%s/install.php"\' > %s && chmod 0755 %s', basename(RELEASE_DIR), $curl, $curl);
 }
 
 /**
@@ -752,7 +752,7 @@ function tooling_composer_config(array $config, string $tooling_dir, string $ver
  */
 function create_expect_script(string $path, string $workspace_dir, array $job): void {
   $run_dir = isset($job['dir']) ? $workspace_dir . '/' . $job['dir'] : $workspace_dir;
-  $env = isset($job['path']) ? sprintf('set env(PATH) "%s/%s:$env(PATH)"', $workspace_dir, $job['path']) . "\n" : '';
+  $env = isset($job['path']) ? sprintf('set env(PATH) [join [list {%s/%s} $env(PATH)] :]', $workspace_dir, $job['path']) . "\n" : '';
 
   foreach ($job['unset'] ?? [] as $name) {
     $env .= sprintf('unset -nocomplain env(%s)', $name) . "\n";

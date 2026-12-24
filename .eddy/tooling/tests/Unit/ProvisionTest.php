@@ -16,6 +16,8 @@ final class ProvisionTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     self::envUnset('CLOUDFLARE_TUNNEL');
+    // The lock file goes into the logs directory of the working directory.
+    chdir(self::$tmp);
     self::envUnset('DRUPAL_PROFILE');
   }
 
@@ -555,6 +557,55 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->assertStringContainsString('Failed to remove ' . site_install_marker($extension_name) . '.', $output);
     $this->assertStringNotContainsString('Drupal installed.', $output);
+  }
+
+  public function testProvisionFailsWhenTunnelDoesNotExit(): void {
+    $db_file = $this->createInstalledSite();
+    File::dump('.logs/cloudflared.pid', "4141\n");
+
+    $this->mockShellExecOutputs(['ps -p 4141 -o command= 2>/dev/null' => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n"]);
+    $check = ['cmd' => 'kill -0 4141 >/dev/null 2>&1'];
+    $this->mockPassthruMultiple([['cmd' => 'kill 4141 >/dev/null 2>&1'], $check, $check, $check, $check, ['cmd' => 'kill -9 4141 >/dev/null 2>&1'], $check]);
+    $this->mockSleep();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringContainsString('[FAIL] Unable to stop the tunnel.', $output);
+    $this->assertFileExists($db_file, 'The site stays installed while the tunnel is open.');
+    $this->assertFileExists('.logs/cloudflared.pid');
+  }
+
+  public function testProvisionFailsDuringAnotherProvision(): void {
+    $db_file = $this->createInstalledSite();
+    File::mkdir('.logs');
+    $lock = fopen('.logs/provision.lock', 'c');
+    $this->assertNotFalse($lock);
+    $this->assertTrue(flock($lock, LOCK_EX));
+    $this->mockPassthruNever();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+    fclose($lock);
+
+    $this->assertStringContainsString('[FAIL] Another provision of this project is running.', $output);
+    $this->assertFileExists($db_file);
+  }
+
+  /**
+   * Create a project with a site database and change into it.
+   *
+   * @return string
+   *   The path to the database.
+   */
+  protected function createInstalledSite(): string {
+    $cwd = self::$tmp . '/provision_installed_' . uniqid();
+    File::dump($cwd . '/test_extension.info.yml', "name: Test\ntype: module\n");
+    File::dump($cwd . '/build/site_test_extension.sqlite', 'data');
+    chdir($cwd);
+    $this->mockFunction('getcwd', fn(): string => $cwd);
+
+    return $cwd . '/build/site_test_extension.sqlite';
   }
 
   /**

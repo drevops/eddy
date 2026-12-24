@@ -128,6 +128,28 @@ final class RecordClaudeMainTest extends UnitTestCase {
     $this->assertNotContains('render: claude-install', $this->steps, 'A named job runs alone.');
   }
 
+  public function testMainFetchesTheReleasesBeforeTheTokenIsCleared(): void {
+    self::envSet('GITHUB_TOKEN', 'ghp_demo');
+    $this->mockCommands();
+    $tokens = [];
+    $this->mockFunction('file_get_contents', static function (string $filename, bool $use_include_path = FALSE, mixed $context = NULL) use (&$tokens): string|false {
+      if ($filename !== 'https://api.github.com/repos/drevops/eddy/releases') {
+        return \file_get_contents($filename);
+      }
+
+      $tokens[] = getenv('GITHUB_TOKEN');
+
+      return '[{"tag_name": "5.5.0"}, {"tag_name": "5.4.1"}]';
+    }, self::NAMESPACE);
+
+    $this->capture(fn() => main([], $this->assetsDir, $this->projectDir));
+
+    $this->assertContains('render: claude-install', $this->steps);
+    $this->assertContains('render: claude-update', $this->steps);
+    $this->assertSame(['ghp_demo'], $tokens);
+    $this->assertFalse(getenv('GITHUB_TOKEN'), 'The sessions run without the token.');
+  }
+
   /**
    * @param list<string> $expected_last_steps
    *   The last steps expected.

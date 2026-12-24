@@ -46,9 +46,16 @@ $extension_type = $extension_info['type'];
 $db_file = site_db_file($extension_name);
 $install_marker = site_install_marker($extension_name);
 
+// A second provision would remove the database and the marker of the first.
+$lock = provision_lock();
+
+if ($lock === NULL) {
+  FAIL('Another provision of this project is running. Wait for it to finish, then run provision again.');
+}
+
 // Drupal serves its web installer to anyone until the install finishes.
-if (tunnel_pid() !== NULL) {
-  tunnel_stop();
+if (tunnel_pid() !== NULL && !tunnel_stop()) {
+  quit(1);
 }
 
 TASK('Installing Drupal into SQLite database %s.', $db_file);

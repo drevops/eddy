@@ -1809,11 +1809,73 @@ function port_listener_pids(string $port): array {
 }
 
 /**
+ * List the sockets that listen on a TCP port.
+ *
+ * Linux lists every TCP socket in '/proc/net/tcp' and '/proc/net/tcp6'. A host
+ * without these files reports no socket.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return array<int, array{uid: string, inode: string}>
+ *   The ID of the user that owns each socket, and the inode of the socket.
+ */
+function port_sockets(string $port): array {
+  $local_port = sprintf(':%04X', (int) $port);
+  $sockets = [];
+
+  foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $file) {
+    foreach (split_lines(file_read($file)) as $line) {
+      // Columns: slot, local address, remote address, state ('0A' is
+      // LISTEN), queues, timer, retransmits, user ID, timeout and inode.
+      $columns = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+      if (count($columns) > 9 && str_ends_with($columns[1], $local_port) && $columns[3] === '0A') {
+        $sockets[] = ['uid' => $columns[7], 'inode' => $columns[9]];
+      }
+    }
+  }
+
+  return $sockets;
+}
+
+/**
+ * Get the command lines of the processes that listen on a port from '/proc'.
+ *
+ * Linux links each open socket of a process as 'socket:[<inode>]' in
+ * '/proc/<pid>/fd'. The links of another user's process cannot be read, so
+ * that process is left out.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return array<int, string>
+ *   The command lines, keyed by process ID.
+ */
+function port_socket_commands(string $port): array {
+  $targets = array_map(static fn(array $socket): string => 'socket:[' . $socket['inode'] . ']', port_sockets($port));
+  $commands = [];
+
+  if ($targets === []) {
+    return $commands;
+  }
+
+  foreach (glob('/proc/[0-9]*/fd/*') ?: [] as $link) {
+    // A process can exit between the listing and the read.
+    if (in_array(@readlink($link), $targets, TRUE)) {
+      $pid = (int) explode('/', $link)[2];
+      $commands[$pid] = trim(str_replace("\0", ' ', file_read('/proc/' . $pid . '/cmdline')));
+    }
+  }
+
+  return $commands;
+}
+
+/**
  * Check whether a socket of the current user listens on the port.
  *
- * Linux lists every TCP socket in '/proc/net/tcp' and '/proc/net/tcp6', with
- * the user ID that owns it. A host without these files, or without the posix
- * extension, reports no socket.
+ * A host without the posix extension, or without the socket table of Linux,
+ * reports no socket.
  *
  * @param string $port
  *   The TCP port.
@@ -1826,22 +1888,7 @@ function port_listened_by_current_user(string $port): bool {
     return FALSE;
   }
 
-  $uid = (string) posix_geteuid();
-  $local_port = sprintf(':%04X', (int) $port);
-
-  foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $file) {
-    foreach (split_lines(file_read($file)) as $line) {
-      // Columns: slot, local address, remote address, state ('0A' is
-      // LISTEN), queues, timer, retransmits and user ID.
-      $columns = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-      if (count($columns) > 7 && str_ends_with($columns[1], $local_port) && $columns[3] === '0A' && $columns[7] === $uid) {
-        return TRUE;
-      }
-    }
-  }
-
-  return FALSE;
+  return in_array((string) posix_geteuid(), array_column(port_sockets($port), 'uid'), TRUE);
 }
 
 /**
@@ -2095,10 +2142,9 @@ function webserver_listeners(string $port, string $docroot): array {
  * Check whether the project's webserver holds the port.
  *
  * 'lsof' lists no process of another user, so a port with no listener of the
- * project belongs to another server. Without 'lsof', a listening socket of the
- * current user counts as the project's. A host without 'lsof' that also lacks
- * the posix extension or '/proc/net/tcp' has nothing to compare, so the port
- * counts as the project's.
+ * project belongs to another server. Without 'lsof', the processes are read
+ * from '/proc'. A host without both has nothing to compare, so the port counts
+ * as the project's.
  *
  * @param string $port
  *   The webserver port.
@@ -2117,7 +2163,11 @@ function webserver_owned(string $port, string $docroot): bool {
     return FALSE;
   }
 
-  return !function_exists('posix_geteuid') || !is_file('/proc/net/tcp') || port_listened_by_current_user($port);
+  if (!is_file('/proc/net/tcp')) {
+    return TRUE;
+  }
+
+  return array_filter(port_socket_commands($port), static fn(string $command): bool => webserver_serves($command, $docroot)) !== [];
 }
 
 /**
@@ -2152,7 +2202,7 @@ function xdebug_state(string $port, string $docroot): string {
  * Runs the 'scripts/stop-*.sh' custom scripts while the webserver is still
  * reachable, stops the tunnel, then stops the webserver that serves the
  * docroot. Another process listening on the port is left running and
- * reported.
+ * reported. Quits with an error at the end when the tunnel is still running.
  *
  * @param string $port
  *   The webserver port.
@@ -2162,7 +2212,7 @@ function xdebug_state(string $port, string $docroot): string {
 function environment_stop(string $port, string $docroot): void {
   run_custom_scripts('scripts', 'stop-');
 
-  tunnel_stop();
+  $tunnel_stopped = tunnel_stop();
 
   TASK('Stopping previously started services on port %s, if any.', $port);
   $listeners = webserver_listeners($port, $docroot);
@@ -2171,6 +2221,10 @@ function environment_stop(string $port, string $docroot): void {
   PASS('Services stopped on port %s.', $port);
 
   note_port_in_use($port, $listeners['other']);
+
+  if (!$tunnel_stopped) {
+    quit(1);
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -2416,6 +2470,31 @@ function site_db_file(string $extension_name): string {
  */
 function site_install_marker(string $extension_name): string {
   return site_db_file($extension_name) . '.installing';
+}
+
+/**
+ * Take the lock that allows 1 provision of the project at a time.
+ *
+ * The system releases the lock when the process ends, however it ends.
+ *
+ * @return resource|null
+ *   The lock file, which holds the lock until it is closed, or NULL when
+ *   another provision holds the lock.
+ */
+function provision_lock() {
+  mkdir_or_fail(LOGS_DIR);
+
+  // With 'e', a child process such as 'cloudflared' does not inherit the file
+  // and keep the lock after the provision ends.
+  $lock = fopen(LOGS_DIR . '/provision.lock', 'ce');
+
+  if ($lock === FALSE) {
+    FAIL('Unable to open %s.', LOGS_DIR . '/provision.lock');
+
+    return NULL;
+  }
+
+  return flock($lock, LOCK_EX | LOCK_NB) ? $lock : NULL;
 }
 
 /**
@@ -3786,8 +3865,12 @@ function tunnel_start(string $port): void {
  *
  * Runs whether or not the tunnel is enabled, so a tunnel started before it
  * was disabled is still stopped.
+ *
+ * @return bool
+ *   TRUE when no tunnel runs. FALSE when the process is still running, and the
+ *   PID file and the URL are kept, so a later stop finds the tunnel.
  */
-function tunnel_stop(): void {
+function tunnel_stop(): bool {
   $pid = tunnel_pid();
 
   if ($pid !== NULL) {
@@ -3796,14 +3879,30 @@ function tunnel_stop(): void {
 
     // 'cloudflared' drains open requests before it exits, so wait up to 3
     // seconds for it.
-    for ($i = 0; $i < 3 && process_running($pid); $i++) {
+    $running = process_running($pid);
+
+    for ($i = 0; $i < 3 && $running; $i++) {
       sleep(1);
+      $running = process_running($pid);
+    }
+
+    if ($running) {
+      tunnel_kill($pid, TRUE);
+      sleep(1);
+
+      if (process_running($pid)) {
+        FAIL_NO_EXIT('Unable to stop the tunnel. The site stays public while process %d runs.', $pid);
+
+        return FALSE;
+      }
     }
 
     PASS('Tunnel stopped.');
   }
 
   tunnel_forget();
+
+  return TRUE;
 }
 
 /**
@@ -3932,8 +4031,11 @@ function tunnel_responds(string $url): bool {
  *
  * @param int $pid
  *   The process ID.
+ * @param bool $force
+ *   Whether to send SIGKILL, which ends the process without a drain. Windows
+ *   always ends it that way.
  */
-function tunnel_kill(int $pid): void {
+function tunnel_kill(int $pid, bool $force = FALSE): void {
   if ($pid < 1) {
     return;
   }
@@ -3944,7 +4046,7 @@ function tunnel_kill(int $pid): void {
     return;
   }
 
-  passthru(sprintf('kill %d >/dev/null 2>&1', $pid));
+  passthru(sprintf('kill %s%d >/dev/null 2>&1', $force ? '-9 ' : '', $pid));
 }
 
 /**

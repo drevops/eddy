@@ -127,4 +127,25 @@ final class StopTest extends UnitTestCase {
     $this->assertSame("WEBSERVER_PORT=8000\n", File::read('.env'));
   }
 
+  public function testStopFailsWhenTunnelDoesNotExit(): void {
+    $project_dir = self::$tmp . '/stop_tunnel_' . uniqid();
+    File::dump($project_dir . '/.logs/cloudflared.pid', "4242\n");
+    chdir($project_dir);
+
+    $this->mockPortListeners('8000', [1234 => self::webserverCommandLine(File::cwd())], [
+      'ps -p 4242 -o command= 2>/dev/null' => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n",
+    ]);
+
+    $check = ['cmd' => 'kill -0 4242 >/dev/null 2>&1'];
+    $this->mockPassthruMultiple([['cmd' => 'kill 4242 >/dev/null 2>&1'], $check, $check, $check, $check, ['cmd' => 'kill -9 4242 >/dev/null 2>&1'], $check, ['cmd' => self::killProcessesCommand(1234)]]);
+    $this->mockSleep();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-stop', 1);
+
+    $this->assertStringContainsString('[FAIL] Unable to stop the tunnel.', $output);
+    $this->assertStringContainsString('Services stopped on port 8000', $output, 'The webserver stops even when the tunnel does not.');
+    $this->assertFileExists('.logs/cloudflared.pid');
+  }
+
 }
