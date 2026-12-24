@@ -102,7 +102,7 @@ vendor/bin/eddy-eject phpstan.neon
 
 `eddy-info` lists the files of the package that the project commits and the ones that `eddy-assemble` generates. Its `committed-files` and `generated-files` fields print each list on its own.
 
-`eddy-assemble` merges the package's `assets/composer.dev.json` with the project's `composer.dev.json`, when the project has one. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added. To leave a package out, set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`.
+`eddy-assemble` merges the package's `assets/composer.dev.json` with the project's `composer.dev.json`, when the project has one. A constraint in the project's file replaces the package's constraint for that package. The project's own packages, patches and settings are added. To leave a package out, set its constraint to `false` in `require-dev`, such as `"drupal/coder": false`. The package's file holds new releases back for 3 days through `config.policy.cooldown`, apart from `drupal/*`, `symfony/*` and `twig/*`.
 
 `eddy-lint-spell` runs the CSpell of `build/node_modules` against the project root. It uses the project's `.cspell.json` and `.cspell-project-words.txt` as they are when the project has both. Otherwise it writes `build/.cspell.json` on every run, from the project's or the package's `.cspell.json`, with the words of the project's or the package's `.cspell-project-words.txt`. Drupal.org GitLab CI reads that words file from the project root, so a project that adds words ejects it.
 
@@ -120,8 +120,9 @@ The processes that keep running after a command returns - the PHP webserver, chr
 
 `eddy-start`, `eddy-provision` and `eddy-stop` can expose the development server through a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), a public `*.trycloudflare.com` HTTPS URL that needs no Cloudflare account, DNS or configuration. Set `CLOUDFLARE_TUNNEL=1` in the environment or in `.env`, and put the [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) binary on `PATH`:
 
-- `eddy-start` starts a tunnel, or reuses one whose URL still answers, and writes the URL to `.env` as `TUNNEL_URL`. Without `cloudflared` it skips the tunnel with a note.
-- `eddy-provision` adds the reverse-proxy and trusted-host settings Drupal needs behind the tunnel to `settings.php`.
+- `eddy-start` starts a tunnel when a site is installed, or reuses one whose URL still answers. Without an installed site, Drupal serves its web installer to anyone, so `eddy-start` leaves the tunnel to `eddy-provision`.
+- `eddy-provision` closes a running tunnel before it installs the site. Then it adds the reverse-proxy and trusted-host settings Drupal needs behind the tunnel to `settings.php`, and starts a tunnel while the project's webserver runs.
+- Both write the URL to `.env` as `TUNNEL_URL`, and skip the tunnel with a note without `cloudflared`.
 - `eddy-stop` stops the tunnel and removes its URL from `.env`, even once `CLOUDFLARE_TUNNEL` is unset.
 
 `eddy-start`, `eddy-provision` and `eddy-info` report `TUNNEL_URL` as the site URL whichever tool wrote it, so a [custom script](#custom-scripts) can wire in another tunnel the same way.

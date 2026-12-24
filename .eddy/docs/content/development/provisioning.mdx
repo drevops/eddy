@@ -22,16 +22,17 @@ To get a clean site without reassembling the codebase, run `provision` on its ow
 
 `provision` runs these steps in order:
 
-1. Installs Drupal from the `standard` profile into a fresh SQLite database, with an `admin` account and no Update Status module. To install from another profile, set `DRUPAL_PROFILE` in your shell or `.env` to its machine name, such as `minimal` (see [Environment variables](environment-variables.mdx)).
-2. Enables your extension, as a module or as a theme.
-3. Rebuilds the caches.
-4. Enables each `drupal/*` extension in the `suggest` section of your `composer.json`, as a module or as a theme (see [Optional dependencies](dependencies.mdx#optional-dependencies)).
-5. Enables the `sdc_devel` module when the build installs `drupal/sdc_devel`, so [`lint-sdc`](coding-standards.mdx#single-directory-components) can validate your components.
-6. Requests the front page once, so the caches are warm before you open the site. When the PHP server doesn't answer, `provision` skips this step.
-7. Links Drupal's browser test output into `.logs/browser_output`, next to the other test artifacts.
-8. Adds the reverse-proxy and trusted-host settings that a [public tunnel](tunnel.mdx) needs, when the tunnel is on.
-9. Runs your `scripts/provision-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
-10. Prints the site URL and a one-time login link. When the PHP server doesn't answer, it also prints a note to run `start` before you open them.
+1. Closes a running [public tunnel](tunnel.mdx).
+2. Installs Drupal from the `standard` profile into a fresh SQLite database, with an `admin` account and no Update Status module. To install from another profile, set `DRUPAL_PROFILE` in your shell or `.env` to its machine name, such as `minimal` (see [Environment variables](environment-variables.mdx)).
+3. Enables your extension, as a module or as a theme.
+4. Rebuilds the caches.
+5. Enables each `drupal/*` extension in the `suggest` section of your `composer.json`, as a module or as a theme (see [Optional dependencies](dependencies.mdx#optional-dependencies)).
+6. Enables the `sdc_devel` module when the build installs `drupal/sdc_devel`, so [`lint-sdc`](coding-standards.mdx#single-directory-components) can validate your components.
+7. Requests the front page once, so the caches are warm before you open the site. When the PHP server doesn't answer, `provision` skips this step.
+8. Links Drupal's browser test output into `.logs/browser_output`, next to the other test artifacts.
+9. When `CLOUDFLARE_TUNNEL` is on, adds the reverse-proxy and trusted-host settings that the tunnel needs, and opens the tunnel while the PHP server runs.
+10. Runs your `scripts/provision-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
+11. Prints the site URL and a one-time login link. When the PHP server doesn't answer, it also prints a note to run `start` before you open them.
 
 ## The database
 

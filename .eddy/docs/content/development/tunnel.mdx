@@ -55,8 +55,9 @@ Confirm that the tunnel is up: `provision` prints a `*.trycloudflare.com` addres
 
 The tunnel changes what these commands do:
 
-- `start` starts a tunnel and writes its URL to `.env` as `TUNNEL_URL`. It reuses a running tunnel that forwards to the same port and whose URL still answers. Without `cloudflared`, or when no URL appears within 30 seconds, `start` carries on without the tunnel and says so.
-- `provision` adds the reverse-proxy and trusted-host settings that Drupal needs behind the tunnel to `settings.php`.
+- `start` starts a tunnel when a site is installed. Before that, Drupal serves its web installer to anyone, so `start` leaves the tunnel to `provision`. `start` reuses a running tunnel that forwards to the same port and whose URL still answers.
+- `provision` closes a running tunnel before it installs the site. Then it adds the reverse-proxy and trusted-host settings that Drupal needs behind the tunnel to `settings.php`, and starts a tunnel when the webserver runs. Each `provision` gives the site a new URL.
+- Both write the tunnel's URL to `.env` as `TUNNEL_URL`. Without `cloudflared`, or when no URL appears within 30 seconds, they carry on without the tunnel and say so.
 - `start`, `provision`, `info`, `drush` and `login` use the tunnel URL as the site URL.
 - `stop` closes the tunnel and removes its URL from `.env`, even while `CLOUDFLARE_TUNNEL` is off. It leaves `CLOUDFLARE_TUNNEL` as it is.
 - `reset` closes the tunnel too, and so does `assemble` when it stops a running webserver.

@@ -88,4 +88,4 @@ WEBSERVER_WAIT_TIMEOUT=15
 
 `start` waits up to that many seconds for the server to accept connections. The timeout defaults to 5 and takes a whole number of 1 or more. On any other value, `start` stops with an error. When the server doesn't accept connections in time, `start` fails and prints the server's log. After the server accepts connections, `start` requests the front page to check that it can serve the site. It waits up to 5 seconds for the answer, whatever `WEBSERVER_WAIT_TIMEOUT` holds. It fails unless the status is `200` or `302`.
 
-Last, `start` opens the [public tunnel](tunnel.mdx) when `CLOUDFLARE_TUNNEL` turns it on, and runs your `scripts/start-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
+Last, `start` opens the [public tunnel](tunnel.mdx) when `CLOUDFLARE_TUNNEL` turns it on and a site is installed, and runs your `scripts/start-*.sh` [lifecycle scripts](lifecycle-scripts.mdx).
