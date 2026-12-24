@@ -25,55 +25,91 @@ require_once __DIR__ . '/web/core/includes/bootstrap.inc';
 $loader = new class(dirname(__DIR__)) extends FilesystemLoader {
 
   /**
-   * The template files of the components, keyed by component ID.
+   * The template files, keyed by the name that a template refers to them with.
    *
-   * @var array<string, string>|null
+   * @var array<string, string>
    */
-  protected ?array $components = NULL;
+  protected array $templates = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function __construct(string $root) {
+    parent::__construct($root);
+
+    $files = Finder::create()
+      ->files()
+      ->followLinks()
+      ->in(__DIR__ . '/web')
+      ->exclude(['node_modules', 'sites', 'tests'])
+      ->name(['*.component.yml', '*.html.twig', '*.info.yml'])
+      ->sortByName();
+
+    foreach ($files as $file) {
+      $directory = str_replace('\\', '/', $file->getPath());
+
+      if (str_ends_with($file->getFilename(), '.info.yml')) {
+        $this->addExtension($file->getBasename('.info.yml'), $directory);
+      }
+      elseif (str_ends_with($file->getFilename(), '.component.yml')) {
+        $this->addComponent($file->getBasename('.component.yml'), $directory);
+      }
+      else {
+        $this->addTemplate($file->getFilename(), $directory);
+      }
+    }
+  }
 
   /**
    * {@inheritdoc}
    */
   protected function findTemplate(string $name, bool $throw = TRUE): ?string {
     // TwigStan prefixes a name without a namespace with '@__main__/'.
-    $component = str_replace('@__main__/', '', $name);
+    $short_name = str_replace('@__main__/', '', $name);
 
-    if (str_contains($component, ':') && isset($this->components()[$component])) {
-      return $this->components()[$component];
-    }
-
-    return parent::findTemplate($name, $throw);
+    return $this->templates[$short_name] ?? parent::findTemplate($name, $throw);
   }
 
   /**
-   * List the Single Directory Components of every extension in the build.
-   *
-   * @return array<string, string>
-   *   The template files, keyed by component ID, such as 'olivero:teaser'.
+   * Add the namespace of an extension, such as '@olivero'.
    */
-  protected function components(): array {
-    if ($this->components !== NULL) {
-      return $this->components;
-    }
+  protected function addExtension(string $name, string $directory): void {
+    foreach ([$directory . '/templates', $directory] as $path) {
+      $real_path = realpath($path);
 
-    $this->components = [];
-    $definitions = Finder::create()
-      ->files()
-      ->followLinks()
-      ->in(__DIR__ . '/web')
-      ->exclude(['node_modules', 'sites', 'tests'])
-      ->name('*.component.yml');
-
-    foreach ($definitions as $definition) {
-      $name = $definition->getBasename('.component.yml');
-      $template = $definition->getPath() . '/' . $name . '.twig';
-
-      if (is_file($template) && preg_match('#([^/]+)/components/#', str_replace('\\', '/', $template), $matches) === 1) {
-        $this->components[$matches[1] . ':' . $name] = $template;
+      if ($real_path !== FALSE) {
+        $this->addPath($real_path, $name);
       }
     }
+  }
 
-    return $this->components;
+  /**
+   * Add a Single Directory Component, such as 'olivero:teaser'.
+   */
+  protected function addComponent(string $name, string $directory): void {
+    $template = $directory . '/' . $name . '.twig';
+
+    if (is_file($template) && preg_match('#([^/]+)/components/#', $template, $matches) === 1) {
+      $this->templates[$matches[1] . ':' . $name] = $template;
+    }
+  }
+
+  /**
+   * Add a template that the theme registry resolves, such as 'node.html.twig'.
+   *
+   * The active theme decides which copy the registry returns. The copy of the
+   * project comes first here, then the one of a core module.
+   */
+  protected function addTemplate(string $name, string $directory): void {
+    $priority = static fn(string $path): int => match (TRUE) {
+      str_contains($path, '/custom/') => 2,
+      str_contains($path, '/core/modules/') => 1,
+      default => 0,
+    };
+
+    if (!isset($this->templates[$name]) || $priority($directory) > $priority($this->templates[$name])) {
+      $this->templates[$name] = $directory . '/' . $name;
+    }
   }
 
 };

@@ -107,7 +107,7 @@ TwigStan runs on the assembled codebase, before you provision a site. It's on 0.
 
 Drupal passes variables to a template through render arrays, which TwigStan can't trace. So it analyzes only the templates that declare their variables in Twig's [`{% types %}` tag](https://twig.symfony.com/doc/3.x/tags/types.html). You can add the tag to 1 template at a time.
 
-To have a template analyzed, declare every variable that it uses at the top of the template. Include the ones that Drupal adds, such as `attributes`:
+To have a template analyzed, declare every variable that it uses at the top of the template. Include the ones that Drupal adds, such as `attributes`. When the template extends another one, also declare the variables that the parent uses:
 
 ```twig
 {% types {

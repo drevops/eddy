@@ -368,18 +368,19 @@ final class MakeTest extends ToolingTestCase {
     // that the Twig tools scan. Recreate that layout, so the templates are
     // reachable from the scanned build directory only by following the
     // templates/ symlink.
-    $types = "{% types {content: 'string'} %}\n";
-    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{{ contnet }}' . "\n");
+    $types = "{% extends '@block/block.html.twig' %}\n{% types {attributes: 'string', title_prefix: 'string', title_attributes: 'string', title_suffix: 'string', label: 'string', content: 'string'} %}\n";
+    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{% block content %}{{ contnet }}{% endblock %}' . "\n");
     symlink(self::$sut . '/templates', self::$sut . '/build/web/modules/custom/your_extension/templates');
 
-    // TwigStan: a mistyped variable in a template that declares its variables.
+    // TwigStan: a mistyped variable in a template that declares its variables
+    // and extends a template of core.
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputContains("Variable 'contnet' does not exist.");
     $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
 
     // Twig CS Fixer: a fixable delimiter-spacing violation.
-    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{{content}}' . "\n");
+    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{% block content %}{{content}}{% endblock %}' . "\n");
 
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
