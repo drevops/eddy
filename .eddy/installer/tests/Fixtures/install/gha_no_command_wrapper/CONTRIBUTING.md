@@ -80,7 +80,7 @@
  The XDebug settings apply only to the development server, so the tests still collect code coverage with [pcov](https://github.com/krakjoe/pcov).
  
  With XDebug on, every request starts a debug session, so a browser extension that sets the XDebug trigger has no effect. To skip debugging, stop listening in your IDE.
-@@ -162,14 +154,23 @@
+@@ -163,14 +155,24 @@
  To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
  
  ```bash
@@ -99,6 +99,7 @@
 +vendor/bin/phpstan
 +vendor/bin/rector --clear-cache --dry-run
 +vendor/bin/twig-cs-fixer
++vendor/bin/twigstan
 +composer normalize --dry-run ../composer.json
 +npm run lint-js
 +npm run lint-css
@@ -107,7 +108,7 @@
  ```
  
  ### Fixing coding standards issues
-@@ -177,7 +178,14 @@
+@@ -178,7 +180,14 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -123,7 +124,7 @@
  ```
  
  ### PHPStan baseline
-@@ -187,7 +195,7 @@
+@@ -188,7 +197,7 @@
  To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
  
  ```bash
@@ -132,7 +133,7 @@
  ```
  
  Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
-@@ -199,7 +207,7 @@
+@@ -214,7 +223,7 @@
  To validate the components:
  
  ```bash
@@ -141,7 +142,7 @@
  ```
  
  The command prints every finding and fails on a Warning or a more severe finding. Notice, Info and Debug findings only print. To fail on Notice findings too, set `SDC_DEVEL_FAIL_LEVEL=notice`. The accepted levels are `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` and `debug`. An extension without a `components` directory passes without any check.
-@@ -211,7 +219,19 @@
+@@ -226,7 +235,19 @@
  To run every test:
  
  ```bash
@@ -162,7 +163,7 @@
  ```
  
  The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests. It uses Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
-@@ -219,10 +239,15 @@
+@@ -234,10 +255,15 @@
  To run 1 test suite:
  
  ```bash
@@ -182,7 +183,7 @@
  ```
  
  ### Running FunctionalJavascript tests
-@@ -232,24 +257,42 @@
+@@ -247,24 +273,42 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -238,7 +239,7 @@
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -258,19 +301,13 @@
+@@ -273,19 +317,13 @@
  
  The `ForceCrystalFunctionalJavascriptTestBase` base class points the WebDriver endpoint at that port, so extend it in every FunctionalJavascript test. A test that extends `WebDriverTestBase` directly uses the default endpoint from `phpunit.xml`, unless it exports its own `MINK_DRIVER_ARGS_WEBDRIVER`.
  
@@ -260,7 +261,7 @@
  export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
  webserver_host="$(vendor/bin/eddy-info webserver-host)"
  if [ "$webserver_host" = "0.0.0.0" ]; then webserver_host=127.0.0.1; fi
-@@ -293,7 +330,7 @@
+@@ -308,7 +346,7 @@
  
  1. Fork the repository, or create a branch in it if you have write access.
  2. Make the change and add its tests.
