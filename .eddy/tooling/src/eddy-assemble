@@ -128,7 +128,7 @@ if (webserver_listeners($webserver_port, $docroot)['own'] !== []) {
 // Reset the environment.
 if (is_dir($build_dir)) {
   TASK('Removing existing build directory.');
-  chmod_recursive($build_dir, 0777);
+  chmod_recursive($build_dir, 0700);
 
   error_clear_last();
 
@@ -138,6 +138,7 @@ if (is_dir($build_dir)) {
   // A volume mounted on the directory, as in the dev container, can be emptied
   // but not removed, so the empty directory takes the place of a new one.
   elseif (dir_is_empty($build_dir)) {
+    @chmod($build_dir, 0755);
     PASS('Existing build directory emptied. It stays, as it cannot be removed, such as when a volume is mounted on it.');
   }
   else {
