@@ -97,11 +97,17 @@ Run the command again after you fix an error, so the baseline drops it, and comm
 
 ## Twig templates
 
-TwigStan compiles Twig templates to PHP and analyzes them with PHPStan, at the level that your `phpstan.neon` sets. It finds bugs that otherwise show up only on the rendered page, such as a mistyped variable, a missing array key or a call to a method that doesn't exist. It needs no provisioned site. TwigStan is still on 0.x releases, so an update can change what it reports.
+TwigStan compiles Twig templates to PHP and analyzes them with PHPStan, at the level that your `phpstan.neon` sets. It finds bugs that otherwise show up only on the rendered page:
 
-Drupal passes variables to a template through render arrays, which TwigStan can't trace. So it analyzes only the templates that declare their variables in Twig's [`{% types %}` tag](https://twig.symfony.com/doc/3.x/tags/types.html), and skips the others. You can add the tag to 1 template at a time.
+- A mistyped variable
+- A missing array key
+- A call to a method that doesn't exist
 
-To have a template analyzed, declare every variable that it uses at the top of the template, including the ones that Drupal adds, such as `attributes`:
+TwigStan runs on the assembled codebase, before you provision a site. It's on 0.x releases, so an update can change what it reports.
+
+Drupal passes variables to a template through render arrays, which TwigStan can't trace. So it analyzes only the templates that declare their variables in Twig's [`{% types %}` tag](https://twig.symfony.com/doc/3.x/tags/types.html). You can add the tag to 1 template at a time.
+
+To have a template analyzed, declare every variable that it uses at the top of the template. Include the ones that Drupal adds, such as `attributes`:
 
 ```twig
 {% types {
@@ -112,13 +118,13 @@ To have a template analyzed, declare every variable that it uses at the top of t
 } %}
 ```
 
-A type is a PHPDoc type, with each backslash of a class name doubled. A `?` after the name marks a variable that isn't always set.
+Write each type as a PHPDoc type, and double each backslash of a class name. Add a `?` after the name of a variable that isn't always set.
 
-3 things that TwigStan leaves out:
+The analysis has 3 limits:
 
-- It knows the Twig functions and filters of Drupal core only. It accepts any other function or filter without checking its name or its arguments, so a mistyped name passes.
-- It needs Twig 3.30 or newer, which Drupal core allows from 11.3.18 and 11.4.0. On an older core version, `assemble` installs an earlier TwigStan release, and the check prints a notice and passes.
-- When your template includes a component of Drupal core or of a contributed extension, TwigStan doesn't report the errors inside that component.
+- TwigStan loads the Twig functions and filters of Drupal core. It accepts any other function or filter name, so a mistyped one passes.
+- When your template includes a component of Drupal core or of a contributed extension, TwigStan skips the errors inside that component.
+- The analysis needs Twig 3.30, which Drupal core allows from 11.3.18 and 11.4.0. On an older core version, the check prints a notice and passes.
 
 ## Spelling
 
