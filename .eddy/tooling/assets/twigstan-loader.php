@@ -145,8 +145,9 @@ $twig->addFilter(new TwigFilter('format_date', static fn(int|string $timestamp, 
 
 // Only a provisioned site knows the functions and filters of contributed
 // modules, so an unknown one accepts any arguments and returns a mixed value.
-$any = static fn(mixed $value = NULL, array $arguments = []): mixed => $value;
-$twig->registerUndefinedFunctionCallback(static fn(string $name): TwigFunction => new TwigFunction($name, $any, ['is_variadic' => TRUE]));
-$twig->registerUndefinedFilterCallback(static fn(string $name): TwigFilter => new TwigFilter($name, $any, ['is_variadic' => TRUE]));
+$function = static fn(array $arguments = []): mixed => $arguments[0] ?? NULL;
+$filter = static fn(mixed $value, array $arguments = []): mixed => $value;
+$twig->registerUndefinedFunctionCallback(static fn(string $name): TwigFunction => new TwigFunction($name, $function, ['is_variadic' => TRUE]));
+$twig->registerUndefinedFilterCallback(static fn(string $name): TwigFilter => new TwigFilter($name, $filter, ['is_variadic' => TRUE]));
 
 return $twig;

@@ -27,7 +27,8 @@ $templates = Finder::create()
   ->followLinks()
   ->exclude('node_modules')
   ->name('*.twig')
-  ->contains('/\{%[-~]?\s*types\s/')
+  // Skip a tag inside a comment or a 'verbatim' block, which Twig doesn't run.
+  ->contains('/(?:\{#.*?#\}|\{%[-~]?\s*verbatim\s*[-~]?%\}.*?\{%[-~]?\s*endverbatim\b)(*SKIP)(*FAIL)|\{%[-~]?\s*types[\s{]/s')
   // #;< EXTENSION_MODULE
   ->in(__DIR__ . '/web/modules/custom')
   // #;> EXTENSION_MODULE
