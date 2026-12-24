@@ -377,6 +377,7 @@ final class MakeTest extends ToolingTestCase {
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputContains("Variable 'contnet' does not exist.");
+    $this->assertProcessAnyOutputContains('templates/your_extension.html.twig:3');
     $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
 
     // Twig CS Fixer: a fixable delimiter-spacing violation.

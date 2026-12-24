@@ -1,0 +1,49 @@
+Match the files that PHPStan reports to their templates on Windows.
+PHPStan reports paths with '\' on Windows, and TwigStan looks them up among
+paths that hold '/'. No path matches, so an error loses its template and line,
+and an ignored path no longer hides it.
+
+Issue: none upstream yet.
+Source: written for Eddy against twigstan 0.2.9.
+
+diff --git a/src/PHPStan/Analysis/CollectedData.php b/src/PHPStan/Analysis/CollectedData.php
+--- a/src/PHPStan/Analysis/CollectedData.php
++++ b/src/PHPStan/Analysis/CollectedData.php
+@@ -4,6 +4,8 @@
+
+ namespace TwigStan\PHPStan\Analysis;
+
++use Symfony\Component\Filesystem\Path;
++
+ final readonly class CollectedData
+ {
+     private function __construct(
+@@ -19,7 +21,7 @@
+     {
+         return new self(
+             $json['data'],
+-            $json['filePath'],
++            Path::normalize($json['filePath']),
+             $json['collectorType'],
+         );
+     }
+diff --git a/src/PHPStan/Analysis/Error.php b/src/PHPStan/Analysis/Error.php
+--- a/src/PHPStan/Analysis/Error.php
++++ b/src/PHPStan/Analysis/Error.php
+@@ -4,6 +4,7 @@
+
+ namespace TwigStan\PHPStan\Analysis;
+
++use Symfony\Component\Filesystem\Path;
+ use TwigStan\Twig\SourceLocation;
+
+ final readonly class Error
+@@ -26,7 +27,7 @@
+     {
+         return new self(
+             $json['message'],
+-            $json['file'],
++            Path::normalize($json['file']),
+             $json['line'] ?? 0,
+             null,
+             null,
