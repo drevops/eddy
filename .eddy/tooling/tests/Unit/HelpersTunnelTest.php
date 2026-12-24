@@ -582,6 +582,7 @@ $databases = [];
 # Cloudflare quick tunnel settings.
 $settings['reverse_proxy'] = TRUE;
 $settings['reverse_proxy_addresses'] = ['127.0.0.1', '::1'];
+$settings['reverse_proxy_trusted_headers'] = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO;
 $settings['trusted_host_patterns'][] = '^[a-z0-9-]+\.trycloudflare\.com$';
 $settings['trusted_host_patterns'][] = '^localhost$';
 $settings['trusted_host_patterns'][] = '^127\.0\.0\.1$';

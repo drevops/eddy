@@ -3777,7 +3777,9 @@ function tunnel_stop(): void {
  * Add the settings Drupal needs to serve the site through the tunnel.
  *
  * The reverse-proxy settings make Drupal trust the X-Forwarded-* headers that
- * 'cloudflared' sends from the local host, so it detects HTTPS. The
+ * 'cloudflared' sends from the local host, so it detects HTTPS. Only the
+ * address and the protocol headers are trusted: a visitor can send an
+ * X-Forwarded-Host header, and the Host header already names the tunnel. The
  * trusted-host patterns accept the '*.trycloudflare.com' host and the local
  * webserver hosts, because Drupal rejects every host that no pattern matches
  * once any pattern is set. The settings are appended to 'settings.php' once.
@@ -3803,6 +3805,7 @@ function tunnel_write_settings(string $settings_file): void {
   $settings = <<<'PHP'
 $settings['reverse_proxy'] = TRUE;
 $settings['reverse_proxy_addresses'] = ['127.0.0.1', '::1'];
+$settings['reverse_proxy_trusted_headers'] = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO;
 $settings['trusted_host_patterns'][] = '^[a-z0-9-]+\.trycloudflare\.com$';
 $settings['trusted_host_patterns'][] = '^localhost$';
 $settings['trusted_host_patterns'][] = '^127\.0\.0\.1$';
