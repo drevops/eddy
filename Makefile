@@ -200,6 +200,10 @@ lint:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer && popd >/dev/null || exit 1
 	@#;> DEV_TWIGCS
+	@#;< DEV_TWIGSTAN
+	$(call title,Running TwigStan)
+	pushd "build" >/dev/null || exit 1 && vendor/bin/twigstan && popd >/dev/null || exit 1
+	@#;> DEV_TWIGSTAN
 	@#;< DEV_COMPOSER_NORMALIZE
 	$(call title,Running Composer Normalize)
 	pushd "build" >/dev/null || exit 1 && composer normalize --dry-run ../composer.json && popd >/dev/null || exit 1

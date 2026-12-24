@@ -85,6 +85,7 @@ testmode
 trycloudflare
 twigcs
 twigcsfixer
+twigstan
 updatedb
 vfsstream
 vincentlanglet

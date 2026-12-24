@@ -91,7 +91,7 @@ A Functional test can also set `$defaultTheme` to a bundled theme.
 
 The tool configurations name only the custom directory of your extension's type, `web/modules/custom` or `web/themes/custom`. Everything you bundle sits under your extension inside that directory. The tools cover bundled extensions as follows:
 
-- PHPCS, PHPStan, Rector, Twig CS Fixer, ESLint and Stylelint check your bundled extensions along with your own code. CSpell checks the whole project apart from hidden paths.
+- PHPCS, PHPStan, Rector, Twig CS Fixer, TwigStan, ESLint and Stylelint check your bundled extensions along with your own code. CSpell checks the whole project apart from hidden paths.
 - PHPUnit runs the tests in the `tests/src` directory of your extension and of each extension in its `modules/` and `themes/` directories.
 - PHPUnit counts the `.php`, `.module`, `.install` and `.theme` files of your extension and of every extension it bundles toward coverage. It leaves out each extension's `tests` directory, so the test-only extensions don't count. Other files, such as `.inc` files, don't count.
 - Jest runs the `*.test.js` files in the `js/` directory of your extension and of each extension in its `modules/` and `themes/` directories.

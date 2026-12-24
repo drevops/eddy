@@ -365,16 +365,26 @@ final class MakeTest extends ToolingTestCase {
 
     // Twig: the assemble command symlinks each top-level extension item into
     // the build, so a real templates/ directory becomes a symlink in the tree
-    // twig-cs-fixer scans. Recreate that layout with a template carrying a
-    // fixable delimiter-spacing violation, reachable from the scanned build
-    // directory only by following the templates/ symlink.
-    File::dump(self::$sut . '/templates/your_extension.html.twig', '{{content}}' . "\n");
+    // that the Twig tools scan. Recreate that layout, so the templates are
+    // reachable from the scanned build directory only by following the
+    // templates/ symlink.
+    $types = "{% types {content: 'string'} %}\n";
+    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{{ contnet }}' . "\n");
     symlink(self::$sut . '/templates', self::$sut . '/build/web/modules/custom/your_extension/templates');
+
+    // TwigStan: a mistyped variable in a template that declares its variables.
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains("Variable 'contnet' does not exist.");
+    $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
+
+    // Twig CS Fixer: a fixable delimiter-spacing violation.
+    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{{content}}' . "\n");
 
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputContains('your_extension.html.twig');
-    $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
+    $this->assertProcessAnyOutputNotContains('contnet');
 
     // PHP: a fixable PHPCS violation. PHPCS runs first.
     File::append(self::$sut . '/your_extension.module', '$a=123;echo $a;' . "\n");

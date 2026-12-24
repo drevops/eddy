@@ -37,6 +37,9 @@ Run each tool through its `make` wrapper, never the binary directly:
 <!-- #;< DEV_TWIGCS -->
 - **Twig CS Fixer**: `make lint` / `make lint-fix` - never `vendor/bin/twig-cs-fixer`.
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_TWIGSTAN -->
+- **TwigStan**: `make lint` - never `vendor/bin/twigstan`.
+<!-- #;> DEV_TWIGSTAN -->
 <!-- #;< DEV_COMPOSER_NORMALIZE -->
 - **Composer Normalize**: `make lint` / `make lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
 <!-- #;> DEV_COMPOSER_NORMALIZE -->
@@ -73,6 +76,9 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 <!-- #;< DEV_TWIGCS -->
 - **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_TWIGSTAN -->
+- **TwigStan**: `ahoy lint` - never `vendor/bin/twigstan`.
+<!-- #;> DEV_TWIGSTAN -->
 <!-- #;< DEV_COMPOSER_NORMALIZE -->
 - **Composer Normalize**: `ahoy lint` / `ahoy lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
 <!-- #;> DEV_COMPOSER_NORMALIZE -->
@@ -344,6 +350,9 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 <!-- #;< DEV_TWIGCS -->
 - **Twig CS Fixer**: Twig template formatting
 <!-- #;> DEV_TWIGCS -->
+<!-- #;< DEV_TWIGSTAN -->
+- **TwigStan**: Static analysis of the Twig templates that declare their variables in a `{% types %}` tag. Add the tag to a template to have it analyzed
+<!-- #;> DEV_TWIGSTAN -->
 <!-- #;< DEV_COMPOSER_NORMALIZE -->
 - **Composer Normalize**: Key order and formatting of the extension's `composer.json`, through the `ergebnis/composer-normalize` plugin installed in `build/`
 <!-- #;> DEV_COMPOSER_NORMALIZE -->

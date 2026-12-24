@@ -37,6 +37,7 @@
         "testmode",
         "trycloudflare",
         "twigcsfixer",
+        "twigstan",
         "zizmor"
     ],
     "overrides": [

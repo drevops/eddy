@@ -73,6 +73,10 @@ commands:
       ahoy title "Running Twig CS Fixer"
       vendor/bin/twig-cs-fixer
       #;> DEV_TWIGCS
+      #;< DEV_TWIGSTAN
+      ahoy title "Running TwigStan"
+      vendor/bin/twigstan
+      #;> DEV_TWIGSTAN
       #;< DEV_COMPOSER_NORMALIZE
       ahoy title "Running Composer Normalize"
       composer normalize --dry-run ../composer.json

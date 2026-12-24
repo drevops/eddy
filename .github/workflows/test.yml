@@ -125,6 +125,13 @@ jobs:
         continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
       #;> DEV_TWIGCS
 
+      #;< DEV_TWIGSTAN
+      - name: Lint code with TwigStan
+        working-directory: build
+        run: vendor/bin/twigstan
+        continue-on-error: ${{ vars.CI_TWIGSTAN_IGNORE_FAILURE == '1' }}
+      #;> DEV_TWIGSTAN
+
       #;< DEV_COMPOSER_NORMALIZE
       - name: Lint composer.json with Composer Normalize
         working-directory: build

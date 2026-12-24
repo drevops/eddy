@@ -178,6 +178,7 @@ final class DiscoveryTest extends UnitTestCase {
     yield 'phpstan file' => ['phpstan.neon', '', ['phpstan']];
     yield 'rector file' => ['rector.php', '', ['rector']];
     yield 'twigcs file' => ['.twig-cs-fixer.php', '', ['twigcs']];
+    yield 'twigstan file' => ['twigstan.php', '', ['twigstan']];
     yield 'sdc_devel package' => ['composer.dev.json', '{"require-dev": {"drupal/sdc_devel": "^1"}}', ['sdc_devel']];
     yield 'eslint file' => ['.eslintrc.json', '', ['eslint']];
     yield 'eslint flat file' => ['eslint.config.mjs', '', ['eslint']];
@@ -192,6 +193,7 @@ final class DiscoveryTest extends UnitTestCase {
     yield 'phpstan step' => [$workflow, "      - name: Lint code with PHPStan\n", ['phpstan']];
     yield 'rector step' => [$workflow, "      - name: Lint code with Rector\n", ['rector']];
     yield 'twigcs step' => [$workflow, "      - name: Lint code with Twig CS Fixer\n", ['twigcs']];
+    yield 'twigstan step' => [$workflow, "      - name: Lint code with TwigStan\n", ['twigstan']];
     yield 'sdc_devel step' => [$workflow, "      - name: Validate Single Directory Components\n", ['sdc_devel']];
     yield 'composer_normalize step' => [$workflow, "      - name: Lint composer.json with Composer Normalize\n", ['composer_normalize']];
     yield 'cspell step' => [$workflow, "      - name: 'Lint code with CSpell'\n", ['cspell']];
@@ -379,7 +381,7 @@ final class DiscoveryTest extends UnitTestCase {
     // Each tool is in 1 of the 2 sets, so a mark that another tool leaves
     // behind shows up.
     yield 'first half of the tools' => [array_replace($answers, ['tools' => ['phpcs', 'rector', 'sdc_devel', 'eslint', 'cspell', 'phpunit', 'functional_javascript', 'audit', 'assign_author'], 'renovate_automerge' => NULL, 'renovate_minimum_release_age' => NULL])];
-    yield 'second half of the tools' => [array_replace($answers, ['tools' => ['phpstan', 'twigcs', 'composer_normalize', 'stylelint', 'jest', 'renovate', 'release_drafter', 'pr_template']])];
+    yield 'second half of the tools' => [array_replace($answers, ['tools' => ['phpstan', 'twigcs', 'twigstan', 'composer_normalize', 'stylelint', 'jest', 'renovate', 'release_drafter', 'pr_template']])];
   }
 
   /**

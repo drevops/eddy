@@ -143,7 +143,7 @@ describe('Home', () => {
 
     const section = screen.getByRole('heading', { name: 'What floats along' }).closest('section');
 
-    expect(within(section).getAllByRole('listitem')).toHaveLength(27);
+    expect(within(section).getAllByRole('listitem')).toHaveLength(28);
   });
 
   test.each([

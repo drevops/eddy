@@ -71,6 +71,7 @@ The package ships the configuration of every tool and the standard dev dependenc
 | PHPStan                                  | `phpstan.neon`                                                        |
 | Rector                                   | `rector.php`                                                          |
 | Twig CS Fixer                            | `.twig-cs-fixer.php`                                                  |
+| TwigStan                                 | `twigstan.php`, `twigstan-loader.php`                                 |
 | PHPUnit                                  | `phpunit.xml`                                                         |
 | ESLint                                   | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`            |
 | Stylelint                                | `.stylelintrc.js`                                                     |
