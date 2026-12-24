@@ -350,7 +350,8 @@ jobs:
           gh release download "${RELEASE_VERSION}" --dir .published --pattern install.php --pattern "eddy-${RELEASE_VERSION}.tar.gz" --pattern SHA256SUMS --pattern SHA256SUMS.asc --pattern "eddy-${RELEASE_VERSION}.intoto.jsonl"
           php .eddy/installer/verify-release.php .published
           for asset in install.php "eddy-${RELEASE_VERSION}.tar.gz" SHA256SUMS; do
-            gh attestation verify ".published/${asset}" --bundle ".published/eddy-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release.yml" --source-ref "refs/tags/${RELEASE_VERSION}"
+            gh attestation verify ".published/${asset}" --bundle ".published/eddy-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" \
+              --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release.yml" --source-ref "refs/tags/${RELEASE_VERSION}"
           done
 
       # Each URL must serve the published installer byte for byte.
