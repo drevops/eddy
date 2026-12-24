@@ -411,7 +411,9 @@ class GithubSetup {
     $planned_environments = $plan instanceof Plan ? [Environments::RELEASE, Environments::CANARY] : [];
     $plan ??= new Plan();
     $repository_settings = new RepositorySettings($client, $name, $plan);
-    $environments = new Environments($client, $name, $plan);
+    $checks = RequiredChecks::names($private, $default_branch);
+    $major_branches = RequiredChecks::coverMajorBranches($private, $checks);
+    $environments = new Environments($client, $name, $plan, $major_branches);
     $rulesets = new Rulesets($client, $name, $plan);
 
     if (isset($selected['general'])) {
@@ -448,11 +450,10 @@ class GithubSetup {
     }
 
     if (isset($selected['branch_ruleset'])) {
-      $sections['Default branch ruleset'] = static function () use ($rulesets, $private, $default_branch): string {
-        $checks = RequiredChecks::names($private, $default_branch);
+      $sections['Default branch ruleset'] = static function () use ($rulesets, $private, $default_branch, $checks, $major_branches): string {
         $tools = RequiredChecks::codeScanningTools($private, $default_branch);
 
-        return $rulesets->apply(Rulesets::branch($checks, RequiredChecks::coverMajorBranches($private, $checks), $tools));
+        return $rulesets->apply(Rulesets::branch($checks, $major_branches, $tools));
       };
 
       // A required test job fails on an upload that Codecov rejects.

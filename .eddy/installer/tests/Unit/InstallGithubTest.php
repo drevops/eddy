@@ -496,6 +496,8 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'unchanged' => [$all, FALSE, '0 created, 0 updated, 12 unchanged', []];
     yield 'other labels kept' => [[...$all, ...$others], FALSE, '0 created, 0 updated, 12 unchanged', []];
     yield 'other labels pruned' => [[...$all, ...$others], TRUE, '0 created, 0 updated, 12 unchanged, 1 deleted', [['DELETE repos/acme/widgets/labels/bug', NULL]]];
+    $dots = [['name' => '.', 'color' => 'd73a4a', 'description' => ''], ['name' => '..', 'color' => 'd73a4a', 'description' => '']];
+    yield 'labels that a path cannot name kept' => [[...$all, ...$dots, ...$others], TRUE, '0 created, 0 updated, 12 unchanged, 1 deleted', [['DELETE repos/acme/widgets/labels/bug', NULL]]];
     yield 'nothing to prune' => [$all, TRUE, '0 created, 0 updated, 12 unchanged, 0 deleted', []];
     $created = array_map(static fn(string $name, array $label): array => ['POST repos/acme/widgets/labels', ['name' => $name, 'color' => $label[0], 'description' => $label[1]]], array_keys(RepositorySettings::labels()), RepositorySettings::labels());
     yield 'new repository' => [[], FALSE, '12 created, 0 updated, 0 unchanged', $created];
@@ -878,8 +880,8 @@ final class InstallGithubTest extends UnitTestCase {
    * @param list<string> $expected
    */
   #[DataProvider('dataProviderEnvironmentBranches')]
-  public function testEnvironmentBranches(string $default_branch, array $expected): void {
-    $this->assertSame($expected, Environments::branches($default_branch));
+  public function testEnvironmentBranches(string $default_branch, array $expected, bool $major_branches = TRUE): void {
+    $this->assertSame($expected, Environments::branches($default_branch, $major_branches));
   }
 
   public static function dataProviderEnvironmentBranches(): \Iterator {
@@ -890,6 +892,8 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'legacy Drupal branch' => ['7.x-1.x', ['7.x-1.x', '[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x']];
     yield 'letters before .x' => ['1feature.x', ['1feature.x', '[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x']];
     yield 'major branch with 3 digits' => ['100.x', ['[0-9].x', '[0-9][0-9].x', '[0-9][0-9][0-9].x']];
+    yield 'main without the major branches' => ['main', ['main'], FALSE];
+    yield 'major branch without the others' => ['2.x', ['2.x'], FALSE];
   }
 
   public function testApplyCanaryEnvironmentForbidden(): void {
@@ -1893,6 +1897,12 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'quote' => ['say "hi"', '"say \"hi\""'];
     yield 'escape sequence' => ["red\e[31m", '"red\u001b[31m"'];
     yield 'trailing newline' => ["bug\n", '"bug\n"'];
+    yield 'delete character' => ["bug\x7f", '"bug\u007f"'];
+    yield 'C1 control character' => ["red\u{9b}31m", '"red\u009b31m"'];
+    yield 'bidirectional override' => ["bug\u{202e}gub", '"bug\u202egub"'];
+    yield 'line separator' => ["bug\u{2028}REMOVE", '"bug\u2028REMOVE"'];
+    yield 'letter outside ASCII' => ['größe', '"gr\u00f6\u00dfe"'];
+    yield 'delete character in a map' => [['name' => "a\x7f"], '{"name":"a\u007f"}'];
     yield 'map' => [['type' => 'User', 'id' => 42], '{"type":"User","id":42}'];
   }
 

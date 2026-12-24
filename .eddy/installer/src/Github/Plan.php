@@ -39,10 +39,11 @@ class Plan {
   /**
    * Format a name or a value of a plan line.
    *
-   * A string without a space, a quote, an equals sign or a control character
+   * A string of printable ASCII without a space, a quote or an equals sign
    * stays as it is, so a line splits on spaces. Any other value, such as a
-   * label name with a space or a list, is written as JSON, which escapes the
-   * control characters of a name that a collaborator chose.
+   * label name with a space or a list, is written as ASCII JSON. That escapes
+   * the control, bidirectional and invisible characters of a name that a
+   * collaborator chose.
    *
    * @param mixed $value
    *   The value.
@@ -54,8 +55,9 @@ class Plan {
     return match (TRUE) {
       is_bool($value) => $value ? 'true' : 'false',
       $value === NULL => 'null',
-      is_string($value) && preg_match('/^[^\s"=\x00-\x1f\x7f]+$/D', $value) === 1 => $value,
-      default => (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+      is_string($value) && preg_match('/^[^"=\x00-\x20\x7f-\xff]+$/D', $value) === 1 => $value,
+      // JSON leaves the DEL character as it is.
+      default => str_replace("\x7f", '\u007f', (string) json_encode($value, JSON_UNESCAPED_SLASHES)),
     };
   }
 
