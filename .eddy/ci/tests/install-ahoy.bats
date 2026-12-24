@@ -6,7 +6,7 @@ load _helper.bash
 
 setup() {
   _helper_setup
-  export AHOY_VERSION='3.0.2'
+  export AHOY_VERSION='v3.0.2'
   export RUNNER_TOOL_CACHE="${BATS_TEST_TMPDIR}/tool-cache"
 
   # The release assets that 'curl' serves, by file name.
@@ -33,6 +33,13 @@ fixture_release() {
     printf '%s  %s\n' "$(printf 'other\n' | sha256sum | cut -d ' ' -f 1)" 'ahoy-bin-other'
     printf '%s  %s\n' "$(sha256sum <"${ASSET_DIR}/${file}" | cut -d ' ' -f 1)" "${file}"
   } >"${ASSET_DIR}/ahoy_3.0.2_checksums.txt"
+  pin_checksums
+}
+
+# Pin the checksums file that the release holds.
+pin_checksums() {
+  AHOY_CHECKSUMS_SHA256="$(sha256sum <"${ASSET_DIR}/ahoy_3.0.2_checksums.txt" | cut -d ' ' -f 1)"
+  export AHOY_CHECKSUMS_SHA256
 }
 
 # Run the script for an operating system and an architecture, and assert the
@@ -52,6 +59,7 @@ assert_installs() {
   mock_assert_calls \
     "curl '-fsSLO' '--retry' '5' '--retry-all-errors' '--retry-delay' '5' '${base}/${file}'" \
     "curl '-fsSLO' '--retry' '5' '--retry-all-errors' '--retry-delay' '5' '${base}/ahoy_3.0.2_checksums.txt'" \
+    "${checksum}" \
     "${checksum}"
   assert_file_exists "${RUNNER_TOOL_CACHE}/ahoy/${binary}"
   assert_file_not_exists "${RUNNER_TOOL_CACHE}/ahoy/${file}"
@@ -122,11 +130,27 @@ assert_installs() {
   export RUNNER_OS='Linux' RUNNER_ARCH='X64'
   fixture_release ahoy-bin-linux-amd64-static
   printf '%s  %s\n' "$(printf 'other\n' | sha256sum | cut -d ' ' -f 1)" 'ahoy-bin-other' >"${ASSET_DIR}/ahoy_3.0.2_checksums.txt"
+  pin_checksums
   mock_checksums
 
   run "${CI_DIR}/install-ahoy.sh"
 
   assert_failure
+  assert_file_not_exists "${RUNNER_TOOL_CACHE}/ahoy/ahoy"
+  assert_equal '' "$(cat "${GITHUB_PATH}")"
+}
+
+@test "Fails when the checksums file is not the pinned one" {
+  export RUNNER_OS='Linux' RUNNER_ARCH='X64'
+  fixture_release ahoy-bin-linux-amd64-static
+  printf 'replaced\n' >"${ASSET_DIR}/ahoy-bin-linux-amd64-static"
+  printf '%s  %s\n' "$(sha256sum <"${ASSET_DIR}/ahoy-bin-linux-amd64-static" | cut -d ' ' -f 1)" 'ahoy-bin-linux-amd64-static' >"${ASSET_DIR}/ahoy_3.0.2_checksums.txt"
+  mock_checksums
+
+  run "${CI_DIR}/install-ahoy.sh"
+
+  assert_failure
+  assert_output_contains 'ahoy_3.0.2_checksums.txt: FAILED'
   assert_file_not_exists "${RUNNER_TOOL_CACHE}/ahoy/ahoy"
   assert_equal '' "$(cat "${GITHUB_PATH}")"
 }

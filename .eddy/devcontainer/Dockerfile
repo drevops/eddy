@@ -149,7 +149,9 @@ RUN version=v3.1.0 && \
 # from Cloudflare's signed package repository. The repository serves only the
 # latest release, so the version is not pinned. Only the key with the
 # fingerprint that Cloudflare publishes reaches the keyring that apt trusts, so
-# an extra key in the download signs nothing.
+# an extra key in the download signs nothing. gpg also exports a key by the
+# fingerprint of a subkey, so the first fingerprint, the primary key's, must
+# match.
 # @see https://pkg.cloudflare.com/index.html
 # hadolint ignore=DL3008
 RUN fingerprint=CC94B39C77AE7342A68B89628A682D308D4E5E73 && \
@@ -158,7 +160,7 @@ RUN fingerprint=CC94B39C77AE7342A68B89628A682D308D4E5E73 && \
     export GNUPGHOME && \
     curl -fsSL https://pkg.cloudflare.com/cloudflare-public-v2.gpg | gpg --batch --import && \
     gpg --batch --export "${fingerprint}" > "${keyring}" && \
-    gpg --show-keys --with-colons "${keyring}" | grep '^fpr:' | grep -qx "fpr:::::::::${fingerprint}:" && \
+    gpg --show-keys --with-colons "${keyring}" | grep -m 1 '^fpr:' | grep -qx "fpr:::::::::${fingerprint}:" && \
     [ "$(gpg --show-keys --with-colons "${keyring}" | grep -c '^pub:')" = 1 ] && \
     rm -rf "${GNUPGHOME}" && \
     printf 'deb [signed-by=%s] https://pkg.cloudflare.com/cloudflared any main\n' "${keyring}" > /etc/apt/sources.list.d/cloudflared.list && \

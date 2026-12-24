@@ -36,20 +36,20 @@ permissions:
   contents: read
 
 jobs:
-  eddy-deploy-site-dev:
-    name: Deploy dev site
+  # Runs the code of a pull request, so it holds no secret and no write token.
+  eddy-deploy-site-build-dev:
+    name: Build dev site
 
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
 
     runs-on: ubuntu-26.04
 
     concurrency:
-      group: eddy-deploy-site-dev-${{ github.ref }}
+      group: eddy-deploy-site-build-dev-${{ github.ref }}
       cancel-in-progress: true
 
     permissions:
       contents: read # Read the site source.
-      pull-requests: write # Post the Netlify preview link on the pull request.
 
     steps:
       - name: Checkout code
@@ -90,6 +90,37 @@ jobs:
         working-directory: .eddy/docs
         run: npm run build
 
+      - name: Upload site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: eddy-dev-site
+          path: .eddy/docs/build
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the Netlify token, so it checks out and runs no code of the
+  # repository.
+  eddy-deploy-site-dev:
+    name: Deploy dev site
+
+    needs: eddy-deploy-site-build-dev
+
+    runs-on: ubuntu-26.04
+
+    concurrency:
+      group: eddy-deploy-site-dev-${{ github.ref }}
+      cancel-in-progress: true
+
+    permissions:
+      pull-requests: write # Post the Netlify preview link on the pull request.
+
+    steps:
+      - name: Download site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: eddy-dev-site
+          path: site
+
       # A push to 'main' deploys the dev site as the 'main' alias, and a pull
       # request deploys a preview. Fork pull requests get no secrets, so they
       # skip it.
@@ -97,7 +128,7 @@ jobs:
         if: ${{ env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != '' }}
         uses: nwtgck/actions-netlify@d22a32a27c918fe470bbc562e984f80ec48c2668 # v4.0
         with:
-          publish-dir: .eddy/docs/build
+          publish-dir: site
           production-deploy: false
           alias: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || '' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -112,25 +143,16 @@ jobs:
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
 
-  eddy-deploy-site-prod:
-    name: Deploy prod site
+  eddy-deploy-site-build-prod:
+    name: Build prod site
 
     if: github.repository == 'drevops/eddy' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag'))
 
     runs-on: ubuntu-26.04
 
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-
     permissions:
       contents: read # Read the site source.
-      pages: write # Deploy the built site with 'actions/deploy-pages'.
-      id-token: write # Authenticate 'actions/deploy-pages' to GitHub Pages.
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read # Read the address of the site.
 
     steps:
       - name: Checkout code
@@ -179,6 +201,27 @@ jobs:
         with:
           path: .eddy/docs/build
 
+  # Deploys the built site and runs no code of the repository.
+  eddy-deploy-site-prod:
+    name: Deploy prod site
+
+    needs: eddy-deploy-site-build-prod
+
+    runs-on: ubuntu-26.04
+
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+
+    permissions:
+      pages: write # Deploy the built site with 'actions/deploy-pages'.
+      id-token: write # Authenticate 'actions/deploy-pages' to GitHub Pages.
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy site to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
