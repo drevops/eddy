@@ -150,6 +150,11 @@ jobs:
 
     runs-on: ubuntu-26.04
 
+    # A newer run cancels an older build, which could otherwise deploy last.
+    concurrency:
+      group: pages-build
+      cancel-in-progress: true
+
     permissions:
       contents: read # Read the site source.
       pages: read # Read the address of the site.
