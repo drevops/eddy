@@ -24,6 +24,12 @@ respond() {
   mock_set_status "${mock_gh}" "${3:-0}" "${1}"
 }
 
+# Answer call <index> of gh with the assets of the draft: the ones in
+# '.release/', and any line passed.
+respond_assets() {
+  respond "${1}" "$(cd .release && sha256sum -- * | awk '{ print $2 " sha256:" $1 }')${2:+$'\n'${2}}"
+}
+
 # Answer call <index> of gh with the release state of the tag: 'draft',
 # 'published', 'none' or an error.
 respond_state() {
@@ -68,7 +74,8 @@ respond_published_installer() {
   respond 9
   respond 10 $'## Changes\n\n**Full Changelog**: https://github.com/drevops/eddy/compare/5.3.1...5.4.0'
   respond 11 "${GITHUB_SHA}"
-  respond 12
+  respond_assets 12
+  respond 13
 
   run "${CI_DIR}/create-eddy-release.sh"
 
@@ -85,6 +92,7 @@ respond_published_installer() {
     "gh 'release' 'upload' '5.4.0' '.release/eddy-5.4.0.tar.gz' '.release/install.php' '--clobber'" \
     "gh 'release' 'view' '5.4.0' '--json' 'body' '--jq' '.body'" \
     "gh 'api' 'repos/drevops/eddy/commits/5.4.0' '--jq' '.sha'" \
+    "gh 'release' 'view' '5.4.0' '--json' 'assets' '--jq' '.assets[] | .name + \" \" + .digest'" \
     "gh 'release' 'edit' '5.4.0' '--notes-file' '${RUNNER_TEMP}/notes.md' '--draft=false' '--prerelease=false' '--latest=true' '--verify-tag'"
   assert_file_contains "${BATS_TEST_TMPDIR}/retag-notes.md" 'compare/5.3.1...5.4.0'
   assert_file_not_contains "${BATS_TEST_TMPDIR}/retag-notes.md" '...5.5.0'
@@ -115,13 +123,14 @@ respond_published_installer() {
   respond 7
   respond 8 '**Full Changelog**: https://github.com/drevops/eddy/compare/5.3.1...5.4.0'
   respond 9 "${GITHUB_SHA}"
-  respond 10
+  respond_assets 10
+  respond 11
 
   run "${CI_DIR}/create-eddy-release.sh"
 
   assert_success
   assert_equal 'release create 5.4.0 --title 5.4.0 --generate-notes --draft --verify-tag' "$(mock_get_call_args "${mock_gh}" 5)"
-  assert_equal "release edit 5.4.0 --notes-file ${RUNNER_TEMP}/notes.md --draft=false --prerelease=false --latest=true --verify-tag" "$(mock_get_call_args "${mock_gh}" 10)"
+  assert_equal "release edit 5.4.0 --notes-file ${RUNNER_TEMP}/notes.md --draft=false --prerelease=false --latest=true --verify-tag" "$(mock_get_call_args "${mock_gh}" 11)"
   assert_file_contains "${RUNNER_TEMP}/notes.md" 'compare/5.3.1...5.4.0'
 }
 
@@ -144,12 +153,13 @@ respond_published_installer() {
   respond 4
   respond 5 'Notes'
   respond 6 "${GITHUB_SHA}"
-  respond 7
+  respond_assets 7
+  respond 8
 
   run "${CI_DIR}/create-eddy-release.sh"
 
   assert_success
-  assert_equal "release edit 5.4.0 --notes-file ${RUNNER_TEMP}/notes.md --draft=false --prerelease=false --latest=true --verify-tag" "$(mock_get_call_args "${mock_gh}" 7)"
+  assert_equal "release edit 5.4.0 --notes-file ${RUNNER_TEMP}/notes.md --draft=false --prerelease=false --latest=true --verify-tag" "$(mock_get_call_args "${mock_gh}" 8)"
   assert_file_contains "${RUNNER_TEMP}/notes.md" 'Notes'
 }
 
@@ -160,12 +170,13 @@ respond_published_installer() {
   respond 3
   respond 4 'Notes'
   respond 5 "${GITHUB_SHA}"
-  respond 6
+  respond_assets 6
+  respond 7
 
   run "${CI_DIR}/create-eddy-release.sh"
 
   assert_success
-  assert_equal "release edit 5.5.0-rc.1 --notes-file ${RUNNER_TEMP}/notes.md --draft=false --prerelease=true --latest=false --verify-tag" "$(mock_get_call_args "${mock_gh}" 6)"
+  assert_equal "release edit 5.5.0-rc.1 --notes-file ${RUNNER_TEMP}/notes.md --draft=false --prerelease=true --latest=false --verify-tag" "$(mock_get_call_args "${mock_gh}" 7)"
 }
 
 # Publish the draft of the tag with the published releases passed, and print
@@ -177,10 +188,11 @@ latest_flag() {
   respond 4
   respond 5 'Notes'
   respond 6 "${GITHUB_SHA}"
-  respond 7
+  respond_assets 7
+  respond 8
 
   "${CI_DIR}/create-eddy-release.sh" >/dev/null 2>&1 || return 1
-  mock_get_call_args "${mock_gh}" 7 | grep -oE -- '--latest=[a-z]+'
+  mock_get_call_args "${mock_gh}" 8 | grep -oE -- '--latest=[a-z]+'
 }
 
 @test "Takes latest over lower versions, 'v' tags and tags that aren't versions" {
@@ -242,6 +254,35 @@ latest_flag() {
   assert_failure
   assert_output_contains "::error::Tag '5.4.0' now points to 2222222222222222222222222222222222222222, not to ${GITHUB_SHA}, which the assets were built from."
   assert_equal 6 "$(mock_get_call_num "${mock_gh}")"
+}
+
+# Assert that the draft of the tag stays a draft with the assets that call 7
+# of gh returns.
+assert_rejects_assets() {
+  respond 1 "${GITHUB_SHA}"
+  respond_state 2 draft
+  respond 3 '5.3.1'
+  respond 4
+  respond 5 'Notes'
+  respond 6 "${GITHUB_SHA}"
+
+  run "${CI_DIR}/create-eddy-release.sh"
+
+  assert_failure
+  assert_output_contains "::error::The assets of the draft release '5.4.0' are not the ones that this run built."
+  assert_equal 7 "$(mock_get_call_num "${mock_gh}")"
+}
+
+@test "Fails when the draft holds an asset of another origin" {
+  respond_assets 7 'extra.phar sha256:0000'
+
+  assert_rejects_assets
+}
+
+@test "Fails when an asset of the draft was replaced" {
+  respond 7 $'eddy-5.4.0.tar.gz sha256:0000\ninstall.php sha256:0000'
+
+  assert_rejects_assets
 }
 
 @test "Fails when the release can't be read" {

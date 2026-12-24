@@ -23,6 +23,22 @@ check_tag() {
   fi
 }
 
+# A draft can hold assets that this run didn't upload, and a published release
+# is immutable.
+check_assets() {
+  local expected
+  local actual
+  expected="$(cd .release && sha256sum -- * | awk '{ print $2 " sha256:" $1 }' | LC_ALL=C sort)"
+  actual="$(gh release view "${TAG}" --json assets --jq '.assets[] | .name + " " + .digest' | LC_ALL=C sort)"
+  if [ "${actual}" != "${expected}" ]; then
+    echo "Expected assets:"
+    echo "${expected}"
+    echo "Assets of the draft:"
+    echo "${actual}"
+    fail "The assets of the draft release '${TAG}' are not the ones that this run built. Delete the assets that don't belong to it, then re-run the job."
+  fi
+}
+
 check_tag
 
 state="$(release_state "${TAG}")"
@@ -98,4 +114,5 @@ gh release upload "${TAG}" .release/* --clobber
 gh release view "${TAG}" --json body --jq .body >"${RUNNER_TEMP}/notes.md"
 
 check_tag
+check_assets
 gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
