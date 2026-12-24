@@ -277,7 +277,8 @@ final class HelpersPortListenersTest extends UnitTestCase {
    * @param array<int, string> $listeners
    *   The command line of each process that 'lsof' lists, keyed by process ID.
    * @param string|null $uid
-   *   The user ID of the listening socket, or NULL for no socket.
+   *   The user ID of the listening socket, or NULL for a host without
+   *   '/proc/net/tcp'.
    */
   #[DataProvider('dataProviderWebserverOwned')]
   public function testWebserverOwned(array $listeners, bool $lsof, bool $posix, ?string $uid, bool $expected): void {
@@ -301,6 +302,7 @@ final class HelpersPortListenersTest extends UnitTestCase {
     yield 'no lsof, socket of this user' => [[], FALSE, TRUE, '1000', TRUE];
     yield 'no lsof, socket of another user' => [[], FALSE, TRUE, '1001', FALSE];
     yield 'no lsof and no posix extension' => [[], FALSE, FALSE, '1001', TRUE];
+    yield 'no lsof and no socket table' => [[], FALSE, TRUE, NULL, TRUE];
   }
 
   /**

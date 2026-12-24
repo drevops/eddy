@@ -2096,8 +2096,9 @@ function webserver_listeners(string $port, string $docroot): array {
  *
  * 'lsof' lists no process of another user, so a port with no listener of the
  * project belongs to another server. Without 'lsof', a listening socket of the
- * current user counts as the project's. A host without 'lsof' and the posix
- * extension has nothing to compare, so the port counts as the project's.
+ * current user counts as the project's. A host without 'lsof' that also lacks
+ * the posix extension or '/proc/net/tcp' has nothing to compare, so the port
+ * counts as the project's.
  *
  * @param string $port
  *   The webserver port.
@@ -2116,7 +2117,7 @@ function webserver_owned(string $port, string $docroot): bool {
     return FALSE;
   }
 
-  return !function_exists('posix_geteuid') || port_listened_by_current_user($port);
+  return !function_exists('posix_geteuid') || !is_file('/proc/net/tcp') || port_listened_by_current_user($port);
 }
 
 /**
