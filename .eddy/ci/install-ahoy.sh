@@ -2,8 +2,11 @@
 ##
 # Install an Ahoy release, checked against the checksums file of the release.
 #
-# Environment: AHOY_VERSION, GITHUB_PATH, RUNNER_ARCH, RUNNER_OS,
-# RUNNER_TOOL_CACHE.
+# The assets of a release can be replaced after publication, so the checksum of
+# its checksums file is pinned.
+#
+# Environment: AHOY_CHECKSUMS_SHA256, AHOY_VERSION, GITHUB_PATH, RUNNER_ARCH,
+# RUNNER_OS, RUNNER_TOOL_CACHE.
 # Output: '<RUNNER_TOOL_CACHE>/ahoy/ahoy' ('ahoy.exe' on Windows), and its
 # directory in GITHUB_PATH.
 
@@ -42,10 +45,12 @@ dir="${RUNNER_TOOL_CACHE}/ahoy"
 mkdir -p "${dir}"
 cd "${dir}"
 
-base="https://github.com/ahoy-cli/ahoy/releases/download/v${AHOY_VERSION}"
+base="https://github.com/ahoy-cli/ahoy/releases/download/${AHOY_VERSION}"
+sums="ahoy_${AHOY_VERSION#v}_checksums.txt"
 download "${base}/${file}"
-download "${base}/ahoy_${AHOY_VERSION}_checksums.txt"
-grep "  ${file}\$" "ahoy_${AHOY_VERSION}_checksums.txt" | "${checksum[@]}" -c -
+download "${base}/${sums}"
+echo "${AHOY_CHECKSUMS_SHA256}  ${sums}" | "${checksum[@]}" -c -
+grep "  ${file}\$" "${sums}" | "${checksum[@]}" -c -
 
 mv "${file}" "${binary}"
 chmod +x "${binary}"

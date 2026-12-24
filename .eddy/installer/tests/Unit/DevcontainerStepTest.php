@@ -43,7 +43,7 @@ final class DevcontainerStepTest extends UnitTestCase {
     yield 'Drupal 12' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0', ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
     yield 'pre-release' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1', ['11', '12'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.4.0-rc.1'];
     yield 'pinned digest' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['12'], 'ghcr.io/drevops/eddy-devcontainer-php8.5:5.3.0'];
-    yield 'pinned digest, Drupal 11' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['11'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0'];
+    yield 'pinned digest, Drupal 11' => ['ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest, ['11'], 'ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0' . $digest];
   }
 
   public function testReplaceImageWithoutDevcontainer(): void {

@@ -140,21 +140,22 @@ function main(array $args = [], string $assets_dir = __DIR__, ?string $project_d
     check_dependencies(['asciinema', 'expect', 'node', 'npm', 'claude', 'git', 'curl', 'ahoy']);
   }
 
+  // Recording a job clears the GitHub token, which the request may need.
+  $update_from = !$options['render'] && in_array('update', $options['jobs'], TRUE) ? $options['from'] ?? release_versions(fetch_releases())['from'] : NULL;
+
   foreach ($options['jobs'] as $name) {
     $workspace_dir = $project_dir . '/.artifacts/tmp/eddy-claude-' . $name;
     $cast_file = $casts_dir . '/' . $name . '.cast';
     $replacements_file = $casts_dir . '/' . $name . '.replacements.json';
 
     if (!$options['render']) {
-      $from = $name === 'update' ? $options['from'] ?? release_versions(fetch_releases())['from'] : NULL;
-
       // The replacements of an earlier recording miss the account of a new
       // one, so a failed recording leaves none to render with.
       if (is_file($replacements_file)) {
         unlink($replacements_file);
       }
 
-      record_job($name, $from, $workspace_dir, $cast_file, $assets_dir);
+      record_job($name, $name === 'update' ? $update_from : NULL, $workspace_dir, $cast_file, $assets_dir);
 
       // The replacements are kept with the recording, so a later render hides
       // the account that the recording shows.
@@ -215,9 +216,9 @@ function record_job(string $name, ?string $from, string $workspace_dir, string $
   mkdir($workspace_dir, 0755, TRUE);
 
   // An answer left in the environment from a manual update would reach the
-  // installer.
-  clear_install_env();
-  run_commands($workspace_dir, $from === NULL ? ['mkdir ' . escapeshellarg(MACHINE_NAME)] : project_commands($from, $assets_dir . '/../tooling/skills/update-consumer-eddy/SKILL.md'));
+  // installer, and a token would reach the commands of the session's project.
+  clear_env();
+  run_commands($workspace_dir, $from === NULL ? ['mkdir ' . escapeshellarg(MACHINE_NAME)] : project_commands($from, $assets_dir . '/../tooling/skills/update-consumer-eddy/SKILL.md', $assets_dir . '/../installer/verify-release.php'));
 
   file_put_contents($workspace_dir . '/settings.json', json_encode(claude_settings($home, $workspace_dir), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
   file_put_contents($workspace_dir . '/bashrc', bashrc($workspace_dir . '/settings.json'));
@@ -310,9 +311,13 @@ function check_dependencies(array $commands): void {
 }
 
 /**
- * Remove the installer's answers from the environment.
+ * Remove the GitHub tokens and the installer's answers from the environment.
  */
-function clear_install_env(): void {
+function clear_env(): void {
+  foreach (['EDDY_GITHUB_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN'] as $name) {
+    putenv($name);
+  }
+
   foreach (array_keys(getenv()) as $name) {
     if (str_starts_with($name, 'INSTALL_')) {
       putenv($name);
@@ -388,21 +393,26 @@ function release_versions(string $json): array {
  *   The release that generates the project.
  * @param string $skill_file
  *   Path to the update skill to place in the project.
+ * @param string $verifier
+ *   Path to the script that verifies the signed checksums of a release.
  *
  * @return list<string>
  *   Commands, run in the workspace in order.
  */
-function project_commands(string $from, string $skill_file): array {
+function project_commands(string $from, string $skill_file, string $verifier): array {
   $project = escapeshellarg(MACHINE_NAME);
   $release_url = sprintf('https://github.com/drevops/eddy/releases/download/%s/', $from);
   $skill_dir = MACHINE_NAME . '/.claude/skills/update-consumer-eddy';
 
+  // The verifier checks every file that the checksums list.
+  $files = ['install.php', sprintf('eddy-%s.tar.gz', $from), 'SHA256SUMS', 'SHA256SUMS.asc'];
+  $downloads = array_map(static fn(string $file): string => sprintf('curl -fsSL -o %s %s', escapeshellarg('release/' . $file), escapeshellarg($release_url . $file)), $files);
+
   return [
-    'mkdir ' . $project,
-    sprintf('curl -fsSL -o %s %s', escapeshellarg(MACHINE_NAME . '/install.php'), escapeshellarg($release_url . 'install.php')),
-    sprintf('curl -fsSL -o %s %s', escapeshellarg(MACHINE_NAME . '/SHA256SUMS'), escapeshellarg($release_url . 'SHA256SUMS')),
-    // The installer removes the checksums when it succeeds.
-    sprintf('cd %s && shasum -a 256 --ignore-missing -c SHA256SUMS', $project),
+    'mkdir release ' . $project,
+    ...$downloads,
+    sprintf('php %s release', escapeshellarg($verifier)),
+    sprintf('cp release/install.php %s', $project),
     sprintf("cd %s && env -u EDDY_GITHUB_TOKEN -u GITHUB_TOKEN -u GH_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/%s php install.php < /dev/null", $project, MACHINE_NAME),
     'git init -q --bare origin.git',
     sprintf('cd %s && git init -q -b 1.x', $project),

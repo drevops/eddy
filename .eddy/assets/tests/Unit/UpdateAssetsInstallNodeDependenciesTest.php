@@ -55,7 +55,7 @@ final class UpdateAssetsInstallNodeDependenciesTest extends UnitTestCase {
 
   protected function mockNpmInstall(?string $output, bool $installs): void {
     $shell_exec = $this->getFunctionMock(self::NAMESPACE, 'shell_exec');
-    $shell_exec->expects($this->once())->with(sprintf('npm install --prefix %s svg-term@1.3.1 2>&1', escapeshellarg(self::$sut)))->willReturnCallback(static function () use ($output, $installs): ?string {
+    $shell_exec->expects($this->once())->with(sprintf('npm install --ignore-scripts --prefix %s svg-term@1.3.1 2>&1', escapeshellarg(self::$sut)))->willReturnCallback(static function () use ($output, $installs): ?string {
       if ($installs) {
         File::mkdir(self::$sut . '/node_modules/svg-term', 0755);
       }

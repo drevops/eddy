@@ -30,6 +30,12 @@
             "groupName": "deploy workflow actions",
             "groupSlug": "deploy",
             "automerge": false
+        },
+        {
+            "matchDepNames": ["*/scorecard-action"],
+            "groupName": "deploy workflow actions",
+            "groupSlug": "deploy",
+            "automerge": false
         }
     ],
     "customManagers": [

@@ -44,6 +44,19 @@ $extension_name = $extension_info['name'];
 $extension_type = $extension_info['type'];
 
 $db_file = site_db_file($extension_name);
+$install_marker = site_install_marker($extension_name);
+
+// A second provision would remove the database and the marker of the first.
+$lock = provision_lock();
+
+if ($lock === NULL) {
+  FAIL('Another provision or start of this project is running. Wait for it to finish, then run provision again.');
+}
+
+// Drupal serves its web installer to anyone until the install finishes.
+if (tunnel_pid() !== NULL && !tunnel_stop()) {
+  quit(1);
+}
 
 TASK('Installing Drupal into SQLite database %s.', $db_file);
 
@@ -54,10 +67,16 @@ if ((is_file($db_file) || is_link($db_file)) && !unlink($db_file)) {
   FAIL('Failed to remove the SQLite database %s.', $db_file);
 }
 
+file_write_or_fail($install_marker, '');
+
 drush('site-install %s -y --db-url=%s --account-name=admin install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL', [
   $drupal_profile,
   site_db_url($extension_name),
 ]);
+
+if (!unlink($install_marker)) {
+  FAIL('Failed to remove %s.', $install_marker);
+}
 
 PASS('Drupal installed.');
 
@@ -130,6 +149,11 @@ PASS('Browser test output linked.');
 
 if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
   tunnel_write_settings('build/web/sites/default/settings.php');
+
+  // Without a webserver, the next start opens the tunnel.
+  if ($webserver_answers && webserver_owned($webserver_port, $root . '/build/web')) {
+    tunnel_start($webserver_port);
+  }
 }
 
 // Run custom post-provision scripts from "scripts/provision-*.sh", if any.

@@ -82,6 +82,12 @@ if (!wait_for_port(client_host($webserver_host), $webserver_port, $webserver_wai
   FAIL('Unable to start inbuilt PHP server.%s', $content !== '' ? "\n" . $content : '');
 }
 
+// 'php -S' exits when it cannot bind the port, so another server can answer
+// in its place.
+if (!webserver_owned($webserver_port, $docroot)) {
+  FAIL('Port %s is held by a server that this project did not start. Stop it, or set WEBSERVER_PORT in .env to a free port.', $webserver_port);
+}
+
 PASS('Server started successfully.');
 
 TASK('Checking that the server can serve content.');
@@ -107,7 +113,24 @@ if ($status < 200 || $status >= 500) {
 PASS('Server can serve content.');
 
 if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
-  tunnel_start($webserver_port);
+  // A provision that starts after the check would install the site behind an
+  // open tunnel.
+  $lock = provision_lock();
+
+  if ($lock === NULL) {
+    NOTE('A provision of the site is running, so provision opens the tunnel.');
+  }
+  // Drupal serves its web installer to anyone until a site is installed.
+  elseif (site_installed(extension_info()['name'])) {
+    tunnel_start($webserver_port);
+  }
+  else {
+    NOTE('The site is not installed yet, so provision opens the tunnel.');
+  }
+
+  if ($lock !== NULL) {
+    fclose($lock);
+  }
 }
 
 // Run custom post-start scripts from "scripts/start-*.sh", if any.

@@ -13,6 +13,7 @@ use function DrevOps\Eddy\Tooling\process_cwd;
 use function DrevOps\Eddy\Tooling\webdriver_listeners;
 use function DrevOps\Eddy\Tooling\webserver_docroot_argument;
 use function DrevOps\Eddy\Tooling\webserver_listeners;
+use function DrevOps\Eddy\Tooling\webserver_owned;
 use function DrevOps\Eddy\Tooling\webserver_serves;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\CoversFunction;
@@ -25,6 +26,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_docroot_argument')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_serves')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_listeners')]
+#[CoversFunction('DrevOps\Eddy\Tooling\webserver_owned')]
+#[CoversFunction('DrevOps\Eddy\Tooling\port_sockets')]
+#[CoversFunction('DrevOps\Eddy\Tooling\port_socket_commands')]
 #[CoversFunction('DrevOps\Eddy\Tooling\port_listeners')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webdriver_listeners')]
 #[CoversFunction('DrevOps\Eddy\Tooling\kill_processes')]
@@ -34,6 +38,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class HelpersPortListenersTest extends UnitTestCase {
 
   protected const string DOCROOT = '/www/project/build/web';
+
+  protected function setUp(): void {
+    parent::setUp();
+    // A test process ID can match a process of the Linux host.
+    $this->mockFunction('readlink', fn(): false => FALSE);
+  }
 
   #[DataProvider('dataProviderPortListenerPidsCommand')]
   public function testPortListenerPidsCommand(int|string $port, string $expected): void {
@@ -268,6 +278,84 @@ final class HelpersPortListenersTest extends UnitTestCase {
     yield 'blank output' => ["  \n\n"];
     yield 'process IDs below 1' => ["0\n-1\n1234\n"];
     yield 'text that is not a process ID' => ["lsof: WARNING\n12ab\n1234\n"];
+  }
+
+  /**
+   * @param array<int, string> $listeners
+   *   The command line of each process that 'lsof' lists, keyed by process ID.
+   * @param array<int, array{0: string, 1: string|false}>|null $processes
+   *   The command line and the target of the open file of each process in
+   *   '/proc', keyed by process ID, or NULL for a host without
+   *   '/proc/net/tcp'. The socket on port 8000 has the inode 12345.
+   */
+  #[DataProvider('dataProviderWebserverOwned')]
+  public function testWebserverOwned(array $listeners, bool $lsof, ?array $processes, bool $expected): void {
+    $this->mockPortListeners('8000', $listeners);
+    $this->mockCommandAvailable('lsof', $lsof);
+    $files = ['/proc/net/tcp' => "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n   0: 0100007F:1F40 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1\n   1: 0100007F:1F41 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12346 1\n"];
+    $links = [];
+
+    foreach ($processes ?? [] as $pid => [$command, $target]) {
+      $files['/proc/' . $pid . '/cmdline'] = str_replace(' ', "\0", $command) . "\0";
+      $links['/proc/' . $pid . '/fd/4'] = $target;
+    }
+
+    $this->mockIsFile(['/proc/net/tcp' => $processes !== NULL, '/proc/net/tcp6' => FALSE] + array_fill_keys(array_keys($files), TRUE));
+    $this->mockFunction('file_get_contents', fn(string $file): string => $files[$file]);
+    $this->mockFunction('glob', fn(): array => array_keys($links));
+    $this->mockFunction('readlink', fn(string $link): string|false => $links[$link]);
+
+    $this->assertSame($expected, webserver_owned('8000', self::DOCROOT));
+  }
+
+  public static function dataProviderWebserverOwned(): \Iterator {
+    $own = [1234 => self::webserverCommandLine('/www/project')];
+    $other = [5678 => self::webserverCommandLine('/www/other')];
+
+    yield 'the project server' => [$own, TRUE, NULL, TRUE];
+    yield 'the server of another project' => [$other, TRUE, NULL, FALSE];
+    yield 'the project server and another' => [$own + $other, TRUE, NULL, FALSE];
+    yield 'a server that lsof does not list' => [[], TRUE, [], FALSE];
+    yield 'no lsof, the project server' => [[], FALSE, [1234 => [$own[1234], 'socket:[12345]']], TRUE];
+    yield 'no lsof, the server of another project' => [[], FALSE, [5678 => [$other[5678], 'socket:[12345]']], FALSE];
+    yield 'no lsof, the project server and another' => [[], FALSE, [1234 => [$own[1234], 'socket:[12345]'], 5678 => [$other[5678], 'socket:[12345]']], FALSE];
+    yield 'no lsof, the project server on another port' => [[], FALSE, [1234 => [$own[1234], 'socket:[12346]'], 5678 => [$other[5678], 'socket:[12345]']], FALSE];
+    yield 'no lsof, a process whose files cannot be read' => [[], FALSE, [1234 => [$own[1234], FALSE]], FALSE];
+    yield 'no lsof and no socket table' => [[], FALSE, NULL, TRUE];
+  }
+
+  public function testWebserverOwnedWithoutListeningSocket(): void {
+    $this->mockPortListeners('8000');
+    $this->mockCommandAvailable('lsof', FALSE);
+    $this->mockIsFile(['/proc/net/tcp' => TRUE, '/proc/net/tcp6' => FALSE]);
+    $this->mockFunction('file_get_contents', fn(): string => '');
+
+    $this->assertFalse(webserver_owned('8000', self::DOCROOT));
+  }
+
+  #[DataProvider('dataProviderWebserverOwnedResolvesRelativeDocroot')]
+  public function testWebserverOwnedResolvesRelativeDocroot(string $cwd, bool $expected): void {
+    File::mkdir(self::$tmp . '/project/build/web');
+    File::mkdir(self::$tmp . '/other/build/web');
+    $files = [
+      '/proc/net/tcp' => '0: 0100007F:1F40 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 12345 1',
+      '/proc/1234/cmdline' => "php\0-S\0localhost:8000\0-t\0build/web\0",
+    ];
+    $links = ['/proc/1234/fd/4' => 'socket:[12345]', '/proc/1234/cwd' => self::$tmp . '/' . $cwd];
+
+    $this->mockPortListeners('8000', [], ['lsof -a -p 1234 -d cwd -Fn 2>/dev/null' => NULL]);
+    $this->mockCommandAvailable('lsof', FALSE);
+    $this->mockIsFile(['/proc/net/tcp' => TRUE, '/proc/net/tcp6' => FALSE, '/proc/1234/cmdline' => TRUE]);
+    $this->mockFunction('file_get_contents', fn(string $file): string => $files[$file]);
+    $this->mockFunction('glob', fn(): array => ['/proc/1234/fd/4']);
+    $this->mockFunction('readlink', fn(string $link): string => $links[$link]);
+
+    $this->assertSame($expected, webserver_owned('8000', self::$tmp . '/project/build/web'));
+  }
+
+  public static function dataProviderWebserverOwnedResolvesRelativeDocroot(): \Iterator {
+    yield 'started from the project root' => ['project', TRUE];
+    yield 'started from the root of another project' => ['other', FALSE];
   }
 
   /**

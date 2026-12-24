@@ -177,7 +177,7 @@ The `p0` group of the [scaffold tests](scaffold-tests.mdx) also checks the pages
 
 ## The development site and previews
 
-The `eddy-deploy-site-dev` job of the `Eddy - Deploy site` workflow, `.github/workflows/eddy-deploy-site.yml`, deploys the site to [Netlify](https://www.netlify.com/):
+The `eddy-deploy-site-dev` job of the `Eddy - Deploy site` workflow, `.github/workflows/eddy-deploy-site.yml`, deploys the site that `eddy-deploy-site-build-dev` built to [Netlify](https://www.netlify.com/). The build job runs the code of a pull request, so it holds no secret:
 
 - Every push to `main` updates the [development site](https://main--drevops-eddy-docs.netlify.app).
 - Every pull request from the repository itself, against `main` or a `feature/**` branch, gets a preview of its own, linked in a comment on the pull request.
@@ -188,10 +188,10 @@ These builds show "development" as the version in the footer, and search engines
 
 ## The published site
 
-The `eddy-deploy-site-prod` job of `.github/workflows/eddy-deploy-site.yml` deploys the site to [eddy.drevops.com](https://eddy.drevops.com) on GitHub Pages, in these cases:
+The `eddy-deploy-site-prod` job of `.github/workflows/eddy-deploy-site.yml` deploys the site that `eddy-deploy-site-build-prod` built to [eddy.drevops.com](https://eddy.drevops.com) on GitHub Pages, in these cases:
 
 - On a version tag push, with the tag as the version. A version tag is 3 numbers with an optional suffix, such as `5.2.1` or `5.3.0-rc.1`, and its commit must be on `main`. Any other tag fails the run before the build.
-- On a manual run of `Eddy - Deploy site` from **Actions**, with the version you enter, which is required. The version must be a tag on `main`, such as `5.0.0`. Any other version fails the run before the build. The run builds the site of the branch you run it from.
+- On a manual run of `Eddy - Deploy site` from **Actions**, with the version you enter, which is required. The version must be a tag on `main`, such as `5.0.0`. Any other version fails the run before the build. The run builds the site of the branch you run it from, whose commit must be on `main`.
 
 Set the repository's GitHub Pages source to **GitHub Actions**, and let the `github-pages` environment deploy the tag or the branch you run from. The job runs only in `drevops/eddy`, and a newer run cancels 1 that's still in progress.
 
@@ -199,8 +199,8 @@ After you change the domain, run the workflow again, because the published site 
 
 ## The installer
 
-On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release. A release build serves no installer, and the prod site job fails when the build holds `/install`. A development build, such as a local build, the development site or a preview, serves the built installer, `.eddy/installer/build/install.php`, at `/install`. `src/installer.js` copies that file after the build, and warns and serves no installer when the file is missing. To serve one from a local build, run `composer --working-dir=.eddy/tests build-installer` first. The development site's job builds it with the `git describe --tags --always` output of its commit as the version, so its installer installs that commit.
+On `eddy.drevops.com`, a Cloudflare redirect rule sends `/install` to the `install.php` of the latest GitHub release. A release build serves no installer, and the prod build job fails when the build holds `/install`. A development build, such as a local build, the development site or a preview, serves the built installer, `.eddy/installer/build/install.php`, at `/install`. `src/installer.js` copies that file after the build, and warns and serves no installer when the file is missing. To serve one from a local build, run `composer --working-dir=.eddy/tests build-installer` first. The development site's build job builds it with the `git describe --tags --always` output of its commit as the version, so its installer installs that commit.
 
-`.github/workflows/eddy-release.yml` builds the release installer when you push a version tag. It writes the version and the URL and SHA-256 checksum of the template archive into the `replacements` of `.eddy/installer/box.json`, then builds `install.php` with Box. Then it signs and attests the files, attaches them to the draft release and publishes the release. [`RELEASING.md`](https://github.com/drevops/eddy/blob/main/RELEASING.md) covers each step and how to release a version.
+`.github/workflows/eddy-release.yml` builds the release installer when you push a version tag. It writes the version and the URL and SHA-256 checksum of the template archive into the `replacements` of `.eddy/installer/box.json`, then builds `install.php` with Box. Then it signs and attests the files, verifies the signature in a job of its own, attaches them to the draft release and publishes the release. [`RELEASING.md`](https://github.com/drevops/eddy/blob/main/RELEASING.md) covers each step and how to release a version.
 
 {/* cspell:ignore fraunces figtree */}

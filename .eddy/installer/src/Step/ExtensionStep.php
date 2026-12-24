@@ -36,7 +36,7 @@ class ExtensionStep implements StepInterface {
    *   The extension type and machine name.
    */
   public function run(InstallSettings $settings): string {
-    self::processReadme($settings->name);
+    self::processReadme();
 
     // 'ExtensionTypes::specs()' names the template files, so they go before
     // 'processInternal()' renames them.
@@ -63,21 +63,11 @@ class ExtensionStep implements StepInterface {
   }
 
   /**
-   * Process the README and CONTRIBUTING files and download placeholder logo.
-   *
-   * @param string $extension_name
-   *   The human-readable extension name.
+   * Rename the README and CONTRIBUTING files of the project.
    */
-  public static function processReadme(string $extension_name): void {
+  public static function processReadme(): void {
     @rename('README.dist.md', 'README.md');
     @rename('CONTRIBUTING.dist.md', 'CONTRIBUTING.md');
-
-    $url = 'https://placehold.jp/000000/ffffff/200x200.png?text=' . str_replace(' ', '+', $extension_name) . '&css=%7B%22border-radius%22%3A%22%20100px%22%7D';
-    $logo = @file_get_contents($url);
-
-    if ($logo !== FALSE && $logo !== '') {
-      file_put_contents('logo.png', $logo);
-    }
   }
 
   /**

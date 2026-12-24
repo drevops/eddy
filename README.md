@@ -72,10 +72,10 @@ The command runs the installer of the latest Eddy release, which downloads that 
    curl -fsSL https://eddy.drevops.com/install > install.php
    ```
 
-2. Verify the installer with the [GitHub CLI](https://cli.github.com):
+2. Verify the installer with the [GitHub CLI](https://cli.github.com), with the version of the [latest release](https://github.com/drevops/eddy/releases/latest) in place of `5.6.3`:
 
    ```bash
-   gh attestation verify install.php --repo drevops/eddy
+   gh attestation verify install.php --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-release.yml --source-ref refs/tags/5.6.3
    ```
 
    Or verify it with GPG:

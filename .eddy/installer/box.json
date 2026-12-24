@@ -9,14 +9,11 @@
     "finder": [
         {
             "in": "vendor/alexskrypnyk/prompty",
-            "name": "*.php",
-            "notName": [
-                "embed.php",
-                "starter.php"
+            "name": [
+                "Prompty.php",
+                "PromptyTestTrait.php"
             ],
-            "exclude": [
-                "playground"
-            ]
+            "depth": "== 0"
         }
     ],
     "banner": [

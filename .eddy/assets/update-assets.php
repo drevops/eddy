@@ -111,6 +111,21 @@ const INSTALL_COMMAND = 'curl -fsSL https://eddy.drevops.com/install > install.p
 const INSTALL_DIR = 'your_extension';
 
 /**
+ * The assets of the latest release.
+ */
+const RELEASE_URL = 'https://github.com/drevops/eddy/releases/latest/download/';
+
+/**
+ * The directory of the verified release assets, in the workspace.
+ */
+const RELEASE_DIR = 'vendor/.eddy-assets/release';
+
+/**
+ * The directory of the install recording's 'curl', in the workspace.
+ */
+const BIN_DIR = 'vendor/.eddy-assets/bin';
+
+/**
  * Get all job definitions, in the order they run.
  *
  * Each recording runs in the workspace the previous ones left: install sets
@@ -121,13 +136,16 @@ const INSTALL_DIR = 'your_extension';
  *   workspace itself when unset.
  * - frames: 'redraws' to cut a frame where a widget redraws, or 'lines' to
  *   cut a frame after every line of output.
+ * - path: Directory in the workspace that comes first in the PATH of the
+ *   recorded shell.
+ * - unset: Environment variables that the recorded shell doesn't get.
  * - env: Environment variables for the recorded shell.
  * - steps: Expect statements that answer the command's prompts.
  * - timeout: Seconds to wait for each prompt and for the command to end.
  * - prepare: Command run in the workspace before the recording.
  * - cleanup: Command run in the workspace after the last recording.
  *
- * @return array<string, array{command: string, dir?: string, frames: string, env?: array<string, string>, steps?: string, timeout?: int, prepare?: string, cleanup?: string}>
+ * @return array<string, array{command: string, dir?: string, frames: string, path?: string, unset?: list<string>, env?: array<string, string>, steps?: string, timeout?: int, prepare?: string, cleanup?: string}>
  *   Job definitions keyed by asset name.
  */
 function get_jobs(): array {
@@ -138,18 +156,20 @@ function get_jobs(): array {
       'command' => INSTALL_COMMAND,
       'dir' => INSTALL_DIR,
       'frames' => 'redraws',
+      'path' => BIN_DIR,
+      'unset' => ['GITHUB_TOKEN', 'GH_TOKEN'],
       // The GitHub questions show only with a token, and the stub answers
       // their requests, so the recording changes nothing on GitHub.
       'env' => ['EDDY_GITHUB_TOKEN' => 'demo', 'INSTALL_GITHUB_API_URL' => 'http://127.0.0.1:' . GITHUB_STUB_PORT],
       'steps' => install_steps(),
       'timeout' => 120,
-      'prepare' => 'mkdir ' . INSTALL_DIR . ' && ' . github_stub_start(),
+      'prepare' => 'mkdir ' . INSTALL_DIR . ' && ' . release_download() . ' && ' . github_stub_start(),
       'cleanup' => github_stub_stop(),
     ],
     'build' => [
       'command' => 'ahoy build',
       'frames' => 'lines',
-      'env' => ['WEBSERVER_HOST' => '0.0.0.0'],
+      'env' => ['WEBSERVER_HOST' => '127.0.0.1'],
       'prepare' => install_template(),
       'cleanup' => 'ahoy stop',
     ],
@@ -171,6 +191,28 @@ function get_jobs(): array {
       'cleanup' => 'ahoy browser-stop',
     ],
   ];
+}
+
+/**
+ * Build the command that downloads and verifies the latest release.
+ *
+ * The recorded command pipes 'curl' into a file and runs it, so a 'curl' that
+ * prints the verified installer stands in for the download.
+ *
+ * @return string
+ *   The command, run in the workspace.
+ */
+function release_download(): string {
+  $dir = escapeshellarg(RELEASE_DIR);
+  $curl = escapeshellarg(BIN_DIR . '/curl');
+  $url = escapeshellarg(RELEASE_URL);
+
+  // The verifier checks every file that the checksums list, so the template
+  // archive is downloaded too. Its name holds the version.
+  return sprintf('mkdir -p %s %s && for file in install.php SHA256SUMS SHA256SUMS.asc; do curl -fsSL -o %s/"$file" %s"$file" || exit 1; done', $dir, escapeshellarg(BIN_DIR), $dir, $url)
+    . sprintf(' && archive="$(grep -oE \'eddy-[0-9A-Za-z.-]+[.]tar[.]gz$\' %1$s/SHA256SUMS)" && curl -fsSL -o %1$s/"$archive" %2$s"$archive"', $dir, $url)
+    . sprintf(' && php %s %s', escapeshellarg(__DIR__ . '/../installer/verify-release.php'), $dir)
+    . sprintf(' && printf \'%%s\n\' \'#!/bin/sh\' \'exec cat "${0%%/*}/../%s/install.php"\' > %s && chmod 0755 %s', basename(RELEASE_DIR), $curl, $curl);
 }
 
 /**
@@ -543,7 +585,7 @@ function install_node_dependencies(string $assets_dir): void {
     return;
   }
 
-  $command = sprintf('npm install --prefix %s svg-term@1.3.1 2>&1', escapeshellarg($assets_dir));
+  $command = sprintf('npm install --ignore-scripts --prefix %s svg-term@1.3.1 2>&1', escapeshellarg($assets_dir));
   $output = shell_exec($command);
 
   if (!is_dir($node_modules . '/svg-term')) {
@@ -705,12 +747,16 @@ function tooling_composer_config(array $config, string $tooling_dir, string $ver
  *   Path to write the expect script to.
  * @param string $workspace_dir
  *   Path to the workspace the command runs in.
- * @param array{command: string, dir?: string, env?: array<string, string>, steps?: string, timeout?: int} $job
+ * @param array{command: string, dir?: string, path?: string, unset?: list<string>, env?: array<string, string>, steps?: string, timeout?: int} $job
  *   The job definition.
  */
 function create_expect_script(string $path, string $workspace_dir, array $job): void {
   $run_dir = isset($job['dir']) ? $workspace_dir . '/' . $job['dir'] : $workspace_dir;
-  $env = '';
+  $env = isset($job['path']) ? sprintf('set env(PATH) [join [list {%s/%s} $env(PATH)] :]', $workspace_dir, $job['path']) . "\n" : '';
+
+  foreach ($job['unset'] ?? [] as $name) {
+    $env .= sprintf('unset -nocomplain env(%s)', $name) . "\n";
+  }
 
   foreach ($job['env'] ?? [] as $name => $value) {
     $env .= sprintf('set env(%s) {%s}', $name, $value) . "\n";

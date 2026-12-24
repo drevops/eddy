@@ -18,6 +18,7 @@ use function DrevOps\Eddy\Assets\is_spinner_tick;
 use function DrevOps\Eddy\Assets\join_lines;
 use function DrevOps\Eddy\Assets\path_replacements;
 use function DrevOps\Eddy\Assets\read_cast;
+use function DrevOps\Eddy\Assets\release_download;
 use function DrevOps\Eddy\Assets\remove_dir;
 use function DrevOps\Eddy\Assets\resolve_jobs;
 use function DrevOps\Eddy\Assets\sanitize_output;
@@ -635,13 +636,13 @@ final class UpdateAssetsTest extends UnitTestCase {
   public static function dataProviderCreateExpectScript(): \Iterator {
     yield 'install' => [
       'install',
-      ['set timeout 120', 'type_text {curl -fsSL https://eddy.drevops.com/install > install.php && php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
+      ['set timeout 120', 'type_text {curl -fsSL https://eddy.drevops.com/install > install.php && php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"', 'unset -nocomplain env(GITHUB_TOKEN)', 'unset -nocomplain env(GH_TOKEN)', '/work space/vendor/.eddy-assets/bin} $env(PATH)] :]'],
       ['set env(CI)', 'set env(WEBSERVER_HOST)'],
     ];
     yield 'build' => [
       'build',
-      ['set timeout 600', 'type_text {ahoy build}', 'set env(WEBSERVER_HOST) {0.0.0.0}'],
-      ['set env(CI)', 'expect "Extension name"'],
+      ['set timeout 600', 'type_text {ahoy build}', 'set env(WEBSERVER_HOST) {127.0.0.1}'],
+      ['set env(CI)', 'set env(PATH)', 'env(GITHUB_TOKEN)', 'expect "Extension name"'],
     ];
     yield 'lint' => [
       'lint',
@@ -653,6 +654,35 @@ final class UpdateAssetsTest extends UnitTestCase {
       ['set timeout 600', 'type_text {ahoy test}', 'set env(CI) {true}', 'set env(FORCE_COLOR) {1}'],
       ['set env(WEBSERVER_HOST)', 'expect "Extension name"'],
     ];
+  }
+
+  #[Group('posix')]
+  public function testCreateExpectScriptQuotesWorkspacePath(): void {
+    $path = self::$sut . '/install.exp';
+
+    create_expect_script($path, '/work [exit] $HOME', get_jobs()['install']);
+
+    $this->assertStringContainsString('set env(PATH) [join [list {/work [exit] $HOME/vendor/.eddy-assets/bin} $env(PATH)] :]' . "\n", File::read($path));
+  }
+
+  /**
+   * The wrapper is taken from the end of the download command, so the test
+   * downloads nothing.
+   */
+  #[Group('posix')]
+  public function testReleaseDownloadCurlPrintsInstaller(): void {
+    $workspace_dir = self::$sut . '/work $(exit 1) "quoted"';
+    File::dump($workspace_dir . '/vendor/.eddy-assets/release/install.php', "<?php\n");
+    File::mkdir($workspace_dir . '/vendor/.eddy-assets/bin');
+    $command = release_download();
+    $wrapper = substr($command, (int) strpos($command, "printf '%s\\n' '#!/bin/sh'"));
+
+    $write = Process::fromShellCommandline($wrapper, $workspace_dir);
+    $write->mustRun();
+    $curl = new Process([$workspace_dir . '/vendor/.eddy-assets/bin/curl', '-fsSL', 'https://eddy.drevops.com/install'], self::$sut);
+    $curl->mustRun();
+
+    $this->assertSame("<?php\n", $curl->getOutput());
   }
 
   public function testInstallStepsAnswerEveryInstallPrompt(): void {

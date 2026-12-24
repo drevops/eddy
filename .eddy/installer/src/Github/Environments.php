@@ -46,11 +46,14 @@ class Environments {
    *   The repository, as 'owner/name'.
    * @param \DrevOps\Eddy\Installer\Github\Plan $plan
    *   Receives a line for each difference.
+   * @param bool $majorBranches
+   *   Whether the environments allow the major branches.
    */
   public function __construct(
     protected Client $client,
     protected string $repository,
     protected Plan $plan = new Plan(),
+    protected bool $majorBranches = TRUE,
   ) {}
 
   /**
@@ -137,7 +140,7 @@ class Environments {
 
     // GitHub refuses a branch policy unless the environment uses custom ones.
     $policy = ($update ?? $environment)['deployment_branch_policy'] ?? NULL;
-    $wanted = self::branches($default_branch);
+    $wanted = self::branches($default_branch, $this->majorBranches);
     $missing = $wanted;
     $obsolete = [];
     $removed = [];
@@ -186,15 +189,22 @@ class Environments {
    * branch, so the default branch must match a policy. Every major branch, such
    * as '2.x', can be the default branch, so 'Rulesets::MAJOR_BRANCH_PATTERNS'
    * cover them, and a default branch they don't match, such as 'main', goes
-   * first by name.
+   * first by name. When the ruleset covers the default branch alone, a policy
+   * for the major branches would let an unprotected branch read the secrets.
    *
    * @param string $default_branch
    *   The default branch of the repository.
+   * @param bool $major_branches
+   *   Whether the ruleset covers the major branches.
    *
    * @return non-empty-list<string>
    *   The branch policy names.
    */
-  public static function branches(string $default_branch): array {
+  public static function branches(string $default_branch, bool $major_branches = TRUE): array {
+    if (!$major_branches) {
+      return [$default_branch];
+    }
+
     $policies = Rulesets::MAJOR_BRANCH_PATTERNS;
 
     // The workflow filter syntax reads '[0-9]' as 'fnmatch' does.

@@ -167,8 +167,9 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  # Signs and attests the files of the build. It installs no package, so no
-  # code of the build runs next to the signing key.
+  # Signs and attests the files of the build. It installs no package and no
+  # tool, so no code of the build or of a download runs next to the signing
+  # key.
   eddy-release-sign-installer:
     name: Sign installer
 
@@ -191,11 +192,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
-        with:
-          php-version: 8.3
-
       - name: Download the build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -213,11 +209,6 @@ jobs:
           EDDY_INSTALLER_GPG_PRIVATE_KEY: ${{ secrets.EDDY_INSTALLER_GPG_PRIVATE_KEY }}
           EDDY_INSTALLER_GPG_PASSPHRASE: ${{ secrets.EDDY_INSTALLER_GPG_PASSPHRASE }}
           EDDY_INSTALLER_GPG_KEY_EMAIL: ${{ secrets.EDDY_INSTALLER_GPG_KEY_EMAIL }}
-
-      # The signature must also come from the fingerprint that verifiers pin,
-      # which 'verify-release.php' fetches from keys.openpgp.org.
-      - name: Verify signature
-        run: php .eddy/installer/verify-release.php .release
 
       - name: Attest release assets
         id: attest
@@ -251,10 +242,42 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
+  # Checks that the signature comes from the fingerprint that verifiers pin,
+  # which 'verify-release.php' fetches from keys.openpgp.org.
+  eddy-release-verify-signature:
+    name: Verify signature
+
+    needs: eddy-release-sign-installer
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read 'verify-release.php'.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: 8.3
+
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: eddy-release
+          path: .release
+
+      - name: Verify signature
+        run: php .eddy/installer/verify-release.php .release
+
   eddy-release-create-github-release:
     name: Create GitHub release
 
-    needs: eddy-release-sign-installer
+    needs: eddy-release-verify-signature
 
     runs-on: ubuntu-26.04
 
@@ -327,7 +350,8 @@ jobs:
           gh release download "${RELEASE_VERSION}" --dir .published --pattern install.php --pattern "eddy-${RELEASE_VERSION}.tar.gz" --pattern SHA256SUMS --pattern SHA256SUMS.asc --pattern "eddy-${RELEASE_VERSION}.intoto.jsonl"
           php .eddy/installer/verify-release.php .published
           for asset in install.php "eddy-${RELEASE_VERSION}.tar.gz" SHA256SUMS; do
-            gh attestation verify ".published/${asset}" --bundle ".published/eddy-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}"
+            gh attestation verify ".published/${asset}" --bundle ".published/eddy-${RELEASE_VERSION}.intoto.jsonl" --repo "${GITHUB_REPOSITORY}" \
+              --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/eddy-release.yml" --source-ref "refs/tags/${RELEASE_VERSION}"
           done
 
       # Each URL must serve the published installer byte for byte.

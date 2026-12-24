@@ -437,7 +437,7 @@ final class HelpersTunnelTest extends UnitTestCase {
     $this->mockShellExec([]);
     $this->mockPassthruNever();
 
-    $output = $this->capture(static fn() => tunnel_stop());
+    $output = $this->capture(static fn(): bool => tunnel_stop());
 
     $this->assertSame('', $output);
     $this->assertSame("WEBSERVER_PORT=8000\n", File::read('.env'));
@@ -457,12 +457,20 @@ final class HelpersTunnelTest extends UnitTestCase {
     foreach ($exit_codes as $exit_code) {
       $responses[] = ['cmd' => 'kill -0 4242 >/dev/null 2>&1', 'result_code' => $exit_code];
     }
+
+    // SIGKILL follows the fourth check.
+    if (count($exit_codes) === 5) {
+      array_splice($responses, 5, 0, [['cmd' => 'kill -9 4242 >/dev/null 2>&1']]);
+    }
+
     $this->mockPassthruMultiple($responses);
 
     $sleeps = 0;
     $this->mockSleepCounted($sleeps);
 
-    $output = $this->capture(static fn() => tunnel_stop());
+    $output = $this->capture(function (): void {
+      $this->assertTrue(tunnel_stop());
+    });
 
     $this->assertStringContainsString('Stopping the Cloudflare quick tunnel.', $output);
     $this->assertStringContainsString('Tunnel stopped.', $output);
@@ -474,7 +482,28 @@ final class HelpersTunnelTest extends UnitTestCase {
   public static function dataProviderTunnelStopStopsTunnel(): \Iterator {
     yield 'exits at once' => [[1], 0];
     yield 'exits after 1 second' => [[0, 1], 1];
-    yield 'still running after 3 seconds' => [[0, 0, 0], 3];
+    yield 'exits after 3 seconds' => [[0, 0, 0, 1], 3];
+    yield 'exits after SIGKILL' => [[0, 0, 0, 0, 1], 4];
+  }
+
+  public function testTunnelStopKeepsTunnelThatDoesNotExit(): void {
+    $env = "WEBSERVER_PORT=8000\nTUNNEL_URL=" . self::URL . "\n";
+    File::dump('.logs/cloudflared.pid', "4242\n");
+    File::dump('.env', $env);
+    $this->mockShellExec([self::PS => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n"]);
+
+    $check = ['cmd' => 'kill -0 4242 >/dev/null 2>&1'];
+    $this->mockPassthruMultiple([['cmd' => 'kill 4242 >/dev/null 2>&1'], $check, $check, $check, $check, ['cmd' => 'kill -9 4242 >/dev/null 2>&1'], $check]);
+    $this->mockSleep();
+
+    $output = $this->capture(function (): void {
+      $this->assertFalse(tunnel_stop());
+    });
+
+    $this->assertStringContainsString('[FAIL] Unable to stop the tunnel. The site stays public while process 4242 runs.', $output);
+    $this->assertStringNotContainsString('Tunnel stopped.', $output);
+    $this->assertSame("4242\n", File::read('.logs/cloudflared.pid'));
+    $this->assertSame($env, File::read('.env'));
   }
 
   /**
@@ -498,11 +527,11 @@ final class HelpersTunnelTest extends UnitTestCase {
         return $output ? self::windowsCommandLine('8000') : "\r\n";
       },
     ]);
-    $this->mockPassthru(['cmd' => 'taskkill /F /T /PID 4242 >NUL 2>&1']);
+    $this->mockPassthruMultiple(array_fill(0, count($running) === 5 ? 2 : 1, ['cmd' => 'taskkill /F /T /PID 4242 >NUL 2>&1']));
     $sleeps = 0;
     $this->mockSleepCounted($sleeps);
 
-    $output = $this->capture(static fn() => tunnel_stop());
+    $output = $this->capture(static fn(): bool => tunnel_stop());
 
     $this->assertStringContainsString('Tunnel stopped.', $output);
     $this->assertSame($expected_sleeps, $sleeps);
@@ -514,7 +543,8 @@ final class HelpersTunnelTest extends UnitTestCase {
   public static function dataProviderTunnelStopStopsTunnelOnWindows(): \Iterator {
     yield 'exits at once' => [[FALSE], 0];
     yield 'exits after 1 second' => [[TRUE, FALSE], 1];
-    yield 'still running after 3 seconds' => [[TRUE, TRUE, TRUE], 3];
+    yield 'exits after 3 seconds' => [[TRUE, TRUE, TRUE, FALSE], 3];
+    yield 'exits after the second kill' => [[TRUE, TRUE, TRUE, TRUE, FALSE], 4];
   }
 
   public function testTunnelStopForgetsExitedTunnel(): void {
@@ -523,7 +553,7 @@ final class HelpersTunnelTest extends UnitTestCase {
     $this->mockShellExec([self::PS => '']);
     $this->mockPassthruNever();
 
-    $output = $this->capture(static fn() => tunnel_stop());
+    $output = $this->capture(static fn(): bool => tunnel_stop());
 
     $this->assertSame('', $output);
     $this->assertFileDoesNotExist('.logs/cloudflared.pid');
@@ -536,7 +566,7 @@ final class HelpersTunnelTest extends UnitTestCase {
     $this->mockShellExec([]);
     $this->mockPassthruNever();
 
-    $output = $this->capture(static fn() => tunnel_stop());
+    $output = $this->capture(static fn(): bool => tunnel_stop());
 
     $this->assertSame('', $output);
     $this->assertFileDoesNotExist('.logs/cloudflared.pid');
@@ -555,7 +585,7 @@ final class HelpersTunnelTest extends UnitTestCase {
     $this->mockShellExec([]);
     $this->mockPassthruNever();
 
-    $this->capture(static fn() => tunnel_stop());
+    $this->capture(static fn(): bool => tunnel_stop());
 
     $this->assertSame("TUNNEL_URL=https://example.ngrok.app\n", File::read('.env'));
   }
@@ -582,6 +612,7 @@ $databases = [];
 # Cloudflare quick tunnel settings.
 $settings['reverse_proxy'] = TRUE;
 $settings['reverse_proxy_addresses'] = ['127.0.0.1', '::1'];
+$settings['reverse_proxy_trusted_headers'] = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO;
 $settings['trusted_host_patterns'][] = '^[a-z0-9-]+\.trycloudflare\.com$';
 $settings['trusted_host_patterns'][] = '^localhost$';
 $settings['trusted_host_patterns'][] = '^127\.0\.0\.1$';

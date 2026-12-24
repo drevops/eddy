@@ -47,7 +47,7 @@ The following variables configure the webserver and the site URL:
 | `WEBSERVER_WAIT_TIMEOUT` | `5`                                             | Seconds that `start` waits for the webserver to accept connections. A whole number of 1 or more.          |
 | `XDEBUG`                 | Unset                                           | When on, starts the webserver with XDebug step-debugging. `debug` sets it for the server it starts, without saving it to `.env`. See [Step-debug with XDebug](debugging.mdx#step-debug-with-xdebug). |
 | `CLOUDFLARE_TUNNEL`      | Unset                                           | When on, exposes the site through a public Cloudflare quick tunnel. See [Public tunnel](tunnel.mdx).                    |
-| `TUNNEL_URL`             | Written to `.env` by `start`                    | The public URL of a tunnel, which the commands use as the site URL.                                       |
+| `TUNNEL_URL`             | Written to `.env` by `start` or `provision`     | The public URL of a tunnel, which the commands use as the site URL.                                       |
 | `LOGIN_QRCODE`           | Unset                                           | When on, makes `login` also draw the login link as a QR code.                                             |
 
 ## Code quality

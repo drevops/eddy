@@ -109,8 +109,9 @@ jobs:
         shell: bash
         run: .eddy/ci/install-ahoy.sh
         env:
-          # renovate: datasource=github-releases depName=ahoy-cli/ahoy extractVersion=^v(?<version>.*)$
-          AHOY_VERSION: 3.1.0
+          # renovate: datasource=github-release-attachments depName=ahoy-cli/ahoy
+          AHOY_VERSION: v3.1.0
+          AHOY_CHECKSUMS_SHA256: cbf0d233b12bb8fc86f2cc72965707daf1f7852b699c0854f9515547d4c45f8c
 
       - name: Start Chromium (selenium backend, Linux only)
         if: runner.os == 'Linux' && matrix.backend == 'selenium' && (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7')
@@ -599,8 +600,6 @@ jobs:
 
     permissions:
       contents: read # Read workflows for the GitHub Actions linters.
-      security-events: write # Upload Zizmor SARIF results to code scanning.
-      actions: read # Required by code scanning SARIF upload on private repositories.
 
     steps:
       - name: Checkout code
@@ -633,6 +632,24 @@ jobs:
         working-directory: .eddy/tests
         run: npm run lint-workflows
         continue-on-error: ${{ vars.CI_ESLINT_WORKFLOWS_IGNORE_FAILURE == '1' }}
+
+  # The token writes code scanning results, so this job runs no package of the
+  # repository.
+  eddy-test-audit-workflows:
+    name: Audit workflows
+
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read # Read the workflows.
+      security-events: write # Upload Zizmor SARIF results to code scanning.
+      actions: read # Required by code scanning SARIF upload on private repositories.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Check GitHub Actions security with Zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2

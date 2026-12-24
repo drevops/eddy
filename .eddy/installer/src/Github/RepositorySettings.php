@@ -149,16 +149,21 @@ class RepositorySettings {
       $counts['updated']++;
     }
 
-    foreach ($existing as $label) {
-      $this->plan->add(Plan::line('LABEL', Client::field($label, 'name'), $prune ? 'REMOVE' : 'KEEP'));
+    // A server resolves a '.' or '..' path segment, even percent-encoded, so a
+    // DELETE of such a label can reach another resource of the repository.
+    $is_removable = static fn(array $label): bool => !in_array(Client::field($label, 'name'), ['.', '..'], TRUE);
+    $removable = $prune ? array_filter($existing, $is_removable) : [];
+
+    foreach ($existing as $key => $label) {
+      $this->plan->add(Plan::line('LABEL', Client::field($label, 'name'), isset($removable[$key]) ? 'REMOVE' : 'KEEP'));
     }
 
     if ($prune) {
-      foreach ($existing as $label) {
+      foreach ($removable as $label) {
         Client::expect($this->client->request('DELETE', 'repos/' . $this->repository . '/labels/' . rawurlencode(Client::field($label, 'name'))), 'Issues: write', [204]);
       }
 
-      $counts['deleted'] = count($existing);
+      $counts['deleted'] = count($removable);
     }
 
     return implode(', ', array_map(static fn(string $key, int $count): string => $count . ' ' . $key, array_keys($counts), $counts));

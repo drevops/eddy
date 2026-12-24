@@ -24,7 +24,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners($expected_port);
+    $this->mockServerListens($expected_port);
     $this->mockPassthru(['cmd' => self::serverCommand($expected_host, $expected_port)]);
 
     $this->mockClock();
@@ -118,7 +118,7 @@ final class StartTest extends UnitTestCase {
     $this->mockIsFile(['.env' => $dotenv !== NULL]);
     $this->mockFunction('file_get_contents', fn(): string => (string) $dotenv);
 
-    $this->mockPortListeners('8000', [], ['php -v 2>/dev/null' => "PHP 8.4.0 (cli)\n    with Xdebug v3.4.0\n"]);
+    $this->mockServerListens('8000', ['php -v 2>/dev/null' => "PHP 8.4.0 (cli)\n    with Xdebug v3.4.0\n"]);
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000', $expected_xdebug)]);
 
     $this->mockClock();
@@ -178,7 +178,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -230,7 +230,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -338,7 +338,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -390,7 +390,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -427,7 +427,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -475,7 +475,7 @@ final class StartTest extends UnitTestCase {
       return FALSE;
     });
 
-    $this->mockPortListeners('8123');
+    $this->mockServerListens('8123');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8123')]);
 
     $this->mockClock();
@@ -526,7 +526,7 @@ final class StartTest extends UnitTestCase {
       return strlen($content);
     });
 
-    $this->mockPortListeners('8001');
+    $this->mockServerListens('8001');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8001')]);
 
     $this->mockClock();
@@ -560,7 +560,7 @@ final class StartTest extends UnitTestCase {
     $this->mockIsFile(['.env' => TRUE]);
     $this->mockFunction('file_get_contents', fn(): string => "WEBSERVER_PORT=8000\nTUNNEL_URL=" . $tunnel_url . "\n");
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -587,6 +587,8 @@ final class StartTest extends UnitTestCase {
     File::mkdir($project_dir, 0755);
     chdir($project_dir);
     File::dump('.env', "WEBSERVER_PORT=8000\nCLOUDFLARE_TUNNEL=1\n");
+    File::dump('test_extension.info.yml', "name: Test\ntype: module\n");
+    $this->mockIsFile([self::PROJECT_ROOT . '/build/site_test_extension.sqlite' => TRUE]);
 
     $tunnel_url = 'https://seasonal-deck-organisms-sf.trycloudflare.com';
 
@@ -607,7 +609,7 @@ final class StartTest extends UnitTestCase {
 
     $this->mockCommandAvailable('cloudflared', TRUE);
     $launch = "nohup cloudflared tunnel --url 'http://localhost:8000' --no-autoupdate >'.logs/cloudflared.log' 2>&1 & echo \$!";
-    $this->mockPortListeners('8000', [], [
+    $this->mockServerListens('8000', [
       $launch => function () use ($tunnel_url): string {
         File::dump('.logs/cloudflared.log', 'INF |  ' . $tunnel_url . '  |' . "\n");
 
@@ -631,13 +633,23 @@ final class StartTest extends UnitTestCase {
     fclose($fp);
   }
 
-  public function testStartSkipsTunnelWithoutCloudflared(): void {
+  #[DataProvider('dataProviderStartSkipsTunnel')]
+  public function testStartSkipsTunnel(bool $database, bool $installing, bool $provisioning, string $expected): void {
+    $project_dir = self::$tmp . '/start_no_tunnel_' . uniqid();
+    File::mkdir($project_dir, 0755);
+    chdir($project_dir);
+    File::dump('test_extension.info.yml', "name: Test\ntype: module\n");
+    $this->mockIsFile([
+      self::PROJECT_ROOT . '/build/site_test_extension.sqlite' => $database,
+      self::PROJECT_ROOT . '/build/site_test_extension.sqlite.installing' => $installing,
+    ]);
+
     self::envSet('CLOUDFLARE_TUNNEL', '1');
     self::envSet('WEBSERVER_PORT', '8000');
 
     $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
 
-    $this->mockPortListeners('8000');
+    $this->mockServerListens('8000');
     $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
 
     $this->mockClock();
@@ -653,13 +665,78 @@ final class StartTest extends UnitTestCase {
 
     $this->mockCommandAvailable('cloudflared', FALSE);
 
+    File::mkdir('.logs');
+    $lock = fopen('.logs/provision.lock', 'c');
+    $this->assertNotFalse($lock);
+
+    if ($provisioning) {
+      $this->assertTrue(flock($lock, LOCK_EX));
+    }
+
     $output = $this->runCommand('eddy-start');
 
-    $this->assertStringContainsString('cloudflared is not on PATH; skipping the tunnel.', $output);
+    $this->assertStringContainsString($expected, $output);
     $this->assertStringContainsString('ENVIRONMENT READY', $output);
     $this->assertStringContainsString('URL       : http://localhost:8000', $output);
 
+    fclose($lock);
     fclose($fp);
+  }
+
+  public static function dataProviderStartSkipsTunnel(): \Iterator {
+    yield 'cloudflared is missing' => [TRUE, FALSE, FALSE, 'cloudflared is not on PATH; skipping the tunnel.'];
+    yield 'the install did not finish' => [TRUE, TRUE, FALSE, 'The site is not installed yet, so provision opens the tunnel.'];
+    yield 'the site is not installed' => [FALSE, FALSE, FALSE, 'The site is not installed yet, so provision opens the tunnel.'];
+    yield 'a provision is running' => [TRUE, FALSE, TRUE, 'A provision of the site is running, so provision opens the tunnel.'];
+  }
+
+  public function testStartFailsWhenAnotherServerAnswers(): void {
+    self::envSet('WEBSERVER_PORT', '8000');
+    self::envSet('CLOUDFLARE_TUNNEL', '1');
+
+    $this->mockFunction('getcwd', fn(): string => self::PROJECT_ROOT);
+
+    // 'lsof' lists no process of another user, before or after the launch.
+    $this->mockPortListeners('8000');
+    $this->mockCommandAvailable('lsof', TRUE);
+    $this->mockPassthru(['cmd' => self::serverCommand('localhost', '8000')]);
+
+    $this->mockClock();
+
+    $fp = fopen('php://memory', 'r');
+    $this->assertNotFalse($fp);
+    $this->mockFunction('fsockopen', fn() => $fp);
+    $this->mockFunction('fclose', fn(): true => TRUE);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-start', 1);
+
+    $this->assertStringContainsString('Port 8000 is held by a server that this project did not start.', $output);
+    $this->assertStringNotContainsString('Server started successfully', $output);
+    $this->assertStringNotContainsString('tunnel', $output);
+
+    fclose($fp);
+  }
+
+  /**
+   * Mock a free port that the project's webserver holds once it is launched.
+   *
+   * @param string $port
+   *   The webserver port.
+   * @param array<string, string|\Closure|null> $outputs
+   *   The output of each other expected command, keyed by command.
+   */
+  protected function mockServerListens(string $port, array $outputs = []): void {
+    $this->mockPortListeners($port, [1234 => self::webserverCommandLine(self::PROJECT_ROOT, $port)], $outputs);
+
+    $calls = 0;
+    $this->mockShellExecOutputs([
+      sprintf('lsof -ti tcp:%s -sTCP:LISTEN 2>/dev/null', self::shellQuote($port)) => function () use (&$calls): string {
+        $calls++;
+
+        return $calls === 1 ? '' : "1234\n";
+      },
+    ]);
   }
 
   protected static function serverCommand(string $host, string $port, bool $xdebug = FALSE): string {

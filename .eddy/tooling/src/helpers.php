@@ -1578,7 +1578,12 @@ function process_cwd(int $pid): string {
 
   $output = (string) shell_exec(sprintf('lsof -a -p %d -d cwd -Fn 2>/dev/null', $pid));
 
-  return preg_match('/^n(.+)$/m', $output, $matches) === 1 ? $matches[1] : '';
+  if (preg_match('/^n(.+)$/m', $output, $matches) === 1) {
+    return $matches[1];
+  }
+
+  // Linux links the directory in '/proc', which needs no 'lsof'.
+  return @readlink('/proc/' . $pid . '/cwd') ?: '';
 }
 
 /**
@@ -1806,6 +1811,89 @@ function port_listener_pids(string $port): array {
   $pids = array_filter($pids, is_positive_integer(...));
 
   return array_values(array_unique(array_map(intval(...), $pids)));
+}
+
+/**
+ * List the sockets that listen on a TCP port.
+ *
+ * Linux lists every TCP socket in '/proc/net/tcp' and '/proc/net/tcp6'. A host
+ * without these files reports no socket.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return array<int, array{uid: string, inode: string}>
+ *   The ID of the user that owns each socket, and the inode of the socket.
+ */
+function port_sockets(string $port): array {
+  $local_port = sprintf(':%04X', (int) $port);
+  $sockets = [];
+
+  foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $file) {
+    foreach (split_lines(file_read($file)) as $line) {
+      // Columns: slot, local address, remote address, state ('0A' is
+      // LISTEN), queues, timer, retransmits, user ID, timeout and inode.
+      $columns = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+      if (count($columns) > 9 && str_ends_with($columns[1], $local_port) && $columns[3] === '0A') {
+        $sockets[] = ['uid' => $columns[7], 'inode' => $columns[9]];
+      }
+    }
+  }
+
+  return $sockets;
+}
+
+/**
+ * Get the command lines of the processes that listen on a port from '/proc'.
+ *
+ * Linux links each open socket of a process as 'socket:[<inode>]' in
+ * '/proc/<pid>/fd'. The links of another user's process cannot be read, so
+ * that process is left out.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return array<int, string>
+ *   The command lines, keyed by process ID.
+ */
+function port_socket_commands(string $port): array {
+  $targets = array_map(static fn(array $socket): string => 'socket:[' . $socket['inode'] . ']', port_sockets($port));
+  $commands = [];
+
+  if ($targets === []) {
+    return $commands;
+  }
+
+  foreach (glob('/proc/[0-9]*/fd/*') ?: [] as $link) {
+    // A process can exit between the listing and the read.
+    if (in_array(@readlink($link), $targets, TRUE)) {
+      $pid = (int) explode('/', $link)[2];
+      $commands[$pid] = trim(str_replace("\0", ' ', file_read('/proc/' . $pid . '/cmdline')));
+    }
+  }
+
+  return $commands;
+}
+
+/**
+ * Check whether a socket of the current user listens on the port.
+ *
+ * A host without the posix extension, or without the socket table of Linux,
+ * reports no socket.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return bool
+ *   TRUE when a listening socket on the port belongs to the current user.
+ */
+function port_listened_by_current_user(string $port): bool {
+  if (!function_exists('posix_geteuid')) {
+    return FALSE;
+  }
+
+  return in_array((string) posix_geteuid(), array_column(port_sockets($port), 'uid'), TRUE);
 }
 
 /**
@@ -2056,6 +2144,45 @@ function webserver_listeners(string $port, string $docroot): array {
 }
 
 /**
+ * Check whether the project's webserver, and no other server, holds the port.
+ *
+ * 2 servers can share a port on different addresses, and the tunnel could then
+ * forward to either.
+ *
+ * 'lsof' lists no process of another user, so a port with no listener of the
+ * project belongs to another server. Without 'lsof', the processes are read
+ * from '/proc'. A host without both has nothing to compare, so the port counts
+ * as the project's.
+ *
+ * @param string $port
+ *   The webserver port.
+ * @param string $docroot
+ *   The absolute path of the project's docroot.
+ *
+ * @return bool
+ *   TRUE when every listener found on the port is the project's.
+ */
+function webserver_owned(string $port, string $docroot): bool {
+  $listeners = webserver_listeners($port, $docroot);
+
+  if ($listeners['own'] !== [] || $listeners['other'] !== []) {
+    return $listeners['other'] === [];
+  }
+
+  if (is_windows() || command_path('lsof') !== FALSE) {
+    return FALSE;
+  }
+
+  if (!is_file('/proc/net/tcp')) {
+    return TRUE;
+  }
+
+  $commands = port_socket_commands($port);
+
+  return $commands !== [] && $commands === array_filter($commands, static fn(string $command, int $pid): bool => webserver_serves($command, $docroot, $pid), ARRAY_FILTER_USE_BOTH);
+}
+
+/**
  * Detect the XDebug state of the project's webserver.
  *
  * Inspects the command line of the webserver that serves the docroot for the
@@ -2087,7 +2214,7 @@ function xdebug_state(string $port, string $docroot): string {
  * Runs the 'scripts/stop-*.sh' custom scripts while the webserver is still
  * reachable, stops the tunnel, then stops the webserver that serves the
  * docroot. Another process listening on the port is left running and
- * reported.
+ * reported. Quits with an error at the end when the tunnel is still running.
  *
  * @param string $port
  *   The webserver port.
@@ -2097,7 +2224,7 @@ function xdebug_state(string $port, string $docroot): string {
 function environment_stop(string $port, string $docroot): void {
   run_custom_scripts('scripts', 'stop-');
 
-  tunnel_stop();
+  $tunnel_stopped = tunnel_stop();
 
   TASK('Stopping previously started services on port %s, if any.', $port);
   $listeners = webserver_listeners($port, $docroot);
@@ -2106,6 +2233,10 @@ function environment_stop(string $port, string $docroot): void {
   PASS('Services stopped on port %s.', $port);
 
   note_port_in_use($port, $listeners['other']);
+
+  if (!$tunnel_stopped) {
+    quit(1);
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -2335,6 +2466,65 @@ function extension_info(): array {
  */
 function site_db_file(string $extension_name): string {
   return getcwd() . '/build/site_' . $extension_name . '.sqlite';
+}
+
+/**
+ * Build the path to the file that marks an unfinished site install.
+ *
+ * 'eddy-provision' removes the file after the install succeeds, so it stays
+ * when the install fails or is interrupted.
+ *
+ * @param string $extension_name
+ *   Machine name of the extension, as returned by extension_info().
+ *
+ * @return string
+ *   Absolute path to the marker file.
+ */
+function site_install_marker(string $extension_name): string {
+  return site_db_file($extension_name) . '.installing';
+}
+
+/**
+ * Take the lock that keeps a provision and a tunnel start of the project apart.
+ *
+ * A provision holds it to its end, and 'eddy-start' while it opens the tunnel.
+ *
+ * The system releases the lock when the process ends, however it ends.
+ *
+ * @return resource|null
+ *   The lock file, which holds the lock until it is closed, or NULL when
+ *   another process holds the lock.
+ */
+function provision_lock() {
+  mkdir_or_fail(LOGS_DIR);
+
+  // With 'e', a child process such as 'cloudflared' does not inherit the file
+  // and keep the lock after the provision ends.
+  $lock = fopen(LOGS_DIR . '/provision.lock', 'ce');
+
+  if ($lock === FALSE) {
+    FAIL('Unable to open %s.', LOGS_DIR . '/provision.lock');
+
+    return NULL;
+  }
+
+  return flock($lock, LOCK_EX | LOCK_NB) ? $lock : NULL;
+}
+
+/**
+ * Check whether the site is installed.
+ *
+ * Drupal creates the database at the start of an install, so the database
+ * alone does not show a finished one.
+ *
+ * @param string $extension_name
+ *   Machine name of the extension, as returned by extension_info().
+ *
+ * @return bool
+ *   TRUE when the database exists and no install is unfinished.
+ */
+function site_installed(string $extension_name): bool {
+  return is_file(site_db_file($extension_name)) && !is_file(site_install_marker($extension_name));
 }
 
 /**
@@ -3689,8 +3879,12 @@ function tunnel_start(string $port): void {
  *
  * Runs whether or not the tunnel is enabled, so a tunnel started before it
  * was disabled is still stopped.
+ *
+ * @return bool
+ *   TRUE when no tunnel runs. FALSE when the process is still running, and the
+ *   PID file and the URL are kept, so a later stop finds the tunnel.
  */
-function tunnel_stop(): void {
+function tunnel_stop(): bool {
   $pid = tunnel_pid();
 
   if ($pid !== NULL) {
@@ -3699,21 +3893,39 @@ function tunnel_stop(): void {
 
     // 'cloudflared' drains open requests before it exits, so wait up to 3
     // seconds for it.
-    for ($i = 0; $i < 3 && process_running($pid); $i++) {
+    $running = process_running($pid);
+
+    for ($i = 0; $i < 3 && $running; $i++) {
       sleep(1);
+      $running = process_running($pid);
+    }
+
+    if ($running) {
+      tunnel_kill($pid, TRUE);
+      sleep(1);
+
+      if (process_running($pid)) {
+        FAIL_NO_EXIT('Unable to stop the tunnel. The site stays public while process %d runs.', $pid);
+
+        return FALSE;
+      }
     }
 
     PASS('Tunnel stopped.');
   }
 
   tunnel_forget();
+
+  return TRUE;
 }
 
 /**
  * Add the settings Drupal needs to serve the site through the tunnel.
  *
  * The reverse-proxy settings make Drupal trust the X-Forwarded-* headers that
- * 'cloudflared' sends from the local host, so it detects HTTPS. The
+ * 'cloudflared' sends from the local host, so it detects HTTPS. Only the
+ * address and the protocol headers are trusted: a visitor can send an
+ * X-Forwarded-Host header, and the Host header already names the tunnel. The
  * trusted-host patterns accept the '*.trycloudflare.com' host and the local
  * webserver hosts, because Drupal rejects every host that no pattern matches
  * once any pattern is set. The settings are appended to 'settings.php' once.
@@ -3739,6 +3951,7 @@ function tunnel_write_settings(string $settings_file): void {
   $settings = <<<'PHP'
 $settings['reverse_proxy'] = TRUE;
 $settings['reverse_proxy_addresses'] = ['127.0.0.1', '::1'];
+$settings['reverse_proxy_trusted_headers'] = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO;
 $settings['trusted_host_patterns'][] = '^[a-z0-9-]+\.trycloudflare\.com$';
 $settings['trusted_host_patterns'][] = '^localhost$';
 $settings['trusted_host_patterns'][] = '^127\.0\.0\.1$';
@@ -3832,8 +4045,11 @@ function tunnel_responds(string $url): bool {
  *
  * @param int $pid
  *   The process ID.
+ * @param bool $force
+ *   Whether to send SIGKILL, which ends the process without a drain. Windows
+ *   always ends it that way.
  */
-function tunnel_kill(int $pid): void {
+function tunnel_kill(int $pid, bool $force = FALSE): void {
   if ($pid < 1) {
     return;
   }
@@ -3844,7 +4060,7 @@ function tunnel_kill(int $pid): void {
     return;
   }
 
-  passthru(sprintf('kill %d >/dev/null 2>&1', $pid));
+  passthru(sprintf('kill %s%d >/dev/null 2>&1', $force ? '-9 ' : '', $pid));
 }
 
 /**

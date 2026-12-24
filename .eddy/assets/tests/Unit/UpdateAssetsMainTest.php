@@ -13,6 +13,7 @@ use function DrevOps\Eddy\Assets\github_stub_stop;
 use function DrevOps\Eddy\Assets\install_template;
 use function DrevOps\Eddy\Assets\main;
 use function DrevOps\Eddy\Assets\prepare_tooling;
+use function DrevOps\Eddy\Assets\release_download;
 
 /**
  * Tests the asset generator's main flow with its commands mocked.
@@ -160,7 +161,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
       $this->assertStringContainsString('set env(COMPOSER_CACHE_DIR) {' . $this->composerHome . '/cache}', $script);
     }
 
-    $this->assertStringContainsString('set env(WEBSERVER_HOST) {0.0.0.0}', File::read($this->recordingsDir . '/build.exp'));
+    $this->assertStringContainsString('set env(WEBSERVER_HOST) {127.0.0.1}', File::read($this->recordingsDir . '/build.exp'));
 
     // A token of the host never reaches the recording, and the install job
     // sets the stub's own after clearing it.
@@ -344,7 +345,7 @@ final class UpdateAssetsMainTest extends UnitTestCase {
    */
   protected static function resolveSteps(array $steps): array {
     $commands = [
-      '{stub start}' => 'run: mkdir your_extension && ' . github_stub_start(),
+      '{stub start}' => 'run: mkdir your_extension && ' . release_download() . ' && ' . github_stub_start(),
       '{stub stop}' => 'run: ' . github_stub_stop(),
       '{install template}' => 'run: ' . install_template(),
     ];

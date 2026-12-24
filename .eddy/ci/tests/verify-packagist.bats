@@ -13,6 +13,12 @@ setup() {
   mock_sleep="$(mock_command sleep)"
 }
 
+# Print the 'source' and the 'dist' that Packagist lists for a commit, with
+# another archive URL when one is passed.
+origin() {
+  echo "\"source\":{\"url\":\"https://github.com/drevops/eddy-tooling.git\",\"type\":\"git\",\"reference\":\"$1\"},\"dist\":{\"url\":\"${2:-https://api.github.com/repos/drevops/eddy-tooling/zipball/$1}\",\"type\":\"zip\",\"reference\":\"$1\"}"
+}
+
 # Print the Composer v2 metadata of the tooling with a version and its
 # reference for each 'version=reference' pair passed.
 metadata() {
@@ -20,7 +26,7 @@ metadata() {
   local versions=()
 
   for pair in "$@"; do
-    versions+=("{\"version\":\"${pair%%=*}\",\"source\":{\"type\":\"git\",\"reference\":\"${pair#*=}\"}}")
+    versions+=("{\"version\":\"${pair%%=*}\",$(origin "${pair#*=}")}")
   done
 
   local IFS=','
@@ -40,7 +46,7 @@ metadata() {
 
 @test "Reads the commit that a version shares with the version before it" {
   # Minified metadata leaves out the fields that equal the previous version's.
-  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.1\",\"source\":{\"type\":\"git\",\"reference\":\"${MIRROR_SHA}\"}},{\"version\":\"1.3.0\"}]},\"minified\":\"composer/2.0\"}" 1
+  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.1\",$(origin "${MIRROR_SHA}")},{\"version\":\"1.3.0\"}]},\"minified\":\"composer/2.0\"}" 1
 
   run "${CI_DIR}/verify-packagist.sh"
 
@@ -49,7 +55,7 @@ metadata() {
 }
 
 @test "Reads no commit for a version whose metadata unsets its source" {
-  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.1\",\"source\":{\"type\":\"git\",\"reference\":\"${MIRROR_SHA}\"}},{\"version\":\"1.3.0\",\"source\":\"__unset\"}]}}"
+  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.1\",$(origin "${MIRROR_SHA}")},{\"version\":\"1.3.0\",\"source\":\"__unset\"}]}}"
 
   run "${CI_DIR}/verify-packagist.sh"
 
@@ -101,6 +107,24 @@ metadata() {
   assert_failure
   assert_output_contains "::error::Packagist lists c3c3c3c for '1.3.0', not ${MIRROR_SHA}."
   mock_assert_not_called sleep
+}
+
+@test "Fails when Packagist lists another archive" {
+  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.0\",$(origin "${MIRROR_SHA}" 'https://example.com/eddy-tooling.zip')}]}}" 1
+
+  run "${CI_DIR}/verify-packagist.sh"
+
+  assert_failure
+  assert_output_contains "::error::Packagist lists the archive https://example.com/eddy-tooling.zip of ${MIRROR_SHA} for '1.3.0', not the archive of ${MIRROR_SHA}."
+}
+
+@test "Fails when Packagist lists another repository" {
+  mock_set_output "${mock_curl}" "{\"packages\":{\"drevops/eddy-tooling\":[{\"version\":\"1.3.0\",\"source\":{\"url\":\"https://example.com/eddy-tooling.git\",\"reference\":\"${MIRROR_SHA}\"}}]}}" 1
+
+  run "${CI_DIR}/verify-packagist.sh"
+
+  assert_failure
+  assert_output_contains "::error::Packagist lists the repository https://example.com/eddy-tooling.git for '1.3.0'."
 }
 
 @test "Warns when Packagist does not list the version after 10 attempts" {

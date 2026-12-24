@@ -1298,6 +1298,12 @@ final class AssembleTest extends UnitTestCase {
     // 'create-project' ends it there.
     $this->setupAssembleMocks(['build_dir_remains' => TRUE, 'build_dir_emptied' => TRUE, 'create_project_result_code' => 1]);
     $this->mockFunction('rmdir', fn(string $dir): bool => $dir !== 'build' && \rmdir($dir));
+    $modes = [];
+    $this->mockFunction('chmod', function (string $path, int $mode) use (&$modes): bool {
+      $modes[] = [$path, $mode];
+
+      return TRUE;
+    });
     $this->mockQuit(1);
 
     $output = $this->runCommand('eddy-assemble', 1);
@@ -1305,6 +1311,7 @@ final class AssembleTest extends UnitTestCase {
     $this->assertStringContainsString('Existing build directory emptied.', $output);
     $this->assertStringNotContainsString('Unable to remove directory build.', $output);
     $this->assertDirectoryExists($project_dir . '/build');
+    $this->assertSame([['build', 0700], ['build', 0755]], $modes, 'No other user can write to the directory while it is emptied or after it.');
     $this->assertStringContainsString('Creating Drupal 11 project.', $output);
   }
 

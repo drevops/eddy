@@ -58,7 +58,7 @@ The container has no copy of your git credentials. VS Code and Codespaces pass t
 
 Your container runs the image of your lowest PHP version, so a newer Drupal major can need another image. For example, a Drupal 11 and 12 project runs the PHP 8.3 image. Drupal 12 needs PHP 8.5, so `assemble` stops with an error when you build Drupal 12 there.
 
-To build Drupal 12, start the PHP 8.5 image at the tag your current image has.
+To build Drupal 12, start the PHP 8.5 image at the tag your current image has. The digest in `.devcontainer/devcontainer.json` belongs to your current image, so leave it out and [verify the PHP 8.5 image](#verify-the-image) first.
 
 With DevPod, start a separate workspace with an `--id` that no other workspace uses, such as `my-extension-php85`:
 
@@ -97,7 +97,7 @@ To add a PHP extension, run `sudo docker-php-ext-install` with its name. For an 
 GitHub stores a signed build attestation for every published image. To verify the image that your project names, run this [GitHub CLI](https://cli.github.com/) command with the image and tag from `.devcontainer/devcontainer.json`:
 
 ```bash
-gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.3.0 --repo drevops/eddy
+gh attestation verify oci://ghcr.io/drevops/eddy-devcontainer-php8.3:5.6.1 --repo drevops/eddy --signer-workflow drevops/eddy/.github/workflows/eddy-publish-devcontainer.yml --source-ref refs/heads/main
 ```
 
 ## Reach the site

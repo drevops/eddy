@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 use function DrevOps\Eddy\Assets\Claude\bashrc;
 use function DrevOps\Eddy\Assets\Claude\claude_settings;
+use function DrevOps\Eddy\Assets\Claude\clear_env;
 use function DrevOps\Eddy\Assets\Claude\expect_script;
 use function DrevOps\Eddy\Assets\Claude\get_jobs;
 use function DrevOps\Eddy\Assets\Claude\memory_files;
@@ -97,10 +98,13 @@ final class RecordClaudeTest extends UnitTestCase {
 
   public function testProjectCommands(): void {
     $this->assertSame([
-      "mkdir 'your_extension'",
-      "curl -fsSL -o 'your_extension/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
-      "curl -fsSL -o 'your_extension/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
-      "cd 'your_extension' && shasum -a 256 --ignore-missing -c SHA256SUMS",
+      "mkdir release 'your_extension'",
+      "curl -fsSL -o 'release/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
+      "curl -fsSL -o 'release/eddy-5.4.1.tar.gz' 'https://github.com/drevops/eddy/releases/download/5.4.1/eddy-5.4.1.tar.gz'",
+      "curl -fsSL -o 'release/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
+      "curl -fsSL -o 'release/SHA256SUMS.asc' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS.asc'",
+      "php '/installer/verify-release.php' release",
+      "cp release/install.php 'your_extension'",
       "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN -u GITHUB_TOKEN -u GH_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
       'git init -q --bare origin.git',
       "cd 'your_extension' && git init -q -b 1.x",
@@ -108,7 +112,21 @@ final class RecordClaudeTest extends UnitTestCase {
       "cd 'your_extension' && git add -A && git commit -q -m 'Initial commit.'",
       "cd 'your_extension' && git remote add origin ../origin.git && git push -q -u origin 1.x && git remote set-head origin 1.x",
       "mkdir -p 'your_extension/.claude/skills/update-consumer-eddy' && cp '/skills/SKILL.md' 'your_extension/.claude/skills/update-consumer-eddy/SKILL.md'",
-    ], project_commands('5.4.1', '/skills/SKILL.md'));
+    ], project_commands('5.4.1', '/skills/SKILL.md', '/installer/verify-release.php'));
+  }
+
+  public function testClearEnv(): void {
+    $names = ['EDDY_GITHUB_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN', 'INSTALL_NAME'];
+
+    foreach ($names as $name) {
+      self::envSet($name, 'value');
+    }
+
+    clear_env();
+
+    foreach ($names as $name) {
+      $this->assertFalse(getenv($name), sprintf('%s is removed.', $name));
+    }
   }
 
   public function testMemoryFiles(): void {

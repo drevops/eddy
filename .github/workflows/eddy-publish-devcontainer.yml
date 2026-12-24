@@ -112,12 +112,118 @@ jobs:
           dockerfile: .eddy/devcontainer/Dockerfile
         continue-on-error: ${{ vars.CI_LINT_IGNORE_FAILURE == '1' }}
 
+  # Builds and pushes the image of each PHP version and architecture with no
+  # tag. The token of this job writes packages, so it runs no test and no
+  # Composer or npm package of the repository.
+  eddy-publish-devcontainer-push-digest:
+    name: Push digest (PHP ${{ matrix.php }}, ${{ matrix.arch }})
+
+    needs: eddy-publish-devcontainer-lint-dockerfile
+
+    if: github.repository == 'drevops/eddy' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.version != ''))
+
+    runs-on: ${{ matrix.runner }}
+
+    timeout-minutes: 90
+
+    permissions:
+      contents: read # Read the image definition.
+      packages: write # Push the image by digest.
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set the image name
+        run: echo "IMAGE=${IMAGE_PREFIX}${PHP}" >> "${GITHUB_ENV}"
+        env:
+          PHP: ${{ matrix.php }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The labels of the Dockerfile replace the repository's, which describe
+      # the template rather than the image.
+      - name: Extract the labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.title=Eddy dev container
+            org.opencontainers.image.description=PHP, Composer, Node.js and Chromium for building and testing a Drupal extension made with Eddy
+            org.opencontainers.image.url=https://eddy.drevops.com/development/dev-container
+            org.opencontainers.image.licenses=GPL-2.0-or-later
+            org.opencontainers.image.vendor=DrevOps
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Every job on 'main' can write the Actions cache, so a release run
+      # builds without it. Buildx adds a provenance manifest to a pushed image
+      # unless 'provenance' is false, and it shows as an extra version in the
+      # package.
+      - name: Push the image by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .eddy/devcontainer
+          build-args: PHP_VERSION=${{ matrix.php }}
+          labels: ${{ steps.meta.outputs.labels }}
+          no-cache: ${{ inputs.version != '' }}
+          cache-from: ${{ inputs.version == '' && format('type=gha,scope=php{0}-{1}', matrix.php, matrix.arch) || '' }}
+          cache-to: ${{ inputs.version == '' && format('type=gha,mode=max,scope=php{0}-{1}', matrix.php, matrix.arch) || '' }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false
+          sbom: false
+
+      - name: Save the digest
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digest-php${{ matrix.php }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          # The push job of a release run waits for its approval, which GitHub
+          # holds for up to 30 days.
+          retention-days: ${{ inputs.version != '' && 30 || 1 }}
+
   # 1 leg for each PHP version and architecture, each on a runner of that
-  # architecture: under emulation the build takes far longer.
+  # architecture: under emulation the build takes far longer. A run that
+  # pushes images tests the pushed ones, and any other run builds its own.
   eddy-publish-devcontainer-build-image:
     name: Build image (PHP ${{ matrix.php }}, ${{ matrix.arch }})
 
-    needs: eddy-publish-devcontainer-lint-dockerfile
+    needs:
+      - eddy-publish-devcontainer-lint-dockerfile
+      - eddy-publish-devcontainer-push-digest
+
+    # A run that pushes no image skips the push job.
+    if: ${{ !failure() && !cancelled() }}
 
     runs-on: ${{ matrix.runner }}
 
@@ -125,7 +231,7 @@ jobs:
 
     permissions:
       contents: read # Read the image definition and the template.
-      packages: write # Push the image by digest.
+      packages: read # Pull the pushed image.
 
     strategy:
       fail-fast: false
@@ -182,12 +288,14 @@ jobs:
           echo "TEMPLATE_TAG=${tag}" >> "${GITHUB_ENV}"
 
       - name: Set up Docker Buildx
+        if: env.PUSH_IMAGES != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # The labels of the Dockerfile replace the repository's, which describe
       # the template rather than the image.
       - name: Extract the labels
         id: meta
+        if: env.PUSH_IMAGES != 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
@@ -201,6 +309,7 @@ jobs:
       # Tagged with the name a generated project starts, so the functional
       # test runs this build and pulls nothing.
       - name: Build the image
+        if: env.PUSH_IMAGES != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .eddy/devcontainer
@@ -210,6 +319,28 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ env.TEMPLATE_TAG }}
           cache-from: type=gha,scope=php${{ matrix.php }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=php${{ matrix.php }}-${{ matrix.arch }}
+
+      - name: Download the digest
+        if: env.PUSH_IMAGES == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: digest-php${{ matrix.php }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUSH_IMAGES == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Pull the pushed image
+        if: env.PUSH_IMAGES == 'true'
+        run: |
+          image="${IMAGE}@sha256:$(ls "${RUNNER_TEMP}/digests")"
+          docker pull --quiet "${image}"
+          docker tag "${image}" "${IMAGE}:${TEMPLATE_TAG}"
 
       - name: Show the image size
         run: docker image ls "${IMAGE}"
@@ -270,49 +401,6 @@ jobs:
           PHP: ${{ matrix.php }}
           npm_config_ignore_scripts: 'true'
 
-      - name: Log in to GitHub Container Registry
-        if: env.PUSH_IMAGES == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      # Every layer comes from the build above, so this step only exports and
-      # pushes. Buildx adds a provenance manifest to a pushed image unless
-      # 'provenance' is false, and it shows as an extra version in the package.
-      - name: Push the image by digest
-        id: push
-        if: env.PUSH_IMAGES == 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .eddy/devcontainer
-          build-args: PHP_VERSION=${{ matrix.php }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=php${{ matrix.php }}-${{ matrix.arch }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          provenance: false
-          sbom: false
-
-      - name: Save the digest
-        if: env.PUSH_IMAGES == 'true'
-        run: |
-          mkdir -p "${RUNNER_TEMP}/digests"
-          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-
-      - name: Upload the digest
-        if: env.PUSH_IMAGES == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: digest-php${{ matrix.php }}-${{ matrix.arch }}
-          path: ${{ runner.temp }}/digests/*
-          if-no-files-found: error
-          # The push job of a release run waits for its approval, which GitHub
-          # holds for up to 30 days.
-          retention-days: ${{ inputs.version != '' && 30 || 1 }}
-
   # Joins the 2 architectures of each PHP version under the tags of the run.
   # It builds nothing, so only images that passed every test get a tag.
   eddy-publish-devcontainer-push-image:
@@ -320,6 +408,7 @@ jobs:
 
     needs:
       - eddy-publish-devcontainer-check-version
+      - eddy-publish-devcontainer-push-digest
       - eddy-publish-devcontainer-build-image
 
     if: github.repository == 'drevops/eddy' && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.version != ''))
@@ -423,11 +512,16 @@ jobs:
           for digest in *; do sources+=("${IMAGE}@sha256:${digest}"); done
           docker buildx imagetools create "${tags[@]}" "${annotations[@]}" "${sources[@]}"
 
+      # A tag can move after the push, so the digest counts only when its index
+      # holds exactly the images of this run.
       - name: Read the manifest digest
         id: manifest
         shell: bash
         run: |
           digest="$(docker buildx imagetools inspect "${TAG}" --format '{{json .Manifest.Digest}}' | jq -r .)"
+          actual="$(docker buildx imagetools inspect --raw "${IMAGE}@${digest}" | jq -r '.manifests[].digest' | sort)"
+          expected="$(find "${RUNNER_TEMP}/digests" -type f -printf 'sha256:%f\n' | sort)"
+          [ "${actual}" = "${expected}" ] || { echo "::error::${TAG} does not hold the images of this run."; exit 1; }
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
         env:
           TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}

@@ -31,6 +31,16 @@
             "dealerdirect/phpcodesniffer-composer-installer": true,
             "ergebnis/composer-normalize": true,
             "phpstan/extension-installer": true
+        },
+        "policy": {
+            "cooldown": {
+                "period": "3 days",
+                "ignore": {
+                    "drupal/*": "Core and contributed releases install on the day they are published.",
+                    "symfony/*": "A core release can require a Symfony release of the same day.",
+                    "twig/*": "A core release can require a Twig release of the same day."
+                }
+            }
         }
     },
     "extra": {

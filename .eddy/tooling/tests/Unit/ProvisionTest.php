@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tooling\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\site_db_file;
+use function DrevOps\Eddy\Tooling\site_install_marker;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -15,6 +16,8 @@ final class ProvisionTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     self::envUnset('CLOUDFLARE_TUNNEL');
+    // The lock file goes into the logs directory of the working directory.
+    chdir(self::$tmp);
     self::envUnset('DRUPAL_PROFILE');
   }
 
@@ -366,6 +369,8 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => TRUE]);
 
+    $this->mockInstallMarker($extension_name);
+
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $db_file = site_db_file($extension_name);
     $this->mockPassthruMultiple(self::drushCommands($prefix, $db_file, $site_url, profile: $expected_profile));
@@ -419,6 +424,8 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
 
+    $this->mockInstallMarker($extension_name);
+
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $db_file = site_db_file($extension_name);
     $this->mockPassthruMultiple(self::drushCommands($prefix, $db_file, $site_url, $drush_version . "\n", $expected_options));
@@ -457,6 +464,8 @@ final class ProvisionTest extends UnitTestCase {
     });
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => $dotenv !== '']);
+
+    $this->mockInstallMarker($extension_name);
 
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $this->mockPassthruMultiple(self::drushCommands($prefix, site_db_file($extension_name), $site_url));
@@ -502,6 +511,8 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
 
+    $this->mockInstallMarker($extension_name);
+
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $this->mockPassthruMultiple(self::drushCommands($prefix, site_db_file($extension_name), 'http://localhost:8000'));
 
@@ -510,6 +521,100 @@ final class ProvisionTest extends UnitTestCase {
     $this->assertSame([['http' => ['ignore_errors' => TRUE]]], $contexts, 'An error status is a response, so the request reads it rather than failing.');
     $this->assertContains('[ OK ] Caches pre-warmed.', self::statusLines($output));
     $this->assertStringNotContainsString('does not answer', $output);
+  }
+
+  public function testProvisionKeepsMarkerWhenInstallFails(): void {
+    $extension_name = 'test_extension';
+    $cwd = self::$tmp . '/provision_fails_' . uniqid();
+    File::mkdir($cwd . '/build');
+    File::dump($cwd . '/' . $extension_name . '.info.yml', "name: Test\ntype: module\n");
+    chdir($cwd);
+    $this->mockFunction('getcwd', fn(): string => $cwd);
+
+    $install = self::drushCommands(self::drushPrefix($cwd), site_db_file($extension_name), 'http://localhost:8000')[0];
+    $this->mockPassthruMultiple([['result_code' => 1] + $install]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringNotContainsString('Drupal installed.', $output);
+    $this->assertTrue(File::exists(site_install_marker($extension_name)), 'A failed install keeps its marker.');
+  }
+
+  public function testProvisionFailsWhenMarkerIsNotRemoved(): void {
+    $extension_name = 'test_extension';
+    $cwd = self::$tmp . '/provision_marker_' . uniqid();
+    File::mkdir($cwd . '/build');
+    File::dump($cwd . '/' . $extension_name . '.info.yml', "name: Test\ntype: module\n");
+    chdir($cwd);
+    $this->mockFunction('getcwd', fn(): string => $cwd);
+    $this->mockFunction('unlink', fn(string $path): bool => $path === site_install_marker($extension_name) ? FALSE : \unlink($path));
+
+    $this->mockPassthruMultiple([self::drushCommands(self::drushPrefix($cwd), site_db_file($extension_name), 'http://localhost:8000')[0]]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringContainsString('Failed to remove ' . site_install_marker($extension_name) . '.', $output);
+    $this->assertStringNotContainsString('Drupal installed.', $output);
+  }
+
+  public function testProvisionFailsWhenTunnelDoesNotExit(): void {
+    $db_file = $this->createInstalledSite();
+    File::dump('.logs/cloudflared.pid', "4141\n");
+
+    $this->mockShellExecOutputs(['ps -p 4141 -o command= 2>/dev/null' => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n"]);
+    $check = ['cmd' => 'kill -0 4141 >/dev/null 2>&1'];
+    $this->mockPassthruMultiple([['cmd' => 'kill 4141 >/dev/null 2>&1'], $check, $check, $check, $check, ['cmd' => 'kill -9 4141 >/dev/null 2>&1'], $check]);
+    $this->mockSleep();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringContainsString('[FAIL] Unable to stop the tunnel.', $output);
+    $this->assertFileExists($db_file, 'The site stays installed while the tunnel is open.');
+    $this->assertFileExists('.logs/cloudflared.pid');
+  }
+
+  public function testProvisionFailsDuringAnotherProvision(): void {
+    $db_file = $this->createInstalledSite();
+    File::mkdir('.logs');
+    $lock = fopen('.logs/provision.lock', 'c');
+    $this->assertNotFalse($lock);
+    $this->assertTrue(flock($lock, LOCK_EX));
+    $this->mockPassthruNever();
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+    fclose($lock);
+
+    $this->assertStringContainsString('[FAIL] Another provision or start of this project is running.', $output);
+    $this->assertFileExists($db_file);
+  }
+
+  /**
+   * Create a project with a site database and change into it.
+   *
+   * @return string
+   *   The path to the database.
+   */
+  protected function createInstalledSite(): string {
+    $cwd = self::$tmp . '/provision_installed_' . uniqid();
+    File::dump($cwd . '/test_extension.info.yml', "name: Test\ntype: module\n");
+    File::dump($cwd . '/build/site_test_extension.sqlite', 'data');
+    chdir($cwd);
+    $this->mockFunction('getcwd', fn(): string => $cwd);
+
+    return $cwd . '/build/site_test_extension.sqlite';
+  }
+
+  /**
+   * Mock the marker of an unfinished install in the fake project root.
+   */
+  protected function mockInstallMarker(string $extension_name): void {
+    $marker = site_install_marker($extension_name);
+    $this->mockFunction('file_put_contents', fn(string $path, string $content, int $flags = 0): int|false => $path === $marker ? 0 : \file_put_contents($path, $content, $flags));
+    $this->mockFunction('unlink', fn(string $path): bool => $path === $marker || \unlink($path));
   }
 
   /**
@@ -549,7 +654,17 @@ final class ProvisionTest extends UnitTestCase {
     yield 'Drush 14 development branch' => ['14.x-dev', ''];
   }
 
-  public function testProvisionAddsTunnelSettingsWhenEnabled(): void {
+  /**
+   * @param bool $served
+   *   Whether the project's webserver listens on the port.
+   * @param bool $running
+   *   Whether a tunnel runs before the provision.
+   * @param bool $answers
+   *   Whether the port accepts a connection. Without it, the ownership check
+   *   runs on a host that has nothing to compare.
+   */
+  #[DataProvider('dataProviderProvisionOpensTunnelAfterInstall')]
+  public function testProvisionOpensTunnelAfterInstall(bool $served, bool $running, bool $answers = TRUE): void {
     self::envSet('CLOUDFLARE_TUNNEL', '1');
 
     $extension_name = 'test_extension';
@@ -558,10 +673,14 @@ final class ProvisionTest extends UnitTestCase {
     File::dump($settings_file, "<?php\n");
     chdir($cwd);
 
+    if ($running) {
+      File::dump('.logs/cloudflared.pid', "4141\n");
+    }
+
     $this->mockFunction('getcwd', fn(): string => $cwd);
     $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
 
-    $this->mockFunction('file_get_contents', function (string $file): string {
+    $this->mockFunction('file_get_contents', function (string $file) use ($answers): string|false {
       if (str_ends_with($file, '.info.yml')) {
         return "name: Test\ntype: module\n";
       }
@@ -569,24 +688,52 @@ final class ProvisionTest extends UnitTestCase {
         return json_encode(['suggest' => []], JSON_THROW_ON_ERROR);
       }
       if (str_starts_with($file, 'http://')) {
-        return '<html></html>';
+        return $answers ? '<html></html>' : FALSE;
       }
 
       return (string) \file_get_contents($file);
     });
 
-    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
+    // '.env' is a real file, so the provision reads back the URL it writes.
+    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '/proc/net/tcp' => FALSE]);
 
-    $prefix = self::drushPrefix($cwd);
-    $db_file = site_db_file($extension_name);
-    $site_url = 'http://localhost:8000';
-    $this->mockPassthruMultiple(self::drushCommands($prefix, $db_file, $site_url));
+    $tunnel_url = 'https://seasonal-deck-organisms-sf.trycloudflare.com';
+    $this->mockCommandPaths(['cloudflared' => '/usr/bin/cloudflared'] + ($answers ? ['lsof' => '/usr/bin/lsof'] : []));
+    $this->mockSleep();
+    $this->mockPortListeners('8000', $served ? [1234 => self::webserverCommandLine($cwd)] : [], [
+      'ps -p 4141 -o command= 2>/dev/null' => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n",
+      "nohup cloudflared tunnel --url 'http://localhost:8000' --no-autoupdate >'.logs/cloudflared.log' 2>&1 & echo \$!" => function () use ($tunnel_url): string {
+        File::dump('.logs/cloudflared.log', 'INF |  ' . $tunnel_url . '  |' . "\n");
+
+        return "4242\n";
+      },
+    ]);
+
+    // The calls are asserted in order: a running tunnel closes before the
+    // install.
+    $stop = $running ? [['cmd' => 'kill 4141 >/dev/null 2>&1'], ['cmd' => 'kill -0 4141 >/dev/null 2>&1', 'result_code' => 1]] : [];
+    $site_url = $served ? $tunnel_url : 'http://localhost:8000';
+    $this->mockPassthruMultiple(array_merge($stop, self::drushCommands(self::drushPrefix($cwd), site_db_file($extension_name), $site_url)));
 
     $output = $this->runCommand('eddy-provision');
 
     $this->assertStringContainsString('Adding the tunnel settings to build/web/sites/default/settings.php.', $output);
-    $this->assertStringContainsString('Tunnel settings added.', $output);
     $this->assertStringContainsString("# Cloudflare quick tunnel settings.\n\$settings['reverse_proxy'] = TRUE;", File::read($settings_file));
+    $this->assertSame($running, str_contains($output, 'Tunnel stopped.'));
+    $this->assertFalse(File::exists(site_install_marker($extension_name)), 'A finished install leaves no marker.');
+    $this->assertSame($served, str_contains($output, 'Tunnel started at ' . $tunnel_url . '.'));
+
+    if ($served) {
+      $this->assertGreaterThan(strpos($output, 'Tunnel settings added.'), strpos($output, 'Tunnel started at'), 'The tunnel opens once Drupal has its settings.');
+    }
+  }
+
+  public static function dataProviderProvisionOpensTunnelAfterInstall(): \Iterator {
+    yield 'webserver running' => [TRUE, FALSE];
+    yield 'webserver and tunnel running' => [TRUE, TRUE];
+    yield 'no webserver' => [FALSE, FALSE];
+    yield 'tunnel without a webserver' => [FALSE, TRUE];
+    yield 'closed port on a host without lsof and a socket table' => [FALSE, FALSE, FALSE];
   }
 
 }

@@ -43,7 +43,10 @@ const CHROMEDRIVER_DIR = '.chromedriver';
 
 const CHROMEDRIVER_LOG_FILE = LOGS_DIR . '/chromedriver.log';
 
-const SELENIUM_IMAGE = 'selenium/standalone-chromium:latest';
+// Renovate reads the next line as is.
+// phpcs:ignore Drupal.Commenting.InlineComment.InvalidEndChar
+// renovate: datasource=docker depName=selenium/standalone-chromium
+const SELENIUM_IMAGE = 'selenium/standalone-chromium:latest@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3';
 
 const VERSION_PROBE_TIMEOUT = 10;
 
@@ -249,6 +252,10 @@ function selenium_start(string $port, string $root): void {
  * The 'message' of the body names the server, such as 'ChromeDriver ready for
  * new sessions.' or 'Selenium Grid ready.'.
  *
+ * Docker publishes the Selenium port on 127.0.0.1 only, so the probe names that
+ * address: another server can hold the port on '::1', where 'localhost' can
+ * resolve.
+ *
  * @param string $port
  *   The WebDriver port.
  * @param string $backend
@@ -261,7 +268,7 @@ function selenium_start(string $port, string $root): void {
  */
 function webdriver_ready(string $port, string $backend): bool {
   $context = stream_context_create(['http' => ['method' => 'GET', 'timeout' => 2, 'ignore_errors' => TRUE]]);
-  $body = @file_get_contents(sprintf('http://localhost:%s/status', $port), FALSE, $context);
+  $body = @file_get_contents(sprintf('http://127.0.0.1:%s/status', $port), FALSE, $context);
   $status = is_string($body) ? json_decode($body, TRUE) : NULL;
   $value = is_array($status) && is_array($status['value'] ?? NULL) ? $status['value'] : [];
   $message = is_string($value['message'] ?? NULL) ? $value['message'] : '';
@@ -361,42 +368,6 @@ function process_owned_by_current_user(int $pid): bool {
   }
 
   return trim((string) shell_exec(sprintf('ps -o uid= -p %d 2>/dev/null', $pid))) === (string) posix_geteuid();
-}
-
-/**
- * Check whether a socket of the current user listens on the port.
- *
- * Linux lists every TCP socket in '/proc/net/tcp' and '/proc/net/tcp6', with
- * the user ID that owns it. A host without these files, or without the posix
- * extension, reports no socket.
- *
- * @param string $port
- *   The TCP port.
- *
- * @return bool
- *   TRUE when a listening socket on the port belongs to the current user.
- */
-function port_listened_by_current_user(string $port): bool {
-  if (!function_exists('posix_geteuid')) {
-    return FALSE;
-  }
-
-  $uid = (string) posix_geteuid();
-  $local_port = sprintf(':%04X', (int) $port);
-
-  foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $file) {
-    foreach (split_lines(file_read($file)) as $line) {
-      // Columns: slot, local address, remote address, state ('0A' is
-      // LISTEN), queues, timer, retransmits and user ID.
-      $columns = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-      if (count($columns) > 7 && str_ends_with($columns[1], $local_port) && $columns[3] === '0A' && $columns[7] === $uid) {
-        return TRUE;
-      }
-    }
-  }
-
-  return FALSE;
 }
 
 /**

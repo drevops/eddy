@@ -79,15 +79,15 @@ final class DevcontainerTest extends UnitTestCase {
 
     // A checkout has no template version, so its project names the release
     // that the template names.
-    $this->assertSame(self::IMAGE_PREFIX . $lowest . ':' . self::templateTag(), self::devcontainer()['image'] ?? NULL, 'The dev container must start the image of the PHP version that the test-php-min-* jobs run.');
+    $this->assertSame(self::IMAGE_PREFIX . $lowest . ':' . self::templateTag(), self::projectImage(), 'The dev container must start the image of the PHP version that the test-php-min-* jobs run.');
   }
 
   /**
    * The template names an image that a release published.
    *
    * 'canary' moves on every push to 'main', so a project that names it gets
-   * a different image each time its container is created. Renovate may pin a
-   * digest after the tag, which the installer drops.
+   * a different image each time its container is created. A digest can follow
+   * the tag.
    */
   public function testTemplateNamesRelease(): void {
     $image = self::jsonc(File::read(self::rootDir() . '/.devcontainer/devcontainer.json'))['image'] ?? NULL;
@@ -97,15 +97,16 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
-   * A project names the tag of the template.
+   * A project names the tag of the template, and its digest.
    *
    * A patch release can name the images of an earlier release of its minor,
-   * and its own version has no image then.
+   * and its own version has no image then. The project runs the image of the
+   * template, so the digest pins the same image.
    */
   public function testProjectKeepsTemplateTag(): void {
     $this->install(['11'], ['ahoy']);
 
-    $this->assertSame(self::IMAGE_PREFIX . '8.3:' . self::templateTag(), self::devcontainer()['image'] ?? NULL);
+    $this->assertSame(self::jsonc(File::read(self::rootDir() . '/.devcontainer/devcontainer.json'))['image'] ?? NULL, self::devcontainer()['image'] ?? NULL);
   }
 
   public static function dataProviderPhpVersion(): \Iterator {
@@ -121,11 +122,13 @@ final class DevcontainerTest extends UnitTestCase {
 
     $php_versions = $this->supportedPhpVersions();
 
-    foreach (['eddy-publish-devcontainer-build-image', 'eddy-publish-devcontainer-push-image'] as $job) {
+    foreach (['eddy-publish-devcontainer-push-digest', 'eddy-publish-devcontainer-build-image', 'eddy-publish-devcontainer-push-image'] as $job) {
       $this->assertSame($php_versions, self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'php'), sprintf('The %s job must cover every PHP version that a Drupal major supports.', $job));
     }
 
-    $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-build-image', 'strategy', 'matrix', 'arch'));
+    foreach (['eddy-publish-devcontainer-push-digest', 'eddy-publish-devcontainer-build-image'] as $job) {
+      $this->assertSame(['amd64', 'arm64'], self::value($workflow, 'jobs', $job, 'strategy', 'matrix', 'arch'));
+    }
 
     $step = self::releaseStep('Check dev container images');
     $this->assertSame(self::IMAGE_PREFIX, self::value($step, 'env', 'IMAGE_PREFIX'), 'The release must check the images that the dev container names.');
@@ -147,7 +150,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $check = 'eddy-publish-devcontainer-check-version';
     $this->assertSame($check, self::value($workflow, 'jobs', 'eddy-publish-devcontainer-lint-dockerfile', 'needs'), 'The version must be checked before the builds start.');
-    $this->assertSame([$check, 'eddy-publish-devcontainer-build-image'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'needs'));
+    $this->assertSame([$check, 'eddy-publish-devcontainer-push-digest', 'eddy-publish-devcontainer-build-image'], self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'needs'));
 
     $environment = self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'environment');
     $this->assertIsString($environment);
@@ -184,6 +187,40 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   /**
+   * The job that tests the images can't push them.
+   *
+   * The tests run Composer packages and the code of a pull request, and the
+   * token of a job reaches every process in it.
+   */
+  public function testWorkflowTestsWithoutPushToken(): void {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
+    $push = 'eddy-publish-devcontainer-push-digest';
+    $test = 'eddy-publish-devcontainer-build-image';
+
+    $this->assertSame(['contents' => 'read', 'packages' => 'read'], self::value($workflow, 'jobs', $test, 'permissions'));
+    $this->assertSame(['contents' => 'read', 'packages' => 'write'], self::value($workflow, 'jobs', $push, 'permissions'));
+    $this->assertSame(self::value($workflow, 'jobs', 'eddy-publish-devcontainer-push-image', 'if'), self::value($workflow, 'jobs', $push, 'if'), 'Both jobs that write packages must skip the same runs.');
+
+    $steps = (array) self::value($workflow, 'jobs', $push, 'steps');
+
+    foreach ($steps as $step) {
+      $run = self::value($step, 'run') ?? '';
+      $this->assertIsString($run);
+      $this->assertDoesNotMatchRegularExpression('/\b(composer|npm|npx|php)\b/', $run, 'The job that pushes the images must run no package.');
+    }
+
+    $builds = array_values(array_filter($steps, static fn(mixed $step): bool => self::value($step, 'id') === 'push'));
+    $this->assertCount(1, $builds);
+    $this->assertSame("\${{ inputs.version != '' }}", self::value($builds[0], 'with', 'no-cache'), 'A release run must build without the cache that other jobs can write.');
+
+    foreach (['cache-from', 'cache-to'] as $input) {
+      $cache = self::value($builds[0], 'with', $input);
+      $this->assertIsString($cache);
+      $this->assertStringStartsWith("\${{ inputs.version == '' && ", $cache, 'A release run must not use the cache that other jobs can write.');
+    }
+  }
+
+  /**
    * The workflow labels the images and their indexes as the Dockerfile does.
    *
    * 'docker/metadata-action' fills the labels and the annotations from the
@@ -199,7 +236,7 @@ final class DevcontainerTest extends UnitTestCase {
 
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-publish-devcontainer.yml'));
 
-    foreach (['eddy-publish-devcontainer-build-image' => 'labels', 'eddy-publish-devcontainer-push-image' => 'annotations'] as $job => $input) {
+    foreach (['eddy-publish-devcontainer-push-digest' => 'labels', 'eddy-publish-devcontainer-build-image' => 'labels', 'eddy-publish-devcontainer-push-image' => 'annotations'] as $job => $input) {
       $steps = array_values(array_filter((array) self::value($workflow, 'jobs', $job, 'steps'), static fn(mixed $step): bool => is_array($step) && ($step['id'] ?? NULL) === 'meta'));
       $this->assertCount(1, $steps, sprintf('The %s job must have 1 metadata step.', $job));
       $lines = self::value($steps[0], 'with', $input);
@@ -303,7 +340,7 @@ final class DevcontainerTest extends UnitTestCase {
       $this->assertMatchesRegularExpression('/^(v?\d+(\.\d+)*|latest)$/', $value, 'The custom manager must read a version.');
     }
 
-    preg_match_all('/^\s*(?:sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
+    preg_match_all('/^\s*(?:sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:|const [A-Z0-9_]+_IMAGE = \'\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
     $pins = count($matches[0]);
     $this->assertSame($expected_digests, $pins, sprintf('%s must pin %d checksums and image digests that Renovate updates.', $file, $expected_digests));
     $this->assertCount($pins, $digests, sprintf('Every checksum and image digest pinned in %s must follow a version that a "# renovate:" comment marks.', $file));
@@ -317,8 +354,8 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'Dockerfile' => ['.eddy/devcontainer/Dockerfile', 2];
     yield 'audit workflow' => ['.github/workflows/audit.yml', 1];
     yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml', 2];
-    yield 'test workflow' => ['.github/workflows/eddy-test.yml', 2];
-    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start', 0];
+    yield 'test workflow' => ['.github/workflows/eddy-test.yml', 3];
+    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start', 1];
   }
 
   /**
@@ -346,22 +383,22 @@ final class DevcontainerTest extends UnitTestCase {
   }
 
   public function testTestWorkflowInstallsImageAhoy(): void {
-    $found = preg_match('#depName=ahoy-cli/ahoy\n(?:\#.*\n)*RUN version=v(\d+\.\d+\.\d+) #', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
+    $found = preg_match('#depName=ahoy-cli/ahoy\n(?:\#.*\n)*RUN version=(v\d+\.\d+\.\d+) && \\\\\n\s+sha256=([0-9a-f]{64}) #', File::read(self::rootDir() . '/.eddy/devcontainer/Dockerfile'), $matches);
     $this->assertSame(1, $found, 'The image must install a pinned Ahoy release.');
-    $image_version = $matches[1];
+    $image_release = array_slice($matches, 1);
 
     $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/eddy-test.yml'));
     $steps = self::value($workflow, 'jobs', 'eddy-test-tooling', 'steps');
     $this->assertIsArray($steps);
-    $versions = [];
+    $releases = [];
 
     foreach ($steps as $step) {
       if (self::value($step, 'name') === 'Install Ahoy') {
-        $versions[] = self::value($step, 'env', 'AHOY_VERSION');
+        $releases[] = [self::value($step, 'env', 'AHOY_VERSION'), self::value($step, 'env', 'AHOY_CHECKSUMS_SHA256')];
       }
     }
 
-    $this->assertSame([$image_version], $versions, 'CI must install the Ahoy release that the dev container image ships, in 1 step.');
+    $this->assertSame([$image_release], $releases, 'CI must install the Ahoy release that the dev container image ships, in 1 step.');
   }
 
   public function testPortsCoverFreePortRange(): void {
@@ -657,6 +694,18 @@ final class DevcontainerTest extends UnitTestCase {
     }
 
     return $matches[1];
+  }
+
+  /**
+   * Read the image that the project names, without its digest.
+   *
+   * @return string
+   *   The image, with its tag.
+   */
+  protected static function projectImage(): string {
+    $image = self::devcontainer()['image'] ?? NULL;
+
+    return is_string($image) ? explode('@', $image)[0] : '';
   }
 
   /**
