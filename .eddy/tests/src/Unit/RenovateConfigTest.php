@@ -115,6 +115,12 @@ final class RenovateConfigTest extends UnitTestCase {
       ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy'],
     ];
 
+    // No pull request runs the Scorecard job.
+    yield 'GitHub Action of the Scorecard job' => [
+      ['manager' => 'github-actions', 'datasource' => 'github-tags', 'depType' => 'action', 'depName' => 'ossf/scorecard-action', 'updateType' => 'digest', 'packageFile' => '.github/workflows/audit.yml'],
+      ['enabled' => TRUE, 'automerge' => FALSE, 'groupSlug' => 'deploy', 'minimumReleaseAgeBehaviour' => 'timestamp-required'],
+    ];
+
     // The job skips Renovate's own pull request, so the new action first runs
     // with the write token after the merge.
     yield 'GitHub Action of the assign author workflow' => [

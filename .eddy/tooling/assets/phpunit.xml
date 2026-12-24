@@ -60,7 +60,7 @@
           run time. Tests that do not extend that base class can export their own
           MINK_DRIVER_ARGS_WEBDRIVER, which takes precedence over this entry.
         -->
-        <env name="MINK_DRIVER_ARGS_WEBDRIVER" value='["chrome", {"browserName": "chrome", "goog:chromeOptions": {"w3c": true, "args": ["--no-sandbox", "--disable-gpu", "--window-size=1280,1024"]}}, "http://localhost:4444"]'/>
+        <env name="MINK_DRIVER_ARGS_WEBDRIVER" value='["chrome", {"browserName": "chrome", "goog:chromeOptions": {"w3c": true, "args": ["--no-sandbox", "--disable-gpu", "--window-size=1280,1024"]}}, "http://127.0.0.1:4444"]'/>
     </php>
     <extensions>
         <!-- Functional tests HTML output logging. -->

@@ -13,6 +13,7 @@ use function DrevOps\Eddy\Tooling\process_cwd;
 use function DrevOps\Eddy\Tooling\webdriver_listeners;
 use function DrevOps\Eddy\Tooling\webserver_docroot_argument;
 use function DrevOps\Eddy\Tooling\webserver_listeners;
+use function DrevOps\Eddy\Tooling\webserver_owned;
 use function DrevOps\Eddy\Tooling\webserver_serves;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\CoversFunction;
@@ -25,6 +26,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_docroot_argument')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_serves')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webserver_listeners')]
+#[CoversFunction('DrevOps\Eddy\Tooling\webserver_owned')]
+#[CoversFunction('DrevOps\Eddy\Tooling\port_listened_by_current_user')]
 #[CoversFunction('DrevOps\Eddy\Tooling\port_listeners')]
 #[CoversFunction('DrevOps\Eddy\Tooling\webdriver_listeners')]
 #[CoversFunction('DrevOps\Eddy\Tooling\kill_processes')]
@@ -268,6 +271,36 @@ final class HelpersPortListenersTest extends UnitTestCase {
     yield 'blank output' => ["  \n\n"];
     yield 'process IDs below 1' => ["0\n-1\n1234\n"];
     yield 'text that is not a process ID' => ["lsof: WARNING\n12ab\n1234\n"];
+  }
+
+  /**
+   * @param array<int, string> $listeners
+   *   The command line of each process that 'lsof' lists, keyed by process ID.
+   * @param string|null $uid
+   *   The user ID of the listening socket, or NULL for no socket.
+   */
+  #[DataProvider('dataProviderWebserverOwned')]
+  public function testWebserverOwned(array $listeners, bool $lsof, bool $posix, ?string $uid, bool $expected): void {
+    $this->mockPortListeners('8000', $listeners);
+    $this->mockCommandAvailable('lsof', $lsof);
+    $this->mockFunction('function_exists', fn(string $function): bool => $function === 'posix_geteuid' ? $posix : \function_exists($function));
+    $this->mockFunction('posix_geteuid', fn(): int => 1000);
+    $this->mockIsFile(['/proc/net/tcp' => $uid !== NULL, '/proc/net/tcp6' => FALSE]);
+    $this->mockFunction('file_get_contents', fn(): string => sprintf("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n   0: 0100007F:1F40 00000000:0000 0A 00000000:00000000 00:00000000 00000000  %s        0 12345 1\n", (string) $uid));
+
+    $this->assertSame($expected, webserver_owned('8000', self::DOCROOT));
+  }
+
+  public static function dataProviderWebserverOwned(): \Iterator {
+    $own = [1234 => self::webserverCommandLine('/www/project')];
+    $other = [5678 => self::webserverCommandLine('/www/other')];
+
+    yield 'the project server' => [$own, TRUE, TRUE, NULL, TRUE];
+    yield 'the server of another project' => [$other, TRUE, TRUE, NULL, FALSE];
+    yield 'a server that lsof does not list' => [[], TRUE, TRUE, '1001', FALSE];
+    yield 'no lsof, socket of this user' => [[], FALSE, TRUE, '1000', TRUE];
+    yield 'no lsof, socket of another user' => [[], FALSE, TRUE, '1001', FALSE];
+    yield 'no lsof and no posix extension' => [[], FALSE, FALSE, '1001', TRUE];
   }
 
   /**

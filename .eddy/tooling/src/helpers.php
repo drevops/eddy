@@ -1809,6 +1809,42 @@ function port_listener_pids(string $port): array {
 }
 
 /**
+ * Check whether a socket of the current user listens on the port.
+ *
+ * Linux lists every TCP socket in '/proc/net/tcp' and '/proc/net/tcp6', with
+ * the user ID that owns it. A host without these files, or without the posix
+ * extension, reports no socket.
+ *
+ * @param string $port
+ *   The TCP port.
+ *
+ * @return bool
+ *   TRUE when a listening socket on the port belongs to the current user.
+ */
+function port_listened_by_current_user(string $port): bool {
+  if (!function_exists('posix_geteuid')) {
+    return FALSE;
+  }
+
+  $uid = (string) posix_geteuid();
+  $local_port = sprintf(':%04X', (int) $port);
+
+  foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $file) {
+    foreach (split_lines(file_read($file)) as $line) {
+      // Columns: slot, local address, remote address, state ('0A' is
+      // LISTEN), queues, timer, retransmits and user ID.
+      $columns = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+      if (count($columns) > 7 && str_ends_with($columns[1], $local_port) && $columns[3] === '0A' && $columns[7] === $uid) {
+        return TRUE;
+      }
+    }
+  }
+
+  return FALSE;
+}
+
+/**
  * List the processes listening on a port, split by owner.
  *
  * @param string $port
@@ -2053,6 +2089,34 @@ function webserver_serves(string $command, string $docroot, int $pid = 0): bool 
  */
 function webserver_listeners(string $port, string $docroot): array {
   return port_listeners($port, static fn(int $pid, string $command): bool => $command === '' || webserver_serves($command, $docroot, $pid));
+}
+
+/**
+ * Check whether the project's webserver holds the port.
+ *
+ * 'lsof' lists no process of another user, so a port with no listener of the
+ * project belongs to another server. Without 'lsof', a listening socket of the
+ * current user counts as the project's. A host without 'lsof' and the posix
+ * extension has nothing to compare, so the port counts as the project's.
+ *
+ * @param string $port
+ *   The webserver port.
+ * @param string $docroot
+ *   The absolute path of the project's docroot.
+ *
+ * @return bool
+ *   TRUE when the server on the port is the project's.
+ */
+function webserver_owned(string $port, string $docroot): bool {
+  if (webserver_listeners($port, $docroot)['own'] !== []) {
+    return TRUE;
+  }
+
+  if (is_windows() || command_path('lsof') !== FALSE) {
+    return FALSE;
+  }
+
+  return !function_exists('posix_geteuid') || port_listened_by_current_user($port);
 }
 
 /**

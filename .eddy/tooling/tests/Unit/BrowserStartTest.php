@@ -100,7 +100,7 @@ final class BrowserStartTest extends UnitTestCase {
         return $this->installLogContent === '' ? FALSE : $this->installLogContent;
       }
 
-      if (str_starts_with($file, 'http://localhost:')) {
+      if (str_starts_with($file, 'http://127.0.0.1:')) {
         $body = $this->statusBodies[$this->statusIndex] ?? end($this->statusBodies);
         $this->statusIndex++;
 
@@ -998,7 +998,7 @@ final class BrowserStartTest extends UnitTestCase {
     $this->assertStringContainsString("-p 127.0.0.1:'4444':4444 ", $run_command, 'The container must publish the resolved WebDriver port on the loopback interface only.');
     $this->assertStringContainsString('--shm-size=2g', $run_command, 'The container must get the shared memory size Chromium needs.');
     $this->assertStringContainsString("--label 'eddy.project=/test/project'", $run_command, 'The container must name the project that started it.');
-    $this->assertStringContainsString('standalone-chromium', $run_command);
+    $this->assertMatchesRegularExpression('#selenium/standalone-chromium:latest@sha256:[0-9a-f]{64}#', $run_command, 'The image must be pinned by digest.');
   }
 
   public function testBrowserStartSeleniumAutoDiscoversPort(): void {

@@ -549,7 +549,14 @@ final class ProvisionTest extends UnitTestCase {
     yield 'Drush 14 development branch' => ['14.x-dev', ''];
   }
 
-  public function testProvisionAddsTunnelSettingsWhenEnabled(): void {
+  /**
+   * @param bool $served
+   *   Whether the project's webserver listens on the port.
+   * @param bool $running
+   *   Whether a tunnel runs before the provision.
+   */
+  #[DataProvider('dataProviderProvisionOpensTunnelAfterInstall')]
+  public function testProvisionOpensTunnelAfterInstall(bool $served, bool $running): void {
     self::envSet('CLOUDFLARE_TUNNEL', '1');
 
     $extension_name = 'test_extension';
@@ -557,6 +564,10 @@ final class ProvisionTest extends UnitTestCase {
     $settings_file = $cwd . '/build/web/sites/default/settings.php';
     File::dump($settings_file, "<?php\n");
     chdir($cwd);
+
+    if ($running) {
+      File::dump('.logs/cloudflared.pid', "4141\n");
+    }
 
     $this->mockFunction('getcwd', fn(): string => $cwd);
     $this->mockFunction('glob', fn(): array => [$extension_name . '.info.yml']);
@@ -575,18 +586,44 @@ final class ProvisionTest extends UnitTestCase {
       return (string) \file_get_contents($file);
     });
 
-    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
+    // '.env' is a real file, so the provision reads back the URL it writes.
+    $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE]);
 
-    $prefix = self::drushPrefix($cwd);
-    $db_file = site_db_file($extension_name);
-    $site_url = 'http://localhost:8000';
-    $this->mockPassthruMultiple(self::drushCommands($prefix, $db_file, $site_url));
+    $tunnel_url = 'https://seasonal-deck-organisms-sf.trycloudflare.com';
+    $this->mockCommandPaths(['cloudflared' => '/usr/bin/cloudflared', 'lsof' => '/usr/bin/lsof']);
+    $this->mockSleep();
+    $this->mockPortListeners('8000', $served ? [1234 => self::webserverCommandLine($cwd)] : [], [
+      'ps -p 4141 -o command= 2>/dev/null' => "cloudflared tunnel --url http://localhost:8000 --no-autoupdate\n",
+      "nohup cloudflared tunnel --url 'http://localhost:8000' --no-autoupdate >'.logs/cloudflared.log' 2>&1 & echo \$!" => function () use ($tunnel_url): string {
+        File::dump('.logs/cloudflared.log', 'INF |  ' . $tunnel_url . '  |' . "\n");
+
+        return "4242\n";
+      },
+    ]);
+
+    // The calls are asserted in order: a running tunnel closes before the
+    // install.
+    $stop = $running ? [['cmd' => 'kill 4141 >/dev/null 2>&1'], ['cmd' => 'kill -0 4141 >/dev/null 2>&1', 'result_code' => 1]] : [];
+    $site_url = $served ? $tunnel_url : 'http://localhost:8000';
+    $this->mockPassthruMultiple(array_merge($stop, self::drushCommands(self::drushPrefix($cwd), site_db_file($extension_name), $site_url)));
 
     $output = $this->runCommand('eddy-provision');
 
     $this->assertStringContainsString('Adding the tunnel settings to build/web/sites/default/settings.php.', $output);
-    $this->assertStringContainsString('Tunnel settings added.', $output);
     $this->assertStringContainsString("# Cloudflare quick tunnel settings.\n\$settings['reverse_proxy'] = TRUE;", File::read($settings_file));
+    $this->assertSame($running, str_contains($output, 'Tunnel stopped.'));
+    $this->assertSame($served, str_contains($output, 'Tunnel started at ' . $tunnel_url . '.'));
+
+    if ($served) {
+      $this->assertGreaterThan(strpos($output, 'Tunnel settings added.'), strpos($output, 'Tunnel started at'), 'The tunnel opens once Drupal has its settings.');
+    }
+  }
+
+  public static function dataProviderProvisionOpensTunnelAfterInstall(): \Iterator {
+    yield 'webserver running' => [TRUE, FALSE];
+    yield 'webserver and tunnel running' => [TRUE, TRUE];
+    yield 'no webserver' => [FALSE, FALSE];
+    yield 'tunnel without a webserver' => [FALSE, TRUE];
   }
 
 }

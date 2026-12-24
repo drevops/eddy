@@ -45,6 +45,11 @@ $extension_type = $extension_info['type'];
 
 $db_file = site_db_file($extension_name);
 
+// Drupal serves its web installer to anyone while the database is missing.
+if (tunnel_pid() !== NULL) {
+  tunnel_stop();
+}
+
 TASK('Installing Drupal into SQLite database %s.', $db_file);
 
 // 'drush sql:drop' needs the 'sqlite3' command, which Windows does not ship.
@@ -130,6 +135,11 @@ PASS('Browser test output linked.');
 
 if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
   tunnel_write_settings('build/web/sites/default/settings.php');
+
+  // Without a webserver, the next start opens the tunnel.
+  if (webserver_owned($webserver_port, $root . '/build/web')) {
+    tunnel_start($webserver_port);
+  }
 }
 
 // Run custom post-provision scripts from "scripts/provision-*.sh", if any.

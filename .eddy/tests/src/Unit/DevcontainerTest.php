@@ -340,7 +340,7 @@ final class DevcontainerTest extends UnitTestCase {
       $this->assertMatchesRegularExpression('/^(v?\d+(\.\d+)*|latest)$/', $value, 'The custom manager must read a version.');
     }
 
-    preg_match_all('/^\s*(?:sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
+    preg_match_all('/^\s*(?:sha256=|[A-Z0-9_]+_SHA256:\s*|[A-Z0-9_]+_IMAGE:\s*\S+@sha256:|const [A-Z0-9_]+_IMAGE = \'\S+@sha256:)[0-9a-f]{64}\b/m', $content, $matches);
     $pins = count($matches[0]);
     $this->assertSame($expected_digests, $pins, sprintf('%s must pin %d checksums and image digests that Renovate updates.', $file, $expected_digests));
     $this->assertCount($pins, $digests, sprintf('Every checksum and image digest pinned in %s must follow a version that a "# renovate:" comment marks.', $file));
@@ -355,7 +355,7 @@ final class DevcontainerTest extends UnitTestCase {
     yield 'audit workflow' => ['.github/workflows/audit.yml', 1];
     yield 'workflow' => ['.github/workflows/eddy-publish-devcontainer.yml', 2];
     yield 'test workflow' => ['.github/workflows/eddy-test.yml', 3];
-    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start', 0];
+    yield 'browser start' => ['.eddy/tooling/src/eddy-browser-start', 1];
   }
 
   /**

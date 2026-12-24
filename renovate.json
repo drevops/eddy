@@ -60,13 +60,19 @@
             "groupName": "deploy workflow actions",
             "groupSlug": "deploy",
             "automerge": false
+        },
+        {
+            "matchDepNames": ["ossf/scorecard-action"],
+            "groupName": "deploy workflow actions",
+            "groupSlug": "deploy",
+            "automerge": false
         }
     ],
     "customManagers": [
         {
             "customType": "regex",
             "managerFilePatterns": ["/^\\.eddy/devcontainer/Dockerfile$/", "/^\\.github/workflows/audit\\.yml$/", "/^\\.github/workflows/eddy-publish-devcontainer\\.yml$/", "/^\\.github/workflows/eddy-test\\.yml$/", "/^\\.eddy/tooling/src/eddy-[a-z-]+$/"],
-            "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:\\s*#.*\\n)*?\\s*(?:ENV|ARG|RUN)\\s+.*?version=(?<currentValue>[^\\s&]+)(?: && \\\\\\n\\s*sha256=(?<currentDigest>[0-9a-f]{64}))?", "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z_]+_VERSION:\\s*(?<currentValue>\\S+)(?:\\n\\s*[A-Z0-9_]+_SHA256:\\s*(?<currentDigest>[0-9a-f]{64}))?", "#\\s*renovate:\\s*datasource=(?<datasource>docker)\\s+depName=(?<depName>\\S+)\\s*\\n(?:\\s*#.*\\n)*?\\s*[A-Z_]+_IMAGE:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[0-9a-f]{64})", "//\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\nconst\\s+[A-Z_]+_VERSION\\s*=\\s*'(?<currentValue>[^']+)';"]
+            "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:\\s*#.*\\n)*?\\s*(?:ENV|ARG|RUN)\\s+.*?version=(?<currentValue>[^\\s&]+)(?: && \\\\\\n\\s*sha256=(?<currentDigest>[0-9a-f]{64}))?", "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z_]+_VERSION:\\s*(?<currentValue>\\S+)(?:\\n\\s*[A-Z0-9_]+_SHA256:\\s*(?<currentDigest>[0-9a-f]{64}))?", "#\\s*renovate:\\s*datasource=(?<datasource>docker)\\s+depName=(?<depName>\\S+)\\s*\\n(?:\\s*#.*\\n)*?\\s*[A-Z_]+_IMAGE:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[0-9a-f]{64})", "//\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\nconst\\s+[A-Z_]+_VERSION\\s*=\\s*'(?<currentValue>[^']+)';", "//\\s*renovate:\\s*datasource=(?<datasource>docker)\\s+depName=(?<depName>\\S+)\\s*\\nconst\\s+[A-Z_]+_IMAGE\\s*=\\s*'[^\\s:']+:(?<currentValue>[^\\s@']+)@(?<currentDigest>sha256:[0-9a-f]{64})';"]
         },
         {
             "customType": "regex",
