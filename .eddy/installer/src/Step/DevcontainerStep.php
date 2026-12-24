@@ -72,8 +72,8 @@ class DevcontainerStep implements StepInterface {
    * The template names the image of the lowest PHP version of every supported
    * major, at the tag of an Eddy release, which the project keeps. A patch
    * release can name the images of an earlier release of its minor, so the tag
-   * is not always the template version. A digest that Renovate pins after the
-   * tag belongs to that image only, so the rendered image has none.
+   * is not always the template version. The digest after the tag belongs to the
+   * image of the template only, so the image of another PHP version has none.
    *
    * @param array<int|string> $majors
    *   The selected Drupal majors.
@@ -86,7 +86,11 @@ class DevcontainerStep implements StepInterface {
       return;
     }
 
-    $content = (string) preg_replace_callback(self::IMAGE_PATTERN, static fn(array $matches): string => DrupalVersions::devcontainerImage($majors, $matches['tag']), $content);
+    $content = (string) preg_replace_callback(self::IMAGE_PATTERN, static function (array $matches) use ($majors): string {
+      $image = DrupalVersions::devcontainerImage($majors, $matches['tag']);
+
+      return str_starts_with($matches[0], $image . '@') ? $matches[0] : $image;
+    }, $content);
     file_put_contents($file, $content);
   }
 
