@@ -1,0 +1,25 @@
+Read the template and line of an error from a path with a drive letter.
+TwigStan splits a location such as 'D:/templates/card.html.twig:3' at the first
+':', so on Windows every location reads as file 'D' and line 0.
+
+Issue: none upstream yet.
+Source: written for Eddy against twigstan 0.2.9.
+
+diff --git a/src/Twig/CommentHelper.php b/src/Twig/CommentHelper.php
+--- a/src/Twig/CommentHelper.php
++++ b/src/Twig/CommentHelper.php
+@@ -20,11 +20,11 @@
+
+         $sourceLocation = null;
+         foreach (array_reverse($pairs) as $pair) {
+-            [$fileName, $line] = explode(':', $pair);
++            $separator = (int) strrpos($pair, ':');
+
+             $sourceLocation = new SourceLocation(
+-                $fileName,
+-                (int) $line,
++                substr($pair, 0, $separator),
++                (int) substr($pair, $separator + 1),
+                 $sourceLocation,
+             );
+         }
