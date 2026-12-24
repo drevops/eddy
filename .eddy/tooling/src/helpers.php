@@ -2402,6 +2402,38 @@ function site_db_file(string $extension_name): string {
 }
 
 /**
+ * Build the path to the file that marks an unfinished site install.
+ *
+ * 'eddy-provision' removes the file after the install succeeds, so it stays
+ * when the install fails or is interrupted.
+ *
+ * @param string $extension_name
+ *   Machine name of the extension, as returned by extension_info().
+ *
+ * @return string
+ *   Absolute path to the marker file.
+ */
+function site_install_marker(string $extension_name): string {
+  return site_db_file($extension_name) . '.installing';
+}
+
+/**
+ * Check whether the site is installed.
+ *
+ * Drupal creates the database at the start of an install, so the database
+ * alone does not show a finished one.
+ *
+ * @param string $extension_name
+ *   Machine name of the extension, as returned by extension_info().
+ *
+ * @return bool
+ *   TRUE when the database exists and no install is unfinished.
+ */
+function site_installed(string $extension_name): bool {
+  return is_file(site_db_file($extension_name)) && !is_file(site_install_marker($extension_name));
+}
+
+/**
  * Build the URL of the extension's SQLite database.
  *
  * Drupal resolves a path after 'sqlite://localhost/' against the docroot

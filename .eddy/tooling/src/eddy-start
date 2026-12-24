@@ -114,7 +114,7 @@ PASS('Server can serve content.');
 
 if (resolve_env_flag('CLOUDFLARE_TUNNEL')) {
   // Drupal serves its web installer to anyone until a site is installed.
-  if (is_file(site_db_file(extension_info()['name']))) {
+  if (site_installed(extension_info()['name'])) {
     tunnel_start($webserver_port);
   }
   else {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tooling\Tests\Unit;
 
 use function DrevOps\Eddy\Tooling\site_db_file;
+use function DrevOps\Eddy\Tooling\site_install_marker;
 use AlexSkrypnyk\File\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -366,6 +367,8 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => TRUE]);
 
+    $this->mockInstallMarker($extension_name);
+
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $db_file = site_db_file($extension_name);
     $this->mockPassthruMultiple(self::drushCommands($prefix, $db_file, $site_url, profile: $expected_profile));
@@ -419,6 +422,8 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
 
+    $this->mockInstallMarker($extension_name);
+
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $db_file = site_db_file($extension_name);
     $this->mockPassthruMultiple(self::drushCommands($prefix, $db_file, $site_url, $drush_version . "\n", $expected_options));
@@ -457,6 +462,8 @@ final class ProvisionTest extends UnitTestCase {
     });
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => $dotenv !== '']);
+
+    $this->mockInstallMarker($extension_name);
 
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $this->mockPassthruMultiple(self::drushCommands($prefix, site_db_file($extension_name), $site_url));
@@ -502,6 +509,8 @@ final class ProvisionTest extends UnitTestCase {
 
     $this->mockIsFile([site_db_file($extension_name) => FALSE, $extension_name . '.info.yml' => TRUE, 'composer.json' => TRUE, '.env' => FALSE]);
 
+    $this->mockInstallMarker($extension_name);
+
     $prefix = self::drushPrefix(self::PROJECT_ROOT);
     $this->mockPassthruMultiple(self::drushCommands($prefix, site_db_file($extension_name), 'http://localhost:8000'));
 
@@ -510,6 +519,51 @@ final class ProvisionTest extends UnitTestCase {
     $this->assertSame([['http' => ['ignore_errors' => TRUE]]], $contexts, 'An error status is a response, so the request reads it rather than failing.');
     $this->assertContains('[ OK ] Caches pre-warmed.', self::statusLines($output));
     $this->assertStringNotContainsString('does not answer', $output);
+  }
+
+  public function testProvisionKeepsMarkerWhenInstallFails(): void {
+    $extension_name = 'test_extension';
+    $cwd = self::$tmp . '/provision_fails_' . uniqid();
+    File::mkdir($cwd . '/build');
+    File::dump($cwd . '/' . $extension_name . '.info.yml', "name: Test\ntype: module\n");
+    chdir($cwd);
+    $this->mockFunction('getcwd', fn(): string => $cwd);
+
+    $install = self::drushCommands(self::drushPrefix($cwd), site_db_file($extension_name), 'http://localhost:8000')[0];
+    $this->mockPassthruMultiple([['result_code' => 1] + $install]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringNotContainsString('Drupal installed.', $output);
+    $this->assertTrue(File::exists(site_install_marker($extension_name)), 'A failed install keeps its marker.');
+  }
+
+  public function testProvisionFailsWhenMarkerIsNotRemoved(): void {
+    $extension_name = 'test_extension';
+    $cwd = self::$tmp . '/provision_marker_' . uniqid();
+    File::mkdir($cwd . '/build');
+    File::dump($cwd . '/' . $extension_name . '.info.yml', "name: Test\ntype: module\n");
+    chdir($cwd);
+    $this->mockFunction('getcwd', fn(): string => $cwd);
+    $this->mockFunction('unlink', fn(string $path): bool => $path === site_install_marker($extension_name) ? FALSE : \unlink($path));
+
+    $this->mockPassthruMultiple([self::drushCommands(self::drushPrefix($cwd), site_db_file($extension_name), 'http://localhost:8000')[0]]);
+    $this->mockQuit(1);
+
+    $output = $this->runCommand('eddy-provision', 1);
+
+    $this->assertStringContainsString('Failed to remove ' . site_install_marker($extension_name) . '.', $output);
+    $this->assertStringNotContainsString('Drupal installed.', $output);
+  }
+
+  /**
+   * Mock the marker of an unfinished install in the fake project root.
+   */
+  protected function mockInstallMarker(string $extension_name): void {
+    $marker = site_install_marker($extension_name);
+    $this->mockFunction('file_put_contents', fn(string $path, string $content, int $flags = 0): int|false => $path === $marker ? 0 : \file_put_contents($path, $content, $flags));
+    $this->mockFunction('unlink', fn(string $path): bool => $path === $marker || \unlink($path));
   }
 
   /**
@@ -612,6 +666,7 @@ final class ProvisionTest extends UnitTestCase {
     $this->assertStringContainsString('Adding the tunnel settings to build/web/sites/default/settings.php.', $output);
     $this->assertStringContainsString("# Cloudflare quick tunnel settings.\n\$settings['reverse_proxy'] = TRUE;", File::read($settings_file));
     $this->assertSame($running, str_contains($output, 'Tunnel stopped.'));
+    $this->assertFalse(File::exists(site_install_marker($extension_name)), 'A finished install leaves no marker.');
     $this->assertSame($served, str_contains($output, 'Tunnel started at ' . $tunnel_url . '.'));
 
     if ($served) {

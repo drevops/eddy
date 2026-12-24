@@ -634,12 +634,15 @@ final class StartTest extends UnitTestCase {
   }
 
   #[DataProvider('dataProviderStartSkipsTunnel')]
-  public function testStartSkipsTunnel(bool $installed, string $expected): void {
+  public function testStartSkipsTunnel(bool $database, bool $installing, string $expected): void {
     $project_dir = self::$tmp . '/start_no_tunnel_' . uniqid();
     File::mkdir($project_dir, 0755);
     chdir($project_dir);
     File::dump('test_extension.info.yml', "name: Test\ntype: module\n");
-    $this->mockIsFile([self::PROJECT_ROOT . '/build/site_test_extension.sqlite' => $installed]);
+    $this->mockIsFile([
+      self::PROJECT_ROOT . '/build/site_test_extension.sqlite' => $database,
+      self::PROJECT_ROOT . '/build/site_test_extension.sqlite.installing' => $installing,
+    ]);
 
     self::envSet('CLOUDFLARE_TUNNEL', '1');
     self::envSet('WEBSERVER_PORT', '8000');
@@ -672,8 +675,9 @@ final class StartTest extends UnitTestCase {
   }
 
   public static function dataProviderStartSkipsTunnel(): \Iterator {
-    yield 'cloudflared is missing' => [TRUE, 'cloudflared is not on PATH; skipping the tunnel.'];
-    yield 'the site is not installed' => [FALSE, 'The site is not installed yet, so provision opens the tunnel.'];
+    yield 'cloudflared is missing' => [TRUE, FALSE, 'cloudflared is not on PATH; skipping the tunnel.'];
+    yield 'the install did not finish' => [TRUE, TRUE, 'The site is not installed yet, so provision opens the tunnel.'];
+    yield 'the site is not installed' => [FALSE, FALSE, 'The site is not installed yet, so provision opens the tunnel.'];
   }
 
   public function testStartFailsWhenAnotherServerAnswers(): void {
