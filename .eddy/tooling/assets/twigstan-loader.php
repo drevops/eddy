@@ -10,7 +10,12 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Datetime\DateFormatter;
+use Drupal\Core\File\FileUrlGenerator;
+use Drupal\Core\Render\Renderer;
+use Drupal\Core\Routing\UrlGenerator;
 use Drupal\Core\Template\TwigExtension;
+use Drupal\Core\Theme\ThemeManager;
 use Symfony\Component\Finder\Finder;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
@@ -115,7 +120,16 @@ $loader = new class(dirname(__DIR__)) extends FilesystemLoader {
 };
 
 $twig = new Environment($loader, ['autoescape' => FALSE, 'cache' => FALSE]);
-$twig->addExtension((new ReflectionClass(TwigExtension::class))->newInstanceWithoutConstructor());
+
+// The extension only holds its services while a template compiles, so instances
+// without their own dependencies are enough.
+$twig->addExtension(new TwigExtension(
+  (new ReflectionClass(Renderer::class))->newInstanceWithoutConstructor(),
+  (new ReflectionClass(UrlGenerator::class))->newInstanceWithoutConstructor(),
+  (new ReflectionClass(ThemeManager::class))->newInstanceWithoutConstructor(),
+  (new ReflectionClass(DateFormatter::class))->newInstanceWithoutConstructor(),
+  (new ReflectionClass(FileUrlGenerator::class))->newInstanceWithoutConstructor(),
+));
 
 // Core registers this filter as a method of a service, which PHPStan can't
 // resolve to a callable.
