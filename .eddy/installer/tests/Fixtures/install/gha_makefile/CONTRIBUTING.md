@@ -58,7 +58,7 @@
  ```
  
  The `debug` command has the aliases `debug-on`, `xdebug` and `xdebug-on`. The `start` command has the aliases `debug-off` and `xdebug-off`.
-@@ -162,14 +162,14 @@
+@@ -163,14 +163,14 @@
  To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
  
  ```bash
@@ -76,7 +76,7 @@
  ```
  
  ### Fixing coding standards issues
-@@ -177,7 +177,7 @@
+@@ -178,7 +178,7 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -85,7 +85,7 @@
  ```
  
  ### PHPStan baseline
-@@ -187,7 +187,7 @@
+@@ -188,7 +188,7 @@
  To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
  
  ```bash
@@ -94,7 +94,7 @@
  ```
  
  Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
-@@ -199,7 +199,7 @@
+@@ -214,7 +214,7 @@
  To validate the components:
  
  ```bash
@@ -103,7 +103,7 @@
  ```
  
  The command prints every finding and fails on a Warning or a more severe finding. Notice, Info and Debug findings only print. To fail on Notice findings too, set `SDC_DEVEL_FAIL_LEVEL=notice`. The accepted levels are `emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info` and `debug`. An extension without a `components` directory passes without any check.
-@@ -211,7 +211,7 @@
+@@ -226,7 +226,7 @@
  To run every test:
  
  ```bash
@@ -112,7 +112,7 @@
  ```
  
  The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests. It uses Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
-@@ -219,10 +219,10 @@
+@@ -234,10 +234,10 @@
  To run 1 test suite:
  
  ```bash
@@ -127,7 +127,7 @@
  ```
  
  ### Running FunctionalJavascript tests
-@@ -232,10 +232,10 @@
+@@ -247,10 +247,10 @@
  To run the FunctionalJavascript tests with Chrome:
  
  ```bash
@@ -142,7 +142,7 @@
  ```
  
  The `test` and `test-functional-javascript` commands start the browser before they run the tests. The browser keeps running for the next run to reuse, so stop it with `browser-stop` when you're done.
-@@ -245,11 +245,11 @@
+@@ -260,11 +260,11 @@
  To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
  
  ```bash
@@ -159,7 +159,7 @@
  ```
  
  With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
-@@ -263,11 +263,13 @@
+@@ -278,11 +278,13 @@
  To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
  
  ```bash
@@ -176,7 +176,7 @@
  To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The site can run on another host or port, so export its URL before `cd build`:
  
  ```bash
-@@ -293,7 +295,7 @@
+@@ -308,7 +310,7 @@
  
  1. Fork the repository, or create a branch in it if you have write access.
  2. Make the change and add its tests.

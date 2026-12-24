@@ -1,0 +1,9 @@
+@@ -65,8 +65,6 @@
+       vendor/bin/rector --clear-cache --dry-run
+       ahoy title "Running Twig CS Fixer"
+       vendor/bin/twig-cs-fixer
+-      ahoy title "Running TwigStan"
+-      vendor/bin/twigstan
+       ahoy title "Running Composer Normalize"
+       composer normalize --dry-run ../composer.json
+       [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)

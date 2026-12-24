@@ -1,5 +1,5 @@
-@@ -67,11 +67,7 @@
-       vendor/bin/twig-cs-fixer
+@@ -69,11 +69,7 @@
+       vendor/bin/twigstan
        ahoy title "Running Composer Normalize"
        composer normalize --dry-run ../composer.json
 -      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
@@ -10,7 +10,7 @@
  
    lint-fix:
      usage: Fix violations in coding standards.
-@@ -85,8 +81,6 @@
+@@ -87,8 +83,6 @@
        vendor/bin/twig-cs-fixer --no-cache --fix
        ahoy title "Running Composer Normalize"
        composer normalize ../composer.json
@@ -19,7 +19,7 @@
        popd >/dev/null || exit 1
  
    lint-sdc:
-@@ -105,7 +99,6 @@
+@@ -107,7 +101,6 @@
        pushd "build" >/dev/null || exit 1
        ahoy title "Running PHPUnit"
        php -d pcov.directory=.. vendor/bin/phpunit "$@"
@@ -27,7 +27,7 @@
        popd >/dev/null || exit 1
  
    test-unit:
-@@ -136,14 +129,6 @@
+@@ -138,14 +131,6 @@
        export WEBDRIVER_PORT="$(vendor/bin/eddy-info webdriver-port)"
        pushd "build" >/dev/null || exit 1
        php -d pcov.directory=.. vendor/bin/phpunit --testsuite functional-javascript "$@"

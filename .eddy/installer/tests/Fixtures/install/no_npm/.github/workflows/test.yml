@@ -25,7 +25,7 @@
        - name: Lint code with PHPCS
          working-directory: build
          run: vendor/bin/phpcs
-@@ -114,14 +101,6 @@
+@@ -119,14 +106,6 @@
          run: composer normalize --dry-run ../composer.json
          continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
  
@@ -40,7 +40,7 @@
    test:
      runs-on: ubuntu-__VERSION__
  
-@@ -196,7 +175,6 @@
+@@ -201,7 +180,6 @@
        # covering one Drupal and PHP pair, so every tool runs on all of them.
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
@@ -48,7 +48,7 @@
        CI_IS_PHPUNIT_RUNNER: true
        CI_IS_SDC_RUNNER: true
  
-@@ -261,12 +239,6 @@
+@@ -266,12 +244,6 @@
          if: ${{ env.CI_IS_SDC_RUNNER == 'true' }}
          run: vendor/bin/eddy-lint-sdc
          continue-on-error: ${{ vars.CI_SDC_DEVEL_IGNORE_FAILURE == '1' }}

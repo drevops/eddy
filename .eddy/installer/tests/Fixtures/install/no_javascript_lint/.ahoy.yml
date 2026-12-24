@@ -1,5 +1,5 @@
-@@ -67,8 +67,6 @@
-       vendor/bin/twig-cs-fixer
+@@ -69,8 +69,6 @@
+       vendor/bin/twigstan
        ahoy title "Running Composer Normalize"
        composer normalize --dry-run ../composer.json
 -      [ ! -d node_modules ] || (ahoy title "Running ESLint" && npm run lint-js)
@@ -7,7 +7,7 @@
        popd >/dev/null || exit 1
        ahoy title "Running CSpell"
        vendor/bin/eddy-lint-spell
-@@ -85,8 +83,6 @@
+@@ -87,8 +85,6 @@
        vendor/bin/twig-cs-fixer --no-cache --fix
        ahoy title "Running Composer Normalize"
        composer normalize ../composer.json

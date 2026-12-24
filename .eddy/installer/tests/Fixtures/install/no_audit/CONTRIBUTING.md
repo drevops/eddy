@@ -1,4 +1,4 @@
-@@ -302,5 +302,3 @@
+@@ -317,5 +317,3 @@
  The `Test` checks run the Jest tests.
  The `Lint` checks run the coding standards tools.
  A maintainer merges the pull request after every check passes and the review is done.

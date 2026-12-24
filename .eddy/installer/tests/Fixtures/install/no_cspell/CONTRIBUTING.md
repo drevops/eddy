@@ -1,4 +1,4 @@
-@@ -157,7 +157,6 @@
+@@ -158,7 +158,6 @@
  - Composer Normalize checks the key order and formatting of `composer.json`.
  - ESLint checks JavaScript code.
  - Stylelint checks CSS code.

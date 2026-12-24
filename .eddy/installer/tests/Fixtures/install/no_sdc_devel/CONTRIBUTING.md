@@ -7,10 +7,10 @@
  The start command serves the site on `localhost` and prints its URL. To serve the site on another host name, set the `WEBSERVER_HOST` environment variable.
  
  The start command resolves the port, `WEBSERVER_PORT`, in this order:
-@@ -191,20 +189,6 @@
+@@ -206,20 +204,6 @@
  ```
  
- Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+ A `?` after the name marks a variable that isn't always set.
 -
 -### Validating Single Directory Components
 -

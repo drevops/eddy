@@ -1,4 +1,4 @@
-@@ -8,26 +8,28 @@
+@@ -8,27 +8,28 @@
  
  ## Development Commands
  
@@ -17,6 +17,7 @@
 -- **PHPStan**: `ahoy lint`, and `ahoy phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 -- **Rector**: `ahoy lint` (dry-run) / `ahoy lint-fix` - never `vendor/bin/rector`.
 -- **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
+-- **TwigStan**: `ahoy lint` - never `vendor/bin/twigstan`.
 -- **Composer Normalize**: `ahoy lint` / `ahoy lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
 -- **SDC Devel**: `ahoy lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
 -- **ESLint / Stylelint**: `ahoy lint` / `ahoy lint-fix` - never `npx eslint` or `npx stylelint`.
@@ -38,7 +39,7 @@
  **Using Ahoy:**
  - `ahoy build` - Complete build process
  - `ahoy assemble` - Assemble codebase
-@@ -39,35 +41,31 @@
+@@ -40,35 +41,31 @@
  ### Code Quality
  
  **Linting:**
@@ -81,7 +82,7 @@
  - `config/schema/` - Configuration schema definitions
  - `build/` - Assembled Drupal codebase (symlinked extension)
  - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
-@@ -78,7 +76,6 @@
+@@ -79,7 +76,6 @@
  
  - **Service-based architecture**: Main functionality in services registered via `*.services.yml`
  - **Configuration-driven**: Uses Drupal configuration system with schema validation
@@ -89,7 +90,7 @@
  - **Form integration**: Admin forms in `src/Form/` for configuration
  
  ## Environment Variables
-@@ -86,42 +83,28 @@
+@@ -87,43 +83,28 @@
  - `DRUPAL_VERSION` - Target Drupal version (e.g., `11`, `12`, `__VERSION__`, `12@beta`). Defaults to the highest major in the `core_version_requirement` of the `.info.yml` file that has a stable release
  - `WEBSERVER_HOST` - Development server host (default: localhost)
  - `WEBSERVER_PORT` - Development server port. Auto-discovered from range 8000-8099 and written to `.env` if not already set
@@ -130,6 +131,7 @@
 -- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
 -- **Rector**: Automated refactoring and deprecation fixes
 -- **Twig CS Fixer**: Twig template formatting
+-- **TwigStan**: Static analysis of the Twig templates that declare their variables in a `{% types %}` tag. Add the tag to a template to have it analyzed
 -- **Composer Normalize**: Key order and formatting of the extension's `composer.json`, through the `ergebnis/composer-normalize` plugin installed in `build/`
 -- **SDC Devel**: Single Directory Component validation of the `*.component.yml` definitions and Twig templates in `components/`, on the provisioned site
 -- **ESLint**: JavaScript and YAML linting, with Prettier formatting of JavaScript
@@ -138,7 +140,7 @@
  ## CI/CD Support
  
  - **GitHub Actions**: `.github/workflows/test.yml` and deployment
-@@ -129,10 +112,6 @@
+@@ -131,10 +112,6 @@
    - Drupal 11 on PHP 8.3-8.5
    - Drupal 12 on PHP 8.5
  - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch and the major branches. Version tags deploy through the `release` environment, with required reviewers, and the default branch and the `.x` branches through `canary`. Both environments hold the `DEPLOY_*` secrets and allow only the default branch and the major branches, so pull request jobs can't read them
@@ -149,7 +151,7 @@
  - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs
  - **Releases**: `RELEASING.md` describes the release flow and `SECURITY.md` the security policy
  
-@@ -142,14 +121,12 @@
+@@ -144,14 +121,12 @@
  - Extension files are symlinked from root into `build/web/modules/custom/`
  - `assemble` links each top-level file and directory of the project on its own, apart from `build/`, `vendor/` and names that start with a dot, so a top-level entry added after the build, such as a new `components/` or `templates/` directory, stays invisible to Drupal until `assemble`, `start` and `provision` run again. `assemble` replaces `build/`, including the site's `settings.php`, so `provision` reinstalls the site in a fresh database
  - SQLite database created in `build/site_force_crystal.sqlite`, so `assemble` and `reset` remove it with the build

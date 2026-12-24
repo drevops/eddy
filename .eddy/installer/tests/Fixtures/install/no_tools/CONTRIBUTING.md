@@ -81,7 +81,7 @@
  ahoy debug      # restart with XDebug enabled
  ahoy start      # restart without XDebug
  ```
-@@ -149,25 +176,12 @@
+@@ -149,26 +176,12 @@
  
  ## Coding standards
  
@@ -90,6 +90,7 @@
 -- PHPStan analyzes PHP code statically.
 -- Drupal Rector finds deprecated PHP code and fixes it.
 -- Twig CS Fixer checks Twig templates.
+-- TwigStan analyzes Twig templates statically.
 -- Composer Normalize checks the key order and formatting of `composer.json`.
 -- ESLint checks JavaScript code.
 -- Stylelint checks CSS code.
@@ -109,7 +110,7 @@
  ```bash
  ahoy lint
  ```
-@@ -177,112 +191,25 @@
+@@ -178,126 +191,25 @@
  To fix the issues that have an automatic fix, run the fixers:
  
  ```bash
@@ -129,6 +130,20 @@
  ```
  
 -Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+-
+-### Analyzing Twig templates
+-
+-[TwigStan](https://github.com/twigstan/twigstan) finds mistyped variables, missing array keys and calls to methods that don't exist. It analyzes only the templates that declare their variables in a [`{% types %}` tag](https://twig.symfony.com/doc/3.x/tags/types.html), and skips the others. Declare every variable that the template uses:
+-
+-```twig
+-{% types {
+-  title: 'string',
+-  attributes: '\\Drupal\\Core\\Template\\Attribute',
+-  count?: 'int',
+-} %}
+-```
+-
+-A `?` after the name marks a variable that isn't always set.
 -
 -### Validating Single Directory Components
 -
@@ -226,7 +241,7 @@
  ## Submit a change
  
  To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/force_crystal/force_crystal/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
-@@ -293,14 +220,8 @@
+@@ -308,14 +220,8 @@
  
  1. Fork the repository, or create a branch in it if you have write access.
  2. Make the change and add its tests.

@@ -1,4 +1,4 @@
-@@ -114,14 +114,6 @@
+@@ -119,14 +119,6 @@
          run: composer normalize --dry-run ../composer.json
          continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
  
