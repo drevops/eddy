@@ -23,7 +23,7 @@
         "symfony/css-selector": "^7.4 || ^8.2",
         "symfony/dom-crawler": "^7.4 || ^8.2",
         "twigstan/twigstan": "^0.1.4 || ^0.2.9",
-        "vincentlanglet/twig-cs-fixer": "^4.2.0"
+        "vincentlanglet/twig-cs-fixer": "^4.2.1"
     },
     "config": {
         "allow-plugins": {
