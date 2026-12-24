@@ -343,12 +343,16 @@ final class RecordClaudeMainTest extends UnitTestCase {
    */
   protected static function projectCommands(string $assets_dir): array {
     $skill = self::shellQuote($assets_dir . '/../tooling/skills/update-consumer-eddy/SKILL.md');
+    $verifier = self::shellQuote($assets_dir . '/../installer/verify-release.php');
 
     return [
-      "mkdir 'your_extension'",
-      "curl -fsSL -o 'your_extension/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
-      "curl -fsSL -o 'your_extension/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
-      "cd 'your_extension' && shasum -a 256 --ignore-missing -c SHA256SUMS",
+      "mkdir release 'your_extension'",
+      "curl -fsSL -o 'release/install.php' 'https://github.com/drevops/eddy/releases/download/5.4.1/install.php'",
+      "curl -fsSL -o 'release/eddy-5.4.1.tar.gz' 'https://github.com/drevops/eddy/releases/download/5.4.1/eddy-5.4.1.tar.gz'",
+      "curl -fsSL -o 'release/SHA256SUMS' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS'",
+      "curl -fsSL -o 'release/SHA256SUMS.asc' 'https://github.com/drevops/eddy/releases/download/5.4.1/SHA256SUMS.asc'",
+      'php ' . $verifier . ' release',
+      "cp release/install.php 'your_extension'",
       "cd 'your_extension' && env -u EDDY_GITHUB_TOKEN -u GITHUB_TOKEN -u GH_TOKEN INSTALL_NAME='Your Extension' INSTALL_COMMAND_WRAPPER=ahoy INSTALL_GITHUB_REPOSITORY=your-org/your_extension php install.php < /dev/null",
       'git init -q --bare origin.git',
       "cd 'your_extension' && git init -q -b 1.x",

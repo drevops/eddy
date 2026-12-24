@@ -635,13 +635,13 @@ final class UpdateAssetsTest extends UnitTestCase {
   public static function dataProviderCreateExpectScript(): \Iterator {
     yield 'install' => [
       'install',
-      ['set timeout 120', 'type_text {curl -fsSL https://eddy.drevops.com/install > install.php && php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"'],
+      ['set timeout 120', 'type_text {curl -fsSL https://eddy.drevops.com/install > install.php && php install.php}', 'expect "Extension name"', 'type_text "Your Extension"', 'expect "Proceed"', 'press "y"', 'unset -nocomplain env(GITHUB_TOKEN)', 'unset -nocomplain env(GH_TOKEN)', '/work space/vendor/.eddy-assets/bin:$env(PATH)"'],
       ['set env(CI)', 'set env(WEBSERVER_HOST)'],
     ];
     yield 'build' => [
       'build',
-      ['set timeout 600', 'type_text {ahoy build}', 'set env(WEBSERVER_HOST) {0.0.0.0}'],
-      ['set env(CI)', 'expect "Extension name"'],
+      ['set timeout 600', 'type_text {ahoy build}', 'set env(WEBSERVER_HOST) {127.0.0.1}'],
+      ['set env(CI)', 'set env(PATH)', 'env(GITHUB_TOKEN)', 'expect "Extension name"'],
     ];
     yield 'lint' => [
       'lint',
