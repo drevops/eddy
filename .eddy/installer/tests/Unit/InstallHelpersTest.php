@@ -813,8 +813,8 @@ final class InstallHelpersTest extends UnitTestCase {
   }
 
   public static function dataProviderTemplateArchiveUrl(): \Iterator {
-    yield 'release tag' => ['5.0.0', 'https://github.com/drevops/eddy/archive/5.0.0.tar.gz'];
-    yield 'pre-release tag' => ['5.0.0-alpha4', 'https://github.com/drevops/eddy/archive/5.0.0-alpha4.tar.gz'];
+    yield 'release tag' => ['5.0.0', 'https://github.com/drevops/eddy/archive/refs/tags/5.0.0.tar.gz'];
+    yield 'pre-release tag' => ['5.0.0-alpha4', 'https://github.com/drevops/eddy/archive/refs/tags/5.0.0-alpha4.tar.gz'];
     yield 'commit after a tag' => ['5.0.0-3-g1a2b3c4', 'https://github.com/drevops/eddy/archive/1a2b3c4.tar.gz'];
     yield 'commit after a pre-release tag' => ['5.0.0-alpha4-12-g1a2b3c4d', 'https://github.com/drevops/eddy/archive/1a2b3c4d.tar.gz'];
     yield 'commit' => ['1a2b3c4', 'https://github.com/drevops/eddy/archive/1a2b3c4.tar.gz'];
@@ -850,7 +850,7 @@ final class InstallHelpersTest extends UnitTestCase {
     yield 'stamped archive with a malformed checksum' => [[], '5.0.0', $url, 'abc', NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "abc".'];
     yield 'stamped archive without a checksum' => [[], '5.0.0', $url, $no_sha256, NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "@eddy-template-archive-sha256@".'];
     yield 'stamped archive with an empty checksum' => [[], '5.0.0', $url, '', NULL, 'The checksum of ' . $url . ' is not a SHA-256 checksum: "".'];
-    yield 'release version without a stamped archive' => [[], '5.0.0', $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/5.0.0.tar.gz', NULL]];
+    yield 'release version without a stamped archive' => [[], '5.0.0', $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/refs/tags/5.0.0.tar.gz', NULL]];
     yield 'development version' => [[], NULL, $no_url, $no_sha256, ['https://github.com/drevops/eddy/archive/main.tar.gz', NULL]];
     yield 'development build' => [[], NULL, '', '', ['https://github.com/drevops/eddy/archive/main.tar.gz', NULL]];
     yield 'override' => [['INSTALL_TEMPLATE_ARCHIVE' => '/archive.tar.gz'], '5.0.0', $url, $sha256, ['/archive.tar.gz', NULL]];
