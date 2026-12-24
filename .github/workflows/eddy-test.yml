@@ -276,7 +276,7 @@ jobs:
       # a failed tokenless upload doesn't fail the job.
       - name: Upload coverage report to Codecov
         if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           directory: .eddy/tests/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
@@ -286,7 +286,7 @@ jobs:
 
       - name: Upload tooling coverage report to Codecov
         if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           directory: .eddy/tooling/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
@@ -296,7 +296,7 @@ jobs:
 
       - name: Upload assets coverage report to Codecov
         if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.group == 'p0' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           directory: .eddy/assets/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
@@ -432,7 +432,7 @@ jobs:
       # the tooling job describes.
       - name: Upload coverage report to Codecov
         if: ${{ (env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork) && matrix.suite == 'unit' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           directory: .eddy/installer/.logs
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
@@ -544,7 +544,7 @@ jobs:
       # describes.
       - name: Upload documentation coverage report to Codecov
         if: ${{ env.CODECOV_TOKEN != '' || github.event.pull_request.head.repo.fork }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           directory: .eddy/docs/.logs/coverage
           fail_ci_if_error: ${{ env.CODECOV_TOKEN != '' }}
