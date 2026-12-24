@@ -19,6 +19,8 @@ version="${INPUT_VERSION:-${GITHUB_REF_NAME}}"
 [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "'${version}' is not a version."
 sha="$(git rev-parse --verify --quiet "refs/tags/${version}^{commit}")" || fail "Version ${version} is not a tag of this repository."
 git merge-base --is-ancestor "${sha}" "origin/${DEFAULT_BRANCH}" || fail "Tag '${version}' is not on '${DEFAULT_BRANCH}'."
+# A manual run names a version and builds the ref it runs on.
+git merge-base --is-ancestor HEAD "origin/${DEFAULT_BRANCH}" || fail "The checked-out commit is not on '${DEFAULT_BRANCH}'."
 
 echo "RELEASE_VERSION=${version}" >>"${GITHUB_ENV}"
 echo "Version: ${version}"

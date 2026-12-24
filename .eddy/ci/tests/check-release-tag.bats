@@ -103,3 +103,15 @@ setup() {
   assert_failure
   assert_output_contains "::error::Tag '5.6.0' is not on 'main'."
 }
+
+@test "Fails when the checked-out commit is not on the default branch" {
+  git switch --quiet side
+  export GITHUB_REF_NAME='side'
+  export INPUT_VERSION='5.4.0'
+
+  run "${CI_DIR}/check-release-tag.sh"
+
+  assert_failure
+  assert_output_contains "::error::The checked-out commit is not on 'main'."
+  assert_file_not_contains "${GITHUB_ENV}" 'RELEASE_VERSION'
+}
