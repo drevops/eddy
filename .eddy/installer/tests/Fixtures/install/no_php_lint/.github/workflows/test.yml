@@ -1,4 +1,4 @@
-@@ -89,31 +89,6 @@
+@@ -89,36 +89,6 @@
          run: vendor/bin/eddy-lint-spell
          continue-on-error: ${{ vars.CI_CSPELL_IGNORE_FAILURE == '1' }}
  
@@ -21,6 +21,11 @@
 -        working-directory: build
 -        run: vendor/bin/twig-cs-fixer
 -        continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
+-
+-      - name: Lint code with TwigStan
+-        working-directory: build
+-        run: vendor/bin/twigstan
+-        continue-on-error: ${{ vars.CI_TWIGSTAN_IGNORE_FAILURE == '1' }}
 -
 -      - name: Lint composer.json with Composer Normalize
 -        working-directory: build

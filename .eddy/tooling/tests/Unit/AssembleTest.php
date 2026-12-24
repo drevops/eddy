@@ -203,7 +203,7 @@ final class AssembleTest extends UnitTestCase {
       return [];
     });
 
-    $all_tool_files = ['.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'eslint.config.mjs', 'jest.config.js', 'package-lock.json', 'package.json', 'phpcs.xml', 'phpstan-baseline.neon', 'phpstan.neon', 'phpmd.xml', 'phpunit.xml', 'rector.php'];
+    $all_tool_files = ['.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'eslint.config.mjs', 'jest.config.js', 'package-lock.json', 'package.json', 'phpcs.xml', 'phpstan-baseline.neon', 'phpstan.neon', 'phpmd.xml', 'phpunit.xml', 'rector.php', 'twigstan-loader.php', 'twigstan.php'];
     $this->mockFunction('is_file', function (string $file) use ($config, $all_tool_files, $drupal_version_major): bool {
       if (in_array($file, ['composer.json', 'composer.dev.json', 'build/composer.json', 'build/composer.lock', 'build/web/index.php'], TRUE)) {
         return TRUE;

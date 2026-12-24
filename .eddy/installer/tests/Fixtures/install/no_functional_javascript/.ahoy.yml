@@ -1,4 +1,4 @@
-@@ -100,8 +100,6 @@
+@@ -102,8 +102,6 @@
    test:
      usage: Run all tests.
      cmd: |
@@ -7,7 +7,7 @@
        pushd "build" >/dev/null || exit 1
        ahoy title "Running PHPUnit"
        php -d pcov.directory=.. vendor/bin/phpunit "$@"
-@@ -129,15 +127,6 @@
+@@ -131,15 +129,6 @@
        php -d pcov.directory=.. vendor/bin/phpunit --testsuite functional "$@"
        popd >/dev/null || exit 1
  
@@ -23,7 +23,7 @@
    test-javascript:
      usage: Run JavaScript unit tests.
      aliases: [test-js]
-@@ -146,20 +135,11 @@
+@@ -148,20 +137,11 @@
        [ ! -d node_modules ] || npm test
        popd >/dev/null || exit 1
  

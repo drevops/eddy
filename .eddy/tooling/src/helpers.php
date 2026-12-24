@@ -3127,6 +3127,8 @@ const TOOL_CONFIG_FILES = [
   'phpstan.neon',
   'phpunit.xml',
   'rector.php',
+  'twigstan-loader.php',
+  'twigstan.php',
 ];
 
 /**

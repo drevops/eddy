@@ -509,11 +509,12 @@ Environment variables (to pre-fill prompts):
   INSTALL_COMMAND_WRAPPER Command wrapper: ahoy, makefile, or both
                           (comma-separated). Defaults to neither.
   INSTALL_TOOLS           Tools to keep: comma-separated. All are kept by
-                          default, apart from sdc_devel for a module; list
-                          only the ones to keep to drop the rest. One or more
-                          of: phpcs, phpstan, rector, twigcs, sdc_devel,
-                          composer_normalize, eslint, stylelint, cspell, jest,
-                          phpunit, functional_javascript, renovate, audit,
+                          default, apart from twigstan and sdc_devel for a
+                          module; list only the ones to keep to drop the rest.
+                          One or more of: phpcs, phpstan, rector, twigcs,
+                          twigstan, sdc_devel, composer_normalize, eslint,
+                          stylelint, cspell, jest, phpunit,
+                          functional_javascript, renovate, audit,
                           release_drafter, assign_author, pr_template.
   INSTALL_RENOVATE_AUTOMERGE
                           Automerge Renovate updates: true or false. Defaults

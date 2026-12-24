@@ -1,4 +1,4 @@
-@@ -8,10 +8,24 @@
+@@ -8,10 +8,25 @@
  
  ## Development Commands
  
@@ -13,6 +13,7 @@
 +- **PHPStan**: `make lint`, and `make phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
 +- **Rector**: `make lint` (dry-run) / `make lint-fix` - never `vendor/bin/rector`.
 +- **Twig CS Fixer**: `make lint` / `make lint-fix` - never `vendor/bin/twig-cs-fixer`.
++- **TwigStan**: `make lint` - never `vendor/bin/twigstan`.
 +- **Composer Normalize**: `make lint` / `make lint-fix` - never `composer normalize` in the project root, which has no plugin installed.
 +- **SDC Devel**: `make lint-sdc`, on a provisioned site - never `drush sdc-devel:validate`, which exits with code 0 whatever it finds.
 +- **ESLint / Stylelint**: `make lint` / `make lint-fix` - never `npx eslint` or `npx stylelint`.
@@ -24,7 +25,7 @@
  Run each tool through its `ahoy` wrapper, never the binary directly:
  
  - **PHPCS / PHPCBF**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
-@@ -28,6 +42,14 @@
+@@ -29,6 +44,14 @@
  
  ### Build and Environment Management
  
@@ -39,7 +40,7 @@
  **Using Ahoy:**
  - `ahoy build` - Complete build process
  - `ahoy assemble` - Assemble codebase
-@@ -39,6 +61,10 @@
+@@ -40,6 +63,10 @@
  ### Code Quality
  
  **Linting:**
@@ -50,7 +51,7 @@
  - `ahoy lint` - Run all linting tools
  - `ahoy lint-fix` - Auto-fix coding standards violations
  - `ahoy lint-sdc` - Validate Single Directory Components on the provisioned site. `lint` leaves it out, because it needs a site
-@@ -45,6 +71,14 @@
+@@ -46,6 +73,14 @@
  - `ahoy phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
  
  **Testing:**
@@ -65,7 +66,7 @@
  - `ahoy test` - Run all tests
  - `ahoy test-unit` - Run unit tests only
  - `ahoy test-kernel` - Run kernel tests only
-@@ -56,11 +90,14 @@
+@@ -57,11 +92,14 @@
  
  ### Drupal Commands
  
@@ -80,7 +81,7 @@
  - `ahoy info` - Print a read-only summary of PHP/Drupal/Composer/Drush/Node/npm and tooling versions, webserver host/port (with source), site URL, XDebug state, WebDriver port, build directory, database path, active profile and the tooling files that the project commits or `assemble` generates. (alias: `ahoy describe`)
  
  ## Project Structure
-@@ -100,17 +137,17 @@
+@@ -101,17 +139,17 @@
  
  ## Development Workflow
  
@@ -103,7 +104,7 @@
  
  - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
  - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
-@@ -149,7 +186,7 @@
+@@ -151,7 +189,7 @@
  
  The `drevops/eddy-tooling` package ships the skills below in `vendor/drevops/eddy-tooling/skills/`, so they match the tooling release that the project installs. Read the skill's `SKILL.md` there and follow its steps.
  

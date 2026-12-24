@@ -21,6 +21,7 @@ class Tools {
       'phpstan' => 'PHPStan',
       'rector' => 'Rector',
       'twigcs' => 'Twig CS Fixer',
+      'twigstan' => 'TwigStan',
       'sdc_devel' => 'SDC Devel',
       'composer_normalize' => 'Composer Normalize',
       'eslint' => 'ESLint',
@@ -49,6 +50,7 @@ class Tools {
       'phpstan' => 'Finds bugs in PHP through static analysis, with Drupal-aware rules.',
       'rector' => 'Rewrites deprecated Drupal code and applies PHP upgrade and code quality sets.',
       'twigcs' => 'Checks and fixes the formatting of Twig templates.',
+      'twigstan' => 'Finds bugs in the Twig templates that declare their variables in a {% types %} tag.',
       'sdc_devel' => 'Validates the Single Directory Components in components/ on the provisioned site.',
       'composer_normalize' => 'Checks and fixes the key order and formatting of composer.json.',
       'eslint' => 'Checks and fixes JavaScript, with Prettier formatting.',
@@ -68,8 +70,8 @@ class Tools {
   /**
    * Define the tools pre-selected in the installation prompt.
    *
-   * Themes ship Single Directory Components far more often than modules, so
-   * SDC Devel starts checked for a theme only.
+   * Themes ship templates and Single Directory Components far more often than
+   * modules, so TwigStan and SDC Devel start checked for a theme only.
    *
    * @param string $type
    *   The extension type: 'module' or 'theme'.
@@ -80,7 +82,7 @@ class Tools {
   public static function defaults(string $type): array {
     $tools = array_keys(self::options());
 
-    return $type === 'theme' ? $tools : array_values(array_diff($tools, ['sdc_devel']));
+    return $type === 'theme' ? $tools : array_values(array_diff($tools, ['twigstan', 'sdc_devel']));
   }
 
   /**
@@ -123,6 +125,11 @@ class Tools {
       ],
       'twigcs' => [
         'token' => 'DEV_TWIGCS',
+        'files' => [],
+        'dirs' => [],
+      ],
+      'twigstan' => [
+        'token' => 'DEV_TWIGSTAN',
         'files' => [],
         'dirs' => [],
       ],
@@ -231,6 +238,7 @@ class Tools {
       'phpstan' => ['paths' => ['phpstan.neon'], 'steps' => ['Lint code with PHPStan']],
       'rector' => ['paths' => ['rector.php'], 'steps' => ['Lint code with Rector']],
       'twigcs' => ['paths' => ['.twig-cs-fixer.php'], 'steps' => ['Lint code with Twig CS Fixer']],
+      'twigstan' => ['paths' => ['twigstan.php'], 'steps' => ['Lint code with TwigStan']],
       'sdc_devel' => ['steps' => ['Validate Single Directory Components'], 'packages' => ['drupal/sdc_devel']],
       'composer_normalize' => ['steps' => ['Lint composer.json with Composer Normalize']],
       'eslint' => [

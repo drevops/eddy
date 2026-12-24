@@ -48,7 +48,8 @@ final class ToolingDefaultsTest extends UnitTestCase {
    * A project keeps every file that it ejects from the tooling out of releases.
    */
   public function testProjectExcludesEjectedFiles(): void {
-    $this->installProject();
+    // A theme keeps every tool by default, so no entry is removed.
+    $this->installProject(['INSTALL_TYPE' => 'theme']);
 
     $note = "# Files that a new project doesn't have, such as a tool configuration that\n";
     $gitattributes = File::read(self::$sut . '/.gitattributes');
@@ -65,11 +66,14 @@ final class ToolingDefaultsTest extends UnitTestCase {
   }
 
   /**
-   * Install a project with the default answers into the SUT.
+   * Install a project into the SUT, with the default answers to the rest.
+   *
+   * @param array<string, string> $answers
+   *   The answers, keyed by variable name.
    */
-  protected function installProject(): void {
+  protected function installProject(array $answers = []): void {
     self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build', '.eddy']);
-    $this->installerRun(['INSTALL_NAME' => 'My Extension']);
+    $this->installerRun(['INSTALL_NAME' => 'My Extension'] + $answers);
     $this->assertProcessSuccessful();
   }
 

@@ -22,6 +22,7 @@ vendor/bin/phpcs
 vendor/bin/phpstan
 vendor/bin/rector --clear-cache --dry-run
 vendor/bin/twig-cs-fixer
+vendor/bin/twigstan
 composer normalize --dry-run ../composer.json
 npm run lint-js
 npm run lint-css
@@ -41,6 +42,7 @@ The [tooling package](tooling.mdx#tool-defaults) supplies the configuration file
 | [PHPStan](https://phpstan.org/)                                 | PHP with static analysis, with [PHPStan Drupal](https://github.com/mglaman/phpstan-drupal).    | `phpstan.neon`                        | No    |
 | [Drupal Rector](https://github.com/palantirnet/drupal-rector)   | PHP for deprecated Drupal code. Rector also applies the PHP upgrade sets up to that same PHP version and strict types, plus its dead code, code quality, coding style, type declaration and privatization sets. | `rector.php`                          | Yes   |
 | [Twig CS Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) | Twig templates.                                                                                | `.twig-cs-fixer.php`                  | Yes   |
+| [TwigStan](https://github.com/twigstan/twigstan)                | Twig templates with static analysis, when they [declare their variables](#twig-templates).      | `twigstan.php`, `twigstan-loader.php`, `phpstan.neon` | No    |
 | [Composer Normalize](https://github.com/ergebnis/composer-normalize) | Key order and formatting of the `composer.json` in your project root.           | None                                  | Yes   |
 | [ESLint](https://eslint.org/)                                   | JavaScript and YAML, with [Prettier](https://prettier.io/) formatting of JavaScript.            | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`               | Yes   |
 | [Stylelint](https://stylelint.io/)                              | CSS.                                                                                            | `.stylelintrc.js`                     | Yes   |
@@ -92,6 +94,37 @@ To write every error that PHPStan reports into the baseline, assemble the codeba
 />
 
 Run the command again after you fix an error, so the baseline drops it, and commit `phpstan-baseline.neon`. [`eddy-phpstan-baseline`](tooling.mdx#eddy-phpstan-baseline) covers the rest of its behavior.
+
+## Twig templates
+
+TwigStan compiles Twig templates to PHP and analyzes them with PHPStan, at the level that your `phpstan.neon` sets. It finds bugs that otherwise show up only on the rendered page:
+
+- A mistyped variable
+- A missing array key
+- A call to a method that doesn't exist
+
+TwigStan runs on the assembled codebase, before you provision a site. It's on 0.x releases, so an update can change what it reports.
+
+Drupal passes variables to a template through render arrays, which TwigStan can't trace. So it analyzes only the templates that declare their variables in Twig's [`{% types %}` tag](https://twig.symfony.com/doc/3.x/tags/types.html). You can add the tag to 1 template at a time.
+
+To have a template analyzed, declare every variable that it uses at the top of the template. Include the ones that Drupal adds, such as `attributes`. When the template extends another one, also declare the variables that the parent uses:
+
+```twig
+{% types {
+  title: 'string',
+  items: 'list<array{label: string, url: string}>',
+  attributes: '\\Drupal\\Core\\Template\\Attribute',
+  count?: 'int',
+} %}
+```
+
+Write each type as a PHPDoc type, and double each backslash of a class name. Add a `?` after the name of a variable that isn't always set.
+
+The analysis has 3 limits:
+
+- TwigStan loads the Twig functions and filters of Drupal core. It accepts any other function or filter name, so a mistyped one passes.
+- When your template includes a component of Drupal core or of a contributed extension, TwigStan skips the errors inside that component.
+- The analysis needs Twig 3.30, which Drupal core allows from 11.3.18 and 11.4.0. On an older core version, the check prints a notice and passes.
 
 ## Spelling
 

@@ -102,7 +102,7 @@ class ToolsStep implements StepInterface {
       Files::removeBlocks('DEV_NODEJS_LINT');
     }
 
-    $php_lint = array_diff(['phpcs', 'phpstan', 'rector', 'twigcs', 'composer_normalize'], $tools_remove) !== [];
+    $php_lint = array_diff(['phpcs', 'phpstan', 'rector', 'twigcs', 'twigstan', 'composer_normalize'], $tools_remove) !== [];
 
     if (!$php_lint && !$nodejs_lint && in_array('cspell', $tools_remove, TRUE)) {
       Files::removeBlocks('DEV_LINT');

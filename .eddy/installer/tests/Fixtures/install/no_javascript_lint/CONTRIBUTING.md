@@ -1,6 +1,6 @@
-@@ -155,8 +155,6 @@
- - Drupal Rector finds deprecated PHP code and fixes it.
+@@ -156,8 +156,6 @@
  - Twig CS Fixer checks Twig templates.
+ - TwigStan analyzes Twig templates statically.
  - Composer Normalize checks the key order and formatting of `composer.json`.
 -- ESLint checks JavaScript code.
 -- Stylelint checks CSS code.

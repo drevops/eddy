@@ -42,7 +42,7 @@ final class DevcontainerProjectTest extends ToolingTestCase {
       'INSTALL_TYPE' => 'module',
       'INSTALL_DRUPAL_VERSION' => $drupal_version,
       'INSTALL_COMMAND_WRAPPER' => 'ahoy,makefile',
-      'INSTALL_TOOLS' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
+      'INSTALL_TOOLS' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate',
       'INSTALL_EXAMPLES' => 'false',
       'INSTALL_DEVCONTAINER' => 'true',
       'INSTALL_REMOVE_SELF' => 'true',

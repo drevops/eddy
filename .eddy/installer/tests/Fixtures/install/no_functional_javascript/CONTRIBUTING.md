@@ -7,7 +7,7 @@
  
  ### Drupal versions
  
-@@ -222,41 +222,7 @@
+@@ -237,41 +237,7 @@
  ahoy test-unit                    # Run Unit tests
  ahoy test-kernel                  # Run Kernel tests
  ahoy test-functional              # Run Functional tests

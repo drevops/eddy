@@ -1,0 +1,12 @@
+@@ -109,11 +109,6 @@
+         run: vendor/bin/twig-cs-fixer
+         continue-on-error: ${{ vars.CI_TWIGCSFIXER_IGNORE_FAILURE == '1' }}
+ 
+-      - name: Lint code with TwigStan
+-        working-directory: build
+-        run: vendor/bin/twigstan
+-        continue-on-error: ${{ vars.CI_TWIGSTAN_IGNORE_FAILURE == '1' }}
+-
+       - name: Lint composer.json with Composer Normalize
+         working-directory: build
+         run: composer normalize --dry-run ../composer.json

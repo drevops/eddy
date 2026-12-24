@@ -1,4 +1,4 @@
-@@ -181,12 +181,6 @@
+@@ -186,12 +186,6 @@
              php-bound: max
              stability: canary
  
@@ -11,7 +11,7 @@
      name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
  
      env:
-@@ -197,7 +191,6 @@
+@@ -202,7 +196,6 @@
        CI_RUNNER_INDEX: ${{ strategy.job-index }}
        CI_RUNNER_TOTAL: ${{ strategy.job-total }}
        CI_IS_JEST_RUNNER: true
@@ -19,7 +19,7 @@
        CI_IS_SDC_RUNNER: true
  
      steps:
-@@ -267,53 +260,3 @@
+@@ -272,53 +265,3 @@
          working-directory: build
          run: npm test
          continue-on-error: ${{ vars.CI_NODEJS_TEST_IGNORE_FAILURE == '1' }}

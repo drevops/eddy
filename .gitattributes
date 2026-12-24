@@ -75,6 +75,10 @@
 #;< DEV_RECTOR
 # rector.php         export-ignore
 #;> DEV_RECTOR
+#;< DEV_TWIGSTAN
+# twigstan-loader.php export-ignore
+# twigstan.php       export-ignore
+#;> DEV_TWIGSTAN
 
 #;< META
 # Template-only paths, which the installer removes from every project.

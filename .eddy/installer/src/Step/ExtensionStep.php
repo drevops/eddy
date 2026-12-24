@@ -253,6 +253,8 @@ class ExtensionStep implements StepInterface {
     Files::uncommentLine('.gitattributes', 'renovate.json');
     Files::uncommentLine('.gitattributes', 'scripts');
     Files::uncommentLine('.gitattributes', 'tests');
+    Files::uncommentLine('.gitattributes', 'twigstan-loader.php');
+    Files::uncommentLine('.gitattributes', 'twigstan.php');
 
     // Rename extension files.
     @rename('your_extension.info.yml', $extension_machine_name . '.info.yml');

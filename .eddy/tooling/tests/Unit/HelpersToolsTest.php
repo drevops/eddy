@@ -340,7 +340,7 @@ final class HelpersToolsTest extends UnitTestCase {
    *   The file names.
    */
   protected static function toolConfigFiles(): array {
-    return ['.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'eslint.config.mjs', 'jest.config.js', 'phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'rector.php'];
+    return ['.npmrc', '.prettierignore', '.prettierrc.json', '.stylelintrc.js', '.twig-cs-fixer.php', 'eslint.config.mjs', 'jest.config.js', 'phpcs.xml', 'phpstan.neon', 'phpunit.xml', 'rector.php', 'twigstan-loader.php', 'twigstan.php'];
   }
 
   #[DataProvider('dataProviderCspellConfig')]

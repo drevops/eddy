@@ -197,55 +197,61 @@ final class InstallTest extends FunctionalTestCase {
 
     yield 'no_javascript_lint' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_cspell' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+      ],
+    ];
+
+    yield 'no_twigstan' => [
+      [
+        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_sdc_devel' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_composer_normalize' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_jest' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_npm' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_functional_javascript' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_phpunit' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_renovate' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,audit,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,audit,release_drafter,assign_author,pr_template',
       ],
     ];
 
@@ -269,25 +275,25 @@ final class InstallTest extends FunctionalTestCase {
 
     yield 'no_audit' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,release_drafter,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,release_drafter,assign_author,pr_template',
       ],
     ];
 
     yield 'no_release_drafter' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,assign_author,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,assign_author,pr_template',
       ],
     ];
 
     yield 'no_assign_author' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,pr_template',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,pr_template',
       ],
     ];
 
     yield 'no_pr_template' => [
       [
-        'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author',
+        'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author',
       ],
     ];
 
@@ -479,7 +485,7 @@ final class InstallTest extends FunctionalTestCase {
 
   public static function dataProviderInstallDownloadDefaults(): \Iterator {
     // Neither command wrapper, no example scripts, no dev container and every
-    // tool but SDC Devel for a module.
+    // tool but TwigStan and SDC Devel for a module.
     $absent = ['install.php', 'your_extension.info.yml', '.ahoy.yml', 'Makefile', '.devcontainer', 'scripts/assemble-example.sh', '.eddy', 'composer.dev.json', 'phpstan.neon', 'package.json'];
 
     yield 'some variables' => [
@@ -641,7 +647,7 @@ final class InstallTest extends FunctionalTestCase {
       'type' => 'module',
       'drupal_version' => '11,12',
       'command_wrapper' => 'ahoy',
-      'tools' => 'phpcs,phpstan,rector,twigcs,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
+      'tools' => 'phpcs,phpstan,rector,twigcs,twigstan,sdc_devel,composer_normalize,eslint,stylelint,cspell,jest,phpunit,functional_javascript,renovate,audit,release_drafter,assign_author,pr_template',
       'renovate_automerge' => 'true',
       'renovate_minimum_release_age' => '12 hours',
       'examples' => 'false',

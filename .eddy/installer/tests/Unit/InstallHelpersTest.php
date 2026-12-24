@@ -287,7 +287,7 @@ final class InstallHelpersTest extends UnitTestCase {
 
   public static function dataProviderToolDefault(): \Iterator {
     yield 'theme checks every tool' => ['theme', []];
-    yield 'module leaves SDC Devel unchecked' => ['module', ['sdc_devel']];
+    yield 'module leaves TwigStan and SDC Devel unchecked' => ['module', ['twigstan', 'sdc_devel']];
   }
 
   /**

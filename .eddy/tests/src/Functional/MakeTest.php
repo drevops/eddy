@@ -365,16 +365,28 @@ final class MakeTest extends ToolingTestCase {
 
     // Twig: the assemble command symlinks each top-level extension item into
     // the build, so a real templates/ directory becomes a symlink in the tree
-    // twig-cs-fixer scans. Recreate that layout with a template carrying a
-    // fixable delimiter-spacing violation, reachable from the scanned build
-    // directory only by following the templates/ symlink.
-    File::dump(self::$sut . '/templates/your_extension.html.twig', '{{content}}' . "\n");
+    // that the Twig tools scan. Recreate that layout, so the templates are
+    // reachable from the scanned build directory only by following the
+    // templates/ symlink.
+    $types = "{% extends '@block/block.html.twig' %}\n{% types {attributes: 'string', title_prefix: 'string', title_attributes: 'string', title_suffix: 'string', label: 'string', content: 'string'} %}\n";
+    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{% block content %}{{ contnet }}{% endblock %}' . "\n");
     symlink(self::$sut . '/templates', self::$sut . '/build/web/modules/custom/your_extension/templates');
+
+    // TwigStan: a mistyped variable in a template that declares its variables
+    // and extends a template of core.
+    $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains("Variable 'contnet' does not exist.");
+    $this->assertProcessAnyOutputContains('templates/your_extension.html.twig:3');
+    $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
+
+    // Twig CS Fixer: a fixable delimiter-spacing violation.
+    File::dump(self::$sut . '/templates/your_extension.html.twig', $types . '{% block content %}{{content}}{% endblock %}' . "\n");
 
     $this->processRun('make', ['lint'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputContains('your_extension.html.twig');
-    $this->assertProcessAnyOutputNotContains('composer.json is not normalized');
+    $this->assertProcessAnyOutputNotContains('contnet');
 
     // PHP: a fixable PHPCS violation. PHPCS runs first.
     File::append(self::$sut . '/your_extension.module', '$a=123;echo $a;' . "\n");
