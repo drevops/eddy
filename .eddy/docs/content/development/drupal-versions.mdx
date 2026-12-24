@@ -82,7 +82,7 @@ The build pins Drupal core to the newest release that matches `DRUPAL_VERSION`, 
 
 Every other dependency gets its most stable release that fits, because the build uses `minimum-stability: dev` with `prefer-stable: true`. A pre-release or a development branch goes in only when no stable release fits core, the other dependencies and the platform PHP. The build output lists every dependency it installed from a development branch. Each build picks up the newest releases that fit, so it follows new Drupal and tool releases with no edits to your project.
 
-Composer holds a new release of a package back for 3 days, so a compromised release has time to be found. Releases of `drupal/*`, `symfony/*` and `twig/*` install at once, because a Drupal core release can require them on the same day. To change the wait, set `config.policy.cooldown.period` in a `composer.dev.json` in your project root, such as `"7 days"`. To exempt a package, add it to `config.policy.cooldown.ignore` with the reason as its value.
+With Composer 2.11 or later, the build holds a new release of a package back for 3 days, so a compromised release has time to be found. Releases of `drupal/*`, `symfony/*` and `twig/*` install at once, because a Drupal core release can require them on the same day. To change the wait, set `config.policy.cooldown.period` in a `composer.dev.json` in your project root, such as `"7 days"`. To exempt a package, add it to `config.policy.cooldown.ignore` with the reason as its value.
 
 ### The PHP requirement
 
