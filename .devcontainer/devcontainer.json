@@ -5,7 +5,7 @@
   "name": "Your Extension",
   // The image of the lowest PHP version that the Drupal majors of the
   // extension support, tagged with the Eddy release the project came from.
-  "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:5.6.1@sha256:f6b1e45e8f802b8743ad4c818f0132a108876263dbfe14453bb929e821c068d3",
+  "image": "ghcr.io/drevops/eddy-devcontainer-php8.3:5.7.0@sha256:f08764b4a482592087016bb05b82dce2c9a62452dc6fe828f31a92845354265e",
   // The build, with the Rector cache in 'build/.rector', on a volume rather
   // than in the workspace: file locks work there, and it's faster than a
   // workspace that Docker Desktop shares from the host.
