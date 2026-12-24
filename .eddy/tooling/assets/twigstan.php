@@ -13,6 +13,7 @@
 declare(strict_types=1);
 
 use Composer\InstalledVersions;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Finder\Finder;
 use TwigStan\Config\TwigStanConfig;
 use TwigStan\Error\IgnoreError;
@@ -44,7 +45,7 @@ $config = TwigStanConfig::configure(__DIR__)
   ->phpPaths(__FILE__)
   // A template that includes a component of core or of a contributed extension
   // brings that component into the analysis.
-  ->ignoreErrors(IgnoreError::path(__DIR__ . '/web/*'))
+  ->ignoreErrors(IgnoreError::path(Path::canonicalize(__DIR__) . '/web/*'))
   ->reportUnmatchedIgnoredErrors(FALSE);
 
 // Composer installs TwigStan 0.1 next to the Twig releases of older Drupal core

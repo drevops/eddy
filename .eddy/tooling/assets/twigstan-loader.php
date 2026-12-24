@@ -16,6 +16,7 @@ use Drupal\Core\Render\Renderer;
 use Drupal\Core\Routing\UrlGenerator;
 use Drupal\Core\Template\TwigExtension;
 use Drupal\Core\Theme\ThemeManager;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Finder\Finder;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
@@ -72,7 +73,14 @@ $loader = new class(dirname(__DIR__)) extends FilesystemLoader {
     // TwigStan prefixes a name without a namespace with '@__main__/'.
     $short_name = str_replace('@__main__/', '', $name);
 
-    return $this->templates[$short_name] ?? parent::findTemplate($name, $throw);
+    $path = $this->templates[$short_name] ?? parent::findTemplate($name, $throw);
+
+    if ($path === NULL) {
+      return NULL;
+    }
+
+    // TwigStan compares real paths with forward slashes on every system.
+    return Path::canonicalize(realpath($path) ?: $path);
   }
 
   /**
