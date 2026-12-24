@@ -32,7 +32,7 @@
             "automerge": false
         },
         {
-            "matchDepNames": ["ossf/scorecard-action"],
+            "matchDepNames": ["*/scorecard-action"],
             "groupName": "deploy workflow actions",
             "groupSlug": "deploy",
             "automerge": false
