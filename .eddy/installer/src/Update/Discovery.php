@@ -98,7 +98,11 @@ class Discovery {
 
     foreach (explode("\n", $output) as $subject) {
       if (preg_match('/\bUpdated scaffold to v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)/i', $subject, $matches) === 1) {
-        return $matches[1];
+        $version = self::releaseVersion($matches[1]);
+
+        if ($version !== NULL) {
+          return $version;
+        }
       }
     }
 
@@ -215,10 +219,11 @@ class Discovery {
    *   The version.
    *
    * @return string|null
-   *   The version, or NULL when it names no release, such as 'main'.
+   *   The version, or NULL when it names no release, such as 'main' or a commit
+   *   after a tag, whose archive any fork of the template can hold.
    */
   protected static function releaseVersion(string $version): ?string {
-    return preg_match('/^\d+\.\d+\.\d+(?:-|$)/', $version) === 1 ? Release::version($version) : NULL;
+    return preg_match('/^\d+\.\d+\.\d+(?:-(?!(?:.*-)?\d+-g[0-9a-f]+$)|$)/', $version) === 1 ? Release::version($version) : NULL;
   }
 
   /**

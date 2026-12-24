@@ -50,8 +50,10 @@ final class InstallReleaseNotesTest extends UnitTestCase {
   public static function dataProviderWriteReleaseNotes(): \Iterator {
     $release = ['GET repos/drevops/eddy/releases/tags/5.6.0' => [200, ['tag_name' => '5.6.0', 'body' => "## Tasks\r\n\r\nRemove the copies.\r\n"]]];
 
-    yield 'release' => ['5.6.0', $release, '', TRUE, "# Eddy 5.6.0\n\n## Tasks\n\nRemove the copies.\n", ['GET repos/drevops/eddy/releases/tags/5.6.0'], ''];
-    yield 'release with a token' => ['5.6.0', $release, 'secret', TRUE, "# Eddy 5.6.0\n\n## Tasks\n\nRemove the copies.\n", ['GET repos/drevops/eddy/releases/tags/5.6.0'], 'Bearer secret'];
+    $content = "# Eddy 5.6.0\n\n> These notes come from the GitHub API. No signature or checksum covers them, so review each task before you run it.\n\n## Tasks\n\nRemove the copies.\n";
+
+    yield 'release' => ['5.6.0', $release, '', TRUE, $content, ['GET repos/drevops/eddy/releases/tags/5.6.0'], ''];
+    yield 'release with a token' => ['5.6.0', $release, 'secret', TRUE, $content, ['GET repos/drevops/eddy/releases/tags/5.6.0'], 'Bearer secret'];
     yield 'development version' => [NULL, $release, '', FALSE, NULL, [], ''];
     yield 'commit after a tag' => ['5.6.0-3-g1a2b3c4', $release, '', FALSE, NULL, [], ''];
     yield 'missing release' => ['5.7.0', $release, '', FALSE, NULL, ['GET repos/drevops/eddy/releases/tags/5.7.0'], ''];

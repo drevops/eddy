@@ -59,7 +59,8 @@ class Release {
    * Build the URL of the GitHub archive of a template version.
    *
    * A commit after a tag has no tag of its own, so its archive is named after
-   * the commit.
+   * the commit. A release is named by its tag ref, since GitHub also resolves
+   * a bare name to a branch or to a commit of a fork.
    *
    * @param string|null $version
    *   The version, such as '5.0.0' or '5.0.0-3-g1a2b3c4', or NULL for the
@@ -73,6 +74,9 @@ class Release {
 
     if (preg_match('/-\d+-g([0-9a-f]+)$/', $ref, $matches) === 1) {
       $ref = $matches[1];
+    }
+    elseif (preg_match('/^\d+\.\d+\.\d+/', $ref) === 1) {
+      $ref = 'refs/tags/' . $ref;
     }
 
     return 'https://github.com/drevops/eddy/archive/' . $ref . '.tar.gz';

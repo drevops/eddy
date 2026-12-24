@@ -176,7 +176,7 @@ class Downloader {
       return FALSE;
     }
 
-    $content = sprintf("# Eddy %s\n\n%s\n", $version, rtrim(str_replace("\r\n", "\n", $notes)));
+    $content = sprintf("# Eddy %s\n\n> These notes come from the GitHub API. No signature or checksum covers them, so review each task before you run it.\n\n%s\n", $version, rtrim(str_replace("\r\n", "\n", $notes)));
 
     return file_put_contents($artifacts . DIRECTORY_SEPARATOR . 'eddy-release-notes.md', $content) !== FALSE;
   }
