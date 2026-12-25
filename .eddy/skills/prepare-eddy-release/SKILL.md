@@ -291,6 +291,8 @@ composer --working-dir=.eddy/tests lint
 
 ## Step 7: Record the install demo
 
+Skip this step for a version with a suffix, such as `5.5.0-rc.1`: the command in the demo installs the latest release, which a pre-release never becomes.
+
 The version tag deploys the production docs site, so a demo recorded after the release would miss the site until the next one. Record it here, from an installer that the recorder builds from the committed `HEAD` as `VERSION`:
 
 1. With every other change committed, record the demo:
