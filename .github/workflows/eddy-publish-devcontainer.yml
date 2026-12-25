@@ -381,6 +381,25 @@ jobs:
           php-version: 8.3
           coverage: none
 
+      - name: Prepare Composer cache
+        id: composer-cache
+        if: matrix.project
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/composer-cache/files"
+          echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}/composer-cache" >> "$GITHUB_ENV"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The Linux cache that 'eddy-test.yml' saves. A release run tests its
+      # images without a cache that other jobs can write.
+      - name: Restore Composer cache
+        if: matrix.project && inputs.version == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: ${{ runner.os }}-composer-eddy-${{ steps.composer-cache.outputs.week }}-${{ hashFiles('.eddy/tests/composer.lock', '.eddy/tooling/assets/composer.dev.json') }}
+          restore-keys: ${{ runner.os }}-composer-eddy-
+
       - name: Install the test dependencies
         if: matrix.project
         run: composer --working-dir=.eddy/tests install --no-interaction --no-progress

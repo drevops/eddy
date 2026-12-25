@@ -84,7 +84,6 @@ jobs:
           {
             echo "TEMP=${RUNNER_TEMP}"
             echo "TMP=${RUNNER_TEMP}"
-            echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}\\composer-cache"
           } >> "$GITHUB_ENV"
 
       - name: Checkout code
@@ -101,6 +100,24 @@ jobs:
           extensions: gd, sqlite, pdo_sqlite
           coverage: ${{ matrix.group == 'p5' && 'xdebug' || 'pcov' }}
           ini-values: ${{ matrix.group == 'p5' && 'xdebug.mode=off' || 'pcov.directory=.' }}
+
+      - name: Prepare Composer cache
+        id: composer-cache
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/composer-cache/files"
+          echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}/composer-cache" >> "$GITHUB_ENV"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # GitHub rate-limits the downloads of large archives, such as PHPStan,
+      # with or without a token.
+      - name: Restore Composer cache
+        id: composer-cache-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: ${{ runner.os }}-composer-eddy-${{ steps.composer-cache.outputs.week }}-${{ hashFiles('.eddy/tests/composer.lock', '.eddy/tooling/assets/composer.dev.json') }}
+          restore-keys: ${{ runner.os }}-composer-eddy-
 
       # Installs the Ahoy release that the dev container image ships, checked
       # against the checksums file of the release.
@@ -247,6 +264,15 @@ jobs:
           WEBSERVER_HOST: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7') && '0.0.0.0' || 'localhost' }}
           WEBDRIVER_BACKEND: ${{ (matrix.group == 'p3' || matrix.group == 'p4' || matrix.group == 'p7') && matrix.backend || '' }}
 
+      # The p7 leg installs the packages of the scaffold tests, the installer
+      # and a full build. The cache quota is shared, so 1 leg per system saves.
+      - name: Save Composer cache
+        if: matrix.group == 'p7' && matrix.backend == 'chromedriver' && steps.composer-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: ${{ steps.composer-cache-restore.outputs.cache-primary-key }}
+
       - name: Upload coverage report as an artifact
         if: matrix.group == 'p0'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -337,7 +363,6 @@ jobs:
           {
             echo "TEMP=${RUNNER_TEMP}"
             echo "TMP=${RUNNER_TEMP}"
-            echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}\\composer-cache"
           } >> "$GITHUB_ENV"
 
       - name: Checkout code
@@ -350,6 +375,23 @@ jobs:
         with:
           php-version: 8.3
           coverage: pcov
+
+      - name: Prepare Composer cache
+        id: composer-cache
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/composer-cache/files"
+          echo "COMPOSER_CACHE_DIR=${RUNNER_TEMP}/composer-cache" >> "$GITHUB_ENV"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # GitHub rate-limits the downloads of large archives, such as PHPStan,
+      # with or without a token.
+      - name: Restore Composer cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: ${{ runner.os }}-composer-eddy-${{ steps.composer-cache.outputs.week }}-${{ hashFiles('.eddy/tests/composer.lock', '.eddy/tooling/assets/composer.dev.json') }}
+          restore-keys: ${{ runner.os }}-composer-eddy-
 
       - name: Install dependencies
         working-directory: .eddy/installer

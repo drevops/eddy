@@ -155,12 +155,12 @@ final class DevcontainerProjectTest extends ToolingTestCase {
   protected function devcontainerUp(string $tooling_version): void {
     $mounts = [];
 
-    foreach ([self::locationsRealpath(self::toolingDir()), self::composerHomeDir()] as $dir) {
+    foreach (array_filter([self::locationsRealpath(self::toolingDir()), self::composerHomeDir(), self::composerCacheDir()]) as $dir) {
       $mounts[] = '--mount';
       $mounts[] = sprintf('type=bind,source=%s,target=%s', $dir, $dir);
     }
 
-    $this->processRun('npx', ['--yes', self::cli(), 'up', '--workspace-folder', self::$sut, '--remote-env', 'COMPOSER_HOME=' . self::composerHomeDir(), ...$mounts], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->processRun('npx', ['--yes', self::cli(), 'up', '--workspace-folder', self::$sut, '--remote-env', 'COMPOSER_HOME=' . self::composerHomeDir(), ...self::composerCacheArguments(), ...$mounts], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('Installed drevops/eddy-tooling ' . $tooling_version . '.');
   }
@@ -174,8 +174,32 @@ final class DevcontainerProjectTest extends ToolingTestCase {
    *   The timeout in seconds, or NULL for the default.
    */
   protected function devcontainerExec(array $command, ?int $timeout = NULL): void {
-    $this->processRun('npx', ['--yes', self::cli(), 'exec', '--workspace-folder', self::$sut, ...$command], [], [], $timeout ?? $this->defaultTimeout, $this->defaultIdleTimeout);
+    $this->processRun('npx', ['--yes', self::cli(), 'exec', '--workspace-folder', self::$sut, ...self::composerCacheArguments(), ...$command], [], [], $timeout ?? $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
+  }
+
+  /**
+   * Get the Composer cache of the host that the container shares.
+   *
+   * @return string
+   *   The directory, or an empty string when the environment names none.
+   */
+  protected static function composerCacheDir(): string {
+    $dir = self::envGet('COMPOSER_CACHE_DIR');
+
+    return is_string($dir) ? $dir : '';
+  }
+
+  /**
+   * Build the CLI arguments that point Composer at the shared cache.
+   *
+   * @return array<int, string>
+   *   The arguments, empty when the container shares no cache.
+   */
+  protected static function composerCacheArguments(): array {
+    $dir = self::composerCacheDir();
+
+    return $dir === '' ? [] : ['--remote-env', 'COMPOSER_CACHE_DIR=' . $dir];
   }
 
   /**
