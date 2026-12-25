@@ -95,8 +95,8 @@ jobs:
       - name: Scan code for vulnerabilities with CodeQL
         uses: github/codeql-action/analyze@__HASH__ # __VERSION__
 
-      # CodeQL has no PHP analyzer. Semgrep finds only '.php' files in a folder,
-      # so Drupal's other PHP files are passed by name. It fails on a symlink,
+      # CodeQL has no PHP analyzer. Semgrep doesn't know Drupal's own PHP
+      # extensions, so those files are passed by name. It fails on a symlink,
       # which 'git grep' leaves out.
       - name: Scan code for vulnerabilities with Semgrep
         run: |
