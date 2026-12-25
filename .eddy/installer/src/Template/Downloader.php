@@ -217,12 +217,14 @@ class Downloader {
    * @param string|null $sha256
    *   The SHA-256 checksum the archive must match, in lowercase, or NULL to
    *   skip the check.
+   * @param bool $refuse_links
+   *   Whether to refuse an archive that holds a symbolic or a hard link.
    *
    * @throws \Exception
-   *   When the archive cannot be downloaded, does not match the checksum or
-   *   cannot be extracted.
+   *   When the archive cannot be downloaded, does not match the checksum, holds
+   *   a refused link or cannot be extracted.
    */
-  public function download(string $archive, ?string $sha256 = NULL): void {
+  public function download(string $archive, ?string $sha256 = NULL, bool $refuse_links = FALSE): void {
     $content = $this->fetch($archive);
     $actual = hash('sha256', $content);
 
@@ -235,6 +237,19 @@ class Downloader {
     $file = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template.tar.gz';
     $staging = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template';
     file_put_contents($file, $content);
+
+    if ($refuse_links) {
+      [, $entries] = $this->tar('-tvzf ' . escapeshellarg(basename($file)));
+
+      // GNU tar marks a hard link with the type 'h', and bsdtar only with its
+      // target.
+      if (preg_grep('/^[lh]| link to /', $entries) !== []) {
+        unlink($file);
+
+        throw new \Exception(sprintf('The template from %s holds links.', $archive));
+      }
+    }
+
     Filesystem::removeDir($staging);
     mkdir($staging);
 
@@ -249,42 +264,6 @@ class Downloader {
 
     Filesystem::moveEntries($staging, $this->dir);
     rmdir($staging);
-  }
-
-  /**
-   * List the files of a template archive without extracting it.
-   *
-   * @param string $archive
-   *   The URL or the path of the '.tar.gz' archive.
-   *
-   * @return list<string>
-   *   The file paths, without the top-level directory of the archive.
-   *
-   * @throws \Exception
-   *   When the archive cannot be downloaded or read.
-   */
-  public function listFiles(string $archive): array {
-    $file = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template.tar.gz';
-    file_put_contents($file, $this->fetch($archive));
-    [$exit_code, $output] = $this->tar('-tzf ' . escapeshellarg(basename($file)));
-    unlink($file);
-
-    if ($exit_code !== 0) {
-      throw new \Exception(sprintf('Unable to read the template from %s: %s', $archive, implode("\n", $output)));
-    }
-
-    $files = [];
-
-    foreach ($output as $path) {
-      [, $relative] = [...explode('/', $path, 2), ''];
-
-      // A directory ends with a '/'.
-      if ($relative !== '' && !str_ends_with($relative, '/')) {
-        $files[] = $relative;
-      }
-    }
-
-    return $files;
   }
 
   /**

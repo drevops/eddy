@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace DrevOps\Eddy\Installer\Update;
 
+use DrevOps\Eddy\Installer\Installation;
 use DrevOps\Eddy\Installer\InstallSettings;
 use DrevOps\Eddy\Installer\Options\CommandWrappers;
+use DrevOps\Eddy\Installer\Options\ReleaseAge;
 use DrevOps\Eddy\Installer\Options\Tools;
 use DrevOps\Eddy\Installer\Step\CleanupStep;
 use DrevOps\Eddy\Installer\Step\StepInterface;
@@ -14,6 +16,7 @@ use DrevOps\Eddy\Installer\Template\Files;
 use DrevOps\Eddy\Installer\Template\Release;
 use DrevOps\Eddy\Installer\Utils\Filesystem;
 use DrevOps\Eddy\Installer\Utils\Git;
+use DrevOps\Eddy\Installer\Workflow\WorkflowBranches;
 
 /**
  * Updates an existing project to the release of the installer.
@@ -49,6 +52,18 @@ class Updater {
    * @var list<string>
    */
   protected array $templateFiles = [];
+
+  /**
+   * The files whose project changes the update replaced.
+   *
+   * @var list<string>
+   */
+  protected array $replaced = [];
+
+  /**
+   * Whether the installed release is extracted.
+   */
+  protected bool $isInstalledExtracted = FALSE;
 
   /**
    * Whether this update created the scratch directory.
@@ -121,13 +136,13 @@ class Updater {
     $this->removeScratch();
     $this->assertScratchFree();
 
-    if (!mkdir($this->scratch())) {
+    if (!mkdir($this->release(), 0777, TRUE)) {
       throw new \Exception(sprintf('Unable to create the directory %s.', self::SCRATCH_DIR));
     }
 
     $this->isScratchCreated = TRUE;
-    (new Downloader($this->scratch(), $this->installer))->download($archive, $sha256);
-    $this->templateFiles = self::listFiles($this->scratch());
+    (new Downloader($this->release(), $this->installer))->download($archive, $sha256);
+    $this->templateFiles = self::listFiles($this->release());
   }
 
   /**
@@ -146,7 +161,7 @@ class Updater {
    */
   public function render(StepInterface $step, InstallSettings $settings): string {
     $this->assertSameExtension($settings);
-    chdir($this->scratch());
+    chdir($this->release());
 
     try {
       return $step->run($settings);
@@ -159,7 +174,8 @@ class Updater {
   /**
    * Write the render over the project.
    *
-   * The extension's own code stays as it is. The changes are left uncommitted.
+   * The extension's own code stays as it is, and so do the README sections that
+   * the project filled in. The changes are left uncommitted.
    *
    * @param \DrevOps\Eddy\Installer\InstallSettings $settings
    *   The settings that the render was made with.
@@ -173,6 +189,17 @@ class Updater {
    */
   public function apply(InstallSettings $settings): string {
     [$dropped, $message] = $this->droppedFiles();
+    $is_compared = FALSE;
+
+    if ($this->isInstalledExtracted) {
+      try {
+        $this->renderInstalled($settings);
+        $is_compared = TRUE;
+      }
+      catch (\Throwable $exception) {
+        $message .= sprintf(' The files with changes that the update replaced are not listed, because that release can not be rendered: %s', $exception->getMessage());
+      }
+    }
 
     // A file can change while the prompts wait for an answer or an archive
     // downloads.
@@ -180,9 +207,9 @@ class Updater {
 
     $rendered = [];
 
-    foreach (self::listFiles($this->scratch()) as $file) {
+    foreach (self::listFiles($this->release()) as $file) {
       if (self::isExtensionPath($file, $settings->machineName)) {
-        unlink($this->scratch() . DIRECTORY_SEPARATOR . $file);
+        unlink($this->release() . DIRECTORY_SEPARATOR . $file);
 
         continue;
       }
@@ -190,12 +217,20 @@ class Updater {
       $rendered[] = $file;
     }
 
-    self::removeEmptyDirs($this->scratch());
+    self::removeEmptyDirs($this->release());
 
     [, $output] = Git::run(['ls-files', '-z']);
     $tracked = array_values(array_filter(explode("\0", $output), static fn(string $file): bool => $file !== ''));
 
     $this->assertRestorable(array_values(array_diff($rendered, $tracked)));
+
+    $overwritten = array_values(array_intersect($rendered, $tracked));
+
+    if (in_array('README.md', $overwritten, TRUE)) {
+      $this->mergeReadme($is_compared);
+    }
+
+    $this->replaced = $is_compared ? array_values(array_filter($overwritten, $this->isReplaced(...))) : [];
 
     $removed = array_intersect(array_diff([...$dropped, ...$this->turnedOffFiles($settings)], $rendered), $tracked);
     $removed = array_filter($removed, static fn(string $file): bool => !self::isExtensionPath($file, $settings->machineName) && !Files::isScaffoldPath($file));
@@ -207,13 +242,23 @@ class Updater {
       Filesystem::removeFile($file);
     }
 
-    Filesystem::moveEntries($this->scratch(), $this->dir);
+    Filesystem::moveEntries($this->release(), $this->dir);
 
     // The file list of the installed release has no checksum to verify, so
     // name each file that it can remove.
     $names = $removed === [] ? '' : sprintf(' (%s)', implode(', ', $removed));
 
     return sprintf('Wrote %d files and removed %d%s. %s', count($rendered), count($removed), $names, $message);
+  }
+
+  /**
+   * List the files whose project changes the update replaced.
+   *
+   * @return list<string>
+   *   The files, or an empty array when the installed release is unknown.
+   */
+  public function replaced(): array {
+    return $this->replaced;
   }
 
   /**
@@ -354,7 +399,7 @@ class Updater {
     $blocked = [];
 
     foreach ($files as $file) {
-      if (is_dir($file) || is_link($file) || (is_file($file) && file_get_contents($file) !== file_get_contents($this->scratch() . DIRECTORY_SEPARATOR . $file))) {
+      if (is_dir($file) || is_link($file) || (is_file($file) && file_get_contents($file) !== file_get_contents($this->release() . DIRECTORY_SEPARATOR . $file))) {
         $blocked[] = $file;
       }
 
@@ -373,24 +418,26 @@ class Updater {
   /**
    * List the template files that the release no longer ships.
    *
-   * Only the file names of the installed release's archive are read. Its
-   * checksum is not known, and the message says so.
+   * The archive of the installed release is extracted for 'renderInstalled()'.
+   * Its checksum is not known, and the message says so.
    *
    * @return array{list<string>, string}
    *   The files, and a sentence on why none are listed or an empty string.
    */
   protected function droppedFiles(): array {
     if ($this->installedVersion === NULL) {
-      $message = 'The installed release is unknown, so files that later releases dropped stay. Set INSTALL_INSTALLED_VERSION to remove them.';
+      $message = 'The installed release is unknown, so files that later releases dropped stay, and the files with changes that the update replaced are not listed. Set INSTALL_INSTALLED_VERSION to remove and list them.';
 
       return [[], $message];
     }
 
     try {
-      $installed = (new Downloader($this->scratch(), $this->installer))->listFiles($this->installedArchive($this->installedVersion));
+      $installed = $this->downloadInstalled($this->installedVersion);
     }
     catch (\Exception $exception) {
-      return [[], 'Files that later releases dropped stay: ' . $exception->getMessage()];
+      $message = 'Files that later releases dropped stay, and the files with changes that the update replaced are not listed: ' . $exception->getMessage();
+
+      return [[], $message];
     }
 
     // No installer keeps the 'LICENSE.txt' of a template that has one, so the
@@ -400,6 +447,155 @@ class Updater {
     $message = sprintf('Updated from %s. Its file list is not verified, so check the removed files.', $this->installedVersion);
 
     return [$dropped, $message];
+  }
+
+  /**
+   * Download the template of the installed release.
+   *
+   * @param string $version
+   *   The release.
+   *
+   * @return list<string>
+   *   The files of the template.
+   *
+   * @throws \Exception
+   *   When the archive can't be downloaded or extracted, or holds a link.
+   */
+  protected function downloadInstalled(string $version): array {
+    $dir = $this->installedRelease();
+    mkdir($dir);
+    // The archive is not verified, and a step would write through a link to a
+    // file outside the scratch directory.
+    (new Downloader($dir, $this->installer))->download($this->installedArchive($version), refuse_links: TRUE);
+    $files = self::listFiles($dir);
+
+    $this->isInstalledExtracted = TRUE;
+
+    return $files;
+  }
+
+  /**
+   * Render the installed release with the answers that the project holds.
+   *
+   * @param \DrevOps\Eddy\Installer\InstallSettings $settings
+   *   The settings of the update.
+   *
+   * @throws \Exception
+   *   When the steps of this installer can't render the release.
+   */
+  protected function renderInstalled(InstallSettings $settings): void {
+    $installed = new InstallSettings(
+      name: $this->installed->name ?? $settings->name,
+      machineName: $this->installed->machineName,
+      type: $this->installed->type ?? $settings->type,
+      drupalVersions: $this->installed->drupalVersions ?: $settings->drupalVersions,
+      commandWrapper: $this->installed->commandWrapper,
+      toolsRemove: array_values(array_diff(array_keys(Tools::options()), $this->installed->tools)),
+      removeExamples: !$this->installed->examples,
+      removeSelf: FALSE,
+      branches: WorkflowBranches::resolve([]),
+      repository: $settings->repository,
+      removeDevcontainer: !$this->installed->devcontainer,
+      renovateAutomerge: $this->installed->renovateAutomerge ?? TRUE,
+      removeAgents: !$this->installed->agents,
+      renovateMinimumReleaseAge: $this->installed->renovateMinimumReleaseAge ?? ReleaseAge::DEFAULT,
+      securityEmail: $this->installed->securityEmail,
+    );
+
+    chdir($this->installedRelease());
+
+    try {
+      self::removeOtherVersions($installed->drupalVersions);
+
+      foreach (Installation::steps() as $step) {
+        $step->run($installed);
+      }
+    }
+    finally {
+      chdir($this->dir);
+    }
+  }
+
+  /**
+   * Remove the blocks of the Drupal majors that the project doesn't target.
+   *
+   * 'DrupalVersionsStep' removes only the majors that this installer supports,
+   * and an earlier release can support others.
+   *
+   * @param array<int|string> $majors
+   *   The Drupal majors of the project.
+   */
+  protected static function removeOtherVersions(array $majors): void {
+    $found = [];
+
+    foreach (Files::all() as $file) {
+      preg_match_all('/#;< DRUPAL_(\d+)\b/', (string) file_get_contents($file), $matches);
+      $found = [...$found, ...$matches[1]];
+    }
+
+    foreach (array_diff(array_unique($found), array_map(strval(...), $majors)) as $major) {
+      Files::removeBlocks('DRUPAL_' . $major);
+    }
+  }
+
+  /**
+   * Keep the README sections that the project filled in.
+   *
+   * @param bool $is_compared
+   *   Whether the installed release is rendered.
+   */
+  protected function mergeReadme(bool $is_compared): void {
+    $file = $this->release() . DIRECTORY_SEPARATOR . 'README.md';
+    $installed = $is_compared ? self::read($this->installedRelease() . DIRECTORY_SEPARATOR . 'README.md') : NULL;
+    $release = (string) self::read($file);
+    $merged = Readme::merge((string) self::read('README.md'), $release, $installed);
+
+    if ($merged !== Readme::normalize($release)) {
+      file_put_contents($file, $merged);
+    }
+  }
+
+  /**
+   * Check whether the update replaces changes of the project in a file.
+   *
+   * @param string $file
+   *   A rendered file that the project tracks.
+   *
+   * @return bool
+   *   TRUE when the file differs from both releases. A README differs only when
+   *   the merge loses a part of it.
+   */
+  protected function isReplaced(string $file): bool {
+    $own = self::read($file);
+    $installed = self::read($this->installedRelease() . DIRECTORY_SEPARATOR . $file);
+    $release = self::read($this->release() . DIRECTORY_SEPARATOR . $file);
+
+    if ($file === 'README.md' && $own !== NULL && $installed !== NULL) {
+      return Readme::losesChanges($own, (string) $release, $installed);
+    }
+
+    return !in_array($own, [NULL, $installed, $release], TRUE);
+  }
+
+  /**
+   * Read a file to compare it.
+   *
+   * @param string $file
+   *   The file path.
+   *
+   * @return string|null
+   *   The content with LF line endings, or NULL when the file is missing. The
+   *   list items of a YAML file lose their quotes, since releases quote the
+   *   workflow branches differently.
+   */
+  protected static function read(string $file): ?string {
+    if (!is_file($file)) {
+      return NULL;
+    }
+
+    $content = str_replace("\r\n", "\n", (string) file_get_contents($file));
+
+    return str_ends_with($file, '.yml') ? (string) preg_replace('/^( *- )([\'"])(.*)\2$/m', '$1$3', $content) : $content;
   }
 
   /**
@@ -493,6 +689,26 @@ class Updater {
    */
   protected function scratch(): string {
     return $this->dir . DIRECTORY_SEPARATOR . self::SCRATCH_DIR;
+  }
+
+  /**
+   * Get the directory that the release is rendered in.
+   *
+   * @return string
+   *   The path.
+   */
+  protected function release(): string {
+    return $this->scratch() . DIRECTORY_SEPARATOR . 'release';
+  }
+
+  /**
+   * Get the directory that the installed release is rendered in.
+   *
+   * @return string
+   *   The path.
+   */
+  protected function installedRelease(): string {
+    return $this->scratch() . DIRECTORY_SEPARATOR . 'installed';
   }
 
 }

@@ -284,16 +284,121 @@ final class UpdaterTest extends UnitTestCase {
     self::gitInit(self::$sut);
     self::commitFiles(['acme.info.yml' => '', 'phpcs.xml' => 'old'], $subject);
 
-    $message = $this->updater(['README.md' => 'new'], NULL)->apply(self::settings());
+    $updater = $this->updater(['README.md' => 'new'], NULL);
+    $message = $updater->apply(self::settings());
 
     $this->assertStringContainsString($expected, $message);
+    $this->assertSame([], $updater->replaced());
     $this->assertFileExists(self::$sut . '/phpcs.xml');
     $this->assertSame('new', File::read(self::$sut . '/README.md'));
   }
 
   public static function dataProviderApplyKeepsDroppedFiles(): \Iterator {
-    yield 'unknown release' => ['Initial commit.', 'The installed release is unknown'];
-    yield 'archive that is gone' => ['Updated scaffold to 5.0.0.', 'Files that later releases dropped stay: Unable to download the template from'];
+    yield 'unknown release' => ['Initial commit.', 'The installed release is unknown, so files that later releases dropped stay, and the files with changes that the update replaced are not listed.'];
+    yield 'archive that is gone' => ['Updated scaffold to 5.0.0.', 'Files that later releases dropped stay, and the files with changes that the update replaced are not listed: Unable to download the template from'];
+  }
+
+  /**
+   * @param array<string, string> $own
+   * @param array<string, string> $installed
+   * @param array<string, string> $release
+   * @param list<string> $expected
+   */
+  #[DataProvider('dataProviderReplaced')]
+  public function testReplaced(array $own, array $installed, array $release, array $expected): void {
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => "name: Acme\ntype: module\n"] + $own, 'Updated scaffold to 5.0.0.');
+
+    $updater = $this->updater($release, $installed);
+    $this->assertSame([], $updater->replaced());
+    $updater->apply(self::settings());
+
+    $this->assertSame($expected, $updater->replaced());
+  }
+
+  public static function dataProviderReplaced(): \Iterator {
+    $readme = "Header\n\n---\n\nAcme solves a problem for someone.\n\n## Features\n\nYour first feature\n";
+    $workflow = '.github/workflows/test.yml';
+
+    yield 'untouched file' => [['a.txt' => 'old'], ['a.txt' => 'old'], ['a.txt' => 'new'], []];
+    yield 'rendered file' => [['a.txt' => 'Acme'], ['a.txt' => 'Your Extension'], ['a.txt' => 'new'], []];
+    yield 'line endings' => [['a.txt' => "old\r\n"], ['a.txt' => "old\n"], ['a.txt' => 'new'], []];
+    yield 'changed files' => [['a.txt' => 'own', 'b/c.txt' => 'own', 'd.txt' => 'old'], ['a.txt' => 'old', 'b/c.txt' => 'old', 'd.txt' => 'old'], ['a.txt' => 'new', 'b/c.txt' => 'new', 'd.txt' => 'new'], ['a.txt', 'b/c.txt']];
+    yield 'change that the release has too' => [['a.txt' => 'new'], ['a.txt' => 'old'], ['a.txt' => 'new'], []];
+    yield 'file that the installed release lacks' => [['a.txt' => 'own'], [], ['a.txt' => 'new'], ['a.txt']];
+    yield 'file of the extension' => [['src/A.php' => 'own'], ['src/A.php' => 'old'], ['src/A.php' => 'new'], []];
+    yield 'file that the release adds' => [[], [], ['a.txt' => 'new'], []];
+    yield 'majors of the project' => [[$workflow => "drupal-version: 11\n"], [$workflow => "#;< DRUPAL_10\ndrupal-version: 10\n#;> DRUPAL_10\n#;< DRUPAL_11\ndrupal-version: 11\n#;> DRUPAL_11\n#;< DRUPAL_12\ndrupal-version: 12\n#;> DRUPAL_12\n"], [$workflow => 'new'], []];
+    yield 'branches of the project' => [[$workflow => "on:\n  push:\n    branches:\n      - 2.x\n"], [$workflow => "on:\n  push:\n    branches:\n      - main\n"], [$workflow => 'new'], []];
+    yield 'untouched README' => [['README.md' => $readme], ['README.md' => $readme], ['README.md' => 'new'], []];
+    yield 'README with a kept section' => [['README.md' => str_replace('Your first feature', 'Counts.', $readme)], ['README.md' => $readme], ['README.md' => $readme . "\n## New\n\nNew\n"], []];
+    yield 'README with a replaced header' => [['README.md' => str_replace('Header', 'Own', $readme)], ['README.md' => $readme], ['README.md' => $readme], ['README.md']];
+    yield 'README with the header of the release' => [['README.md' => str_replace('Header', 'New', $readme)], ['README.md' => $readme], ['README.md' => str_replace('Header', 'New', $readme) . "\n## New\n\nNew\n"], []];
+    yield 'README without a section that the release dropped' => [['README.md' => $readme], ['README.md' => $readme . "\n## Dropped\n\nText\n"], ['README.md' => $readme . "\n## New\n\nNew\n"], []];
+    yield 'README without a section that the release brings back' => [['README.md' => $readme], ['README.md' => $readme . "\n## Back\n\nText\n"], ['README.md' => $readme . "\n## Back\n\nText\n"], ['README.md']];
+    yield 'README that the installed release lacks' => [['README.md' => 'own'], [], ['README.md' => 'new'], ['README.md']];
+  }
+
+  public function testApplyKeepsReadmeSections(): void {
+    $readme = "Header\n\n---\n\nAcme solves a problem for someone.\n\n## Features\n\nYour first feature\n";
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'README.md' => str_replace('Your first feature', 'Counts.', $readme)]);
+
+    $this->updater(['README.md' => str_replace('Header', 'New', $readme)], [])->apply(self::settings());
+
+    $this->assertSame("New\n\n---\n\nAcme solves a problem for someone.\n\n## Features\n\nCounts.\n", File::read(self::$sut . '/README.md'));
+  }
+
+  /**
+   * A step would write through a link to a file outside the scratch directory.
+   */
+  #[DataProvider('dataProviderApplyRefusesLinksOfInstalledRelease')]
+  public function testApplyRefusesLinksOfInstalledRelease(bool $is_symbolic): void {
+    $outside = self::$tmp . '/outside.md';
+    $link = self::$tmp . '/installed/eddy/docs/link.md';
+    File::dump($outside, 'Your Extension');
+    File::mkdir(dirname($link));
+
+    if ($is_symbolic) {
+      symlink($outside, $link);
+    }
+    else {
+      // Tar stores a hard link only when it archives both names.
+      link($outside, $link);
+      link($outside, self::$tmp . '/installed/eddy/other.md');
+    }
+
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'own', 'phpcs.xml' => 'old'], 'Updated scaffold to 5.0.0.');
+
+    $updater = $this->updater(['README.md' => 'new'], ['phpcs.xml' => 'old']);
+    $message = $updater->apply(self::settings());
+
+    $this->assertStringContainsString('are not listed: The template from ', $message);
+    $this->assertStringContainsString('holds links', $message);
+    $this->assertSame([], $updater->replaced());
+    $this->assertFileExists(self::$sut . '/phpcs.xml');
+    $this->assertSame('new', File::read(self::$sut . '/README.md'));
+    $this->assertSame('Your Extension', File::read($outside));
+  }
+
+  public static function dataProviderApplyRefusesLinksOfInstalledRelease(): \Iterator {
+    yield 'symbolic link' => [TRUE];
+    yield 'hard link' => [FALSE];
+  }
+
+  public function testApplyReportsFailedRender(): void {
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'a.txt' => 'own', 'renovate.json' => '{}'], 'Updated scaffold to 5.0.0.');
+
+    $updater = $this->updater(['a.txt' => 'new'], ['a.txt' => 'old', 'renovate.json' => '{', 'phpcs.xml' => 'old']);
+    $message = $updater->apply(self::settings());
+
+    $this->assertStringContainsString('Updated from 5.0.0.', $message);
+    $this->assertStringContainsString('are not listed, because that release can not be rendered: ', $message);
+    $this->assertSame([], $updater->replaced());
+    $this->assertSame('new', File::read(self::$sut . '/a.txt'));
+    $this->assertSame(File::realpath(self::$sut), File::realpath(File::cwd()));
   }
 
   public function testRender(): void {
@@ -318,7 +423,7 @@ final class UpdaterTest extends UnitTestCase {
       $this->fail('The exception of the step is lost.');
     }
     catch (\RuntimeException $exception) {
-      $this->assertSame(Updater::SCRATCH_DIR, $exception->getMessage(), 'The step runs in the scratch directory.');
+      $this->assertSame('release', $exception->getMessage(), 'The step runs in the scratch directory.');
     }
 
     $this->assertSame(File::realpath(self::$sut), File::realpath(File::cwd()), 'A failed step returns to the project.');
