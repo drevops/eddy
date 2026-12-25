@@ -108,8 +108,8 @@ class UnmanagedSettings {
         }
       };
 
-      $reads['organization_secrets'] = function () use ($path, $environments): void {
-        foreach (array_intersect(Environments::DEPLOY_SECRETS, $environments->secretNames($path . '/actions/organization-secrets', 'Secrets: read')) as $name) {
+      $reads['organization_secrets'] = function () use ($environments): void {
+        foreach (array_intersect(Environments::DEPLOY_SECRETS, $environments->organizationSecretNames()) as $name) {
           $this->plan->add(sprintf('UNMANAGED secret %s source=organization', $name));
         }
       };

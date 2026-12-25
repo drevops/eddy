@@ -33,6 +33,11 @@ class Client {
   public const DRY_RUN = -1;
 
   /**
+   * The maximum page sizes of the lists that 'listOrganization()' reads.
+   */
+  public const ORGANIZATION_PAGE_SIZES = ['secrets' => 100, 'variables' => 30];
+
+  /**
    * Constructs the client.
    *
    * @param \Closure|null $transport
@@ -135,24 +140,54 @@ class Client {
    * @param string $key
    *   The key that holds the list in the response, or an empty string for a
    *   response that is the list.
+   * @param int<1, 100> $page_size
+   *   The number of items to request per page. A page with fewer items ends the
+   *   list, so this can't exceed the maximum of the endpoint.
    *
    * @return list<array<mixed>>
-   *   The items of every page, up to 10 pages of 100.
+   *   The items of every page, up to the page that reaches 1000 items.
    */
-  public function list(string $path, string $permission, string $key = ''): array {
+  public function list(string $path, string $permission, string $key = '', int $page_size = 100): array {
     $items = [];
+    $pages = (int) ceil(1000 / $page_size);
 
-    for ($page = 1; $page <= 10; $page++) {
-      $body = self::expect($this->request('GET', $path . (str_contains($path, '?') ? '&' : '?') . 'per_page=100&page=' . $page), $permission);
+    for ($page = 1; $page <= $pages; $page++) {
+      $body = self::expect($this->request('GET', $path . (str_contains($path, '?') ? '&' : '?') . 'per_page=' . $page_size . '&page=' . $page), $permission);
       $batch = self::items($key === '' ? $body : (is_array($body) ? ($body[$key] ?? []) : []));
       $items = [...$items, ...$batch];
 
-      if (count($batch) < 100) {
+      if (count($batch) < $page_size) {
         break;
       }
     }
 
     return $items;
+  }
+
+  /**
+   * List the organization secrets or variables that a repository can read.
+   *
+   * @param string $repository
+   *   The repository, as 'owner/name'.
+   * @param key-of<self::ORGANIZATION_PAGE_SIZES> $kind
+   *   The items to list, as a key of 'ORGANIZATION_PAGE_SIZES'.
+   *
+   * @return list<array<mixed>>
+   *   The secrets, without their values, or the variables. Empty when a
+   *   personal account owns the repository.
+   */
+  public function listOrganization(string $repository, string $kind): array {
+    try {
+      return $this->list('repos/' . $repository . '/actions/organization-' . $kind, ucfirst($kind) . ': read', $kind, self::ORGANIZATION_PAGE_SIZES[$kind]);
+    }
+    catch (\RuntimeException $exception) {
+      // GitHub answers 422 for a repository that no organization owns.
+      if (str_starts_with($exception->getMessage(), 'HTTP 422')) {
+        return [];
+      }
+
+      throw $exception;
+    }
   }
 
   /**

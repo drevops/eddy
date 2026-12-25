@@ -396,4 +396,14 @@ class Environments {
     return array_map(static fn(array $secret): string => Client::field($secret, 'name'), $this->client->list($path, $permission, 'secrets'));
   }
 
+  /**
+   * List the names of the organization secrets that the repository can read.
+   *
+   * @return list<string>
+   *   The names of the secrets.
+   */
+  public function organizationSecretNames(): array {
+    return array_map(static fn(array $secret): string => Client::field($secret, 'name'), $this->client->listOrganization($this->repository, 'secrets'));
+  }
+
 }
