@@ -349,7 +349,7 @@ class Rulesets {
 
     $current = array_intersect_key($existing, $body);
 
-    // GitHub returns the rules in its own order, whatever order an update sends.
+    // GitHub returns the rules in its own order, not in the order of an update.
     if (self::normalize(self::sortRules($current)) === self::normalize(self::sortRules($body))) {
       return 'unchanged';
     }
