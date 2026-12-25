@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and `.eddy/tooling/assets/package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and `.eddy/tooling/assets/package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures, records the install demo as the version being released and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
 user-invocable: true
 ---
 
@@ -8,19 +8,20 @@ user-invocable: true
 
 Prepare `main` of `drevops/eddy` for a release: the pull request this skill opens holds every change the release needs before its tag is pushed. [`RELEASING.md`](../../../RELEASING.md) covers what comes after it merges: the tag, the workflows it starts and the checks on the published installer.
 
-The skill changes 3 things, each in a commit of its own:
+The skill changes 4 things, each in a commit of its own:
 
 | Change | Files |
 |---|---|
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `.eddy/tooling-version`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
 | The other dependencies that projects get | `composer.dev.json`, `package.json` and `package-lock.json` in `.eddy/tooling/assets/` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
+| The install demo, recorded as the version being released | `.eddy/assets/install.svg` |
 
 Before the constraint raise, it writes the notes of that tooling release with the `create-eddy-tooling-release-notes` skill, while the release still holds the default notes of the workflow.
 
 It doesn't touch Eddy's own manifests in `.eddy/tests`, `.eddy/docs` and `.eddy/assets`, which Renovate keeps up to date.
 
-Run it from a clone of `drevops/eddy` with `git`, `composer`, `npm`, `curl`, `jq`, Docker with Buildx and an authenticated GitHub CLI (`gh`).
+Run it from a clone of `drevops/eddy` with `git`, `composer`, `npm`, `curl`, `jq`, `asciinema` 3, `expect`, Docker with Buildx and an authenticated GitHub CLI (`gh`).
 
 ## Step 1: Pick the version
 
@@ -268,7 +269,7 @@ The images of `VERSION` are released before this pull request, as the "Release t
 
 ## Step 6: Regenerate the snapshots
 
-The 3 changes reach every generated project, so the snapshot fixtures change too. Follow "Regenerating snapshot fixtures" in `.eddy/CLAUDE.md`: with the changes committed, run `composer update-snapshots` from inside `.eddy/installer`. Then check that the fixture commit touches only the files the 3 changes explain:
+The changes of steps 3 to 5 reach every generated project, so the snapshot fixtures change too. Follow "Regenerating snapshot fixtures" in `.eddy/CLAUDE.md`: with the changes committed, run `composer update-snapshots` from inside `.eddy/installer`. Then check that the fixture commit touches only the files those changes explain:
 
 ```bash
 git show --stat HEAD
@@ -288,7 +289,31 @@ composer --working-dir=.eddy/installer test -- --testsuite=unit
 composer --working-dir=.eddy/tests lint
 ```
 
-## Step 7: Open the pull request
+## Step 7: Record the install demo
+
+The version tag deploys the production docs site, so a demo recorded after the release would miss the site until the next one. Record it here, from an installer that the recorder builds from the committed `HEAD` as `VERSION`:
+
+1. With every other change committed, record the demo:
+
+   ```bash
+   composer --working-dir=.eddy/assets update-assets -- install --version=VERSION
+   ```
+
+   The recording shows the installer downloading `VERSION`, although the release isn't published yet.
+
+2. Check that only `.eddy/assets/install.svg` changed:
+
+   ```bash
+   git status --short
+   ```
+
+   Open the SVG in a browser and watch it to the end. It names `VERSION`, answers every question and ends with the extension ready.
+
+3. Commit the change on its own, with a message such as `Recorded the install demo of '5.4.0'.`.
+
+When a later change to the installer or its questions merges before the tag, record the demo again.
+
+## Step 8: Open the pull request
 
 Open the pull request with the `/open-pr` skill. Its description lists:
 
@@ -296,6 +321,7 @@ Open the pull request with the `/open-pr` skill. Its description lists:
 - Each dependency update, with the old and the new constraint.
 - Each new major left out, for the maintainer to decide.
 - The dev container image, its digest and the commit it was built from, and whether a patch version keeps the images of an earlier release.
+- The version that the install demo shows.
 
 CI builds every Drupal major with the new dependencies, and the `Eddy - Publish devcontainer` workflow builds and tests the images under the new tag. After the pull request merges, push the tag as `RELEASING.md` describes.
 

@@ -58,6 +58,21 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   protected bool $isToolingExportFailing = FALSE;
 
   /**
+   * Whether the export of the installer leaves no 'box.json' behind.
+   */
+  protected bool $isInstallerExportFailing = FALSE;
+
+  /**
+   * Whether the build of the installer exits with an error.
+   */
+  protected bool $isInstallerBuildFailing = FALSE;
+
+  /**
+   * Called when a recording starts, while the workspace exists.
+   */
+  protected ?\Closure $onRecord = NULL;
+
+  /**
    * The global Composer home, or '' when Composer reports none.
    */
   protected string $composerHome = '';
@@ -217,6 +232,78 @@ final class UpdateAssetsMainTest extends UnitTestCase {
   public static function dataProviderPrepareTooling(): \Iterator {
     yield 'global home' => [TRUE];
     yield 'no global home' => [FALSE];
+  }
+
+  public function testMainRecordsVersion(): void {
+    self::envSet('SCRIPT_KEEP_CASTS', '1');
+    $this->mockCommands();
+
+    $curl = '';
+    $php = '';
+    $box = '';
+    $this->onRecord = function () use (&$curl, &$php, &$box): void {
+      $curl = File::read($this->workspaceDir . '/vendor/.eddy-assets/bin/curl');
+      $php = File::read($this->workspaceDir . '/vendor/.eddy-assets/bin/php');
+      $box = File::read($this->workspaceDir . '/vendor/.eddy-assets/installer/box.json');
+    };
+
+    $output = $this->capture(fn() => main(['install', '--version=5.8.0'], $this->assetsDir, $this->projectDir));
+
+    $release_dir = $this->workspaceDir . '/vendor/.eddy-assets/release';
+    $installer_dir = $this->workspaceDir . '/vendor/.eddy-assets/installer';
+    $archive = $release_dir . '/eddy-5.8.0.tar.gz';
+    $url = 'https://github.com/drevops/eddy/releases/download/5.8.0/eddy-5.8.0.tar.gz';
+
+    $this->assertSame([
+      'export',
+      'export: tooling',
+      sprintf("run: git -C '%s' archive --format=tar.gz --prefix='eddy-5.8.0/' --output='%s' HEAD", $this->projectDir, $archive),
+      sprintf("run: git -C '%s' archive HEAD:.eddy/installer | tar -x -C '%s'", $this->projectDir, $installer_dir),
+      sprintf("run: composer --working-dir='%s' install --no-interaction --no-dev", $installer_dir),
+      sprintf("run: composer --working-dir='%s' build", $installer_dir),
+      sprintf("run: cp '%s/build/install.php' '%s/install.php'", $installer_dir, $release_dir),
+      'run: mkdir your_extension && ' . github_stub_start(),
+      'record: install',
+      'render: install',
+      'run: ' . github_stub_stop(),
+      'remove: workspace',
+    ], $this->steps);
+    $this->assertStringContainsString('Building the installer of 5.8.0...', $output);
+
+    $this->assertSame(sprintf("#!/bin/sh\nexec cat '%s/install.php'\n", $release_dir), $curl);
+    $this->assertStringStartsWith(sprintf("#!/bin/sh\nRELEASE_STUB_URL='%s' RELEASE_STUB_FILE='%s' exec ", $url, $archive), $php);
+    $this->assertStringEndsWith("/release-stub.php' \"\$@\"\n", $php);
+    $this->assertSame([
+      'main' => 'bin/installer.php',
+      'replacements' => [
+        'eddy-version' => '5.8.0',
+        'eddy-template-archive-url' => $url,
+        'eddy-template-archive-sha256' => hash('sha256', 'archive'),
+      ],
+    ], json_decode($box, TRUE));
+  }
+
+  #[DataProvider('dataProviderMainVersionFails')]
+  public function testMainVersionFails(bool $is_export_failing, string $expected): void {
+    $this->isInstallerExportFailing = $is_export_failing;
+    $this->isInstallerBuildFailing = !$is_export_failing;
+    $this->mockCommands();
+
+    try {
+      $this->capture(fn() => main(['install', '--version=5.8.0'], $this->assetsDir, $this->projectDir));
+      $this->fail('Expected the generator to fail.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString($expected, $exception->getMessage());
+    }
+
+    $this->assertNotContains('record: install', $this->steps);
+    $this->assertDirectoryDoesNotExist($this->workspaceDir);
+  }
+
+  public static function dataProviderMainVersionFails(): \Iterator {
+    yield 'exporting the installer leaves no configuration' => [TRUE, 'Failed to export the installer: box.json is missing or invalid.'];
+    yield 'building the installer fails' => [FALSE, " build' failed with exit code 1.\nBox failed."];
   }
 
   public function testMainQuiet(): void {
@@ -411,11 +498,26 @@ final class UpdateAssetsMainTest extends UnitTestCase {
         $this->assertSame($this->workspaceDir, $matches[1]);
         $this->steps[] = 'run: ' . $matches[2];
         [$result_code, $output] = $this->results[$matches[2]] ?? [0, []];
+
+        if (preg_match("/ --output='([^']+)' HEAD$/", $matches[2], $paths) === 1) {
+          File::dump($paths[1], 'archive');
+        }
+        elseif (!$this->isInstallerExportFailing && preg_match("/ HEAD:\\.eddy\\/installer \\| tar -x -C '([^']+)'$/", $matches[2], $paths) === 1) {
+          File::dump($paths[1] . '/box.json', '{"main": "bin/installer.php", "replacements": {"eddy-version": "development"}}');
+        }
+        elseif ($this->isInstallerBuildFailing && str_ends_with($matches[2], ' build')) {
+          [$result_code, $output] = [1, ['Box failed.']];
+        }
       }
       elseif (preg_match("/^asciinema rec .* --command='([^']+)' .* '([^']+)' 2>&1$/", $command, $matches) === 1) {
         $name = basename($matches[1], '.exp');
         $this->assertFileExists($matches[1]);
         $this->steps[] = 'record: ' . $name;
+
+        if ($this->onRecord instanceof \Closure) {
+          ($this->onRecord)();
+        }
+
         File::dump($matches[2], self::cast(self::typedCommand($matches[1])));
         $result_code = $name === $this->failingRecording ? 1 : 0;
       }

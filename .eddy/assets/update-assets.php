@@ -27,11 +27,16 @@
  * @code
  * php .eddy/assets/update-assets.php
  * php .eddy/assets/update-assets.php lint
+ * php .eddy/assets/update-assets.php install --version=5.8.0
  * @endcode
  *
  * Passing 1 or more asset names (install, build, lint, test) renders only
  * those assets. Every recording up to the last named one still runs, because
  * each recording prepares the workspace for the next.
+ *
+ * The install recording runs the installer of the latest release. With
+ * '--version', it runs an installer built from the committed HEAD as that
+ * version, so the demo of a release can be recorded before its tag.
  */
 
 declare(strict_types=1);
@@ -116,12 +121,22 @@ const INSTALL_DIR = 'your_extension';
 const RELEASE_URL = 'https://github.com/drevops/eddy/releases/latest/download/';
 
 /**
- * The directory of the verified release assets, in the workspace.
+ * The URL of a release's template archive, with the version as the argument.
+ */
+const RELEASE_ARCHIVE_URL = 'https://github.com/drevops/eddy/releases/download/%1$s/eddy-%1$s.tar.gz';
+
+/**
+ * The directory of the release assets, in the workspace.
  */
 const RELEASE_DIR = 'vendor/.eddy-assets/release';
 
 /**
- * The directory of the install recording's 'curl', in the workspace.
+ * The directory of the installer source of a built release, in the workspace.
+ */
+const INSTALLER_DIR = 'vendor/.eddy-assets/installer';
+
+/**
+ * The directory of the install recording's own commands, in the workspace.
  */
 const BIN_DIR = 'vendor/.eddy-assets/bin';
 
@@ -145,14 +160,18 @@ const BIN_DIR = 'vendor/.eddy-assets/bin';
  * - prepare: Command run in the workspace before the recording.
  * - cleanup: Command run in the workspace after the last recording.
  *
+ * @param bool $has_release
+ *   Whether the workspace already holds the release that the install recording
+ *   runs. Otherwise the job downloads the latest one.
+ *
  * @return array<string, array{command: string, dir?: string, frames: string, path?: string, unset?: list<string>, env?: array<string, string>, steps?: string, timeout?: int, prepare?: string, cleanup?: string}>
  *   Job definitions keyed by asset name.
  */
-function get_jobs(): array {
+function get_jobs(bool $has_release = FALSE): array {
   return [
     'install' => [
-      // The installer of the latest release downloads its own template into
-      // an empty directory, as it does for a user.
+      // The installer of a release downloads its own template into an empty
+      // directory, as it does for a user.
       'command' => INSTALL_COMMAND,
       'dir' => INSTALL_DIR,
       'frames' => 'redraws',
@@ -163,7 +182,7 @@ function get_jobs(): array {
       'env' => ['EDDY_GITHUB_TOKEN' => 'demo', 'INSTALL_GITHUB_API_URL' => 'http://127.0.0.1:' . GITHUB_STUB_PORT],
       'steps' => install_steps(),
       'timeout' => 120,
-      'prepare' => 'mkdir ' . INSTALL_DIR . ' && ' . release_download() . ' && ' . github_stub_start(),
+      'prepare' => 'mkdir ' . INSTALL_DIR . ' && ' . ($has_release ? '' : release_download() . ' && ') . github_stub_start(),
       'cleanup' => github_stub_stop(),
     ],
     'build' => [
@@ -213,6 +232,64 @@ function release_download(): string {
     . sprintf(' && archive="$(grep -oE \'eddy-[0-9A-Za-z.-]+[.]tar[.]gz$\' %1$s/SHA256SUMS)" && curl -fsSL -o %1$s/"$archive" %2$s"$archive"', $dir, $url)
     . sprintf(' && php %s %s', escapeshellarg(__DIR__ . '/../installer/verify-release.php'), $dir)
     . sprintf(' && printf \'%%s\n\' \'#!/bin/sh\' \'exec cat "${0%%/*}/../%s/install.php"\' > %s && chmod 0755 %s', basename(RELEASE_DIR), $curl, $curl);
+}
+
+/**
+ * Build a release from the committed HEAD for the install recording.
+ *
+ * The archive and the installer are built the way 'eddy-release.yml' builds
+ * them. The archive isn't published, so a 'php' that runs the installer with
+ * 'release-stub.php' answers the download of its URL with the local archive.
+ *
+ * @param string $project_dir
+ *   Path to the project root.
+ * @param string $workspace_dir
+ *   Path to the workspace directory.
+ * @param string $version
+ *   The version of the release, such as '5.8.0'.
+ *
+ * @throws \RuntimeException
+ *   When a build command fails.
+ */
+function build_release(string $project_dir, string $workspace_dir, string $version): void {
+  $release_dir = $workspace_dir . '/' . RELEASE_DIR;
+  $installer_dir = $workspace_dir . '/' . INSTALLER_DIR;
+  $bin_dir = $workspace_dir . '/' . BIN_DIR;
+  $archive = $release_dir . '/eddy-' . $version . '.tar.gz';
+  $url = sprintf(RELEASE_ARCHIVE_URL, $version);
+
+  foreach ([$release_dir, $installer_dir, $bin_dir] as $dir) {
+    mkdir($dir, 0755, TRUE);
+  }
+
+  info('Building the installer of ' . $version . '...');
+
+  run_or_fail($workspace_dir, sprintf('git -C %s archive --format=tar.gz --prefix=%s --output=%s HEAD', escapeshellarg($project_dir), escapeshellarg('eddy-' . $version . '/'), escapeshellarg($archive)));
+  run_or_fail($workspace_dir, sprintf('git -C %s archive HEAD:.eddy/installer | tar -x -C %s', escapeshellarg($project_dir), escapeshellarg($installer_dir)));
+
+  $box = json_decode((string) @file_get_contents($installer_dir . '/box.json'), TRUE);
+
+  if (!is_array($box)) {
+    throw new \RuntimeException('Failed to export the installer: box.json is missing or invalid.');
+  }
+
+  $box['replacements'] = [
+    'eddy-version' => $version,
+    'eddy-template-archive-url' => $url,
+    'eddy-template-archive-sha256' => (string) hash_file('sha256', $archive),
+  ];
+  file_put_contents($installer_dir . '/box.json', json_encode($box, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+
+  run_or_fail($workspace_dir, sprintf('composer --working-dir=%s install --no-interaction --no-dev', escapeshellarg($installer_dir)));
+  run_or_fail($workspace_dir, sprintf('composer --working-dir=%s build', escapeshellarg($installer_dir)));
+  run_or_fail($workspace_dir, sprintf('cp %s %s', escapeshellarg($installer_dir . '/build/install.php'), escapeshellarg($release_dir . '/install.php')));
+
+  $php = sprintf('RELEASE_STUB_URL=%s RELEASE_STUB_FILE=%s exec %s -d %s "$@"', escapeshellarg($url), escapeshellarg($archive), escapeshellarg(PHP_BINARY), escapeshellarg('auto_prepend_file=' . __DIR__ . '/release-stub.php'));
+
+  foreach (['curl' => sprintf('exec cat %s', escapeshellarg($release_dir . '/install.php')), 'php' => $php] as $name => $command) {
+    file_put_contents($bin_dir . '/' . $name, "#!/bin/sh\n" . $command . "\n");
+    chmod($bin_dir . '/' . $name, 0755);
+  }
 }
 
 /**
@@ -357,9 +434,9 @@ EXPECT;
 /**
  * Main functionality.
  *
- * @param array<string> $only
- *   Asset names to render (e.g. ['install']). When empty, every asset is
- *   rendered.
+ * @param array<string> $args
+ *   The command line arguments: asset names to render, such as 'install', and
+ *   '--version=<version>'. Without names, every asset is rendered.
  * @param string $assets_dir
  *   Path to the directory that holds svg-term-render.js and receives the SVG
  *   files.
@@ -367,7 +444,7 @@ EXPECT;
  *   Path to the repository root that the workspace is exported from, or NULL
  *   for the root that holds this script.
  */
-function main(array $only = [], string $assets_dir = __DIR__, ?string $project_dir = NULL): void {
+function main(array $args = [], string $assets_dir = __DIR__, ?string $project_dir = NULL): void {
   $project_dir ??= dirname(__DIR__, 2);
   $recordings_dir = $project_dir . '/.artifacts/tmp/asciinema';
 
@@ -375,8 +452,10 @@ function main(array $only = [], string $assets_dir = __DIR__, ?string $project_d
   info('======================');
   info('');
 
-  $jobs = get_jobs();
-  ['run' => $run, 'render' => $render] = resolve_jobs(array_keys($jobs), array_values($only));
+  ['only' => $only, 'version' => $version] = parse_args(array_values($args));
+
+  $jobs = get_jobs($version !== NULL);
+  ['run' => $run, 'render' => $render] = resolve_jobs(array_keys($jobs), $only);
 
   check_dependencies();
   install_node_dependencies($assets_dir);
@@ -393,6 +472,10 @@ function main(array $only = [], string $assets_dir = __DIR__, ?string $project_d
 
   try {
     $tooling_env = prepare_tooling($project_dir, $workspace_dir);
+
+    if ($version !== NULL) {
+      build_release($project_dir, $workspace_dir, $version);
+    }
 
     foreach ($run as $name) {
       $job = $jobs[$name];
@@ -464,6 +547,44 @@ function main(array $only = [], string $assets_dir = __DIR__, ?string $project_d
 }
 
 /**
+ * Read the command line arguments.
+ *
+ * @param list<string> $args
+ *   The arguments.
+ *
+ * @return array{only: list<string>, version: string|null}
+ *   The asset names, and the version to build the installer as, or NULL to
+ *   record the latest release.
+ *
+ * @throws \RuntimeException
+ *   When an option is unknown or the version is not a version.
+ */
+function parse_args(array $args): array {
+  $only = [];
+  $version = NULL;
+
+  foreach ($args as $arg) {
+    if (!str_starts_with($arg, '-')) {
+      $only[] = $arg;
+
+      continue;
+    }
+
+    if (!str_starts_with($arg, '--version=')) {
+      throw new \RuntimeException('Unknown option: ' . $arg);
+    }
+
+    $version = substr($arg, strlen('--version='));
+
+    if (preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/D', $version) !== 1) {
+      throw new \RuntimeException(sprintf("'%s' is not a version, such as 5.8.0 or 5.8.0-rc.1.", $version));
+    }
+  }
+
+  return ['only' => $only, 'version' => $version];
+}
+
+/**
  * Resolve which recordings run and which of them are rendered.
  *
  * Each recording prepares the workspace for the next, so every recording up
@@ -519,6 +640,25 @@ function run_in_workspace(string $workspace_dir, string $command): array {
     'exit_code' => $exit_code,
     'output' => implode("\n", $output),
   ];
+}
+
+/**
+ * Run a command in the workspace and stop on a failure.
+ *
+ * @param string $workspace_dir
+ *   Path to the workspace directory.
+ * @param string $command
+ *   The command to run.
+ *
+ * @throws \RuntimeException
+ *   When the command fails.
+ */
+function run_or_fail(string $workspace_dir, string $command): void {
+  $result = run_in_workspace($workspace_dir, $command);
+
+  if ($result['exit_code'] !== 0) {
+    throw new \RuntimeException(join_lines(sprintf("'%s' failed with exit code %d.", $command, $result['exit_code']), $result['output']));
+  }
 }
 
 /**

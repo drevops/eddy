@@ -16,6 +16,7 @@ use function DrevOps\Eddy\Assets\get_jobs;
 use function DrevOps\Eddy\Assets\install_steps;
 use function DrevOps\Eddy\Assets\is_spinner_tick;
 use function DrevOps\Eddy\Assets\join_lines;
+use function DrevOps\Eddy\Assets\parse_args;
 use function DrevOps\Eddy\Assets\path_replacements;
 use function DrevOps\Eddy\Assets\read_cast;
 use function DrevOps\Eddy\Assets\release_download;
@@ -717,6 +718,57 @@ final class UpdateAssetsTest extends UnitTestCase {
     foreach ($labels as $index => $label) {
       $this->assertStringStartsWith($patterns[1][$index], $label);
     }
+  }
+
+  /**
+   * @param list<string> $args
+   *   The command line arguments.
+   * @param array{only: list<string>, version: string|null}|null $expected
+   *   The parsed arguments, or NULL when they are refused.
+   */
+  #[DataProvider('dataProviderParseArgs')]
+  public function testParseArgs(array $args, ?array $expected, string $expected_message = ''): void {
+    if ($expected === NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $this->assertSame($expected, parse_args($args));
+  }
+
+  public static function dataProviderParseArgs(): \Iterator {
+    yield 'none' => [[], ['only' => [], 'version' => NULL]];
+    yield 'names' => [['install', 'lint'], ['only' => ['install', 'lint'], 'version' => NULL]];
+    yield 'name and version' => [['install', '--version=5.8.0'], ['only' => ['install'], 'version' => '5.8.0']];
+    yield 'version with a suffix' => [['--version=5.8.0-rc.1'], ['only' => [], 'version' => '5.8.0-rc.1']];
+    yield 'empty version' => [['--version='], NULL, "'' is not a version"];
+    yield 'v prefix' => [['--version=v5.8.0'], NULL, "'v5.8.0' is not a version"];
+    yield 'path in the version' => [['--version=5.8.0-/../x'], NULL, 'is not a version'];
+    yield 'unknown option' => [['--release=5.8.0'], NULL, 'Unknown option: --release=5.8.0'];
+  }
+
+  #[DataProvider('dataProviderReleaseStub')]
+  public function testReleaseStub(string $url, string $expected): void {
+    $file = self::$sut . '/eddy-5.8.0.tar.gz';
+    File::dump($file, str_repeat('archive', 2000));
+    // PHP skips 'auto_prepend_file' for the code of '-r'.
+    File::dump(self::$sut . '/read.php', '<?php echo md5((string) @file_get_contents($argv[1]));');
+
+    $process = new Process([
+      PHP_BINARY,
+      '-d',
+      'auto_prepend_file=' . self::assetsDir() . '/release-stub.php',
+      'read.php',
+      $url,
+    ], self::$sut, ['RELEASE_STUB_URL' => 'https://example.com/eddy-5.8.0.tar.gz', 'RELEASE_STUB_FILE' => $file]);
+    $process->mustRun();
+
+    $this->assertSame(md5($expected), $process->getOutput());
+  }
+
+  public static function dataProviderReleaseStub(): \Iterator {
+    yield 'the archive of the release' => ['https://example.com/eddy-5.8.0.tar.gz', str_repeat('archive', 2000)];
+    yield 'another URL' => ['https://example.com/other.tar.gz', ''];
   }
 
   public function testSessionTail(): void {
