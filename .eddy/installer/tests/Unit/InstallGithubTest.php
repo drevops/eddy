@@ -1228,6 +1228,19 @@ final class InstallGithubTest extends UnitTestCase {
     $with_zizmor = $both['body']['rules'];
     $with_zizmor[3]['parameters']['required_status_checks'][] = ['context' => 'zizmor', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID];
     yield 'check of another code scanning tool kept' => [$both, $listed, ['rules' => $with_zizmor] + $both_current, 'unchanged', []];
+    [$deletion, $non_fast_forward, $pull_request, $status_checks, $code_scanning] = $both['body']['rules'];
+    $github_order = [$deletion, $non_fast_forward, $status_checks, $code_scanning, $pull_request];
+    yield 'unchanged with the rules in the order of GitHub' => [$both, $listed, ['rules' => $github_order] + $both_current, 'unchanged', []];
+    yield 'unchanged with a foreign rule before the others' => [$both, $listed, ['rules' => [$foreign_rule, ...$github_order]] + $both_current, 'unchanged', []];
+    $lenient_checks = $status_checks;
+    $lenient_checks['parameters']['strict_required_status_checks_policy'] = FALSE;
+    yield 'updated with the rules in the order of GitHub' => [
+      $both,
+      $listed,
+      ['rules' => [$deletion, $non_fast_forward, $lenient_checks, $code_scanning, $pull_request]] + $both_current,
+      $both_message,
+      [['PUT repos/acme/widgets/rulesets/9', $both['body']]],
+    ];
   }
 
   /**
@@ -2286,11 +2299,18 @@ final class InstallGithubTest extends UnitTestCase {
     $reordered = Rulesets::branch([])['body'];
     $reordered['rules'] = array_reverse($reordered['rules']);
 
-    yield 'default branch ruleset in another order' => [
-      ['GET ' . $path . '/rulesets/2' => [200, $reordered]],
+    yield 'default branch ruleset with rules in another order' => [['GET ' . $path . '/rulesets/2' => [200, $reordered]], ['branch_ruleset'], FALSE, []];
+
+    $reordered_checks = Rulesets::branch(['Lint'])['body'];
+    $codecov_check = ['context' => 'codecov/patch', 'integration_id' => 254];
+    $reordered_checks['rules'][3]['parameters']['required_status_checks'] = [$codecov_check, ...$reordered_checks['rules'][3]['parameters']['required_status_checks']];
+
+    yield 'default branch ruleset with checks in another order' => [
+      ['GET ' . $path . '/rulesets/2' => [200, $reordered_checks]],
       ['branch_ruleset'],
       FALSE,
-      ['RULESET default-branch SET order'],
+      ['RULESET default-branch KEEP required_status_check codecov/patch', 'RULESET default-branch SET order'],
+      $workflow,
     ];
     yield 'missing tag ruleset' => [
       [

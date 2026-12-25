@@ -349,7 +349,8 @@ class Rulesets {
 
     $current = array_intersect_key($existing, $body);
 
-    if (self::normalize($current) === self::normalize($body)) {
+    // GitHub returns the rules in its own order, whatever order an update sends.
+    if (self::normalize(self::sortRules($current)) === self::normalize(self::sortRules($body))) {
       return 'unchanged';
     }
 
@@ -545,6 +546,23 @@ class Rulesets {
     $contexts = array_column($checks, 'context');
 
     return array_values(array_filter($existing_checks, static fn(array $check): bool => (!$manages_actions || ($check['integration_id'] ?? NULL) !== self::ACTIONS_APP_ID) && !in_array($check['context'] ?? NULL, $contexts, TRUE)));
+  }
+
+  /**
+   * Sort the rules of a ruleset by their type.
+   *
+   * @param array<mixed> $ruleset
+   *   The ruleset.
+   *
+   * @return array<mixed>
+   *   The ruleset with sorted rules.
+   */
+  public static function sortRules(array $ruleset): array {
+    $rules = Client::items($ruleset['rules'] ?? []);
+    usort($rules, static fn(array $a, array $b): int => strcmp(Client::field($a, 'type'), Client::field($b, 'type')));
+    $ruleset['rules'] = $rules;
+
+    return $ruleset;
   }
 
   /**
