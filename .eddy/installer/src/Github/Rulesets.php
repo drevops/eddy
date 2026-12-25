@@ -242,11 +242,14 @@ class Rulesets {
    *
    * @param array{body: array, rule_types: list<string>, actor_ids: list<int>, managed_parameters: array<string, list<string>>, merged_lists: array<string, array{string, string}>} $ruleset
    *   The ruleset, as 'branch()' defines it.
+   * @param list<string> $other_checks
+   *   The names of the workflow checks to keep when the ruleset already
+   *   requires them.
    *
    * @return string
    *   What changed.
    */
-  public function apply(array $ruleset): string {
+  public function apply(array $ruleset, array $other_checks = []): string {
     $body = $ruleset['body'];
     $path = 'repos/' . $this->repository . '/rulesets';
     $id = NULL;
@@ -304,7 +307,7 @@ class Rulesets {
 
       if ($rule['type'] === 'required_status_checks' && is_array($kept)) {
         $managed_checks = $rule['parameters']['required_status_checks'];
-        $kept_checks = self::keptChecks($managed_checks, Client::items($kept['required_status_checks'] ?? []));
+        $kept_checks = self::keptChecks($managed_checks, Client::items($kept['required_status_checks'] ?? []), $other_checks);
         $body['rules'][$index]['parameters']['required_status_checks'] = [...$managed_checks, ...$kept_checks];
 
         foreach ($kept_checks as $check) {
@@ -528,24 +531,34 @@ class Rulesets {
    * List the existing required checks that a ruleset doesn't manage.
    *
    * A ruleset with checks of GitHub Actions manages every check of GitHub
-   * Actions. A check of another integration, or of none, stays, unless a
-   * managed check has the same context and replaces it. That covers code
-   * scanning too, which also reports the checks of tools that the ruleset
-   * doesn't manage.
+   * Actions other than '$other_checks'. A check of another integration, or of
+   * none, stays, unless a managed check has the same context and replaces it.
+   * That covers code scanning too, which also reports the checks of tools that
+   * the ruleset doesn't manage.
    *
    * @param list<array<mixed>> $checks
    *   The required checks of the ruleset.
    * @param list<array<mixed>> $existing_checks
    *   The required checks of the existing rule.
+   * @param list<string> $other_checks
+   *   The names of the GitHub Actions checks that the ruleset doesn't manage.
    *
    * @return list<array<mixed>>
    *   The existing checks to keep, in their order.
    */
-  public static function keptChecks(array $checks, array $existing_checks): array {
+  public static function keptChecks(array $checks, array $existing_checks, array $other_checks = []): array {
     $manages_actions = in_array(self::ACTIONS_APP_ID, array_column($checks, 'integration_id'), TRUE);
     $contexts = array_column($checks, 'context');
 
-    return array_values(array_filter($existing_checks, static fn(array $check): bool => (!$manages_actions || ($check['integration_id'] ?? NULL) !== self::ACTIONS_APP_ID) && !in_array($check['context'] ?? NULL, $contexts, TRUE)));
+    return array_values(array_filter($existing_checks, static function (array $check) use ($manages_actions, $contexts, $other_checks): bool {
+      $context = $check['context'] ?? NULL;
+
+      if (in_array($context, $contexts, TRUE)) {
+        return FALSE;
+      }
+
+      return !$manages_actions || ($check['integration_id'] ?? NULL) !== self::ACTIONS_APP_ID || in_array($context, $other_checks, TRUE);
+    }));
   }
 
   /**

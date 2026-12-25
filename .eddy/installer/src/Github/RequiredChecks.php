@@ -53,6 +53,36 @@ class RequiredChecks {
   }
 
   /**
+   * List the checks that the workflows outside 'WORKFLOWS' report.
+   *
+   * The ruleset doesn't require these checks by itself, but keeps the ones that
+   * it already requires.
+   *
+   * @param bool $private
+   *   Whether the repository is private.
+   * @param string $default_branch
+   *   The default branch, which the ruleset protects.
+   * @param bool $major_branches
+   *   Whether the ruleset covers the major branches too.
+   *
+   * @return list<string>
+   *   The names of the checks that a pull request to any branch of the ruleset
+   *   reports.
+   */
+  public static function otherNames(bool $private, string $default_branch, bool $major_branches): array {
+    $branches = [$default_branch, ...($major_branches ? self::majorBranches() : [])];
+    $files = [...(glob('.github/workflows/*.yml') ?: []), ...(glob('.github/workflows/*.yaml') ?: [])];
+    $checks = [];
+
+    foreach (array_diff($files, self::WORKFLOWS) as $file) {
+      $reported = array_map(static fn(string $branch): array => self::workflowChecks($file, $private, $branch), $branches);
+      $checks = [...$checks, ...array_intersect(...$reported)];
+    }
+
+    return array_values(array_unique($checks));
+  }
+
+  /**
    * List the code scanning tools that the default branch ruleset requires.
    *
    * A workflow that reports required checks and runs a step of
@@ -151,9 +181,7 @@ class RequiredChecks {
    * Check whether a pull request to a major branch reports the required checks.
    *
    * A ruleset requires its checks on every branch it covers, so a major branch
-   * whose pull requests run no 'test.yml' would never merge. 1 branch of each
-   * of 'Rulesets::MAJOR_BRANCH_PATTERNS' stands in for the rest, such as
-   * '11.x'.
+   * whose pull requests run no 'test.yml' would never merge.
    *
    * @param bool $private
    *   Whether the repository is private.
@@ -165,13 +193,23 @@ class RequiredChecks {
    *   Whether every major branch reports the same checks.
    */
   public static function coverMajorBranches(bool $private, array $checks): bool {
-    foreach (Rulesets::MAJOR_BRANCH_PATTERNS as $pattern) {
-      if (self::names($private, str_replace('[0-9]', '1', $pattern)) !== $checks) {
+    foreach (self::majorBranches() as $branch) {
+      if (self::names($private, $branch) !== $checks) {
         return FALSE;
       }
     }
 
     return TRUE;
+  }
+
+  /**
+   * List 1 branch for each of 'Rulesets::MAJOR_BRANCH_PATTERNS'.
+   *
+   * @return list<string>
+   *   The branches that stand in for every major branch, such as '11.x'.
+   */
+  protected static function majorBranches(): array {
+    return array_map(static fn(string $pattern): string => str_replace('[0-9]', '1', $pattern), Rulesets::MAJOR_BRANCH_PATTERNS);
   }
 
 }

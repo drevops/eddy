@@ -452,8 +452,9 @@ class GithubSetup {
     if (isset($selected['branch_ruleset'])) {
       $sections['Default branch ruleset'] = static function () use ($rulesets, $private, $default_branch, $checks, $major_branches): string {
         $tools = RequiredChecks::codeScanningTools($private, $default_branch);
+        $other_checks = RequiredChecks::otherNames($private, $default_branch, $major_branches);
 
-        return $rulesets->apply(Rulesets::branch($checks, $major_branches, $tools));
+        return $rulesets->apply(Rulesets::branch($checks, $major_branches, $tools), $other_checks);
       };
 
       // A required test job fails on an upload that Codecov rejects.

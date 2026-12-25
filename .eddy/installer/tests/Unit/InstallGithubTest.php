@@ -268,6 +268,47 @@ final class InstallGithubTest extends UnitTestCase {
     $this->assertSame([], RequiredChecks::codeScanningTools(FALSE, 'main'));
   }
 
+  public function testOtherNames(): void {
+    chdir(self::rootDir());
+
+    $this->assertContains('Assign author', RequiredChecks::otherNames(FALSE, 'main', TRUE));
+    $this->assertSame([], array_values(array_intersect(RequiredChecks::otherNames(FALSE, 'main', FALSE), RequiredChecks::names(FALSE, 'main'))));
+  }
+
+  /**
+   * @param array<string, string> $workflows
+   * @param array<int, string> $expected
+   */
+  #[DataProvider('dataProviderOtherNamesWorkflows')]
+  public function testOtherNamesWorkflows(array $workflows, bool $private, bool $major_branches, array $expected): void {
+    chdir(self::$sut);
+
+    foreach ($workflows as $file => $content) {
+      File::dump(self::$sut . '/.github/workflows/' . $file, $content);
+    }
+
+    $this->assertSame($expected, RequiredChecks::otherNames($private, 'main', $major_branches));
+  }
+
+  public static function dataProviderOtherNamesWorkflows(): \Iterator {
+    $on = "on:\n  pull_request:\n";
+    $job = "jobs:\n  assign:\n    name: Assign author\n";
+    $main_only = $on . "    branches:\n      - main\n" . $job;
+
+    yield 'no workflows' => [[], FALSE, TRUE, []];
+    yield 'managed workflows' => [['test.yml' => $on . $job, 'audit.yml' => $on . $job], FALSE, TRUE, []];
+    yield 'audit of a private repository' => [['audit.yml' => $on . $job], TRUE, TRUE, []];
+    yield 'other workflow' => [['assign.yml' => $on . $job], FALSE, TRUE, ['Assign author']];
+    yield 'other workflow of a private repository' => [['assign.yml' => $on . $job], TRUE, TRUE, ['Assign author']];
+    yield 'yaml extension' => [['assign.yaml' => $on . $job], FALSE, TRUE, ['Assign author']];
+    yield 'other file' => [['assign.txt' => $on . $job], FALSE, TRUE, []];
+    yield 'same check in 2 workflows' => [['a.yml' => $on . $job, 'b.yml' => $on . $job], FALSE, TRUE, ['Assign author']];
+    yield 'not on pull requests' => [['assign.yml' => "on:\n  push:\n" . $job], FALSE, TRUE, []];
+    yield 'path filter' => [['assign.yml' => $on . "    paths:\n      - 'src/**'\n" . $job], FALSE, TRUE, []];
+    yield 'default branch only' => [['assign.yml' => $main_only], FALSE, FALSE, ['Assign author']];
+    yield 'default branch only with major branches covered' => [['assign.yml' => $main_only], FALSE, TRUE, []];
+  }
+
   public function testCodeScanningTools(): void {
     chdir(self::rootDir());
 
@@ -1311,6 +1352,23 @@ final class InstallGithubTest extends UnitTestCase {
       [['context' => 'zizmor', 'integration_id' => Rulesets::CODE_SCANNING_APP_ID]],
     ];
     yield 'order kept' => [[['context' => 'b', 'integration_id' => 1], ['context' => 'a', 'integration_id' => 2]], [['context' => 'b', 'integration_id' => 1], ['context' => 'a', 'integration_id' => 2]]];
+  }
+
+  /**
+   * @param array<string, mixed> $check
+   */
+  #[DataProvider('dataProviderKeptChecksOfOtherWorkflows')]
+  public function testKeptChecksOfOtherWorkflows(array $check, bool $expected): void {
+    $checks = [['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID]];
+
+    $this->assertSame($expected ? [$check] : [], Rulesets::keptChecks($checks, [$check], ['Assign author', 'Lint']));
+  }
+
+  public static function dataProviderKeptChecksOfOtherWorkflows(): \Iterator {
+    yield 'reported by another workflow' => [['context' => 'Assign author', 'integration_id' => Rulesets::ACTIONS_APP_ID], TRUE];
+    yield 'reported by no workflow' => [['context' => 'Old', 'integration_id' => Rulesets::ACTIONS_APP_ID], FALSE];
+    yield 'reported by a managed workflow too' => [['context' => 'Lint', 'integration_id' => Rulesets::ACTIONS_APP_ID], FALSE];
+    yield 'without a context' => [['integration_id' => Rulesets::ACTIONS_APP_ID], FALSE];
   }
 
   public function testKeptChecksWithoutActionsChecks(): void {
@@ -2382,6 +2440,16 @@ final class InstallGithubTest extends UnitTestCase {
       FALSE,
       ['RULESET default-branch KEEP required_status_check codecov/patch', 'RULESET default-branch SET order'],
       $workflow,
+    ];
+
+    $other_checks = Rulesets::branch(['Lint', 'Assign author', 'Old'])['body'];
+
+    yield 'default branch ruleset with a check of another workflow' => [
+      ['GET ' . $path . '/rulesets/2' => [200, $other_checks]],
+      ['branch_ruleset'],
+      FALSE,
+      ['RULESET default-branch KEEP required_status_check "Assign author"', 'RULESET default-branch REMOVE required_status_check Old'],
+      $workflow + ['.github/workflows/assign-author.yml' => "on:\n  pull_request:\njobs:\n  assign:\n    name: Assign author\n"],
     ];
     yield 'missing tag ruleset' => [
       [
