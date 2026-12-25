@@ -252,42 +252,6 @@ class Downloader {
   }
 
   /**
-   * List the files of a template archive without extracting it.
-   *
-   * @param string $archive
-   *   The URL or the path of the '.tar.gz' archive.
-   *
-   * @return list<string>
-   *   The file paths, without the top-level directory of the archive.
-   *
-   * @throws \Exception
-   *   When the archive cannot be downloaded or read.
-   */
-  public function listFiles(string $archive): array {
-    $file = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template.tar.gz';
-    file_put_contents($file, $this->fetch($archive));
-    [$exit_code, $output] = $this->tar('-tzf ' . escapeshellarg(basename($file)));
-    unlink($file);
-
-    if ($exit_code !== 0) {
-      throw new \Exception(sprintf('Unable to read the template from %s: %s', $archive, implode("\n", $output)));
-    }
-
-    $files = [];
-
-    foreach ($output as $path) {
-      [, $relative] = [...explode('/', $path, 2), ''];
-
-      // A directory ends with a '/'.
-      if ($relative !== '' && !str_ends_with($relative, '/')) {
-        $files[] = $relative;
-      }
-    }
-
-    return $files;
-  }
-
-  /**
    * Fetch a template archive.
    *
    * @param string $archive

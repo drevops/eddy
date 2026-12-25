@@ -32,7 +32,8 @@ final class UpdateTest extends FunctionalTestCase {
     File::dump($project . '/src/Heron.php', "<?php\n");
     File::dump($project . '/blue_heron.module', "<?php\n\n// Own hooks.\n");
     File::dump($project . '/scripts/start-queue.sh', "#!/usr/bin/env bash\n");
-    File::append($project . '/README.md', "\nOwn section.\n");
+    File::append($project . '/.editorconfig', "\n[*.own]\nindent_size = 3\n");
+    File::append($project . '/README.md', "\nOwn footer.\n\n## Usage\n\nOwn section.\n");
     self::gitInit($project, ['--initial-branch=1.x']);
     self::gitRun($project, ['add', '--all']);
     self::gitRun($project, ['commit', '--quiet', '-m', 'Updated scaffold to ' . self::RELEASE . '.']);
@@ -45,7 +46,7 @@ final class UpdateTest extends FunctionalTestCase {
     $this->processRun('php', ['install.php'], [], ['INSTALL_TEMPLATE_ARCHIVE' => $archive]);
 
     $this->assertProcessSuccessful();
-    $this->assertProcessOutputContains(['removed 7 (.npmrc, composer.dev.json', self::RELEASE . '. Its file list is not verified', 'Removed this installer', 'Blue Heron (blue_heron) is updated.']);
+    $this->assertProcessOutputContains(['removed 7 (.npmrc, composer.dev.json', self::RELEASE . '. Its file list is not verified', 'Removed this installer', 'Replaced your changes in:', '  - .editorconfig', '  - README.md', 'Blue Heron (blue_heron) is updated.']);
 
     $changes = explode("\n", self::gitRun($project, ['status', '--porcelain', '--untracked-files=all']));
     $deleted = array_values(array_filter(array_map(static fn(string $line): string => preg_match('/^ ?D (.+)$/', $line, $matches) === 1 ? $matches[1] : '', $changes)));
@@ -59,7 +60,9 @@ final class UpdateTest extends FunctionalTestCase {
 
     $this->assertFileExists($project . '/.ahoy.yml');
     $this->assertStringContainsString('M scripts/eddy-tooling', implode("\n", $changes));
-    $this->assertStringNotContainsString('Own section.', File::read($project . '/README.md'));
+    $this->assertStringContainsString("## Usage\n\nOwn section.\n", File::read($project . '/README.md'));
+    $this->assertStringNotContainsString('Own footer.', File::read($project . '/README.md'));
+    $this->assertStringNotContainsString('*.own', File::read($project . '/.editorconfig'));
 
     $own = self::gitRun($project, ['status', '--porcelain', '--', 'src', 'tests', 'config', 'css', 'js', 'composer.json', 'logo.png', 'blue_heron.*', 'scripts/start-queue.sh']);
     $this->assertSame('', $own, 'The code of the extension changes.');

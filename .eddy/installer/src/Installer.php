@@ -263,6 +263,8 @@ class Installer {
       $results = $flow
         ->note($default_branch->manualSteps(...), 'warning')
         ->when(static fn(array $answers): bool => !$is_update && $default_branch->isPending($answers))
+        ->note(static fn(): string => self::replacedChanges($updater?->replaced() ?? []), 'warning')
+        ->when(static fn(): bool => ($updater?->replaced() ?? []) !== [])
         ->note(static fn(array $answers): string => self::nextSteps((array) $answers['command_wrapper'], $github->isCommitted(), self::firstBranch($branches), $is_update))
         ->run(
           intro: $downloaded ? NULL : ($is_update ? 'Eddy - Drupal extension scaffold update' : 'Eddy - Drupal extension scaffold'),
@@ -402,6 +404,19 @@ class Installer {
   }
 
   /**
+   * Render the list of the files whose project changes an update replaced.
+   *
+   * @param list<string> $files
+   *   The files.
+   *
+   * @return string
+   *   The list, 1 file per line.
+   */
+  protected static function replacedChanges(array $files): string {
+    return sprintf("Replaced your changes in:\n  - %s\nBring back the lines you still need from git diff.", implode("\n  - ", $files));
+  }
+
+  /**
    * Render the next steps for a new or an updated project.
    *
    * @param array<string> $command_wrapper
@@ -469,9 +484,11 @@ downloads its own version of the template first.
 In the root of an existing Eddy project, it updates the project to its own
 version. It needs a git repository with no uncommitted changes, writes over
 every template file, removes the ones that the version no longer ships and
-leaves the result uncommitted, so review it with git diff. The extension's own
-code stays: src, tests, config, css, js, composer.json, logo.png and the files
-named after the machine name. So the machine name and the type can't change.
+leaves the result uncommitted, so review it with git diff. It lists the files
+whose changes of yours it replaced, and keeps the sections of README.md that
+hold no placeholder text. The extension's own code stays: src, tests, config,
+css, js, composer.json, logo.png and the files named after the machine name. So
+the machine name and the type can't change.
 
 The github command configures the GitHub repository of an existing project
 and leaves its files untouched. It needs EDDY_GITHUB_TOKEN.
@@ -581,7 +598,8 @@ Other environment variables:
   INSTALL_INSTALLED_VERSION
                           In an existing project, the Eddy release it was
                           installed from or updated to (e.g. 5.6.0), to remove
-                          the files that later releases dropped. Defaults to
+                          the files that later releases dropped and to list
+                          the ones whose changes it replaced. Defaults to
                           the newest commit named "Updated scaffold to X.Y.Z."
                           or to extra.eddy.version in composer.dev.json.
   INSTALL_GITHUB_API_URL  GitHub REST API URL. Defaults to

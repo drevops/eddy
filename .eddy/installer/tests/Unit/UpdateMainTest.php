@@ -54,11 +54,42 @@ final class UpdateMainTest extends UnitTestCase {
     $this->assertStringContainsString('https://eddy.drevops.com/updating', $output);
     $this->assertStringNotContainsString('Configure the GitHub repository', $output);
     $this->assertStringNotContainsString('git init', $output);
+    $this->assertStringNotContainsString('Replaced your changes', $output);
 
     // The answers of the project render every template file as it was.
     $this->assertSame('M README.md', self::gitRun(self::$sut, ['status', '--porcelain']));
     $this->assertSame('', self::gitRun(self::$sut, ['diff', 'HEAD~1', '--name-only', '--', 'README.md']));
     $this->assertSame('Changed', File::read(self::$sut . '/blue_heron.theme'));
+  }
+
+  public function testUpdateListsReplacedChanges(): void {
+    $this->install(['INSTALL_NAME' => 'Blue Heron']);
+    File::append(self::$sut . '/.gitattributes', "docs export-ignore\n");
+    File::replaceContentInFile(self::$sut . '/README.md', '**Blue Heron** solves a problem for someone.', '**Blue Heron** counts herons.');
+    self::gitRun(self::$sut, ['commit', '--quiet', '--all', '-m', 'Changed files.']);
+
+    // The archive of the release stands in for the one of the installed one.
+    $installer = new class() extends Installer {
+
+      public function update(string $dir): int {
+        $updater = new class($dir, self::file()) extends Updater {
+
+          protected function installedArchive(string $version): string {
+            return (string) getenv('INSTALL_TEMPLATE_ARCHIVE');
+          }
+
+        };
+
+        return $updater->run(fn(): int => $this->install(updater: $updater));
+      }
+
+    };
+    self::envSet('INSTALL_INSTALLED_VERSION', '5.0.0');
+
+    $output = $this->capture(fn() => $this->assertSame(0, $installer->update(self::$sut)));
+
+    $this->assertMatchesRegularExpression('/Replaced your changes in:\V*\R\V*  - \.gitattributes\V*\R\V*Bring back the lines/', $output);
+    $this->assertStringNotContainsString('- README.md', $output);
   }
 
   public function testUpdateWithOverride(): void {

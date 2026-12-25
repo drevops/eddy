@@ -75,13 +75,14 @@ To update without Claude Code:
    A tool that a later release added stays off until you check it. An `INSTALL_*` variable replaces the answer it names, and `php install.php --help` lists them all. The machine name and the type have to stay as they are. Set `INSTALL_GITHUB_REPOSITORY=owner/myextension` when `origin` isn't on GitHub.
 4. Check what the update did. It leaves every change uncommitted, so `git status` and `git diff` show all of it:
    - It never touches your extension's own code: `src`, `tests`, `config`, `css`, `js`, `composer.json`, `logo.png` and the files named after your machine name.
-   - It writes the release over every other template file, your changes to them included.
-   - It removes the template files that the release dropped. For that, it needs the release your project is on, which it reads from the commit or the `composer.dev.json` that step 1 names. When it finds neither, it tells you and removes none. Discard the changes and run it again with the release, such as `INSTALL_INSTALLED_VERSION=5.3.0`.
-5. Bring back your own changes to the template files:
+   - It writes the release over every other template file, your changes to them included. It lists the files where that replaced a change of yours under **Replaced your changes in**. To find them, it renders the release your project is on and compares your files with it. On a project from a release before 5.6.3, the list can also name a file you didn't change.
+   - It keeps each section of your `README.md` that you wrote or filled in, and the intro. A section that still holds some of the template's placeholder text gets the release's version. The logo, title, badges and footer come from the release.
+   - It removes the template files that the release dropped. For that and for the list of replaced changes, it needs the release your project is on, which it reads from the commit or the `composer.dev.json` that step 1 names. When it finds neither, it tells you, removes none and lists none. Discard the changes and run it again with the release, such as `INSTALL_INSTALLED_VERSION=5.3.0`.
+5. Bring back your own changes to the template files, starting with the ones that the installer listed:
    - When your `composer.dev.json` was removed, restore only what you added or changed in it: your own packages and constraints, a package you set to `false`, your `extra.patches` and your `config`. Leave out the `drevops/eddy-tooling` constraint, which only `scripts/.eddy-tooling-version` sets.
    - Leave a removed file that the [tooling supplies](../development/tooling.mdx#tool-defaults) out, even when you changed it, and note your changes from `git diff`.
    - Take `scripts/eddy-tooling` as the release ships it, and drop any change you made to it. To change what a tooling command does, [patch the package](../development/tooling.mdx#patch-the-package) instead.
-   - Restore your README's sections, in the [structure of the new `README.md`](../installation.mdx#fill-in-the-readme).
+   - Move your README's sections into the [structure of the new `README.md`](../installation.mdx#fill-in-the-readme).
 6. Bring the tooling in line with the release:
    - Delete `scripts/.eddy-tooling-version` and run `scripts/eddy-tooling`, which records the newest tooling release in the file.
    - When your `.cspell.json` had a `words` list, run `vendor/bin/eddy-eject .cspell-project-words.txt` and move each of your own words to that file, 1 per line.

@@ -133,6 +133,8 @@ Compare the answers it prints with the project, and pass on each warning to the 
 
 The installer leaves alone `src/`, `tests/`, `config/`, `css/`, `js/`, `composer.json`, `logo.png` and `<machine_name>.*`. It replaces every other template file, the project's changes included, and removes the ones that the release dropped. Go through every changed, new and deleted file. For each line, keep the project's version or take the release's.
 
+When the installer printed "Replaced your changes in", start with the files it lists: each one held lines that the project wrote. The list leaves out the removed files. On a project from an older release, it can also name a file that the project didn't change. Without the list, find the project's lines in the diff and the history of every file.
+
 ```bash
 git status --porcelain                       # changed files, new files (??) and deleted files (D)
 git diff -- <file>                           # "-" is the project's line, "+" the release's
@@ -146,7 +148,7 @@ git log -p -- <file>                         # why the project changed a line
 - Version pins (npm ranges, action and image digests): keep the newer one.
 - A deleted file: the release dropped it or moved it into the tooling. Check `git log -p -- <file>` for the project's own lines. When it has some and the tooling supplies the file, run `ahoy eject <file>`, `make eject <file>` or, without a command wrapper, `vendor/bin/eddy-eject <file>` after step 5 installs the tooling and put those lines back. When the tooling doesn't supply it, ask the user how to keep them. For `composer.dev.json`, restore only the project's own packages, constraints, `extra.patches` and `config`.
 - When the installer reports that dropped files stay, `git rm` the files that the release notes of step 3 say a release dropped, with the same check.
-- `README.md`: take the release's logo, title, badges, `## Contributing`, `## Security` line and footer, and restore the project's own sections and their content. Step 6 restructures the rest.
+- `README.md`: take the release's logo, title, badges, `## Contributing`, `## Security` line and footer, and restore the project's own sections and their content. An installer that lists the replaced changes keeps the sections that the project filled in, so check only for lines that the diff removes. Step 6 restructures the rest.
 - A section that the release adds with placeholder text to another file the project has filled in: restore the project's own sections as they are, keep the new section, and ask the user to fill it in or remove it.
 
 ## 5. Tooling and post-update tasks
