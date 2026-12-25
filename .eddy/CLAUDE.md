@@ -544,7 +544,7 @@ The install recording answers **Configure the GitHub repository** with Yes. Its 
 The version tag deploys the production docs site, so the demo of a release has to be on `main` before its tag. The `prepare-eddy-release` skill records it with the version being released:
 
 ```bash
-composer --working-dir=.eddy/assets update-assets -- install --version=5.8.0
+composer --working-dir=.eddy/assets update-assets -- install --version=X.Y.Z
 ```
 
 `build_release()` builds the template archive and the installer from the committed `HEAD` the way `eddy-release.yml` does, with the version, the archive URL and its checksum in the `replacements` of `box.json`. The recorded `php` is a script that loads `release-stub.php` first, which answers a read of the archive URL with the local archive. So the installer downloads, verifies and prints the URL of a release that doesn't exist yet. Recording again after the release, without `--version`, produces the same bytes while the installer and the files that ship to projects are the same. A change to the replacements of `eddy-release.yml` needs the same change in `build_release()`.
