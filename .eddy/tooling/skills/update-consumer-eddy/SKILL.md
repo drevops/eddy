@@ -119,7 +119,7 @@ The installer finds each answer in the project, as `--help` describes, so set a 
 - `INSTALL_DRUPAL_VERSION`, when the project has no `.github/workflows/test.yml`: the majors that its other CI configuration tests.
 - `INSTALL_GITHUB_REPOSITORY`, when `git remote get-url origin` isn't a github.com URL: `owner/name` from the github.com URLs of the README badges.
 - `INSTALL_BRANCHES`, when `on.push.branches` of `.github/workflows/test.yml` names a major branch, such as `2.x`: its entries, comma-separated and in their order, with 1 `[0-9]+.x` in place of the major branches, before the first entry that starts with `!`. `[0-9]+.x` matches every major branch, and GitHub applies the entries in order, so an exclusion such as `!2.x` stays after it.
-- `INSTALL_INSTALLED_VERSION`, when neither a commit named `Updated scaffold to X.Y.Z.` nor `extra.eddy.version` in `composer.dev.json` names the project's release: the release, when the history of the project shows it.
+- `INSTALL_INSTALLED_VERSION`, when neither the newest `Updated scaffold to` commit nor `extra.eddy.version` in `composer.dev.json` names the project's release: the release, when the history of the project shows it.
 
 ```bash
 git checkout -b feature/update-eddy-<version>  # the branch exists from an earlier run: ask the user before reusing or deleting it

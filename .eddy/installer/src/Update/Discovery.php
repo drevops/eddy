@@ -78,8 +78,9 @@ class Discovery {
    * Discover the release that the project was installed from or updated to.
    *
    * 'INSTALL_INSTALLED_VERSION' takes precedence. Otherwise the newest commit
-   * subject such as 'Updated scaffold to 5.3.0.' names the release, or the
-   * 'extra.eddy.version' of 'composer.dev.json', which earlier releases record.
+   * subject such as 'Updated scaffold to 5.3.0.' or 'Updated scaffold to Eddy
+   * 5.3.0.' names the release, or the 'extra.eddy.version' of
+   * 'composer.dev.json', which earlier releases record.
    *
    * @return string|null
    *   The release, such as '5.3.0', or NULL when nothing names it.
@@ -97,12 +98,20 @@ class Discovery {
     [, $output] = Git::run(['log', '--regexp-ignore-case', '--grep=Updated scaffold to', '--format=%s'], FALSE);
 
     foreach (explode("\n", $output) as $subject) {
-      if (preg_match('/\bUpdated scaffold to v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)/i', $subject, $matches) === 1) {
-        $version = self::releaseVersion($matches[1]);
+      // '--grep' also matches the body of a commit.
+      if (preg_match('/\bUpdated scaffold to\b(?: (?:Eddy )?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?))?/i', $subject, $matches) !== 1) {
+        continue;
+      }
 
-        if ($version !== NULL) {
-          return $version;
-        }
+      // An older commit names a release that the project has moved on from.
+      if (!isset($matches[1])) {
+        break;
+      }
+
+      $version = self::releaseVersion($matches[1]);
+
+      if ($version !== NULL) {
+        return $version;
       }
     }
 
