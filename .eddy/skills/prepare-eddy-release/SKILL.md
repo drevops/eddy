@@ -8,14 +8,14 @@ user-invocable: true
 
 Prepare `main` of `drevops/eddy` for a release: the pull request this skill opens holds every change the release needs before its tag is pushed. [`RELEASING.md`](../../../RELEASING.md) covers what comes after it merges: the tag, the workflows it starts and the checks on the published installer.
 
-The skill changes 4 things, each in a commit of its own:
+The skill changes up to 4 things, each in a commit of its own:
 
 | Change | Files |
 |---|---|
 | The `drevops/eddy-tooling` constraint, raised to the latest tooling release | `.eddy/tooling-version`, `.eddy/tooling/README.md`, `.eddy/docs/content/development/tooling.mdx` |
 | The other dependencies that projects get | `composer.dev.json`, `package.json` and `package-lock.json` in `.eddy/tooling/assets/` |
 | The dev container image, pinned to the released images of the version, unless a patch version keeps the images of its minor | `.devcontainer/devcontainer.json` |
-| The install demo, recorded as the version being released | `.eddy/assets/install.svg` |
+| The install demo, recorded as the version being released, unless it's a pre-release | `.eddy/assets/install.svg` |
 
 Before the constraint raise, it writes the notes of that tooling release with the `create-eddy-tooling-release-notes` skill, while the release still holds the default notes of the workflow.
 
