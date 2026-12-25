@@ -93,7 +93,7 @@ The following table lists the commands of the suite:
 | Regenerate the demos         | `composer --working-dir=.eddy/assets update-assets` |
 | Record the Claude Code demos | `composer --working-dir=.eddy/assets record-claude` |
 
-1 test runs the installer's build, so [build the installer](#run-the-self-tests) before you run the suite. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so they have a command of their own. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating the demos needs.
+1 test runs the installer's build, so [build the installer](#run-the-self-tests) before you run the suite. The Claude Code demos record Claude Code installing Eddy and running the update skill. Each recording differs, so they have a command of their own. To record the install demo of a release before its tag, add `-- install --version=X.Y.Z` to the command that regenerates the demos, with the version being released in place of `X.Y.Z`. [`.eddy/CLAUDE.md`](https://github.com/drevops/eddy/blob/main/.eddy/CLAUDE.md) lists what regenerating the demos needs.
 
 ## Test the installer
 

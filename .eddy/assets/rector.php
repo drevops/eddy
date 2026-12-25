@@ -22,6 +22,7 @@ return RectorConfig::configure()
   ->withPaths([
     __DIR__ . '/tests/Unit',
     __DIR__ . '/record-claude.php',
+    __DIR__ . '/release-stub.php',
     __DIR__ . '/update-assets.php',
   ])
   ->withPhpSets(php83: TRUE)

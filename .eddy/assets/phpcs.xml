@@ -14,6 +14,7 @@
 
     <file>tests/Unit</file>
     <file>record-claude.php</file>
+    <file>release-stub.php</file>
     <file>update-assets.php</file>
 
     <rule ref="Drupal.Arrays.Array.LongLineDeclaration">

@@ -5,6 +5,7 @@ parameters:
   paths:
     - tests/Unit
     - record-claude.php
+    - release-stub.php
     - update-assets.php
 
   excludePaths:
