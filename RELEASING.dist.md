@@ -72,6 +72,4 @@ A version tag deploys through the `release` environment, and the default branch 
 
 To move the secrets from the repository into both environments, follow [Move the deploy secrets into environments](https://eddy.drevops.com/deployment#move-the-deploy-secrets-into-environments). It checks `deploy.yml` and the branch policy of both environments before the repository copies go. A job reads the repository secret when its environment has none. So a project that keeps the secrets in the repository still deploys, but every pull request job can read them. A private repository without a GitHub plan that offers environments keeps them in the repository.
 
-When the `DEPLOY_PROCEED` variable isn't set, `deploy.yml` reads a `DEPLOY_PROCEED` secret and the `Deploy` run shows a warning. Eddy 5.7.0 stops reading the secret. Create the variable with the secret's value, then delete the secret, as [Move `DEPLOY_PROCEED` to a variable](https://eddy.drevops.com/deployment#move-deploy_proceed-to-a-variable) shows. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`.
-
 [Set up deployment](https://eddy.drevops.com/deployment/setup) shows how to create the SSH key and test the deployment before you turn it on.

@@ -68,7 +68,7 @@ To confirm that a tag reached the destination, run `git ls-remote --tags <remote
 
 A version tag deploys through the `release` environment, so its `Deploy` job waits until a required reviewer of that environment approves it. A push to the default branch or to a branch whose name ends in `.x` and holds no `-`, such as `1.x`, deploys through the `canary` environment, which has no reviewers. Any other branch in the `push` filter, such as `develop`, waits for an approval too.
 
-A tag's `Deploy` job waits for the approval even while deployment is off. After the approval, a job without the `DEPLOY_REMOTE` secret reports that deployment isn't configured and passes. With `DEPLOY_REMOTE` set, the job installs the SSH key and stops before the push until `DEPLOY_PROCEED` is `1`. The job reads the `DEPLOY_PROCEED` variable, and the secret of the same name while no variable is set, as [Move `DEPLOY_PROCEED` to a variable](#move-deploy_proceed-to-a-variable) describes.
+A tag's `Deploy` job waits for the approval even while deployment is off. After the approval, a job without the `DEPLOY_REMOTE` secret reports that deployment isn't configured and passes. With `DEPLOY_REMOTE` set, the job installs the SSH key and stops before the push until `DEPLOY_PROCEED` is `1`.
 
 When the installer [configures your GitHub repository](../installation.mdx#configure-the-github-repository), it makes the token's user the required reviewer of `release`, unless `release` already has reviewers, which it keeps. It also turns off the administrator bypass, so an administrator who isn't a reviewer can't skip the approval. When no `release` environment exists and the installer doesn't create one, GitHub creates it with no reviewers on the first tag deployment, and tags deploy without an approval. To add reviewers yourself, open **Settings > Environments > release** and select **Required reviewers**.
 
@@ -153,13 +153,3 @@ To move the secrets:
 4. Confirm that the next `Deploy` run of the default branch pushes, and that `gh secret list` lists no `DEPLOY_*` secret.
 
 `DEPLOY_PROCEED`, `DEPLOY_BRANCH` and `DEPLOY_SSH_KNOWN_HOSTS` stay repository variables. A private repository without a GitHub plan that offers environments keeps the secrets in the repository.
-
-### Move `DEPLOY_PROCEED` to a variable
-
-When the `DEPLOY_PROCEED` variable isn't set, the `Deploy` workflow reads a `DEPLOY_PROCEED` secret instead, and its run shows a warning. Eddy 5.7.0 stops reading the secret. GitHub masks a secret's value in the log of every job that reads it, so a secret of `1` turns every `1` in the `Deploy` log into `***`, such as `2026***29` for a date. The `Deploy secrets` line of the installer's [`github` command](../installation.mdx#configure-an-existing-project) names a `DEPLOY_PROCEED` secret when you select **Deployment environments**.
-
-To move the value to a variable:
-
-1. Under **Settings > Secrets and variables > Actions > Variables**, add a `DEPLOY_PROCEED` repository variable with the value of the secret.
-2. On the **Secrets** tab of the same page, delete the `DEPLOY_PROCEED` secret. The log stays masked until the secret is gone.
-3. Confirm that the next `Deploy` run shows no warning about `DEPLOY_PROCEED`.
