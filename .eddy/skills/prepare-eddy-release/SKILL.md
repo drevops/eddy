@@ -311,7 +311,7 @@ The version tag deploys the production docs site, so a demo recorded after the r
 
 3. Commit the change on its own, with a message such as `Recorded the install demo of '5.4.0'.`.
 
-When a later change to the installer or its questions merges before the tag, record the demo again and merge the new `install.svg` into `main` before the tag is pushed.
+When a later change to the installer or its questions merges before the tag, record the demo again on a new branch from the latest `main`, since the recorder builds the commit that is checked out. Merge the new `install.svg` into `main` before the tag is pushed.
 
 ## Step 8: Open the pull request
 
