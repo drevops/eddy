@@ -8,7 +8,8 @@ namespace DrevOps\Eddy\Installer\Update;
  * Merges the README of a project into the README of a release.
  *
  * A README splits into its header, which ends with the first '---' line, the
- * intro below it, a section per '##' heading and the footer.
+ * intro below it, a section per '##' heading and the footer. Without that line,
+ * the header ends with its last title, badge or HTML line.
  */
 class Readme {
 
@@ -82,6 +83,40 @@ class Readme {
     }
 
     return self::join($merged);
+  }
+
+  /**
+   * Check whether a merge loses a change of the project.
+   *
+   * @param string $project
+   *   The README of the project.
+   * @param string $release
+   *   The README of the release.
+   * @param string $installed
+   *   The README of the installed release.
+   *
+   * @return bool
+   *   TRUE when a change is in neither the kept sections nor the release.
+   */
+  public static function losesChanges(string $project, string $release, string $installed): bool {
+    $own = self::sections($project);
+    $new = self::sections($release);
+    $kept = self::sections(self::merge($project, $installed, $installed));
+
+    foreach (array_keys($kept) as $key) {
+      if (($own[$key] ?? NULL) !== ($new[$key] ?? NULL)) {
+        continue;
+      }
+
+      if (isset($own[$key])) {
+        $kept[$key] = $own[$key];
+      }
+      else {
+        unset($kept[$key]);
+      }
+    }
+
+    return self::join($kept) !== self::join($own);
   }
 
   /**
@@ -165,6 +200,17 @@ class Readme {
         array_pop($sections[$key]);
         $key = self::headingKey($matches[1], $sections);
         $sections[$key] = [$line];
+      }
+    }
+
+    if (!isset($sections[self::INTRO]) && !in_array('---', $sections[self::HEADER], TRUE)) {
+      // Without a separator, the header ends with its last title, badge or
+      // HTML line.
+      $marks = preg_grep('/^\s*(<|#\s|\[?!\[)/', $sections[self::HEADER]) ?: [];
+
+      if ($marks !== []) {
+        $intro = array_splice($sections[self::HEADER], (int) array_key_last($marks) + 1);
+        $sections = [self::HEADER => $sections[self::HEADER], self::INTRO => $intro] + $sections;
       }
     }
 

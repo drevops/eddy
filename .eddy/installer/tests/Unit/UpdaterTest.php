@@ -333,6 +333,9 @@ final class UpdaterTest extends UnitTestCase {
     yield 'untouched README' => [['README.md' => $readme], ['README.md' => $readme], ['README.md' => 'new'], []];
     yield 'README with a kept section' => [['README.md' => str_replace('Your first feature', 'Counts.', $readme)], ['README.md' => $readme], ['README.md' => $readme . "\n## New\n\nNew\n"], []];
     yield 'README with a replaced header' => [['README.md' => str_replace('Header', 'Own', $readme)], ['README.md' => $readme], ['README.md' => $readme], ['README.md']];
+    yield 'README with the header of the release' => [['README.md' => str_replace('Header', 'New', $readme)], ['README.md' => $readme], ['README.md' => str_replace('Header', 'New', $readme) . "\n## New\n\nNew\n"], []];
+    yield 'README without a section that the release dropped' => [['README.md' => $readme], ['README.md' => $readme . "\n## Dropped\n\nText\n"], ['README.md' => $readme . "\n## New\n\nNew\n"], []];
+    yield 'README without a section that the release brings back' => [['README.md' => $readme], ['README.md' => $readme . "\n## Back\n\nText\n"], ['README.md' => $readme . "\n## Back\n\nText\n"], ['README.md']];
     yield 'README that the installed release lacks' => [['README.md' => 'own'], [], ['README.md' => 'new'], ['README.md']];
   }
 

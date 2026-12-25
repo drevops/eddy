@@ -113,6 +113,8 @@ final class ReadmeTest extends UnitTestCase {
   public static function dataProviderMergeWithoutParts(): \Iterator {
     yield 'empty project' => ['', "Header\n\n## A\n\nText\n", "Header\n\n## A\n\nText\n"];
     yield 'project without a header' => ["## B\n\nOwn\n", "Header\n\n## A\n\nText\n", "Header\n\n## B\n\nOwn\n\n## A\n\nText\n"];
+    yield 'project without a separator' => ["# Acme\n\n[![Badge](a.svg)](b)\n\nOwn intro.\n\n## A\n\nOwn\n", "Header\n\n---\n\nText\n\n## A\n\nText\n", "Header\n\n---\n\nOwn intro.\n\n## A\n\nOwn\n"];
+    yield 'project without a separator and an intro' => ["# Acme\n\n## A\n\nOwn\n", "Header\n\n---\n\nText\n\n## A\n\nText\n", "Header\n\n---\n\nText\n\n## A\n\nOwn\n"];
     yield 'release without an intro' => ["Header\n\n---\n\nOwn intro.\n\n## A\n\nText\n", "Header\n\n---\n\n## A\n\nText\n", "Header\n\n---\n\nOwn intro.\n\n## A\n\nText\n"];
   }
 

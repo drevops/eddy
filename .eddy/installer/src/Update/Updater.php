@@ -568,13 +568,13 @@ class Updater {
   protected function isReplaced(string $file): bool {
     $own = self::read($file);
     $installed = self::read($this->installedRelease() . DIRECTORY_SEPARATOR . $file);
+    $release = self::read($this->release() . DIRECTORY_SEPARATOR . $file);
 
     if ($file === 'README.md' && $own !== NULL && $installed !== NULL) {
-      $installed = Readme::merge($own, $installed, $installed);
-      $own = Readme::normalize($own);
+      return Readme::losesChanges($own, (string) $release, $installed);
     }
 
-    return $own !== NULL && $own !== $installed && $own !== self::read($this->release() . DIRECTORY_SEPARATOR . $file);
+    return !in_array($own, [NULL, $installed, $release], TRUE);
   }
 
   /**
