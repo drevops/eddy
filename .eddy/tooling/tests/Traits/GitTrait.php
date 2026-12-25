@@ -44,8 +44,9 @@ trait GitTrait {
    */
   protected static function gitInit(string $repository, array $options = []): void {
     self::gitRun($repository, ['init', ...$options]);
-    self::gitRun($repository, ['config', 'user.name', 'Test User']);
-    self::gitRun($repository, ['config', 'user.email', 'test@example.com']);
+    // Starting a process is slow on Windows, so the identity is written
+    // without 'git config'.
+    File::append($repository . '/.git/config', "[user]\n\tname = Test User\n\temail = test@example.com\n");
   }
 
   /**

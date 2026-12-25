@@ -11,6 +11,7 @@ use DrevOps\Eddy\Installer\Installer;
 use DrevOps\Eddy\Installer\Step\ExtensionStep;
 use DrevOps\Eddy\Installer\Template\Files;
 use DrevOps\Eddy\Installer\Tests\Traits\GitTrait;
+use PHPUnit\Framework\Attributes\AfterClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
 
@@ -29,17 +30,48 @@ final class InstallProcessTest extends UnitTestCase {
 
   use GitTrait;
 
-  protected function setUp(): void {
-    parent::setUp();
+  /**
+   * The projects that installOnce() generated, keyed by their settings.
+   *
+   * @var array<string, string>
+   */
+  protected static array $projects = [];
+
+  #[AfterClass]
+  public static function removeProjects(): void {
+    foreach (self::$projects as $project) {
+      File::rmdir($project);
+    }
+
+    self::$projects = [];
+  }
+
+  /**
+   * Generate a project, or reuse the one with the same settings.
+   *
+   * The tests share the project, so a test that calls this method only reads
+   * it. A test that changes any file calls copyTemplate() instead.
+   */
+  protected static function installOnce(InstallSettings $settings): void {
+    $key = md5(serialize($settings));
+
+    if (isset(self::$projects[$key])) {
+      self::$sut = self::$projects[$key];
+      chdir(self::$sut);
+
+      return;
+    }
+
+    // The workspace of a test is removed with it, so the project is next to it.
+    self::$sut = self::locationsMkdir(sprintf('%s/install-project-%d-%s', dirname(self::$workspace), getmypid(), $key));
+    self::copyTemplate();
+    Installation::run($settings);
+    self::$projects[$key] = self::$sut;
+  }
+
+  protected static function copyTemplate(): void {
     $project_root = self::rootDir();
-    self::locationsCopy($project_root, self::$sut, [], [
-      '.idea',
-      '.logs',
-      '.phpunit.cache',
-      '.artifacts',
-      'build',
-      '.eddy',
-    ]);
+    self::locationsCopy($project_root, self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build', '.eddy']);
     // No step reads '.eddy', so 1 file stands in for its hundreds and the
     // cases can still assert that the directory goes.
     File::copy($project_root . '/.eddy/CLAUDE.md', self::$sut . '/.eddy/CLAUDE.md');
@@ -54,7 +86,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcess')]
   public function testProcess(string $name, string $machine_name, string $type, array $command_wrapper, array $expected_present, array $expected_absent, array $expected_claude_allow): void {
-    Installation::run(new InstallSettings($name, $machine_name, $type, ['11', '12'], $command_wrapper, [], FALSE, FALSE));
+    self::installOnce(new InstallSettings($name, $machine_name, $type, ['11', '12'], $command_wrapper, [], FALSE, FALSE));
 
     foreach ($expected_present as $path) {
       $this->assertFileExists(self::$sut . '/' . $path, 'Expected to exist: ' . $path);
@@ -250,7 +282,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersInfoFile')]
   public function testProcessRendersInfoFile(string $name, string $machine_name, string $type, array $expected): void {
-    Installation::run(new InstallSettings($name, $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings($name, $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
 
     $this->assertSame($expected, Yaml::parse(File::read(self::$sut . '/' . $machine_name . '.info.yml')));
   }
@@ -291,7 +323,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersFunctionalJavascriptBase')]
   public function testProcessRendersFunctionalJavascriptBase(string $type, string $machine_name, string $class_name, array $expected_present, array $expected_absent): void {
-    Installation::run(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
 
     $base = File::read(self::$sut . '/tests/src/FunctionalJavascript/' . $class_name . 'FunctionalJavascriptTestBase.php');
 
@@ -318,7 +350,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersExtensionTypeNotes')]
   public function testProcessRendersExtensionTypeNotes(string $type, string $machine_name, array $tools_remove, array $expected_present, array $expected_absent): void {
-    Installation::run(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
 
     $agents = File::read(self::$sut . '/AGENTS.md');
 
@@ -376,6 +408,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesThemeDirectories')]
   public function testProcessRemovesThemeDirectories(array $tools_remove, array $project_files, array $expected_present, array $expected_absent): void {
+    self::copyTemplate();
     foreach ($project_files as $path) {
       File::dump(self::$sut . '/' . $path, "<?php\n");
     }
@@ -411,7 +444,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesTools')]
   public function testProcessRemovesTools(array $tools_remove, array $expected_absent, array $expected_pipeline_absent): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
 
     foreach ($expected_absent as $path) {
       $this->assertFileDoesNotExist(self::$sut . '/' . $path, 'Expected removed: ' . $path);
@@ -566,7 +599,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesToolClaudeRules')]
   public function testProcessRemovesToolClaudeRules(array $tools_remove, array $expected_removed): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
 
     $ahoy = Yaml::parse(File::read(self::$sut . '/.ahoy.yml'));
     $this->assertIsArray($ahoy);
@@ -620,7 +653,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersInfoText')]
   public function testProcessRendersInfoText(array $tools_remove, array $command_wrapper, bool $expect): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE));
 
     $agents = File::read(self::$sut . '/AGENTS.md');
     $items = $expect ? 'XDebug state, WebDriver port, build directory' : 'XDebug state, build directory';
@@ -655,7 +688,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersResetText')]
   public function testProcessRendersResetText(array $tools_remove, array $command_wrapper, array $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE));
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
 
@@ -684,7 +717,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersLintIntro')]
   public function testProcessRendersLintIntro(array $tools_remove, bool $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
 
@@ -711,7 +744,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersToolchainNotes')]
   public function testProcessRendersToolchainNotes(array $tools_remove, string $expected_languages, string $expected_commands): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
 
     $agents = File::read(self::$sut . '/AGENTS.md');
 
@@ -746,7 +779,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersMakefileTestRecipe')]
   public function testProcessRendersMakefileTestRecipe(array $tools_remove, bool $expect_phpunit, bool $expect_webdriver): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['makefile'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['makefile'], $tools_remove, FALSE, FALSE));
 
     $makefile = File::read(self::$sut . '/Makefile');
     $export = "\t" . 'export WEBDRIVER_PORT="$$(vendor/bin/eddy-info webdriver-port)" && \\' . "\n";
@@ -771,7 +804,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesBrowserSetup')]
   public function testProcessRemovesBrowserSetup(array $tools_remove, bool $expect): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
 
     $workflow = File::read(self::$sut . '/.github/workflows/test.yml');
     $gitignore = File::read(self::$sut . '/.gitignore');
@@ -794,7 +827,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessExamples')]
   public function testProcessExamples(bool $remove_examples, bool $expect_exists): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], $remove_examples, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], $remove_examples, FALSE));
 
     foreach (['assemble', 'provision', 'start', 'stop'] as $phase) {
       $path = self::$sut . '/scripts/' . $phase . '-example.sh';
@@ -822,6 +855,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessKeepsProjectFiles')]
   public function testProcessKeepsProjectFiles(array $tools_remove): void {
+    self::copyTemplate();
     // 'Installation::run()' rewrites each of these tokens in a file it walks.
     $content = "your_extension YourExtension type: module\n#;< META\nblock\n#;> META\n";
     $paths = [
@@ -861,7 +895,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesWrapperDocs')]
   public function testProcessRemovesWrapperDocs(array $command_wrapper, bool $expect_make, bool $expect_ahoy): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
 
     $agents = File::read(self::$sut . '/AGENTS.md');
 
@@ -894,7 +928,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesContributingCommands')]
   public function testProcessRemovesContributingCommands(array $command_wrapper, bool $expect_make, bool $expect_ahoy): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
     $expect_wrapper = $expect_make || $expect_ahoy;
@@ -920,7 +954,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersContributingWrapperPrerequisites')]
   public function testProcessRendersContributingWrapperPrerequisites(array $command_wrapper, array $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
     preg_match_all('/^   - (?:Make|\[Ahoy\].*)$/m', $contributing, $matches);
@@ -944,7 +978,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersContributingSubmitSection')]
   public function testProcessRendersContributingSubmitSection(array $command_wrapper, array $tools_remove, string $expected_check_step, bool $expect_pr_template, bool $expect_audit, bool $expect_lint, bool $expect_phpunit, bool $expect_jest): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE, [], 'owner/my_extension'));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, $tools_remove, FALSE, FALSE, [], 'owner/my_extension'));
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
 
@@ -997,7 +1031,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersWrapperText')]
   public function testProcessRendersWrapperText(array $command_wrapper, array $expected_lines, array $expected_phrases): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
 
     $agents = File::read(self::$sut . '/AGENTS.md');
 
@@ -1079,7 +1113,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesWrapperConfig')]
   public function testProcessRemovesWrapperConfig(array $command_wrapper, bool $expect_make, bool $expect_ahoy): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], $command_wrapper, [], FALSE, FALSE));
 
     $gitattributes = File::read(self::$sut . '/.gitattributes');
     $editorconfig = File::read(self::$sut . '/.editorconfig');
@@ -1100,7 +1134,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersOverview')]
   public function testProcessRendersOverview(string $name, string $machine_name, string $type, string $expected): void {
-    Installation::run(new InstallSettings($name, $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings($name, $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
 
     $agents = File::read(self::$sut . '/AGENTS.md');
     $overview = preg_match('/^## Overview\n(.*?)^## /ms', $agents, $matches) === 1 ? $matches[1] : '';
@@ -1123,7 +1157,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessLeavesNoDoubleBlankLines')]
   public function testProcessLeavesNoDoubleBlankLines(array $drupal_versions, array $command_wrapper, array $tools_remove, string $type = 'module'): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', $type, $drupal_versions, $command_wrapper, $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', $type, $drupal_versions, $command_wrapper, $tools_remove, FALSE, FALSE));
 
     $files = Files::all();
     $this->assertNotSame([], $files, 'The project holds no file.');
@@ -1167,6 +1201,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessKeepsInstaller')]
   public function testProcessKeepsInstaller(string $type): void {
+    self::copyTemplate();
     $installer = self::$sut . '/.eddy/installer/install.php';
     File::copy(self::installerPath(), $installer);
 
@@ -1188,7 +1223,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesGitattributes')]
   public function testProcessRemovesGitattributes(array $tools_remove, array $expected_absent): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
 
     $gitattributes = File::read(self::$sut . '/.gitattributes');
     foreach ($expected_absent as $needle) {
@@ -1214,7 +1249,7 @@ final class InstallProcessTest extends UnitTestCase {
    * Every 'export-ignore' line of '.gitattributes' ships uncommented.
    */
   public function testProcessUncommentsGitattributes(): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE, [], NULL, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE, [], NULL, FALSE));
 
     $gitattributes = File::read(self::$sut . '/.gitattributes');
 
@@ -1228,7 +1263,7 @@ final class InstallProcessTest extends UnitTestCase {
    * The 'export-ignore' entries of files a new project lacks sit under 1 note.
    */
   public function testProcessGroupsGitattributesGuards(): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE, [], NULL, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE, [], NULL, FALSE));
 
     $note = "# Files that a new project doesn't have, such as a tool configuration that\n";
     $gitattributes = File::read(self::$sut . '/.gitattributes');
@@ -1258,7 +1293,7 @@ final class InstallProcessTest extends UnitTestCase {
    * A project gets its own release guide and security policy, not Eddy's.
    */
   public function testProcessRendersProjectGuides(): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension'));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension'));
 
     $releasing = File::read(self::$sut . '/RELEASING.md');
     $security = File::read(self::$sut . '/SECURITY.md');
@@ -1274,7 +1309,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   #[DataProvider('dataProviderProcessSecurityEmail')]
   public function testProcessSecurityEmail(?string $email): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension', securityEmail: $email));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], 'owner/my_extension', securityEmail: $email));
 
     $template = File::read(self::rootDir() . '/SECURITY.dist.md');
     $bullet = $email === NULL ? '' : '- Or email ' . $email . ".\n";
@@ -1291,6 +1326,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public function testReplaceSecurityEmailWithoutFile(): void {
+    self::copyTemplate();
     File::remove(self::$sut . '/SECURITY.md');
 
     ExtensionStep::replaceSecurityEmail('jane@acme.org');
@@ -1305,7 +1341,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesScorecardBadge')]
   public function testProcessRemovesScorecardBadge(array $tools_remove, bool $expect): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE, [], 'owner/my_extension'));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE, [], 'owner/my_extension'));
 
     $readme = File::read(self::$sut . '/README.md');
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
@@ -1327,7 +1363,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesGithubAutomations')]
   public function testProcessRemovesGithubAutomations(array $tools_remove, bool $expect_release_drafter, bool $expect_assign_author, bool $expect_pr_template): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
 
     $releasing = File::read(self::$sut . '/RELEASING.md');
     $agents = File::read(self::$sut . '/AGENTS.md');
@@ -1366,7 +1402,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesNpm')]
   public function testProcessRemovesNpm(array $tools_remove, bool $expect_npm): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
 
     $workflow = File::read(self::$sut . '/.github/workflows/test.yml');
     $gitattributes = File::read(self::$sut . '/.gitattributes');
@@ -1405,7 +1441,7 @@ final class InstallProcessTest extends UnitTestCase {
   public function testProcessRemovesRenovateNpm(array $tools_remove): void {
     // The dev container keeps its manager, so only the npm configuration and
     // the image managers can go.
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE, removeDevcontainer: FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE, removeDevcontainer: FALSE));
 
     $renovate = File::read(self::$sut . '/renovate.json');
     $config = json_decode($renovate, TRUE);
@@ -1423,7 +1459,7 @@ final class InstallProcessTest extends UnitTestCase {
 
   #[DataProvider('dataProviderProcessRenovateAutomerge')]
   public function testProcessRenovateAutomerge(bool $automerge): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, removeDevcontainer: FALSE, renovateAutomerge: $automerge));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, removeDevcontainer: FALSE, renovateAutomerge: $automerge));
 
     $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
     $this->assertIsArray($config);
@@ -1492,7 +1528,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRenovateAuditImage')]
   public function testProcessRenovateAuditImage(array $tools_remove, ?array $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], $tools_remove, FALSE, FALSE));
 
     $config = json_decode(File::read(self::$sut . '/renovate.json'), TRUE);
     $this->assertIsArray($config);
@@ -1539,7 +1575,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRemovesDrupalVersions')]
   public function testProcessRemovesDrupalVersions(array $drupal_versions, string $ci_file, array $expected_present, array $expected_absent): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
 
     $content = File::read(self::$sut . '/' . $ci_file);
 
@@ -1574,7 +1610,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersBadges')]
   public function testProcessRendersBadges(array $drupal_versions, array $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
 
     $readme = File::read(self::$sut . '/README.md');
 
@@ -1598,7 +1634,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessNamesPhpunitConfig')]
   public function testProcessNamesPhpunitConfig(array $drupal_versions): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
 
     $gitattributes = File::read(self::$sut . '/.gitattributes');
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
@@ -1626,7 +1662,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersDrupalVersionText')]
   public function testProcessRendersDrupalVersionText(array $drupal_versions, string $expected_requirement, array $expected_matrix): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', $drupal_versions, ['ahoy'], [], FALSE, FALSE));
 
     $info = File::read(self::$sut . '/my_extension.info.yml');
     $this->assertSame([$expected_requirement], array_values(preg_grep('/^core_version_requirement:/', explode("\n", $info)) ?: []), 'my_extension.info.yml core_version_requirement mismatch.');
@@ -1654,6 +1690,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessSetsWorkflowBranches')]
   public function testProcessSetsWorkflowBranches(array $branches, ?string $committed, array $expected): void {
+    self::copyTemplate();
     $workflow = self::$sut . '/.github/workflows/test.yml';
 
     if ($committed !== NULL) {
@@ -1705,6 +1742,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessListsCurrentBranch')]
   public function testProcessListsCurrentBranch(string $branch, array $expected, array $commands = []): void {
+    self::copyTemplate();
     self::gitInit(self::$sut, ['--initial-branch=' . $branch]);
 
     foreach ($commands as $command) {
@@ -1739,10 +1777,10 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessSetsBranchesOfShippedWorkflow')]
   public function testProcessSetsBranchesOfShippedWorkflow(string $file): void {
-    $template = self::workflowBranchFilters(self::$sut . '/.github/workflows/' . $file);
+    $template = self::workflowBranchFilters(self::rootDir() . '/.github/workflows/' . $file);
     $expected = array_map(static fn(mixed $branches): ?array => $branches === NULL ? NULL : ['2.x'], $template);
 
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, ['2.x']));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, ['2.x']));
 
     $this->assertSame($expected, self::workflowBranchFilters(self::$sut . '/.github/workflows/' . $file), sprintf('The branch filters of %s are not the ones that WorkflowBranches::apply() sets.', $file));
   }
@@ -1761,7 +1799,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersGithubRepository')]
   public function testProcessRendersGithubRepository(?string $repository, string $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], $repository));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE, [], $repository));
 
     $readme = File::read(self::$sut . '/README.md');
 
@@ -1785,6 +1823,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessReadsGithubRepositoryFromOrigin')]
   public function testProcessReadsGithubRepositoryFromOrigin(?string $repository, string $expected): void {
+    self::copyTemplate();
     self::gitRun(self::$sut, ['init']);
     self::gitRun(self::$sut, ['remote', 'add', 'origin', 'git@github.com:acme/widget.git']);
 
@@ -1803,7 +1842,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersExtensionTypeText')]
   public function testProcessRendersExtensionTypeText(string $type, string $machine_name, string $dir): void {
-    Installation::run(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy', 'makefile'], [], FALSE, FALSE));
 
     $contributing = File::read(self::$sut . '/CONTRIBUTING.md');
     $agents = File::read(self::$sut . '/AGENTS.md');
@@ -1830,7 +1869,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessRendersCamelCaseName')]
   public function testProcessRendersCamelCaseName(string $type, string $machine_name, array $expected): void {
-    Installation::run(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', $machine_name, $type, ['11', '12'], ['ahoy'], [], FALSE, FALSE));
 
     foreach (Files::all() as $file) {
       $path = substr($file, strlen(File::cwd()) + 1);
@@ -1869,7 +1908,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessNamesOwnCustomDirectory')]
   public function testProcessNamesOwnCustomDirectory(string $type, array $tools_remove, array $expected): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', $type, ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', $type, ['11', '12'], ['ahoy', 'makefile'], $tools_remove, FALSE, FALSE));
 
     $own = $type === 'theme' ? 'web/themes/custom' : 'web/modules/custom';
     $other = $type === 'theme' ? 'web/modules/custom' : 'web/themes/custom';
@@ -1908,7 +1947,7 @@ final class InstallProcessTest extends UnitTestCase {
    * file, which the first run of 'scripts/eddy-tooling' writes.
    */
   public function testProcessLeavesToolingVersionToInstaller(): void {
-    Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE));
+    self::installOnce(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE));
 
     $this->assertFileDoesNotExist(self::$sut . '/composer.dev.json');
     $this->assertFileDoesNotExist(self::$sut . '/scripts/.eddy-tooling-version');
@@ -1921,6 +1960,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessThrowsOnInvalidClaudeSettings')]
   public function testProcessThrowsOnInvalidClaudeSettings(string $settings, string $exception, ?string $message): void {
+    self::copyTemplate();
     File::dump(self::$sut . '/.claude/settings.json', $settings);
 
     $this->expectException($exception);
@@ -1942,6 +1982,7 @@ final class InstallProcessTest extends UnitTestCase {
    * the rule of a wrapper that is not selected goes the same way.
    */
   public function testProcessTrimsWholeWrapperClaudeRules(): void {
+    self::copyTemplate();
     File::dump(self::$sut . '/.claude/settings.json', '{"permissions": {"allow": ["Bash(ahoy:*)", "Bash(make:*)", "Bash(make build:*)", "Bash(git status)"], "deny": []}}');
 
     Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE));
@@ -1951,6 +1992,7 @@ final class InstallProcessTest extends UnitTestCase {
   }
 
   public function testProcessSkipsWhenClaudeSettingsMissing(): void {
+    self::copyTemplate();
     File::remove(self::$sut . '/.claude/settings.json');
 
     Installation::run(new InstallSettings('My Extension', 'my_extension', 'module', ['11', '12'], ['ahoy'], [], FALSE, FALSE));
@@ -1964,6 +2006,7 @@ final class InstallProcessTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderMainHelp')]
   public function testMainHelp(array $argv): void {
+    self::copyTemplate();
     $output = $this->capture(fn(): int => (new Installer())->run($argv));
 
     $this->assertStringContainsString('Eddy - project installation.', $output);
