@@ -217,12 +217,14 @@ class Downloader {
    * @param string|null $sha256
    *   The SHA-256 checksum the archive must match, in lowercase, or NULL to
    *   skip the check.
+   * @param bool $refuse_links
+   *   Whether to refuse an archive that holds a symbolic or a hard link.
    *
    * @throws \Exception
-   *   When the archive cannot be downloaded, does not match the checksum or
-   *   cannot be extracted.
+   *   When the archive cannot be downloaded, does not match the checksum, holds
+   *   a refused link or cannot be extracted.
    */
-  public function download(string $archive, ?string $sha256 = NULL): void {
+  public function download(string $archive, ?string $sha256 = NULL, bool $refuse_links = FALSE): void {
     $content = $this->fetch($archive);
     $actual = hash('sha256', $content);
 
@@ -235,6 +237,19 @@ class Downloader {
     $file = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template.tar.gz';
     $staging = $this->dir . DIRECTORY_SEPARATOR . '.eddy-template';
     file_put_contents($file, $content);
+
+    if ($refuse_links) {
+      [, $entries] = $this->tar('-tvzf ' . escapeshellarg(basename($file)));
+
+      // GNU tar marks a hard link with the type 'h', and bsdtar only with its
+      // target.
+      if (preg_grep('/^[lh]| link to /', $entries) !== []) {
+        unlink($file);
+
+        throw new \Exception(sprintf('The template from %s holds links.', $archive));
+      }
+    }
+
     Filesystem::removeDir($staging);
     mkdir($staging);
 

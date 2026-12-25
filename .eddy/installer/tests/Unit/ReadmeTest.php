@@ -95,6 +95,7 @@ final class ReadmeTest extends UnitTestCase {
     yield 'heading with an emoji' => [['## Features' => '## 🎉 Features', $feature => '- Counts.'], ['## Features' => '## 🎉 Features', $release_feature => '- Counts.']];
     yield 'heading of an emoji only' => [['## Dropped' => '## 🎉'], ["None.\n" => "None.\n\n## 🎉\n\nTemplate text.\n"]];
     yield 'own sections' => [['## Dropped' => "## Usage\n\nUse.\n\n## Usage"], ["None.\n" => "None.\n\n## Usage\n\nUse.\n\n## Usage\n\nTemplate text.\n"]];
+    yield 'indented heading' => [[$feature => $feature . "\n\n  ## Usage\n\nUse."], [$release_feature => $release_feature . "\n\n  ## Usage\n\nUse."]];
     yield 'own section in the end' => [["---\n_This" => "## Credits\n\nBob.\n\n---\n_This"], ["---\n_This" => "## Credits\n\nBob.\n\n---\n_This"]];
     yield 'changed section that the release dropped' => [['Template text.' => 'Own text.'], ["None.\n" => "None.\n\n## Dropped\n\nOwn text.\n"]];
     yield 'headings and rules in code' => [[$feature => "```bash\n## Not a heading\n---\n~~~\n``` x\n```"], [$release_feature => "```bash\n## Not a heading\n---\n~~~\n``` x\n```"]];

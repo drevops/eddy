@@ -349,41 +349,39 @@ final class UpdaterTest extends UnitTestCase {
   /**
    * A step would write through a link to a file outside the scratch directory.
    */
-  public function testApplyRemovesLinksOfInstalledRelease(): void {
+  #[DataProvider('dataProviderApplyRefusesLinksOfInstalledRelease')]
+  public function testApplyRefusesLinksOfInstalledRelease(bool $is_symbolic): void {
     $outside = self::$tmp . '/outside.md';
+    $link = self::$tmp . '/installed/eddy/docs/link.md';
     File::dump($outside, 'Your Extension');
-    File::mkdir(self::$tmp . '/installed/eddy');
-    symlink($outside, self::$tmp . '/installed/eddy/README.dist.md');
+    File::mkdir(dirname($link));
+
+    if ($is_symbolic) {
+      symlink($outside, $link);
+    }
+    else {
+      // Tar stores a hard link only when it archives both names.
+      link($outside, $link);
+      link($outside, self::$tmp . '/installed/eddy/other.md');
+    }
+
     self::gitInit(self::$sut);
-    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'own'], 'Updated scaffold to 5.0.0.');
+    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'own', 'phpcs.xml' => 'old'], 'Updated scaffold to 5.0.0.');
 
-    $this->updater(['README.md' => 'new'], ['a.txt' => 'Your Extension'])->apply(self::settings());
+    $updater = $this->updater(['README.md' => 'new'], ['phpcs.xml' => 'old']);
+    $message = $updater->apply(self::settings());
 
+    $this->assertStringContainsString('are not listed: The template from ', $message);
+    $this->assertStringContainsString('holds links', $message);
+    $this->assertSame([], $updater->replaced());
+    $this->assertFileExists(self::$sut . '/phpcs.xml');
+    $this->assertSame('new', File::read(self::$sut . '/README.md'));
     $this->assertSame('Your Extension', File::read($outside));
   }
 
-  public function testApplySkipsInstalledReleaseWithLockedLink(): void {
-    $outside = self::$tmp . '/outside.md';
-    File::dump($outside, 'Your Extension');
-    $locked = self::$tmp . '/installed/eddy/docs/locked';
-    File::mkdir($locked);
-    symlink($outside, $locked . '/link.md');
-    chmod($locked, 0555);
-    self::gitInit(self::$sut);
-    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'own'], 'Updated scaffold to 5.0.0.');
-
-    try {
-      $updater = $this->updater(['README.md' => 'new'], ['a.txt' => 'Your Extension']);
-      $message = @$updater->apply(self::settings());
-    }
-    finally {
-      chmod($locked, 0755);
-      @chmod(self::$sut . '/' . Updater::SCRATCH_DIR . '/installed/docs/locked', 0755);
-    }
-
-    $this->assertStringContainsString('are not listed: ', $message);
-    $this->assertSame([], $updater->replaced());
-    $this->assertSame('Your Extension', File::read($outside));
+  public static function dataProviderApplyRefusesLinksOfInstalledRelease(): \Iterator {
+    yield 'symbolic link' => [TRUE];
+    yield 'hard link' => [FALSE];
   }
 
   public function testApplyReportsFailedRender(): void {

@@ -161,7 +161,7 @@ class Readme {
         $key = self::INTRO;
         $sections[$key] = [];
       }
-      elseif (preg_match('/^##\s+(.+)$/', $line, $matches) === 1) {
+      elseif (preg_match('/^ {0,3}##\s+(.+)$/', $line, $matches) === 1) {
         array_pop($sections[$key]);
         $key = self::headingKey($matches[1], $sections);
         $sections[$key] = [$line];
