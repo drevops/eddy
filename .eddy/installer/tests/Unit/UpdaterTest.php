@@ -320,14 +320,13 @@ final class UpdaterTest extends UnitTestCase {
     $readme = "Header\n\n---\n\nAcme solves a problem for someone.\n\n## Features\n\nYour first feature\n";
     $workflow = '.github/workflows/test.yml';
 
-    yield 'untouched file' => [['a.txt' => 'old'], ['a.txt' => 'old'], ['a.txt' => 'new'], []];
-    yield 'rendered file' => [['a.txt' => 'Acme'], ['a.txt' => 'Your Extension'], ['a.txt' => 'new'], []];
-    yield 'line endings' => [['a.txt' => "old\r\n"], ['a.txt' => "old\n"], ['a.txt' => 'new'], []];
-    yield 'changed files' => [['a.txt' => 'own', 'b/c.txt' => 'own', 'd.txt' => 'old'], ['a.txt' => 'old', 'b/c.txt' => 'old', 'd.txt' => 'old'], ['a.txt' => 'new', 'b/c.txt' => 'new', 'd.txt' => 'new'], ['a.txt', 'b/c.txt']];
-    yield 'change that the release has too' => [['a.txt' => 'new'], ['a.txt' => 'old'], ['a.txt' => 'new'], []];
-    yield 'file that the installed release lacks' => [['a.txt' => 'own'], [], ['a.txt' => 'new'], ['a.txt']];
-    yield 'file of the extension' => [['src/A.php' => 'own'], ['src/A.php' => 'old'], ['src/A.php' => 'new'], []];
-    yield 'file that the release adds' => [[], [], ['a.txt' => 'new'], []];
+    // Each file is a case of its own, so 1 update covers them all.
+    yield 'files' => [
+      ['untouched.txt' => 'old', 'rendered.txt' => 'Acme', 'line-endings.txt' => "old\r\n", 'changed.txt' => 'own', 'nested/changed.txt' => 'own', 'released-change.txt' => 'new', 'not-installed.txt' => 'own', 'src/Extension.php' => 'own'],
+      ['untouched.txt' => 'old', 'rendered.txt' => 'Your Extension', 'line-endings.txt' => "old\n", 'changed.txt' => 'old', 'nested/changed.txt' => 'old', 'released-change.txt' => 'old', 'src/Extension.php' => 'old'],
+      ['untouched.txt' => 'new', 'rendered.txt' => 'new', 'line-endings.txt' => 'new', 'changed.txt' => 'new', 'nested/changed.txt' => 'new', 'released-change.txt' => 'new', 'not-installed.txt' => 'new', 'src/Extension.php' => 'new', 'added.txt' => 'new'],
+      ['changed.txt', 'nested/changed.txt', 'not-installed.txt'],
+    ];
     yield 'majors of the project' => [[$workflow => "drupal-version: 11\n"], [$workflow => "#;< DRUPAL_10\ndrupal-version: 10\n#;> DRUPAL_10\n#;< DRUPAL_11\ndrupal-version: 11\n#;> DRUPAL_11\n#;< DRUPAL_12\ndrupal-version: 12\n#;> DRUPAL_12\n"], [$workflow => 'new'], []];
     yield 'branches of the project' => [[$workflow => "on:\n  push:\n    branches:\n      - 2.x\n"], [$workflow => "on:\n  push:\n    branches:\n      - main\n"], [$workflow => 'new'], []];
     yield 'untouched README' => [['README.md' => $readme], ['README.md' => $readme], ['README.md' => 'new'], []];

@@ -5,12 +5,64 @@ declare(strict_types=1);
 namespace DrevOps\Eddy\Tests\Traits;
 
 use AlexSkrypnyk\File\File;
+use PHPUnit\Framework\Attributes\AfterClass;
 use Symfony\Component\Process\Process;
 
 /**
  * Runs git in purpose-built test repositories.
  */
 trait GitTrait {
+
+  /**
+   * The directories that gitCopyFixture() built, keyed by fixture name.
+   *
+   * @var array<string, string>
+   */
+  protected static array $gitFixtures = [];
+
+  /**
+   * Copy a directory of repositories that is built once per test class.
+   *
+   * A repository takes many git processes to build, which are slow to start on
+   * Windows. Each test gets a copy of its own, so it can change it. The copy
+   * leaves out empty directories, so a repository without a commit is not a
+   * valid fixture.
+   *
+   * @param string $name
+   *   The name of the fixture, unique in the test class.
+   * @param string $dir
+   *   The directory to copy the fixture to.
+   * @param callable(string): void $build
+   *   Builds the fixture in the empty directory that it receives.
+   */
+  protected static function gitCopyFixture(string $name, string $dir, callable $build): void {
+    if (!isset(self::$gitFixtures[$name])) {
+      // The workspace of a test is removed with it, so the fixture is next to
+      // it.
+      $fixture = self::locationsMkdir(sprintf('%s/git-fixture-%d-%s', dirname(self::$workspace), getmypid(), md5($name)));
+      $build($fixture);
+      self::$gitFixtures[$name] = $fixture;
+    }
+
+    File::copy(self::$gitFixtures[$name], $dir);
+  }
+
+  /**
+   * Remove the directories that gitCopyFixture() built.
+   */
+  #[AfterClass]
+  public static function gitRemoveFixtures(): void {
+    foreach (self::$gitFixtures as $fixture) {
+      // Git writes its objects read-only, and Windows removes no such file.
+      foreach (File::scandir($fixture) as $file) {
+        chmod($file, 0777);
+      }
+
+      File::rmdir($fixture);
+    }
+
+    self::$gitFixtures = [];
+  }
 
   /**
    * Run a git command in a repository.
@@ -44,8 +96,9 @@ trait GitTrait {
    */
   protected static function gitInit(string $repository, array $options = []): void {
     self::gitRun($repository, ['init', ...$options]);
-    self::gitRun($repository, ['config', 'user.name', 'Test User']);
-    self::gitRun($repository, ['config', 'user.email', 'test@example.com']);
+    // Starting a process is slow on Windows, so the identity is written
+    // without 'git config'.
+    File::append($repository . '/.git/config', "[user]\n\tname = Test User\n\temail = test@example.com\n");
   }
 
   /**

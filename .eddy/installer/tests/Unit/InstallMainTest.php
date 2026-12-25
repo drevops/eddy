@@ -31,7 +31,10 @@ final class InstallMainTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build']);
+    self::locationsCopy(self::rootDir(), self::$sut, [], ['.idea', '.logs', '.phpunit.cache', '.artifacts', 'build', '.eddy']);
+    // No step reads '.eddy', so 1 file stands in for its hundreds and the
+    // cases can still assert that the directory goes.
+    File::copy(self::rootDir() . '/.eddy/CLAUDE.md', self::$sut . '/.eddy/CLAUDE.md');
     chdir(self::$sut);
     self::envUnsetPrefix('INSTALL_');
     // A token in the host environment would show the GitHub prompt.

@@ -392,10 +392,12 @@ final class DefaultBranchTest extends UnitTestCase {
    * Create a repository with 1 commit that holds a test workflow.
    */
   protected function createRepository(string $branch, string $workflow = "#; Template.\n"): void {
-    File::dump(self::$sut . '/.github/workflows/test.yml', $workflow);
-    self::gitInit(self::$sut, ['--quiet', '--initial-branch=' . $branch]);
-    self::gitRun(self::$sut, ['add', '--all']);
-    self::gitRun(self::$sut, ['commit', '--quiet', '--message', 'Initial commit.']);
+    self::gitCopyFixture($branch . "\n" . $workflow, self::$sut, static function (string $dir) use ($branch, $workflow): void {
+      File::dump($dir . '/.github/workflows/test.yml', $workflow);
+      self::gitInit($dir, ['--quiet', '--initial-branch=' . $branch]);
+      self::gitRun($dir, ['add', '--all']);
+      self::gitRun($dir, ['commit', '--quiet', '--message', 'Initial commit.']);
+    });
   }
 
   /**

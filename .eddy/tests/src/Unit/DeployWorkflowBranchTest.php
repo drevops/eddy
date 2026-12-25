@@ -702,7 +702,23 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
    *   Directory of the clone.
    */
   protected static function createRepository(): string {
-    $origin = self::originDir();
+    self::gitCopyFixture('repository', self::$tmp, self::buildRepository(...));
+
+    $repository = self::$tmp . '/repository';
+    self::gitRun($repository, ['remote', 'set-url', 'origin', self::originDir()]);
+    self::gitRun(self::$tmp, ['init', '--quiet', '--bare', self::destinationDir()]);
+
+    return $repository;
+  }
+
+  /**
+   * Build 'origin' and its clone.
+   *
+   * @param string $dir
+   *   Directory to build both in.
+   */
+  protected static function buildRepository(string $dir): void {
+    $origin = $dir . '/origin';
     File::mkdir($origin, 0755);
 
     self::gitInit($origin, ['--initial-branch=' . self::DEFAULT_BRANCH]);
@@ -734,18 +750,14 @@ final class DeployWorkflowBranchTest extends UnitTestCase {
       self::gitRun($origin, ['update-ref', 'refs/heads/' . $branch, 'HEAD']);
     }
 
-    $repository = self::$tmp . '/repository';
-    self::gitRun(self::$tmp, ['clone', '--quiet', $origin, $repository]);
+    $repository = $dir . '/repository';
+    self::gitRun($dir, ['clone', '--quiet', $origin, $repository]);
 
     // The proxy stands in for the one Composer installs, and runs the command
     // of the working tree with the PHP that runs the tests.
     $proxy = $repository . '/vendor/bin/eddy-deploy';
     File::dump($proxy, sprintf("#!/usr/bin/env bash\nexec %s %s \"\$@\"\n", self::bashQuote(PHP_BINARY), self::bashQuote(self::toolingDir() . '/src/eddy-deploy')));
     chmod($proxy, 0755);
-
-    self::gitRun(self::$tmp, ['init', '--quiet', '--bare', self::destinationDir()]);
-
-    return $repository;
   }
 
   /**
