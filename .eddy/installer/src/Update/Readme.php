@@ -168,6 +168,7 @@ class Readme {
     $sections = [self::HEADER => []];
     $key = self::HEADER;
     $fence = NULL;
+    $header_length = 0;
 
     foreach ($lines as $index => $line) {
       $sections[$key][] = $line;
@@ -187,6 +188,10 @@ class Readme {
         continue;
       }
 
+      if ($key === self::HEADER && preg_match('/^\s*(<|#\s|\[?!\[)/', $line) === 1) {
+        $header_length = $index + 1;
+      }
+
       if ($line === '---' && str_starts_with($lines[$index + 1] ?? '', '_This repository was created using')) {
         array_pop($sections[$key]);
         $key = self::FOOTER;
@@ -203,15 +208,11 @@ class Readme {
       }
     }
 
-    if (!isset($sections[self::INTRO]) && !in_array('---', $sections[self::HEADER], TRUE)) {
-      // Without a separator, the header ends with its last title, badge or
-      // HTML line.
-      $marks = preg_grep('/^\s*(<|#\s|\[?!\[)/', $sections[self::HEADER]) ?: [];
-
-      if ($marks !== []) {
-        $intro = array_splice($sections[self::HEADER], (int) array_key_last($marks) + 1);
-        $sections = [self::HEADER => $sections[self::HEADER], self::INTRO => $intro] + $sections;
-      }
+    // Without a separator, the header ends with its last title, badge or HTML
+    // line.
+    if (!isset($sections[self::INTRO]) && $header_length > 0) {
+      $intro = array_splice($sections[self::HEADER], $header_length);
+      $sections = [self::HEADER => $sections[self::HEADER], self::INTRO => $intro] + $sections;
     }
 
     $sections = array_map(static fn(array $lines): string => trim(implode("\n", $lines), "\n"), $sections);
