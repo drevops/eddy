@@ -296,7 +296,7 @@ Run these checks before you merge the upgrade pull request:
 4. Check that every CI job passes on the pull request.
 5. Check that the branch filters in `.github/workflows/test.yml` and `.github/workflows/draft-release-notes.yml` list the branches you build from.
 6. Check that your branch protection rules or ruleset require the jobs that [Branch protection](../continuous-integration/branch-protection.mdx) lists for the Drupal majors you test, and no `ci/circleci: <job>` checks.
-7. If you set the `DEPLOY_PROCEED` secret to `0` for the upgrade, add a `DEPLOY_PROCEED` repository variable set to `1` and delete the secret (see [Move `DEPLOY_PROCEED` to a variable](../deployment/README.mdx#move-deploy_proceed-to-a-variable)).
+7. If you set the `DEPLOY_PROCEED` secret to `0` for the upgrade, add a `DEPLOY_PROCEED` repository variable set to `1` and delete the secret.
 
 After you merge it, confirm that the next `Deploy` run reaches your Drupal.org repository, or reports a notice that says why it didn't. On a release from 4.15.0 to 4.18.0, also delete the branches that pull requests left in your Drupal.org repository. On 4.15.0 to 4.17.0, delete the branches named after release tags too (see [Deployment](#deployment)).
 
