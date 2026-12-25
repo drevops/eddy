@@ -362,6 +362,30 @@ final class UpdaterTest extends UnitTestCase {
     $this->assertSame('Your Extension', File::read($outside));
   }
 
+  public function testApplySkipsInstalledReleaseWithLockedLink(): void {
+    $outside = self::$tmp . '/outside.md';
+    File::dump($outside, 'Your Extension');
+    $locked = self::$tmp . '/installed/eddy/docs/locked';
+    File::mkdir($locked);
+    symlink($outside, $locked . '/link.md');
+    chmod($locked, 0555);
+    self::gitInit(self::$sut);
+    self::commitFiles(['acme.info.yml' => '', 'README.md' => 'own'], 'Updated scaffold to 5.0.0.');
+
+    try {
+      $updater = $this->updater(['README.md' => 'new'], ['a.txt' => 'Your Extension']);
+      $message = @$updater->apply(self::settings());
+    }
+    finally {
+      chmod($locked, 0755);
+      @chmod(self::$sut . '/' . Updater::SCRATCH_DIR . '/installed/docs/locked', 0755);
+    }
+
+    $this->assertStringContainsString('are not listed: ', $message);
+    $this->assertSame([], $updater->replaced());
+    $this->assertSame('Your Extension', File::read($outside));
+  }
+
   public function testApplyReportsFailedRender(): void {
     self::gitInit(self::$sut);
     self::commitFiles(['acme.info.yml' => '', 'a.txt' => 'own', 'renovate.json' => '{}'], 'Updated scaffold to 5.0.0.');

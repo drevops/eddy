@@ -61,6 +61,11 @@ class Updater {
   protected array $replaced = [];
 
   /**
+   * Whether the installed release is extracted and holds no link.
+   */
+  protected bool $isInstalledSafe = FALSE;
+
+  /**
    * Whether this update created the scratch directory.
    */
   protected bool $isScratchCreated = FALSE;
@@ -186,7 +191,7 @@ class Updater {
     [$dropped, $message] = $this->droppedFiles();
     $is_compared = FALSE;
 
-    if (is_dir($this->installedRelease())) {
+    if ($this->isInstalledSafe) {
       try {
         $this->renderInstalled($settings);
         $is_compared = TRUE;
@@ -454,21 +459,13 @@ class Updater {
    *   The files of the template.
    *
    * @throws \Exception
-   *   When the archive can't be downloaded or extracted.
+   *   When the archive can't be downloaded or extracted, or holds a link that
+   *   can't be removed.
    */
   protected function downloadInstalled(string $version): array {
     $dir = $this->installedRelease();
     mkdir($dir);
-
-    try {
-      (new Downloader($dir, $this->installer))->download($this->installedArchive($version));
-    }
-    catch (\Exception $exception) {
-      Filesystem::removeDir($dir);
-
-      throw $exception;
-    }
-
+    (new Downloader($dir, $this->installer))->download($this->installedArchive($version));
     $files = self::listFiles($dir);
 
     // The archive is not verified, and a step would write through a link to a
@@ -476,8 +473,14 @@ class Updater {
     foreach ($files as $file) {
       if (is_link($dir . DIRECTORY_SEPARATOR . $file)) {
         Filesystem::removeLinkOrFile($dir . DIRECTORY_SEPARATOR . $file);
+
+        if (is_link($dir . DIRECTORY_SEPARATOR . $file)) {
+          throw new \Exception(sprintf('Unable to remove the link %s.', $file));
+        }
       }
     }
+
+    $this->isInstalledSafe = TRUE;
 
     return $files;
   }
