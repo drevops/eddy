@@ -54,6 +54,7 @@ final class AuditWorkflowTest extends UnitTestCase {
     $this->assertIsString($command);
 
     $this->assertStringContainsString("mapfile -d '' -t drupal_php < <(git grep -lzF '<?' -- '*.module' '*.install' '*.inc' '*.theme' '*.profile' '*.engine')", $command, 'The step must list every PHP file with an extension that Semgrep does not know.');
+    $this->assertStringContainsString('wait "$!" || [ "$?" -eq 1 ]', $command, 'The step must fail when the file listing fails, so that a scan never leaves files out silently.');
     $this->assertStringContainsString('--scan-unknown-extensions -- . "${drupal_php[@]}"', $command, 'Semgrep must scan the whole repository and the listed files.');
   }
 
