@@ -95,11 +95,14 @@ jobs:
       - name: Scan code for vulnerabilities with CodeQL
         uses: github/codeql-action/analyze@__HASH__ # __VERSION__
 
-      # CodeQL has no PHP analyzer.
+      # CodeQL has no PHP analyzer. Semgrep finds only '.php' files in a folder,
+      # so Drupal's other PHP files are passed by name.
       - name: Scan code for vulnerabilities with Semgrep
         run: |
+          mapfile -d '' -t drupal_php < <(git ls-files -z -- '*.module' '*.install' '*.inc' '*.theme' '*.profile' '*.engine')
           docker run --rm -v "${GITHUB_WORKSPACE}:/src" --workdir /src "${SEMGREP_IMAGE}" \
-            semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif
+            semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif \
+            --scan-unknown-extensions -- . "${drupal_php[@]}"
         env:
           # renovate: datasource=docker depName=semgrep/semgrep
           SEMGREP_IMAGE: semgrep/semgrep:__VERSION__@__HASH__
