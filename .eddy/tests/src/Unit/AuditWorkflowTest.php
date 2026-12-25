@@ -41,4 +41,20 @@ final class AuditWorkflowTest extends UnitTestCase {
     $this->assertSame("github.event_name != 'branch_protection_rule'", $workflow['jobs']['audit-code']['if'], 'A push or a manual run must scan the code of any branch.');
   }
 
+  public function testSemgrepScansDrupalPhpFiles(): void {
+    $workflow = Yaml::parse(File::read(self::rootDir() . '/.github/workflows/audit.yml'));
+    $this->assertIsArray($workflow);
+    $this->assertIsArray($workflow['jobs']);
+    $this->assertIsArray($workflow['jobs']['audit-code']);
+    $this->assertIsArray($workflow['jobs']['audit-code']['steps']);
+
+    $commands = array_column($workflow['jobs']['audit-code']['steps'], 'run', 'name');
+    $this->assertArrayHasKey('Scan code for vulnerabilities with Semgrep', $commands);
+    $command = $commands['Scan code for vulnerabilities with Semgrep'];
+    $this->assertIsString($command);
+
+    $this->assertStringContainsString("mapfile -d '' -t drupal_php < <(git ls-files -z -- '*.module' '*.install' '*.inc' '*.theme' '*.profile' '*.engine')", $command, 'The step must list every PHP file with an extension that Semgrep does not know.');
+    $this->assertStringContainsString('--scan-unknown-extensions -- . "${drupal_php[@]}"', $command, 'Semgrep must scan the whole repository and the listed files.');
+  }
+
 }
