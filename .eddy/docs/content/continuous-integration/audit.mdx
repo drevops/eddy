@@ -24,7 +24,7 @@ Scorecard publishes each result to the Scorecard API, so the badge in your `READ
 - Runs in a fork, which can't publish its results.
 - Pushes to a branch other than the default one, such as a second major branch, and manual runs on one, because Scorecard rates only the default branch. CodeQL and Semgrep still scan that branch.
 
-A `.semgrepignore` file in your repository applies only to `.php` files. Semgrep scans every tracked file with one of the other PHP extensions that contains `<?`, apart from symlinks.
+A `.semgrepignore` file in your repository doesn't apply to your `.module`, `.install`, `.inc`, `.theme`, `.profile` and `.engine` files, because the workflow passes them to Semgrep by name. It passes the tracked files that contain `<?`, apart from symlinks.
 
 The installer sets the branch filters of `audit.yml` with those of `test.yml` (see [The workflows](README.mdx#the-workflows)).
 
