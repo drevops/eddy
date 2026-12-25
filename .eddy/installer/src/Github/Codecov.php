@@ -10,7 +10,7 @@ namespace DrevOps\Eddy\Installer\Github;
 class Codecov {
 
   /**
-   * The repository variable that turns the upload on.
+   * The repository or organization variable that turns the upload on.
    */
   public const VARIABLE = 'CODECOV_ENABLED';
 
@@ -75,6 +75,18 @@ class Codecov {
       return sprintf('off, since %s is %s; set it to 1 to upload coverage', self::VARIABLE, Plan::value($value));
     }
 
+    $value = $this->organizationValue();
+
+    if ($value === '1') {
+      return 'unchanged';
+    }
+
+    if ($value !== NULL) {
+      $this->plan->add(Plan::line('VARIABLE', self::VARIABLE, 'KEEP', Plan::value($value)));
+
+      return sprintf('off, since the %s organization variable is %s; to upload coverage, set the %s repository variable to 1, which overrides it', self::VARIABLE, Plan::value($value), self::VARIABLE);
+    }
+
     if ($this->hasToken()) {
       $this->plan->add(Plan::line('VARIABLE', self::VARIABLE, 'ADD', 'repository'));
 
@@ -85,18 +97,45 @@ class Codecov {
   }
 
   /**
-   * Check whether the repository holds the token.
+   * Read the variable of the organization.
+   *
+   * @return string|null
+   *   The value, or NULL when the repository can read no such organization
+   *   variable or GitHub answers 404.
+   */
+  protected function organizationValue(): ?string {
+    try {
+      foreach ($this->client->listOrganization($this->repository, 'variables') as $variable) {
+        if (Client::field($variable, 'name') === self::VARIABLE) {
+          return Client::field($variable, 'value');
+        }
+      }
+    }
+    catch (\RuntimeException $exception) {
+      if (!str_starts_with($exception->getMessage(), 'HTTP 404')) {
+        throw $exception;
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * Check whether the repository or its organization holds the token.
    *
    * GitHub answers 404 to a token without administrator access that lists
    * secrets. Any other failure, such as a rate limit, reaches the setup.
    *
    * @return bool
-   *   Whether the repository holds it, or FALSE when the token can't list the
-   *   secrets.
+   *   Whether the repository can read it, or FALSE when the token can't list
+   *   the secrets.
    */
   public function hasToken(): bool {
     try {
-      return in_array(self::TOKEN, (new Environments($this->client, $this->repository))->secretNames('repos/' . $this->repository . '/actions/secrets', 'Secrets: read'), TRUE);
+      $environments = new Environments($this->client, $this->repository);
+
+      return in_array(self::TOKEN, $environments->secretNames('repos/' . $this->repository . '/actions/secrets', 'Secrets: read'), TRUE)
+        || in_array(self::TOKEN, $environments->organizationSecretNames(), TRUE);
     }
     catch (\RuntimeException $exception) {
       if (in_array($exception->getCode(), [Client::SKIPPED, Client::FORBIDDEN], TRUE) || str_starts_with($exception->getMessage(), 'HTTP 404')) {

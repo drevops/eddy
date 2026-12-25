@@ -294,8 +294,8 @@ Replace `github_pat_xxx` with your token. The installer sends only this token an
 | Administration: write | The general settings, the security settings, immutable releases, the `release` and `canary` environments, the rulesets and creating the repository |
 | Issues: write | The labels |
 | Actions: read | Reading the `release` and `canary` environments |
-| Secrets: read | Reading the names of the repository secrets, to report deploy secrets left in the repository and a `CODECOV_TOKEN` |
-| Variables: read | Reading the `CODECOV_ENABLED` repository variable, and `DEPLOY_BRANCH` after a rename of the default branch |
+| Secrets: read | Reading the names of the repository and organization secrets, to report deploy secrets left in the repository and a `CODECOV_TOKEN` |
+| Variables: read | Reading the `CODECOV_ENABLED` repository or organization variable, and `DEPLOY_BRANCH` after a rename of the default branch |
 | Environments: read | Reading the names of the secrets in `release` and `canary` |
 | Contents: write and Workflows: write | Pushing a new repository. Contents: write is also needed to [rename the default branch](#use-a-versioned-default-branch) |
 
@@ -388,7 +388,7 @@ A line starts with what it's about, then the name of the item, then the action. 
 | `ENVIRONMENT <name> ADD`, `SET` or `REMOVE` | The command creates the environment, changes its protection or edits its deployment branch rules |
 | `RULESET <name> ADD`, `SET` or `REMOVE` | The command creates the ruleset or changes its refs, rules, required checks, code scanning tools or bypass actors |
 | `SECRET <name> MOVE` or `ADD` | You move the deploy secret or add it to the environments it names. The command reads only secret names, so it can't do this for you |
-| `VARIABLE CODECOV_ENABLED ADD repository` | The repository holds a `CODECOV_TOKEN` secret, and CI skips the Codecov upload until you set this variable to `1` |
+| `VARIABLE CODECOV_ENABLED ADD repository` | The repository or its organization holds a `CODECOV_TOKEN` secret, and CI skips the Codecov upload until you set this variable to `1` |
 | `<kind> <name> KEEP ...` | The command keeps the item as it is, such as the `codecov/patch` check, a label outside the list or a stricter pull request setting |
 | `UNMANAGED <kind> <name> ...` | The command leaves the item alone, though it covers the same branches or secrets. The item is a ruleset of another name, classic branch protection, another environment with a deploy secret or an organization deploy secret |
 | `UNREADABLE <setting> (<reason>)` | The token can't read the setting. GitHub answers 404 to a token without administrator access that reads branch protection or secrets, so the dry run reports the 404 |
