@@ -75,8 +75,7 @@ class RequiredChecks {
     $checks = [];
 
     foreach (array_diff($files, self::WORKFLOWS) as $file) {
-      $reported = array_map(static fn(string $branch): array => self::workflowChecks($file, $private, $branch), $branches);
-      $checks = [...$checks, ...array_intersect(...$reported)];
+      $checks = [...$checks, ...self::workflowChecks($file, $private, ...$branches)];
     }
 
     return array_values(array_unique($checks));
@@ -123,20 +122,20 @@ class RequiredChecks {
   }
 
   /**
-   * List the checks that a workflow reports on a pull request to a branch.
+   * List the checks that a workflow reports on a pull request to each branch.
    *
    * @param string $file
    *   The workflow file.
    * @param bool $private
    *   Whether the repository is private.
-   * @param string $branch
-   *   The branch that the pull request targets.
+   * @param string ...$branches
+   *   The branches that the pull requests target.
    *
    * @return list<string>
    *   The check names, or an empty list when the workflow can't be shown to
    *   report them on every such pull request.
    */
-  public static function workflowChecks(string $file, bool $private, string $branch): array {
+  public static function workflowChecks(string $file, bool $private, string ...$branches): array {
     // The code scanning upload on a private repository needs GitHub Advanced
     // Security, so its job would fail and block every merge.
     if (!is_file($file) || ($private && $file === '.github/workflows/audit.yml')) {
@@ -150,8 +149,10 @@ class RequiredChecks {
     $included = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request'));
     $ignored = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request', 'branches-ignore'));
 
-    if (!BranchFilter::matches($included, $branch) || ($ignored !== [] && BranchFilter::matches($ignored, $branch))) {
-      return [];
+    foreach ($branches as $branch) {
+      if (!BranchFilter::matches($included, $branch) || ($ignored !== [] && BranchFilter::matches($ignored, $branch))) {
+        return [];
+      }
     }
 
     // A path filter skips the workflow on a pull request that changes no
@@ -205,25 +206,17 @@ class RequiredChecks {
   }
 
   /**
-   * List the branches that stand in for every major branch.
+   * List every major branch that 'Rulesets::MAJOR_BRANCH_PATTERNS' matches.
    *
-   * A workflow can exclude a single major branch, such as '2.x', so the list
-   * holds every major branch of 1 digit.
+   * A workflow can exclude a single major branch, such as '12.x', so no branch
+   * stands in for another.
    *
    * @return list<string>
-   *   The branches of each of 'Rulesets::MAJOR_BRANCH_PATTERNS' that repeat 1
-   *   digit from 1 to 9, such as '2.x' and '11.x'.
+   *   The branches from '0.x' to '999.x'. A number with a leading zero, such as
+   *   '01.x', is left out.
    */
   protected static function majorBranches(): array {
-    $branches = [];
-
-    foreach (Rulesets::MAJOR_BRANCH_PATTERNS as $pattern) {
-      foreach (range(1, 9) as $digit) {
-        $branches[] = str_replace('[0-9]', (string) $digit, $pattern);
-      }
-    }
-
-    return $branches;
+    return array_map(static fn(int $major): string => $major . '.x', range(0, 999));
   }
 
 }

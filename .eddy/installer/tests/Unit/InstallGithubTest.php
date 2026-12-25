@@ -217,6 +217,8 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'repeated name' => [$on . "  t:\n    strategy:\n      matrix:\n        include:\n          - v: 1\n          - v: 2\n    name: T\n", ['T']];
     yield 'unresolved value' => [$on . "  t:\n    strategy:\n      matrix:\n        include:\n          - v: 1\n    name: T \${{ matrix.w }}\n", []];
     yield 'other expression' => [$on . "  t:\n    name: T \${{ github.ref }}\n", []];
+    yield 'reusable workflow caller' => [$on . "  a:\n    name: A\n    uses: ./.github/workflows/called.yml\n  b:\n    name: B\n    steps:\n      - uses: actions/checkout@v6\n", ['B']];
+    yield 'steps at the indentation of the steps key' => [$on . "  a:\n    name: A\n    steps:\n    - uses: actions/checkout@v6\n", ['A']];
     yield 'keys after the jobs' => [$on . "  a:\n    name: A\nenv:\n  b:\n    name: B\n", ['A']];
     yield 'step before the first job' => [$on . "    name: Orphan\n  a:\n    name: A\n", ['A']];
   }
@@ -307,6 +309,10 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'path filter' => [['assign.yml' => $on . "    paths:\n      - 'src/**'\n" . $job], FALSE, TRUE, []];
     yield 'default branch only' => [['assign.yml' => $main_only], FALSE, FALSE, ['Assign author']];
     yield 'major branch excluded' => [['assign.yml' => $on . "    branches:\n      - '**'\n      - '!2.x'\n" . $job], FALSE, TRUE, []];
+    yield 'major branch of 2 digits excluded' => [['assign.yml' => $on . "    branches:\n      - '**'\n      - '!10.x'\n" . $job], FALSE, TRUE, []];
+    yield 'major branch of 3 digits excluded' => [['assign.yml' => $on . "    branches:\n      - '**'\n      - '!120.x'\n" . $job], FALSE, TRUE, []];
+    yield 'major branch ignored' => [['assign.yml' => $on . "    branches-ignore:\n      - 12.x\n" . $job], FALSE, TRUE, []];
+    yield 'reusable workflow caller' => [['assign.yml' => $on . $job . "    uses: ./.github/workflows/called.yml\n"], FALSE, TRUE, []];
     yield 'major branch excluded with the default branch covered' => [['assign.yml' => $on . "    branches:\n      - '**'\n      - '!2.x'\n" . $job], FALSE, FALSE, ['Assign author']];
     yield 'default and major branches' => [['assign.yml' => $on . "    branches:\n      - main\n      - '[0-9]+.x'\n" . $job], FALSE, TRUE, ['Assign author']];
     yield 'default branch only with major branches covered' => [['assign.yml' => $main_only], FALSE, TRUE, []];

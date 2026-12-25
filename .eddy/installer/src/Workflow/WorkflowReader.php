@@ -14,8 +14,8 @@ class WorkflowReader {
    *
    * It reads the subset of YAML that the shipped workflows use: a job's 'name'
    * and 'if' on 1 line, and a matrix as an 'include' list of flat entries. A
-   * job whose name uses a matrix value it can't resolve, or whose 'if' rules
-   * out a pull request, reports no name.
+   * job whose name uses a matrix value it can't resolve, whose 'if' rules out a
+   * pull request, or that calls a reusable workflow, reports no name.
    *
    * @param string $content
    *   The workflow file.
@@ -33,6 +33,7 @@ class WorkflowReader {
     $templates = [];
     $conditions = [];
     $matrices = [];
+    $callers = [];
     $job = NULL;
     $in_jobs = FALSE;
     $include_indent = NULL;
@@ -99,11 +100,21 @@ class WorkflowReader {
       if ($indent === 4 && preg_match('/^if:\s*(.*)$/', $trimmed, $matches) === 1) {
         $conditions[$job] = self::scalar($matches[1]);
       }
+
+      if ($indent === 4 && str_starts_with($trimmed, 'uses:')) {
+        $callers[$job] = TRUE;
+      }
     }
 
     $names = [];
 
     foreach ($templates as $id => $template) {
+      // GitHub names the checks of a called workflow '<caller> / <job>', and
+      // the called job is in another file.
+      if (isset($callers[$id])) {
+        continue;
+      }
+
       // GitHub names an unnamed matrix job after its matrix values, in a form
       // this reader doesn't render.
       if (self::conditionSkipsPullRequest($conditions[$id]) || ($template === NULL && $matrices[$id] !== [])) {
