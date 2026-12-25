@@ -144,6 +144,12 @@ class RequiredChecks {
 
     $content = (string) file_get_contents($file);
 
+    // A filter in a form that the reader doesn't parse, such as an alias, reads
+    // as no filter.
+    if (WorkflowReader::hasUnreadFilter($content, 'pull_request')) {
+      return [];
+    }
+
     // A required check that never runs on a pull request to the branch blocks
     // every merge.
     $included = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request'));

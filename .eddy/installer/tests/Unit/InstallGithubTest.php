@@ -1882,6 +1882,16 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'default activity types' => ["    types:\n      - opened\n      - synchronize\n      - reopened\n", ['Lint']];
     yield 'closed only' => ["    types:\n      - closed\n", []];
     yield 'opened only' => ["    types: [opened]\n", []];
+    yield 'flow sequence with a comment' => ["    branches: [main] # Default.\n", ['Lint']];
+    yield 'block sequence after a comment' => ["    branches: # Default.\n      - main\n", ['Lint']];
+    yield 'aliased branches' => ["    branches: *branches\n", []];
+    yield 'aliased ignored branches' => ["    branches-ignore: *branches\n", []];
+    yield 'aliased paths' => ["    paths: *source_paths\n", []];
+    yield 'aliased ignored paths' => ["    paths-ignore: *source_paths\n", []];
+    yield 'anchored paths' => ["    paths: &source_paths\n      - 'src/**'\n", []];
+    yield 'scalar type' => ["    types: closed\n", []];
+    yield 'flow sequence on 2 lines' => ["    branches: [main,\n      develop]\n", []];
+    yield 'aliased paths of another trigger' => ["  push:\n    paths: *source_paths\n", ['Lint']];
   }
 
   #[DataProvider('dataProviderMajorBranchesChecked')]

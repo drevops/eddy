@@ -518,4 +518,42 @@ class WorkflowReader {
     return $branches;
   }
 
+  /**
+   * Check whether a trigger has a filter that 'eventBranches()' can't read.
+   *
+   * @param string $content
+   *   The workflow YAML.
+   * @param string $event
+   *   The trigger, such as 'pull_request'.
+   *
+   * @return bool
+   *   Whether a filter of the trigger holds a value other than a block or a
+   *   single-line flow sequence, such as an alias or a scalar.
+   */
+  public static function hasUnreadFilter(string $content, string $event): bool {
+    $filters = ['branches', 'branches-ignore', 'paths', 'paths-ignore', 'types'];
+    $keys = [];
+
+    foreach (explode("\n", $content) as $line) {
+      $line = rtrim(preg_replace('/(^|\s)#.*$/', '', $line) ?? $line);
+      $text = ltrim($line);
+
+      if (preg_match('/^([\'"]?)([\w-]+)\1:\s*(.*)$/', $text, $matches) !== 1) {
+        continue;
+      }
+
+      [, , $key, $value] = $matches;
+      $indent = strlen($line) - strlen($text);
+      $keys = array_filter($keys, static fn(int $key_indent): bool => $key_indent < $indent, ARRAY_FILTER_USE_KEY);
+
+      if (array_values($keys) === ['on', $event] && in_array($key, $filters, TRUE) && $value !== '' && preg_match('/^\[.*\]$/', $value) !== 1) {
+        return TRUE;
+      }
+
+      $keys[$indent] = $key;
+    }
+
+    return FALSE;
+  }
+
 }
