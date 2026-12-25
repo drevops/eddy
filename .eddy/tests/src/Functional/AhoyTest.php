@@ -436,7 +436,7 @@ final class AhoyTest extends ToolingTestCase {
 
     File::replaceContentInFile(self::$sut . '/tests/src/Kernel/YourExtensionServiceKernelTest.php', 'assertEquals', 'assertNotEquals');
 
-    $this->processRun('ahoy', ['test-kernel'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->processRun('ahoy', ['test-kernel', '--filter=YourExtensionServiceKernelTest'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
   }
 
@@ -445,20 +445,22 @@ final class AhoyTest extends ToolingTestCase {
     $this->assertProcessSuccessful();
     $this->assertDirectoryExists(self::$sut . '/build/web/sites/simpletest/browser_output');
 
-    File::replaceContentInFile(self::$sut . '/tests/src/Functional/YourExtensionFunctionalTest.php', 'responseContains', 'responseNotContains');
+    self::failBeforeSiteInstall('tests/src/Functional/YourExtensionFunctionalTest.php');
 
     $this->processRun('ahoy', ['test-functional'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains(self::FAILURE_MESSAGE);
   }
 
   protected function runFunctionalJavascriptTests(): void {
     $this->processRun('ahoy', ['test-functional-javascript'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
 
-    File::replaceContentInFile(self::$sut . '/tests/src/FunctionalJavascript/YourExtensionSmokeFunctionalJavascriptTest.php', 'assertNotEmpty', 'assertEmpty');
+    self::failBeforeSiteInstall('tests/src/FunctionalJavascript/YourExtensionSmokeFunctionalJavascriptTest.php');
 
     $this->processRun('ahoy', ['test-functional-javascript'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains(self::FAILURE_MESSAGE);
   }
 
 }

@@ -126,9 +126,9 @@ The tests of `.eddy/tests` are tagged `p0` to `p7` so CI can run them as paralle
 |-------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
 | `p0`  | The unit suite in `.eddy/tests/src/Unit`.                                                                              | PHP, `make`, `bash`, `git`, `tar` and the OpenSSH client. |
 | `p1`  | `MakeTest::testEnvironment`. Also `AutoPortDiscoveryTest`, which runs real webservers.                    | The build setup, `make`, `git` and `tar`.     |
-| `p2`  | `HiddenProjectPathTest`, which assembles without the npm build and runs the unit tests with coverage in a project inside a hidden directory. Also `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`. | The build setup, Ahoy and `make`.             |
+| `p2`  | `AhoyTest::testEnvironment` and `AhoyTest::testLifecycle`.                                                             | The build setup and Ahoy.                     |
 | `p3`  | `AhoyTest::testTestCommands`.                                                                                          | The build setup, Ahoy and a WebDriver backend. |
-| `p4`  | `MakeTest::testTestCommands`.                                                                                          | The build setup, `make` and a WebDriver backend. |
+| `p4`  | `MakeTest::testTestCommands`, in a project inside a hidden directory.                                                  | The build setup, `make` and a WebDriver backend. |
 | `p5`  | `XdebugTest`, which assembles once through Ahoy without the npm build, then toggles XDebug through both wrappers. Also `AssembleTest` (the codebase assembly) and `ToolingInstallerTest` (the tooling installer driving a real Composer). | The build setup, Ahoy, `make` and xdebug with `xdebug.mode=off`. |
 | `p6`  | `MakeTest::testLifecycle`.                                                                                             | The build setup and `make`.                   |
 | `p7`  | `GeneratedProjectTest`, which builds, provisions, lints and tests a theme and a module through `make`, each bundling an extension of the other type. | The build setup, `make` and a WebDriver backend. |

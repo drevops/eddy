@@ -26,6 +26,11 @@ abstract class ToolingTestCase extends FunctionalTestCase {
 
     YAML;
 
+  /**
+   * The message of a test class that failBeforeSiteInstall() changed.
+   */
+  protected const string FAILURE_MESSAGE = 'The test fails before the site install.';
+
   protected int $longTimeout = 600;
 
   protected int $defaultTimeout = 300;
@@ -175,6 +180,18 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     unset($target);
 
     File::dump($manifest, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+  }
+
+  /**
+   * Make a browser test of the project fail before it installs a site.
+   *
+   * @param string $file
+   *   The file of the test class, relative to the project root.
+   */
+  protected static function failBeforeSiteInstall(string $file): void {
+    $path = self::$sut . '/' . $file;
+    $set_up = sprintf("\n\n  protected function setUp(): void {\n    \$this->fail('%s');\n  }\n", self::FAILURE_MESSAGE);
+    File::dump($path, (string) preg_replace('/^class \w+ extends \w+ \{$/m', '$0' . addcslashes($set_up, '\\$'), File::read($path)));
   }
 
   protected function assertTestCoverage(?string $dir = NULL): void {

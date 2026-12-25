@@ -17,6 +17,21 @@ use Symfony\Component\Process\Process;
 final class MakeTest extends ToolingTestCase {
 
   /**
+   * {@inheritdoc}
+   */
+  protected function sutPrepare(): void {
+    // The extension directory in the build holds symlinks that resolve outside
+    // it, so 'phpunit/php-file-iterator' checks their whole absolute path for
+    // hidden directories unless the build patches it. The test commands run
+    // below a hidden directory, so their coverage shows that the patch works.
+    if ($this->name() === 'testTestCommands') {
+      self::$sut = self::locationsMkdir(self::$workspace . '/.hidden/sut');
+    }
+
+    parent::sutPrepare();
+  }
+
+  /**
    * Tests the environment commands on a docroot without an assembled site.
    */
   #[Group('p1')]
@@ -180,6 +195,7 @@ final class MakeTest extends ToolingTestCase {
     $this->processRun('make', ['assemble'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
     $this->assertProcessAnyOutputContains('ASSEMBLE COMPLETE');
+    $this->assertProcessAnyOutputContains('to phpunit/php-file-iterator');
 
     $this->processRun('make', ['start'], [], [], $this->defaultTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
@@ -426,6 +442,7 @@ final class MakeTest extends ToolingTestCase {
   protected function runUnitTests(): void {
     $this->processRun('make', ['test-unit'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
+    $this->assertProcessAnyOutputNotContains('Configured filter does not match any files');
 
     $this->assertTestCoverage();
 
@@ -446,7 +463,7 @@ final class MakeTest extends ToolingTestCase {
 
     File::replaceContentInFile(self::$sut . '/tests/src/Kernel/YourExtensionServiceKernelTest.php', 'assertEquals', 'assertNotEquals');
 
-    $this->processRun('make', ['test-kernel'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
+    $this->processRun('make', ['test-kernel', '--', '--filter=YourExtensionServiceKernelTest'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
   }
 
@@ -455,20 +472,22 @@ final class MakeTest extends ToolingTestCase {
     $this->assertProcessSuccessful();
     $this->assertDirectoryExists(self::$sut . '/build/web/sites/simpletest/browser_output');
 
-    File::replaceContentInFile(self::$sut . '/tests/src/Functional/YourExtensionFunctionalTest.php', 'responseContains', 'responseNotContains');
+    self::failBeforeSiteInstall('tests/src/Functional/YourExtensionFunctionalTest.php');
 
     $this->processRun('make', ['test-functional'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains(self::FAILURE_MESSAGE);
   }
 
   protected function runFunctionalJavascriptTests(): void {
     $this->processRun('make', ['test-functional-javascript'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessSuccessful();
 
-    File::replaceContentInFile(self::$sut . '/tests/src/FunctionalJavascript/YourExtensionSmokeFunctionalJavascriptTest.php', 'assertNotEmpty', 'assertEmpty');
+    self::failBeforeSiteInstall('tests/src/FunctionalJavascript/YourExtensionSmokeFunctionalJavascriptTest.php');
 
     $this->processRun('make', ['test-functional-javascript'], [], [], $this->longTimeout, $this->defaultIdleTimeout);
     $this->assertProcessFailed();
+    $this->assertProcessAnyOutputContains(self::FAILURE_MESSAGE);
   }
 
 }
