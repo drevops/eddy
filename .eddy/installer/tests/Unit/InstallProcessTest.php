@@ -110,6 +110,7 @@ final class InstallProcessTest extends UnitTestCase {
     $readme = File::read(self::$sut . '/README.md');
     $this->assertStringContainsString($name, $readme);
     $this->assertStringContainsString('[Eddy](https://github.com/drevops/eddy)', $readme);
+    $this->assertStringContainsString('<a href="https://www.drupal.org/project/' . $machine_name . '" rel="noopener">', $readme, 'The README logo links to the Drupal.org project page.');
     $this->assertStringNotContainsString('img.shields.io/github/license', $readme, 'The README badge reads the license from GitHub, which reports GPL-2.0 rather than GPL-2.0-or-later.');
 
     $license = File::read(self::$sut . '/LICENSE');
