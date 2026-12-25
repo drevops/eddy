@@ -53,6 +53,35 @@ class RequiredChecks {
   }
 
   /**
+   * List the checks that the workflows outside 'WORKFLOWS' report.
+   *
+   * The ruleset doesn't require these checks by itself, but keeps the ones that
+   * it already requires.
+   *
+   * @param bool $private
+   *   Whether the repository is private.
+   * @param string $default_branch
+   *   The default branch, which the ruleset protects.
+   * @param bool $major_branches
+   *   Whether the ruleset covers the major branches too.
+   *
+   * @return list<string>
+   *   The names of the checks that a pull request to any branch of the ruleset
+   *   reports.
+   */
+  public static function otherNames(bool $private, string $default_branch, bool $major_branches): array {
+    $branches = [$default_branch, ...($major_branches ? self::majorBranches() : [])];
+    $files = [...(glob('.github/workflows/*.yml') ?: []), ...(glob('.github/workflows/*.yaml') ?: [])];
+    $checks = [];
+
+    foreach (array_diff($files, self::WORKFLOWS) as $file) {
+      $checks = [...$checks, ...self::workflowChecks($file, $private, ...$branches)];
+    }
+
+    return array_values(array_unique($checks));
+  }
+
+  /**
    * List the code scanning tools that the default branch ruleset requires.
    *
    * A workflow that reports required checks and runs a step of
@@ -93,20 +122,20 @@ class RequiredChecks {
   }
 
   /**
-   * List the checks that a workflow reports on a pull request to a branch.
+   * List the checks that a workflow reports on a pull request to each branch.
    *
    * @param string $file
    *   The workflow file.
    * @param bool $private
    *   Whether the repository is private.
-   * @param string $branch
-   *   The branch that the pull request targets.
+   * @param string ...$branches
+   *   The branches that the pull requests target.
    *
    * @return list<string>
    *   The check names, or an empty list when the workflow can't be shown to
    *   report them on every such pull request.
    */
-  public static function workflowChecks(string $file, bool $private, string $branch): array {
+  public static function workflowChecks(string $file, bool $private, string ...$branches): array {
     // The code scanning upload on a private repository needs GitHub Advanced
     // Security, so its job would fail and block every merge.
     if (!is_file($file) || ($private && $file === '.github/workflows/audit.yml')) {
@@ -115,13 +144,21 @@ class RequiredChecks {
 
     $content = (string) file_get_contents($file);
 
+    // A filter in a form that the reader doesn't parse, such as an alias, reads
+    // as no filter.
+    if (WorkflowReader::hasUnreadFilter($content, 'pull_request')) {
+      return [];
+    }
+
     // A required check that never runs on a pull request to the branch blocks
     // every merge.
     $included = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request'));
     $ignored = array_map(WorkflowReader::scalar(...), WorkflowReader::eventBranches($content, 'pull_request', 'branches-ignore'));
 
-    if (!BranchFilter::matches($included, $branch) || ($ignored !== [] && BranchFilter::matches($ignored, $branch))) {
-      return [];
+    foreach ($branches as $branch) {
+      if (!BranchFilter::matches($included, $branch) || ($ignored !== [] && BranchFilter::matches($ignored, $branch))) {
+        return [];
+      }
     }
 
     // A path filter skips the workflow on a pull request that changes no
@@ -172,6 +209,20 @@ class RequiredChecks {
     }
 
     return TRUE;
+  }
+
+  /**
+   * List every major branch that 'Rulesets::MAJOR_BRANCH_PATTERNS' matches.
+   *
+   * A workflow can exclude a single major branch, such as '12.x', so no branch
+   * stands in for another.
+   *
+   * @return list<string>
+   *   The branches from '0.x' to '999.x'. A number with a leading zero, such as
+   *   '01.x', is left out.
+   */
+  protected static function majorBranches(): array {
+    return array_map(static fn(int $major): string => $major . '.x', range(0, 999));
   }
 
 }
