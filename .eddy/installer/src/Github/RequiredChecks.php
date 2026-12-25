@@ -181,7 +181,9 @@ class RequiredChecks {
    * Check whether a pull request to a major branch reports the required checks.
    *
    * A ruleset requires its checks on every branch it covers, so a major branch
-   * whose pull requests run no 'test.yml' would never merge.
+   * whose pull requests run no 'test.yml' would never merge. 1 branch of each
+   * of 'Rulesets::MAJOR_BRANCH_PATTERNS' stands in for the rest, such as
+   * '11.x'.
    *
    * @param bool $private
    *   Whether the repository is private.
@@ -193,8 +195,8 @@ class RequiredChecks {
    *   Whether every major branch reports the same checks.
    */
   public static function coverMajorBranches(bool $private, array $checks): bool {
-    foreach (self::majorBranches() as $branch) {
-      if (self::names($private, $branch) !== $checks) {
+    foreach (Rulesets::MAJOR_BRANCH_PATTERNS as $pattern) {
+      if (self::names($private, str_replace('[0-9]', '1', $pattern)) !== $checks) {
         return FALSE;
       }
     }
@@ -203,13 +205,25 @@ class RequiredChecks {
   }
 
   /**
-   * List 1 branch for each of 'Rulesets::MAJOR_BRANCH_PATTERNS'.
+   * List the branches that stand in for every major branch.
+   *
+   * A workflow can exclude a single major branch, such as '2.x', so the list
+   * holds every major branch of 1 digit.
    *
    * @return list<string>
-   *   The branches that stand in for every major branch, such as '11.x'.
+   *   The branches of each of 'Rulesets::MAJOR_BRANCH_PATTERNS' that repeat 1
+   *   digit from 1 to 9, such as '2.x' and '11.x'.
    */
   protected static function majorBranches(): array {
-    return array_map(static fn(string $pattern): string => str_replace('[0-9]', '1', $pattern), Rulesets::MAJOR_BRANCH_PATTERNS);
+    $branches = [];
+
+    foreach (Rulesets::MAJOR_BRANCH_PATTERNS as $pattern) {
+      foreach (range(1, 9) as $digit) {
+        $branches[] = str_replace('[0-9]', (string) $digit, $pattern);
+      }
+    }
+
+    return $branches;
   }
 
 }

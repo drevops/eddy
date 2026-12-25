@@ -306,6 +306,9 @@ final class InstallGithubTest extends UnitTestCase {
     yield 'not on pull requests' => [['assign.yml' => "on:\n  push:\n" . $job], FALSE, TRUE, []];
     yield 'path filter' => [['assign.yml' => $on . "    paths:\n      - 'src/**'\n" . $job], FALSE, TRUE, []];
     yield 'default branch only' => [['assign.yml' => $main_only], FALSE, FALSE, ['Assign author']];
+    yield 'major branch excluded' => [['assign.yml' => $on . "    branches:\n      - '**'\n      - '!2.x'\n" . $job], FALSE, TRUE, []];
+    yield 'major branch excluded with the default branch covered' => [['assign.yml' => $on . "    branches:\n      - '**'\n      - '!2.x'\n" . $job], FALSE, FALSE, ['Assign author']];
+    yield 'default and major branches' => [['assign.yml' => $on . "    branches:\n      - main\n      - '[0-9]+.x'\n" . $job], FALSE, TRUE, ['Assign author']];
     yield 'default branch only with major branches covered' => [['assign.yml' => $main_only], FALSE, TRUE, []];
   }
 
