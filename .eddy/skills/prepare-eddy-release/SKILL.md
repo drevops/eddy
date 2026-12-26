@@ -1,6 +1,6 @@
 ---
 name: prepare-eddy-release
-description: Use when preparing a release of Eddy, before its version tag is pushed. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and `.eddy/tooling/assets/package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures, records the install demo as the version being released and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep'.
+description: Use when preparing a release of Eddy, before its version tag is pushed, or when checking whether the tooling needs a release before Eddy. Checks for tooling release runs that wait for approval on an older commit. Updates the dependencies that generated projects get from the tooling (`.eddy/tooling/assets/composer.dev.json`, and `.eddy/tooling/assets/package.json` with its lock file), raises the `drevops/eddy-tooling` constraint to its latest release after writing that release's notes with the `create-eddy-tooling-release-notes` skill, and pins the dev container image in `.devcontainer/devcontainer.json` to the released images of the version, or keeps the images of an earlier release of the minor for a patch version. Then regenerates the snapshot fixtures, records the install demo as the version being released and opens a pull request. Triggers on phrases like 'prepare release', 'prepare eddy release', 'prepare the 5.4.0 release', 'release prep', 'do we need to release the tooling first', 'tooling is released'.
 user-invocable: true
 ---
 
@@ -63,6 +63,42 @@ git switch -c feature/release-5-4-0 origin/main
 
 `.eddy/tooling-version` holds the lowest tooling release that the template calls, and `Eddy - Release`, `ToolingConstraintTest` and `DocumentationTest` read it. Generated projects don't get the file. Each records the newest tooling release in its own `scripts/.eddy-tooling-version` on its first run of `scripts/eddy-tooling`, and each scaffold update refreshes that file.
 
+### Check the tooling release runs
+
+A run of `Eddy - Mirror tooling` releases the commit it started on, not the commit that `main` holds when the maintainer approves it. A run can wait for approval for days, and a published release never changes, so approving an old run uses up its version without the newer changes. Do this check before you advise on a tooling release, before you ask the maintainer to start or approve one, and again when they say that it's published:
+
+1. List the release runs that haven't finished:
+
+   ```bash
+   gh run list --repo drevops/eddy --workflow eddy-mirror-tooling.yml --event workflow_dispatch --limit 1000 --json databaseId,status,headSha,createdAt,url --jq '.[] | select(.status != "completed")'
+   ```
+
+2. For each run, list the tooling changes on `main` that its commit doesn't hold. Fetch first, every time, because a stale `origin/main` hides the newer changes:
+
+   ```bash
+   git fetch origin
+   ```
+
+   ```bash
+   git log --oneline HEAD_SHA..origin/main -- .eddy/tooling/
+   ```
+
+   When the list isn't empty, the run is stale. Tell the maintainer at once, with the link to the run, that they must not approve it. Ask them to agree to cancel it, then run `gh run cancel RUN_ID --repo drevops/eddy`.
+3. Leave at most 1 unfinished run. When several hold the current tooling, keep the newest and ask to cancel the others. Never ask the maintainer to start a release while another run is unfinished.
+4. Read the version of the run that's left from the archive name in its `SHA256SUMS`, since the run list doesn't show it. The artifact exists once the build job passes:
+
+   ```bash
+   gh run download RUN_ID --repo drevops/eddy --name eddy-mirror-tooling --dir .artifacts/tmp/tooling-run-RUN_ID
+   ```
+
+   Give the maintainer the direct link to that run, its version and its source commit, and ask them to approve that run only.
+
+When a published release turns out to lack a change, it can't be fixed: the changes need the next patch version. Say so before any other step.
+
+### Raise it to the latest release
+
+Start these steps only when no release run is unfinished.
+
 1. Read the latest release of the tooling:
 
    ```bash
@@ -77,13 +113,17 @@ git switch -c feature/release-5-4-0 origin/main
    gh api repos/drevops/eddy-tooling/commits/TOOLING_VERSION --jq '.commit.message'
    ```
 
-3. List the tooling changes on `main` that the release doesn't hold:
+3. Fetch again, then list the tooling changes on `main` that the release doesn't hold:
+
+   ```bash
+   git fetch origin
+   ```
 
    ```bash
    git log --oneline SOURCE_SHA..origin/main -- .eddy/tooling/
    ```
 
-   When the list isn't empty, stop and tell the maintainer. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Eddy - Release` stops on such a tag anyway. Go on without them only when the maintainer says so.
+   When the list isn't empty, stop and tell the maintainer. Name the source commit of the release and each change that it lacks. Those changes reach projects only after a tooling release, so the usual path is to release the tooling first, as the "Release the package" section of `.eddy/docs/content/contributing/tooling-releases.mdx` describes, then run this step again. For a minor or major version, `Eddy - Release` stops on such a tag anyway. Go on without them only when the maintainer says so.
 
 4. Write the notes of the tooling release. The maintainer publishes `TOOLING_VERSION` before running this skill, and the workflow gives it default notes, so read them:
 
