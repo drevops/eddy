@@ -70,10 +70,14 @@ A run of `Eddy - Mirror tooling` releases the commit it started on, not the comm
 1. List the release runs that haven't finished:
 
    ```bash
-   gh run list --repo drevops/eddy --workflow eddy-mirror-tooling.yml --event workflow_dispatch --limit 100 --json databaseId,status,headSha,createdAt,url --jq '.[] | select(.status != "completed")'
+   gh run list --repo drevops/eddy --workflow eddy-mirror-tooling.yml --event workflow_dispatch --limit 1000 --json databaseId,status,headSha,createdAt,url --jq '.[] | select(.status != "completed")'
    ```
 
-2. For each run, list the tooling changes on `main` that its commit doesn't hold:
+2. For each run, list the tooling changes on `main` that its commit doesn't hold. Fetch first, every time, because a stale `origin/main` hides the newer changes:
+
+   ```bash
+   git fetch origin
+   ```
 
    ```bash
    git log --oneline HEAD_SHA..origin/main -- .eddy/tooling/
@@ -109,7 +113,11 @@ Start these steps only when no release run is unfinished.
    gh api repos/drevops/eddy-tooling/commits/TOOLING_VERSION --jq '.commit.message'
    ```
 
-3. List the tooling changes on `main` that the release doesn't hold:
+3. Fetch again, then list the tooling changes on `main` that the release doesn't hold:
+
+   ```bash
+   git fetch origin
+   ```
 
    ```bash
    git log --oneline SOURCE_SHA..origin/main -- .eddy/tooling/
