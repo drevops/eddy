@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="" rel="noopener">
+  <a href="https://eddy.drevops.com/" rel="noopener">
   <img width="320" src="logo.svg" alt="Eddy logo"></a>
 </p>
 

@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="" rel="noopener">
+  <a href="https://www.drupal.org/project/your_extension" rel="noopener">
   <img width=200px height=200px src="logo.png" alt="Yourproject logo"></a>
 </div>
 

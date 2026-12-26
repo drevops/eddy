@@ -35,7 +35,10 @@ abstract class ToolingTestCase extends FunctionalTestCase {
 
   protected int $defaultTimeout = 300;
 
-  protected int $defaultIdleTimeout = 120;
+  /**
+   * The tooling hides the Composer output, so a slow install prints nothing.
+   */
+  protected int $defaultIdleTimeout = 300;
 
   /**
    * The 'DRUPAL_VERSION' of the process and of '$_ENV' before the test.
@@ -51,12 +54,6 @@ abstract class ToolingTestCase extends FunctionalTestCase {
     $this->drupalVersionBefore = ['process' => getenv('DRUPAL_VERSION'), 'env' => $_ENV['DRUPAL_VERSION'] ?? NULL];
 
     parent::setUp();
-
-    // The tooling hides the Composer output, and Composer runs longer on
-    // Windows than the idle timeout allows between 2 lines.
-    if (PHP_OS_FAMILY === 'Windows') {
-      $this->defaultIdleTimeout = $this->defaultTimeout;
-    }
 
     $this->assertDirectoryContainsString(self::$sut, 'scaffold');
 
