@@ -301,11 +301,18 @@ final class DiscoveryTest extends UnitTestCase {
 
     yield 'newest commit' => [['Updated scaffold to 5.2.0.', 'Updated scaffold to 5.3.1.', 'Added a service.'], NULL, NULL, '5.3.1'];
     yield 'commit of a merged pull request' => [['[ABC-1] Updated scaffold to v5.3.1. (#12)'], NULL, NULL, '5.3.1'];
+    yield 'commit that names Eddy and the tooling' => [['Updated scaffold to Eddy 5.3.1 with tooling 1.5.4. (#12)'], NULL, NULL, '5.3.1'];
+    yield 'commit that names Eddy and a prefixed version' => [['Updated scaffold to Eddy v5.3.1.'], NULL, NULL, '5.3.1'];
+    yield 'commit that names Eddy after one that does not' => [['Updated scaffold to 5.2.0.', 'Updated scaffold to Eddy 5.3.1.'], NULL, NULL, '5.3.1'];
+    yield 'commit that names only the tooling' => [['Updated scaffold to tooling 1.5.4.'], NULL, NULL, NULL];
     yield 'pre-release' => [['Updated scaffold to 5.3.0-rc.1.'], NULL, NULL, '5.3.0-rc.1'];
     yield 'commit before composer.dev.json' => [['Updated scaffold to 5.3.1.'], $composer_dev, NULL, '5.3.1'];
     yield 'commit that names a commit after a tag' => [['Updated scaffold to 5.3.1.', 'Updated scaffold to 5.3.1-2-g1a2b3c4.'], NULL, NULL, '5.3.1'];
     yield 'only a commit after a tag' => [['Updated scaffold to 5.3.1-2-g1a2b3c4.'], NULL, NULL, NULL];
     yield 'commit without a version' => [['Updated scaffold to the latest release.'], NULL, NULL, NULL];
+    yield 'commit without a version after one with it' => [['Updated scaffold to 5.2.0.', 'Updated scaffold to the latest release.'], NULL, NULL, NULL];
+    yield 'commit without a version before composer.dev.json' => [['Updated scaffold to 5.2.0.', 'Updated scaffold to the latest release.'], $composer_dev, NULL, '5.0.0'];
+    yield 'commit that names the update in its body' => [['Updated scaffold to 5.3.1.', "Added a service.\n\nUpdated scaffold to the latest release."], NULL, NULL, '5.3.1'];
     yield 'composer.dev.json' => [['Initial commit.'], $composer_dev, NULL, '5.0.0'];
     yield 'composer.dev.json without a version' => [['Initial commit.'], '{"extra": {"eddy": "5.0.0"}}', NULL, NULL];
     yield 'composer.dev.json with a branch' => [['Initial commit.'], '{"extra": {"eddy": {"version": "main"}}}', NULL, NULL];
