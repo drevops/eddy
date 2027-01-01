@@ -85,10 +85,6 @@ $findings = sdc_devel_findings(file_read($report_file));
 
 if ($findings === NULL) {
   FAIL('Unable to read the sdc_devel report in %s.', $report_file);
-
-  // @codeCoverageIgnoreStart
-  $findings = [];
-  // @codeCoverageIgnoreEnd
 }
 
 $failures = 0;

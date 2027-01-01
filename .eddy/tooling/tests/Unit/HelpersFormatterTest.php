@@ -57,7 +57,7 @@ final class HelpersFormatterTest extends UnitTestCase {
     $this->mockStreamIsatty($is_tty);
     $this->mockQuit(1);
 
-    $output = $this->capture(fn() => FAIL('Test failure %s', 'message'), 1);
+    $output = $this->capture(fn(): never => FAIL('Test failure %s', 'message'), 1);
 
     $this->assertSame($expected_output, $output);
   }

@@ -65,7 +65,7 @@ function PASS(string $format, string|int|float ...$args): void {
 /**
  * Output a failure message.
  */
-function FAIL(string $format, string|int|float ...$args): void {
+function FAIL(string $format, string|int|float ...$args): never {
   FAIL_NO_EXIT($format, ...$args);
   quit(1);
 }
@@ -263,7 +263,7 @@ function github_annotation(string $type, string $message): void {
  * @param string ...$notes
  *   Lines that follow the failure in the log only.
  */
-function fail_annotated(string $message, string ...$notes): void {
+function fail_annotated(string $message, string ...$notes): never {
   github_annotation('error', $message);
   FAIL_NO_EXIT('%s', $message);
 
@@ -369,7 +369,7 @@ function local_deploy_ref(string $tag): array {
       fail_annotated(sprintf("Tag '%s' does not exist.", $tag));
     }
 
-    return ['ref' => $tag, 'commit' => (string) $commit];
+    return ['ref' => $tag, 'commit' => $commit];
   }
 
   // '--short' prints 'heads/main' for a branch that shares its name with a
@@ -532,7 +532,7 @@ function resolve_deploy_tag(string $tag, string $commit, string $default_branch)
 
   // A tag can point at any commit, so only a tag on the default branch or a
   // major branch is deployed.
-  foreach (split_lines((string) $branches) as $branch) {
+  foreach (split_lines($branches) as $branch) {
     if ($branch !== $default_branch && !is_major_branch($branch)) {
       continue;
     }
@@ -545,10 +545,6 @@ function resolve_deploy_tag(string $tag, string $commit, string $default_branch)
   }
 
   fail_annotated(sprintf("Tag '%s' is not on the default branch '%s' or a major branch, such as 1.x, so it is not deployed.", $tag, $default_branch));
-
-  // @codeCoverageIgnoreStart
-  return $tag;
-  // @codeCoverageIgnoreEnd
 }
 
 /**
@@ -643,10 +639,6 @@ function getenv_or_fail(mixed ...$vars): string {
   }
 
   FAIL('Missing required value for %s.', implode(', ', array_filter(array_map(static fn(mixed $v): string => is_string($v) ? $v : '', $vars))));
-
-  // @codeCoverageIgnoreStart
-  return '';
-  // @codeCoverageIgnoreEnd
 }
 
 /**
@@ -905,10 +897,6 @@ function file_read_or_fail(string $file): string {
 
   if ($content === FALSE) {
     FAIL('Unable to read %s.', $file);
-
-    // @codeCoverageIgnoreStart
-    return '';
-    // @codeCoverageIgnoreEnd
   }
 
   return $content;
@@ -974,10 +962,6 @@ function replace_in_file(string $file, string $pattern, string $replacement): st
 
   if ($replaced === NULL) {
     FAIL('Regex replacement failed in file %s with pattern %s.', $file, $pattern);
-
-    // @codeCoverageIgnoreStart
-    return $content;
-    // @codeCoverageIgnoreEnd
   }
 
   file_write_or_fail($file, $replaced);
@@ -1654,10 +1638,6 @@ function find_free_port(int $start = 8000, int $max_attempts = 100): int {
   }
 
   FAIL('Unable to find a free port in range %d-%d.', $start, $start + $max_attempts - 1);
-
-  // @codeCoverageIgnoreStart
-  return $start;
-  // @codeCoverageIgnoreEnd
 }
 
 /**
@@ -1929,7 +1909,7 @@ function port_listeners(string $port, callable $owns): array {
  * @param array<int, string> $listeners
  *   The command line of each process holding the port, keyed by process ID.
  */
-function fail_port_in_use(string $port, string $variable, array $listeners): void {
+function fail_port_in_use(string $port, string $variable, array $listeners): never {
   FAIL_NO_EXIT('Port %s is in use by another process. Stop it, or set %s in .env to a free port.', $port, $variable);
 
   foreach ($listeners as $pid => $command) {
@@ -2439,10 +2419,6 @@ function extension_info(): array {
 
   if ($info_files === FALSE || $info_files === []) {
     FAIL('No .info.yml file found.');
-
-    // @codeCoverageIgnoreStart
-    return ['name' => '', 'type' => ''];
-    // @codeCoverageIgnoreEnd
   }
 
   $name = basename($info_files[0], '.info.yml');
@@ -2504,8 +2480,6 @@ function provision_lock() {
 
   if ($lock === FALSE) {
     FAIL('Unable to open %s.', LOGS_DIR . '/provision.lock');
-
-    return NULL;
   }
 
   return flock($lock, LOCK_EX | LOCK_NB) ? $lock : NULL;
@@ -2898,20 +2872,12 @@ function drupal_release(string $constraint): string {
 
   if (!is_array($versions)) {
     FAIL('Unable to list the Drupal releases.');
-
-    // @codeCoverageIgnoreStart
-    return '';
-    // @codeCoverageIgnoreEnd
   }
 
   $release = drupal_release_select($constraint, array_values(array_filter($versions, is_string(...))));
 
   if ($release === NULL) {
     FAIL('No Drupal release matches %s.', $constraint);
-
-    // @codeCoverageIgnoreStart
-    return '';
-    // @codeCoverageIgnoreEnd
   }
 
   return $release;
@@ -3389,10 +3355,6 @@ function dev_manifest(array $dev_manifest, string $base_file): array {
 
   if (!is_array($base)) {
     FAIL('Unable to decode %s.', $base_file);
-
-    // @codeCoverageIgnoreStart
-    return $dev_manifest;
-    // @codeCoverageIgnoreEnd
   }
 
   $dev_manifest = array_replace_recursive($base, $dev_manifest);
@@ -3603,10 +3565,6 @@ function cspell_config(string $config_file, string $words_file): array {
 
   if (!is_array($config)) {
     FAIL('Unable to decode %s.', $config_file);
-
-    // @codeCoverageIgnoreStart
-    return [];
-    // @codeCoverageIgnoreEnd
   }
 
   $definitions = is_array($config['dictionaryDefinitions'] ?? NULL) ? $config['dictionaryDefinitions'] : [];
@@ -4097,7 +4055,7 @@ if (!function_exists('DrevOps\Eddy\Tooling\quit') && !class_exists('PHPUnit\\Fra
    * @param int $exit_code
    *   Exit code (0 for success, non-zero for error).
    */
-  function quit(int $exit_code = 0): void {
+  function quit(int $exit_code = 0): never {
     exit($exit_code);
   }
 

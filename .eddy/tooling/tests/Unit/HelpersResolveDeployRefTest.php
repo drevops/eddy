@@ -275,7 +275,7 @@ final class HelpersResolveDeployRefTest extends UnitTestCase {
     self::envUnset('GITHUB_ACTIONS');
     $this->mockQuit(1);
 
-    $output = $this->capture(static fn() => fail_annotated('Failed.', 'Fix it.'), 1);
+    $output = $this->capture(static fn(): never => fail_annotated('Failed.', 'Fix it.'), 1);
 
     $this->assertSame("[FAIL] Failed.\n       Fix it.\n", $output);
   }
