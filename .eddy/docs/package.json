@@ -67,7 +67,7 @@
       "uuid": "^11.1.1"
     },
     "test-exclude": {
-      "minimatch": "^11.0.31"
+      "minimatch": "^11.0.33"
     },
     "websocket-driver": "^0.8.3"
   },
