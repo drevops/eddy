@@ -385,7 +385,7 @@ final class HelpersPortListenersTest extends UnitTestCase {
   public function testFailPortInUse(): void {
     $this->mockQuit(1);
 
-    $output = $this->capture(fn() => fail_port_in_use('8000', 'WEBSERVER_PORT', [1234 => 'php -S localhost:8000', 5678 => 'node server.js']), 1);
+    $output = $this->capture(fn(): never => fail_port_in_use('8000', 'WEBSERVER_PORT', [1234 => 'php -S localhost:8000', 5678 => 'node server.js']), 1);
 
     $this->assertStringContainsString('[FAIL] Port 8000 is in use by another process. Stop it, or set WEBSERVER_PORT in .env to a free port.', $output);
     $this->assertStringContainsString("       1234 php -S localhost:8000\n       5678 node server.js\n", $output);
